@@ -5,7 +5,7 @@ public sealed partial class MediaLibrary
     private const string AnimatedVideo = "@animated-video";
     private const string AnimatedPoster = "@animated-poster";
 
-    private async Task DeriveAnimationAsync(ReadOnlyMemory<byte> content, string path, Dictionary<string, MediaVariant> variants,
+    private async Task DeriveAnimationAsync(IFileStore store, ReadOnlyMemory<byte> content, string path, Dictionary<string, MediaVariant> variants,
         List<string> created, CancellationToken cancellationToken)
     {
         if (!_options.AllowedTypes.Contains("video/mp4") || !_options.AllowedTypes.Contains("image/jpeg"))
@@ -23,12 +23,12 @@ public sealed partial class MediaLibrary
 
             var stem = path[..path.LastIndexOf('.')];
             using var video = new MemoryStream(animation.Video, writable: false);
-            var videoPath = await WriteNewAsync(_store, stem + "-animated.mp4", video, cancellationToken);
+            var videoPath = await WriteNewAsync(store, stem + "-animated.mp4", video, cancellationToken);
             created.Add(videoPath);
             variants.Add(AnimatedVideo, new MediaVariant(videoPath, animation.Width, animation.Height, "video/mp4"));
 
             using var poster = new MemoryStream(animation.Poster, writable: false);
-            var posterPath = await WriteNewAsync(_store, stem + "-animated.jpg", poster, cancellationToken);
+            var posterPath = await WriteNewAsync(store, stem + "-animated.jpg", poster, cancellationToken);
             created.Add(posterPath);
             variants.Add(AnimatedPoster, new MediaVariant(posterPath, animation.Width, animation.Height, "image/jpeg"));
         }

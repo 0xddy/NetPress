@@ -465,16 +465,18 @@
 /* ── 登录（wp-login.php） ── */
 .pg-auth { min-height: 100vh; background: var(--npa-bg); }
 .pg-auth__login { width: 320px; max-width: calc(100% - 32px); margin: 0 auto; padding: 5% 0 0; }
-.pg-auth__logo a { display: block; width: 84px; height: 84px; margin: 0 auto 24px; color: var(--npa-text-body); }
-.pg-auth__logo a:hover, .pg-auth__logo a:focus { color: var(--npa-link-hover); }
+.pg-auth__logo a { display: block; width: 84px; height: 84px; margin: 0 auto 24px; border-radius: 24px; }
 .pg-auth__mark { display: block; }
-.pg-auth__mark-box { fill: currentColor; }
-.pg-auth__mark-n { fill: none; stroke: var(--npa-bg); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pg-auth__logo a:is(:hover, :focus-visible) .pg-auth__mark { filter: brightness(.95); }
+@media screen and (max-width: 782px) {
+  .np-ab__item--logo .np-logo { width: 28px; height: 28px; }
+}
 .pg-auth__notice { margin-bottom: 20px; }
 .pg-auth__form { margin: 24px 0; padding: 26px 24px; overflow: hidden; background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }
 .pg-auth__field { margin: 0; }
 .pg-auth__field label { display: inline-block; margin-bottom: 3px; font-size: var(--npa-fs-lg); line-height: 1.5; }
 .pg-auth__input.np-input { width: 100%; min-height: 40px; margin: 0 6px 16px 0; padding: 3px 5px; font-size: calc(var(--npa-fs-lg) + 10px); line-height: 1.33333333; }
+.pg-auth__input.np-input:is([autocomplete="current-password"], [autocomplete="new-password"]) { font-family: var(--npa-font-mono); }
 .pg-auth__pwd { margin-bottom: 16px; }
 .pg-auth__pwd .pg-auth__input.np-input { margin: 0; padding-right: 40px; }
 .pg-auth__submit { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
@@ -529,7 +531,7 @@
 
 /* ── 安装向导（wp-admin/install.php）：84 标志，下面 700 宽白卡；灰色 24 号标题带下划线，form-table 标签列 115 ── */
 .pg-setup { width: 742px; max-width: calc(100% - 40px); margin: 0 auto; padding: 31px 0 25px; }
-.pg-setup__logo { width: 84px; height: 84px; margin: 0 auto 25px; color: var(--npa-text-body); }
+.pg-setup__logo { width: 84px; height: 84px; margin: 0 auto 25px; }
 .pg-setup__card { padding: 20px 20px 10px; background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }
 .pg-setup__card h1, .pg-setup__card h2 { clear: both; margin: 0.67em 0; padding: 0 0 7px; border-bottom: 1px solid var(--npa-tab-bg); color: var(--npa-text-3); font-size: calc(var(--npa-fs-2xl) + 4px); line-height: 1.2; font-weight: var(--npa-fw-regular); }
 .pg-setup__card h2 { margin-top: 0.83em; }

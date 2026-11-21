@@ -25,6 +25,9 @@ export interface ModuleContext {
 
   /** 这一页的地址、标题与登记它的插件。 */
   page: { url: string; title: string; pluginId: string };
+
+  /** 配置由当前挂载点提供。 */
+  data?: unknown;
 }
 
 /** 模块卸载自己。 */

@@ -16,6 +16,29 @@ public sealed class BlockBindingEditorTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 文章形式名称仅在只读样板预览缺少值时显示占位()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var block = Bound("core/paragraph", "text", "", BlockBindingSources.Content, JsonSerializer.SerializeToElement(new { key = "format" }));
+        var tree = new BlockTree { Blocks = [block] };
+        var standard = await PostAsync(site, "/api/v1/content/post", new { title = "标准", slug = "binding-standard" }, users.Author, StatusCodes.Status201Created);
+        var audio = await PostAsync(site, "/api/v1/content/post", new { title = "音频", slug = "binding-audio", format = "audio" }, users.Author, StatusCodes.Status201Created);
+        var standardContext = new { contentId = standard.GetProperty("id").GetInt64(), contentType = "post" };
+        var audioContext = new { contentId = audio.GetProperty("id").GetInt64(), contentType = "post" };
+
+        Assert.Equal("<p>文章形式名称</p>\n", await RenderAsync(site, new { tree, patternThumbnail = true }, users.Author));
+        Assert.Equal("<p></p>\n", await RenderAsync(site, new { tree }, users.Author));
+        Assert.Equal("<p></p>\n", await RenderAsync(site, new { block, context = standardContext }, users.Author));
+        Assert.Equal("<p>音频</p>\n", await RenderAsync(site, new { tree, context = audioContext, patternThumbnail = true }, users.Author));
+
+        await using var scope = site.CreateScope();
+        var renderer = scope.ServiceProvider.GetRequiredService<IBlockRenderer>();
+        Assert.Equal("<p></p>\n", (await renderer.RenderDocumentAsync(tree, cancellationToken: Ct)).Html.Value);
+    }
+
+    [Fact]
     public async Task 编辑器选择绑定并预览未保存内容且不能越权读取或写入存储()
     {
         await using var factory = new SiteFactory();

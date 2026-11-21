@@ -137,6 +137,7 @@ public static class ServiceCollectionExtensions
             app.UseRouting();
             app.UseAuthorization();
             app.UseAntiforgery();
+            app.Use(PublicRestResponseCache.InvokeAsync);
             app.UseEndpoints(endpoints =>
             {
                 var api = endpoints.MapGroup("/api/v1").AddEndpointFilter<CookieCsrfFilter>();
@@ -170,6 +171,7 @@ public static class ServiceCollectionExtensions
                 {
                     var group = endpoints.MapGroup(mapping.Prefix).AddEndpointFilter<CookieCsrfFilter>();
                     mapping.Configure(group);
+                    PublicRestResponseCache.AllowPluginOptIn(group);
                 }
 
                 if (options.Docs)

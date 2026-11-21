@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Data.Common;
 using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
@@ -9,7 +11,9 @@ using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using NetPress.Caching;
 using NetPress.Data;
+using NetPress.Kernel.Http;
 using NetPress.Kernel.Shells;
+using NetPress.Plugins;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Themes;
@@ -27,8 +31,10 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
 
     public void Configure(IApplicationBuilder app, ShellBuildContext context)
     {
-        var policiesInstalled = app.ApplicationServices.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IPublicPageCachePolicy));
-        if (_paths.Count == 0 && !policiesInstalled)
+        var available = app.ApplicationServices.GetRequiredService<IServiceProviderIsService>();
+        var pagesInstalled = available.IsService(typeof(IPublicPageCachePolicy));
+        var readsInstalled = available.IsService(typeof(IPublicReadCachePolicy));
+        if (_paths.Count == 0 && !pagesInstalled && !readsInstalled)
             return;
         var legacyShellKey = Guid.NewGuid().ToString("N");
         var logger = app.ApplicationServices.GetRequiredService<ILogger<PublicPageCachePipeline>>();
@@ -36,22 +42,38 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
         {
             var req = http.Request;
             var listed = _paths.Contains(req.Path.Value ?? "");
-            if ((!listed && !policiesInstalled) || !HttpMethods.IsGet(req.Method)
-                || http.User.Identities.Any(static identity => identity.IsAuthenticated) || req.QueryString.HasValue
-                || req.Headers.ContainsKey(HeaderNames.Cookie) || req.Headers.ContainsKey(HeaderNames.Authorization)
-                || req.Headers.ContainsKey(HeaderNames.Range) || req.Headers.ContainsKey(HeaderNames.CacheControl)
-                || req.Headers.ContainsKey(HeaderNames.Pragma)
-                || req.Headers.Keys.Any(static key => key.StartsWith("If-", StringComparison.OrdinalIgnoreCase)))
+            if (!PublicReadCache.AllowsRequest(http, allowRevalidation: true) || !listed && !pagesInstalled && !readsInstalled)
             {
                 await next(http);
                 return;
             }
 
             var services = http.RequestServices;
-            var rule = await SelectAsync(http, listed);
+            var rule = !req.QueryString.HasValue && (listed || pagesInstalled) ? await SelectAsync(http, listed) : null;
+            if (rule is not null && !PublicReadCache.AllowsCookies(req, rule.PublicCookies))
+                rule = null;
+            var reads = readsInstalled ? services.GetService<PublicReadCache>() : null;
             var shared = services.GetKeyedService<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider));
             var database = shared ?? (listed ? services.GetService<DatabaseCacheRevision>() : null);
-            if (rule is null || database is null)
+            var retain = rule?.KeepDuringEditorialChanges == true && shared is not null;
+            var revalidate = PublicReadCache.IsRevalidation(req);
+            if (revalidate && !retain)
+            {
+                await next(http);
+                return;
+            }
+            if (database is null || rule is null && (shared is null || reads is null ||
+                (await reads.SelectRuleAsync(PublicReadAreas.Fragment, http, http.RequestAborted)).Rule is null))
+            {
+                await next(http);
+                return;
+            }
+            var version = retain ? await database.ReadPageVersionAsync(http.RequestAborted) : default;
+            var generation = retain ? version.Revision : await database.ReadAsync(http.RequestAborted);
+            await services.GetRequiredService<PublicPageCacheState>().RefreshAsync(http, generation, shared is not null);
+            if (shared is not null)
+                reads?.BeginRender(generation);
+            if (rule is null)
             {
                 await next(http);
                 return;
@@ -66,36 +88,44 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
                 return;
             }
             var fromHost = services.GetRequiredService<IOptions<SiteOptions>>().Value.UrlFromRequest;
-            var generation = await database.ReadAsync(http.RequestAborted);
-            await services.GetRequiredService<PublicPageCacheState>().RefreshAsync(http, generation, shared is not null);
             var site = services.GetRequiredService<SiteSnapshotProvider>().Current;
             if (shared is not null && site.Uid == Guid.Empty)
             {
                 await next(http);
                 return;
             }
-            var scope = shared is null ? legacyShellKey : FormattableString.Invariant($"page:v2|{site.Uid:N}|{context.Descriptor.Version}");
-            var versionKey = string.Concat(scope, "|", generation.ToString(CultureInfo.InvariantCulture));
+            var mode = retain ? "page:v3" : "page:v2";
+            var scope = shared is null ? legacyShellKey : FormattableString.Invariant($"{mode}|{site.Uid:N}|{context.Descriptor.Version}");
+            var versionKey = string.Concat(scope, "|", (retain ? version.ImmediateRevision : generation).ToString(CultureInfo.InvariantCulture));
             var versionTag = "netpress.page-version:" + versionKey;
             var key = string.Join('|', versionKey, rule.Partition,
                 Uri.EscapeDataString(req.PathBase.ToString()), Uri.EscapeDataString(req.Path.ToString()),
                 fromHost ? $"{req.Scheme}://{req.Host}" : "", CultureInfo.CurrentUICulture.Name);
-            var page = new PublicPageCacheRequest(store, key, rule.Lifetime, logger);
+            var page = new PublicPageCacheRequest(store, key, rule, logger, retain ? generation : null, revalidate);
             page.AddTag(versionTag);
             http.Features.Set<IPageCacheFeature>(page);
             try
             {
                 await next(http);
-                if (page.HasCandidate && PublicPageCacheRequest.CanShare(http) && generation == await database.ReadAsync(http.RequestAborted))
+                if (page.HasCandidate && page.CanShare(http))
                 {
                     try
                     {
-                        await page.StoreAsync(http.Response, http.RequestAborted);
-                        // 共享后端的写入可能跨越一次清理。仅回收写入时已经退役的那一代。
-                        if (generation != await database.ReadAsync(http.RequestAborted))
-                            await store.EvictByTagAsync(versionTag, http.RequestAborted);
+                        if (retain)
+                        {
+                            // 同一保留槽位的并发写入有序。获取锁后再采样，旧请求不能覆盖新版。
+                            await using var lease = await services.GetRequiredService<IDistributedLock>().AcquireAsync("netpress:page-write:" + key, http.RequestAborted);
+                            if (generation == await database.ReadAsync(http.RequestAborted))
+                                await page.StoreAsync(http.Response, http.RequestAborted);
+                        }
+                        else if (generation == await database.ReadAsync(http.RequestAborted))
+                        {
+                            await page.StoreAsync(http.Response, http.RequestAborted);
+                            if (generation != await database.ReadAsync(http.RequestAborted))
+                                await store.EvictByTagAsync(versionTag, http.RequestAborted);
+                        }
                     }
-                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or DbException)
                     {
                         PageOutputCacheLog.StoreFailed(logger, "写入或回收", error);
                     }
@@ -110,22 +140,17 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
 
     private static async ValueTask<PublicPageCacheRule?> SelectAsync(HttpContext http, bool listed)
     {
-        TimeSpan? lifetime = listed ? TimeSpan.FromMinutes(1) : null;
-        var partitions = new List<string>();
-        string? storeKey = null;
+        var rules = new List<PublicPageCacheRule>();
         foreach (var policy in http.RequestServices.GetServices<IPublicPageCachePolicy>())
         {
-            var rule = await policy.EvaluateAsync(http, http.RequestAborted);
-            if (rule is null)
-                continue;
-            if (rule.Lifetime <= TimeSpan.Zero || (storeKey is not null && rule.StoreKey is not null && storeKey != rule.StoreKey))
-                return null;
-            storeKey ??= rule.StoreKey;
-            if (lifetime is null || rule.Lifetime < lifetime)
-                lifetime = rule.Lifetime;
-            partitions.Add(Uri.EscapeDataString(rule.Partition));
+            if (await policy.EvaluateAsync(http, http.RequestAborted) is { } rule)
+                rules.Add(rule);
         }
-        return lifetime is { } selected ? new PublicPageCacheRule(selected, string.Join(',', partitions)) { StoreKey = storeKey } : null;
+        var explicitLifetime = TimeSpan.FromMinutes(1);
+        if (listed && rules.Count == 0)
+            return new PublicPageCacheRule(explicitLifetime);
+        var selected = PublicReadCache.Combine(rules);
+        return listed && selected is not null && selected.Lifetime > explicitLifetime ? selected with { Lifetime = explicitLifetime } : selected;
     }
 }
 
@@ -165,7 +190,8 @@ internal sealed class PublicPageCacheState : IDisposable
 }
 
 /// <summary>本次渲染的候选输出。存储中携带旧随机数，命中时替换为当次请求新生成的随机数。</summary>
-internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pathKey, TimeSpan lifetime, ILogger logger) : IPageCacheFeature
+internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pathKey, PublicPageCacheRule rule, ILogger logger,
+    long? editorialVersion, bool revalidate) : IPageCacheFeature
 {
     private const int NonceLength = 32;
     private const int MaximumBytes = 256 * 1024;
@@ -186,19 +212,21 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
             _tags.Add(tag);
     }
 
-    public static bool CanShare(HttpContext http)
+    public bool CanShare(HttpContext http)
     {
         var response = http.Response;
         var headers = response.Headers;
-        return !http.User.Identities.Any(static identity => identity.IsAuthenticated) && !http.Request.Headers.ContainsKey(HeaderNames.Cookie)
+        var storage = PublicResponseDelivery.ReadSourceCacheHeaders(http);
+        return !http.User.Identities.Any(static identity => identity.IsAuthenticated) && PublicReadCache.AllowsCookies(http.Request, rule.PublicCookies)
             && !http.Request.Headers.ContainsKey(HeaderNames.Authorization) && response.StatusCode == StatusCodes.Status200OK && !headers.ContainsKey(HeaderNames.SetCookie)
-            // 管线已经拒绝 Cookie 与 Authorization；这两项 Vary 仍允许在匿名分区内复用。
-            && headers.GetCommaSeparatedValues(HeaderNames.Vary).All(static value =>
+            // 公开 Cookie 已进入分区，带授权的请求已回源。
+            && headers.GetCommaSeparatedValues(HeaderNames.Vary).All(value =>
                 string.Equals(value, HeaderNames.Cookie, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(value, HeaderNames.Authorization, StringComparison.OrdinalIgnoreCase))
-            && !headers.ContainsKey(HeaderNames.ContentEncoding)
-            && !headers.ContainsKey(HeaderNames.Pragma) && !headers.ContainsKey(HeaderNames.Expires)
-            && (!headers.TryGetValue(HeaderNames.CacheControl, out var raw) || (CacheControlHeaderValue.TryParse(raw.ToString(), out var policy)
+                string.Equals(value, HeaderNames.Authorization, StringComparison.OrdinalIgnoreCase) || rule.VaryByHeaders.Contains(value, StringComparer.OrdinalIgnoreCase)
+                || string.Equals(value, HeaderNames.AcceptEncoding, StringComparison.OrdinalIgnoreCase) && PublicResponseDelivery.HasEncodingVariation(http))
+            && (!headers.ContainsKey(HeaderNames.ContentEncoding) || PublicResponseDelivery.HasTransportEncoding(http))
+            && !headers.ContainsKey(HeaderNames.Pragma) && !storage.Expires
+            && (storage.CacheControl is not { } raw || (CacheControlHeaderValue.TryParse(raw, out var policy)
                 && !policy.NoStore && !policy.Private && !policy.NoCache && policy.MaxAge != TimeSpan.Zero && policy.SharedMaxAge != TimeSpan.Zero));
     }
 
@@ -211,11 +239,14 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         }
         // 同一路径的查询钩子可能选出不同的内容。只共享相同的一页结果。
         _key = string.Concat(pathKey, "|", request.Contents.Total.ToString(CultureInfo.InvariantCulture), "|",
-            string.Join(',', request.Contents.Items.Select(static item => $"{item.Id}.{item.Version}")));
-        byte[]? bytes;
+            editorialVersion.HasValue
+                ? string.Join(',', request.Contents.Items.Select(static item => item.Id.ToString(CultureInfo.InvariantCulture)))
+                : string.Join(',', request.Contents.Items.Select(static item => $"{item.Id}.{item.Version}")));
+        byte[]? bytes = null;
         try
         {
-            bytes = await store.GetAsync(_key, cancellationToken);
+            if (!revalidate)
+                bytes = await store.GetAsync(_key, cancellationToken);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -223,15 +254,21 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
             PageOutputCacheLog.StoreFailed(logger, "读取", error);
             return null;
         }
-        if (bytes is null || bytes.Length < NonceLength)
+        var offset = editorialVersion.HasValue ? sizeof(long) : 0;
+        if (bytes is null || bytes.Length < NonceLength + offset
+            || editorialVersion is { } current && BinaryPrimitives.ReadInt64LittleEndian(bytes) > current)
         {
             http.Response.Headers.Append("Cache-Status", "NetPress; fwd=uri-miss");
             _headers = RenderHeaders(http.Response);
             return null;
         }
-        http.Response.Headers.Append("Cache-Status", "NetPress; hit");
-        var original = Encoding.ASCII.GetString(bytes, 0, NonceLength);
-        return Encoding.UTF8.GetString(bytes, NonceLength, bytes.Length - NonceLength).Replace(original, nonce, StringComparison.Ordinal);
+        var stale = editorialVersion is { } latest && BinaryPrimitives.ReadInt64LittleEndian(bytes) < latest;
+        http.Response.Headers.Append("Cache-Status", stale ? "NetPress; hit; detail=editorial-stale" : "NetPress; hit");
+        if (stale)
+            http.Response.Headers.CacheControl = "no-store";
+        var original = Encoding.ASCII.GetString(bytes, offset, NonceLength);
+        offset += NonceLength;
+        return Encoding.UTF8.GetString(bytes, offset, bytes.Length - offset).Replace(original, nonce, StringComparison.Ordinal);
     }
 
     public void Stage(HttpContext http, IRequestContext request, string nonce, string html)
@@ -247,7 +284,12 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         {
             return;
         }
-        _candidate = Encoding.UTF8.GetBytes(nonce + html);
+        var body = nonce + html;
+        var offset = editorialVersion.HasValue ? sizeof(long) : 0;
+        _candidate = new byte[Encoding.UTF8.GetByteCount(body) + offset];
+        if (editorialVersion is { } revision)
+            BinaryPrimitives.WriteInt64LittleEndian(_candidate, revision);
+        Encoding.UTF8.GetBytes(body, _candidate.AsSpan(offset));
         foreach (var item in request.Contents.Items)
         {
             AddTag(CacheTags.Content(item.Id));
@@ -267,8 +309,9 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         string[] tags;
         lock (_tags)
             tags = [.. _tags];
-        var expiry = lifetime;
-        var policy = response.GetTypedHeaders().CacheControl;
+        var expiry = rule.Lifetime;
+        var source = PublicResponseDelivery.ReadSourceCacheHeaders(response.HttpContext);
+        var policy = CacheControlHeaderValue.TryParse(source.CacheControl, out var parsed) ? parsed : null;
         if (policy?.MaxAge is { } maxAge && maxAge < expiry)
             expiry = maxAge;
         if (policy?.SharedMaxAge is { } sharedMaxAge && sharedMaxAge < expiry)

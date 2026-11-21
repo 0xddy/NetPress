@@ -1631,6 +1631,7 @@ public sealed record SearchHit(long Id, string Type, string Title, string Slug, 
 
 /// <summary>
 /// 插件。<c>Dependents</c> 是必需地依赖它的已启用插件（含间接依赖，直接依赖者在前）：非空时停用它要带 <c>withDependents=true</c>；未启用的插件一律为空。
+/// <c>Origin</c> 为 <c>builtin</c>、<c>development</c>、<c>installed</c> 或 <c>bundled</c>。同 ID 有多个条目时，只有 Shell 选中的版本标为启用。
 /// <c>Suspended</c> 是被熔断暂停（<c>SuspendedReason</c> 是原因）：这种插件不在站点描述里，所以 <c>Enabled</c> 为假，要 <c>POST {id}/resume</c> 才回来。
 /// <c>UpdateAvailable</c> 是上次检查到的插件源最新版本（没有新版本或没查过为 <see langword="null"/>）。
 /// </summary>

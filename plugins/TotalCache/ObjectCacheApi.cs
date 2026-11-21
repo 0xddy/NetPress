@@ -15,9 +15,10 @@ internal static class ObjectCacheApi
             ViewAsync(http, settings, capabilities)).RequireCapability();
         api.MapPut("/object-cache", SaveAsync).RequireCapability(TotalCachePlugin.Manage);
         api.MapPost("/purge/object", static (ObjectCacheSettingsStore objects, CancellationToken cancellationToken) =>
-            PurgeAsync(objects, null, cancellationToken)).RequireCapability(TotalCachePlugin.Purge);
-        api.MapPost("/purge/all", static (ObjectCacheSettingsStore objects, PageCacheSettingsStore pages, CancellationToken cancellationToken) =>
-            PurgeAsync(objects, pages, cancellationToken)).RequireCapability(TotalCachePlugin.Purge);
+            PurgeAsync(objects, null, null, null, cancellationToken)).RequireCapability(TotalCachePlugin.Purge);
+        api.MapPost("/purge/all", static (ObjectCacheSettingsStore objects, PageCacheSettingsStore pages, ReadCacheSettingsStore reads,
+            AssetDeliverySettingsStore assets, CancellationToken cancellationToken) =>
+            PurgeAsync(objects, pages, reads, assets, cancellationToken)).RequireCapability(TotalCachePlugin.Purge);
     }
 
     private static async Task<IResult> SaveAsync(HttpContext http, ObjectCacheSettingsStore settings, ICapabilityChecker capabilities)
@@ -68,7 +69,8 @@ internal static class ObjectCacheApi
             TotalCacheJson.Default.ObjectCacheView);
     }
 
-    private static async Task<IResult> PurgeAsync(ObjectCacheSettingsStore objects, PageCacheSettingsStore? pages, CancellationToken cancellationToken)
+    private static async Task<IResult> PurgeAsync(ObjectCacheSettingsStore objects, PageCacheSettingsStore? pages, ReadCacheSettingsStore? reads,
+        AssetDeliverySettingsStore? assets, CancellationToken cancellationToken)
     {
         if ((await objects.ReadAsync(cancellationToken)).Enabled)
         {
@@ -81,6 +83,12 @@ internal static class ObjectCacheApi
         }
         if (pages is not null)
             await pages.UpdateAsync(null, cancellationToken);
+        if (reads is not null)
+            await reads.SaveAsync(null, cancellationToken);
+        if (assets is not null)
+        {
+            await assets.PurgeAsync(cancellationToken);
+        }
         return Results.NoContent();
     }
 }

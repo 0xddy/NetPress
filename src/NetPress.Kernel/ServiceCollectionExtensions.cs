@@ -100,6 +100,8 @@ public static class ServiceCollectionExtensions
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPluginSource, DirectoryPluginSource>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPluginSource, InstalledPluginSource>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IPluginSource, BundledPluginSource>(static _ =>
+            new BundledPluginSource(Path.Combine(AppContext.BaseDirectory, "bundled-plugins"))));
         services.TryAddSingleton<PackagePipeline>();
         services.TryAddSingleton<IPluginInstaller, PluginInstaller>();
         // 插件安装器也是一种包同步器；主题安装器照此登记（ServiceDescriptor.Singleton<IPackageSynchronizer, IThemeInstaller>），启动与描述轮询时依次同步

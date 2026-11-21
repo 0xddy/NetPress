@@ -382,7 +382,7 @@ export default function mount(root) {
         cancel?.click();
       }, { signal });
       operation.dataset.sitePatternReady = '';
-    } else if (/^#np-(?:template-part-|pattern-(?:user-|category-actions))/.test(location.hash)) {
+    } else if (/^#np-(?:template-part-|pattern-(?:user-|category-actions|actions-))/.test(location.hash)) {
       const target = document.getElementById(location.hash.slice(1));
       const trigger = root.contains(target) ? target : root.querySelector('#np-pattern-search');
       trigger?.focus({ preventScroll: true });
@@ -916,8 +916,14 @@ export default function mount(root) {
     return [...page.querySelectorAll('[data-site-select]:not(:disabled)')];
   }
 
+  function canApplyPageAction(check, action) {
+    return action.startsWith('bulk:')
+      ? check.closest('[data-page-can-edit="true"]') !== null
+      : check.hasAttribute(`data-page-${action}`);
+  }
+
   function eligiblePageChecks(action) {
-    return pageChecks().filter(check => check.checked && check.hasAttribute(`data-page-${action}`));
+    return pageChecks().filter(check => check.checked && canApplyPageAction(check, action));
   }
 
   function updatePageSelection() {
@@ -932,7 +938,7 @@ export default function mount(root) {
     const count = bulk.querySelector('[data-page-selected-count]');
     count.textContent = count.dataset.pageSelectedCount.replace('{0}', selectedChecks.length);
     for (const button of bulk.querySelectorAll('[data-page-bulk-action]')) {
-      button.hidden = !selectedChecks.some(check => check.hasAttribute(`data-page-${button.dataset.pageBulkAction}`));
+      button.hidden = !selectedChecks.some(check => canApplyPageAction(check, button.dataset.pageBulkAction));
     }
     const quickButton = bulk.querySelector('[data-page-open="bulk-quick"]');
     if (quickButton) quickButton.hidden = !selectedChecks.some(check => check.closest('[data-page-can-edit="true"]'));

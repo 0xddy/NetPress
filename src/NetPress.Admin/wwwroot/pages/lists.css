@@ -9,10 +9,17 @@
 .pg-list__col-comments { width: 5.5em; }
 .pg-list__col-comments > svg { display: block; }
 .pg-list__row-toggle { display: none; }
+.pg-list__compact-sort { display: none; }
 .pg-list .np-bulk select { min-width: 118px; }
 .pg-list .np-toolbar .np-select { max-width: 200px; background-position: right 8px top 55%; }
 .pg-list .np-toolbar > .np-select { min-width: 124px; }
 @media (min-width: 783px) {
+  /* 有扩展列时按内容分配余宽，标题保留一部分表格宽度。 */
+  .pg-list__table:has(> thead .pg-list__col-extension:not([hidden])) { table-layout: auto; }
+  .pg-list__table:has(> thead .pg-list__col-extension:not([hidden])) .pg-list__col-title { width: 25%; }
+  .pg-list__table:has(> thead .pg-list__col-extension:not([hidden])) :is(.pg-list__col-author, .pg-list__col-tax, .pg-list__col-date) { width: auto; }
+  .pg-list__table :is(th.pg-list__col-extension, .pg-list__col-extension > .np-th-sort) { white-space: normal; word-break: keep-all; }
+  .pg-list__table th.pg-list__col-extension.np-col-num > .np-th-sort { justify-content: flex-end; text-align: right; }
   .pg-list { margin-top: calc(1px - var(--npa-sp-2)); }
   .pg-list .np-list-head + .np-toolbar { margin-top: 0; margin-bottom: 5px; }
   .pg-list .np-list-head + .np-toolbar:has(.np-pager:not(.np-pager--one)) { margin-bottom: 9px; }
@@ -25,7 +32,13 @@
   .pg-list .np-pager__input > span { word-spacing: 1px; }
   .pg-list .np-pager__current { width: auto; margin-right: 2px; padding: 0 12px; font-size: var(--npa-fs-md); line-height: 2.142857; }
 }
+@media (783px <= width <= 1100px) {
+  .pg-list__table:has(> thead .pg-list__col-extension:not([hidden])) :is(th:not(.np-th-sortable, .np-col-check), td:not(.np-col-check, [colspan]), .np-th-sort) { padding-inline: var(--npa-sp-1); }
+}
 @media (max-width: 782px) {
+  .pg-list__compact-sort:has(> [data-np-col]:not([hidden])) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--npa-sp-1); margin-block-end: var(--npa-sp-2); }
+  .pg-list__compact-sort > [hidden] { display: none; }
+  .pg-list__compact-sort > .np-btn { min-height: 36px; white-space: normal; }
   .pg-list__table > :is(thead, tbody, tfoot) > tr:not([hidden]) { display: flex; flex-wrap: wrap; }
   .pg-list__table .np-col-check { flex: 0 0 2.5em; }
   .pg-list__table .pg-list__col-title { position: relative; flex: 1; min-width: 0; }
@@ -33,6 +46,8 @@
   .pg-list__table td[colspan] { width: 100%; }
   .pg-list__table tbody td[data-np-col] { box-sizing: border-box; position: relative; width: 100%; padding: 3px 8px 3px 35%; text-align: left; }
   .pg-list__table td[data-np-column-label]::before { content: attr(data-np-column-label); position: absolute; left: 10px; width: 30%; font-weight: var(--npa-fw-semibold); }
+  .pg-list__table tbody td.pg-list__col-extension:not([hidden]) { display: grid; grid-template-columns: minmax(0, 30%) minmax(0, 1fr); column-gap: 5%; padding-inline-start: 10px; }
+  .pg-list__table td.pg-list__col-extension::before { position: static; width: auto; overflow-wrap: anywhere; }
   .np-js .pg-list__table [data-np-col-primary] { padding-right: 42px; }
   .np-js .pg-list__table tr:has([data-np-row-toggle][aria-expanded="false"]) :is(td[data-np-col], .np-row-actions) { display: none; }
   .np-js .pg-list__row-toggle { display: inline-grid; place-items: center; position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--npa-text-2); cursor: pointer; }
@@ -157,6 +172,11 @@
 /* .fixed .column-posts：74 宽、居中 */
 .pg-terms__col-count { width: 74px; }
 .np-table .pg-terms__col-count { text-align: center; }
+.pg-terms__col-extension { width: 100px; overflow-wrap: anywhere; }
+.pg-terms__table td:is(.pg-terms__col-name, .pg-terms__col-slug, .pg-terms__col-description) { overflow-wrap: anywhere; }
+.pg-terms.np-md:has(.pg-terms__col-extension) { display: flex; flex-wrap: wrap; }
+.pg-terms.np-md:has(.pg-terms__col-extension) > .pg-terms__left { flex: 35 1 22rem; }
+.pg-terms.np-md:has(.pg-terms__col-extension) > .pg-terms__right { flex: 65 1 41rem; }
 .pg-terms__indent { color: inherit; }
 /* 名称格在 WordPress 是 tbody th（.widefat th 行高 1.3em），比别的格的 1.5em 矮 */
 .np-table td.pg-terms__col-name { line-height: 1.3; }

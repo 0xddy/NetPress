@@ -33,6 +33,12 @@ public sealed record ContentEditInput
     /// <summary>经典编辑器的 HTML（经典模式；表单字段 <c>content</c>，同 WordPress）。</summary>
     public string Content { get; init; } = "";
 
+    /// <summary>作者在经典编辑表单中明确确认将结构化正文转换为 HTML。</summary>
+    public bool ConvertBody { get; init; }
+
+    /// <summary>表单打开时显示受保护的区块正文。</summary>
+    public bool ProtectedBody { get; init; }
+
     /// <summary>区块树 JSON（区块模式）。</summary>
     public string BodyJson { get; init; } = "";
 
@@ -355,6 +361,7 @@ public sealed class ContentEditService(
         }
 
         var denied = await DeniedAsync(type, existing, ContentOperation.Edit, user, cancellationToken);
+        var selected = await services.GetRequiredService<ClassicEditorSelection>().ResolveAsync(type, existing, user, editor, cancellationToken);
         var input = existing is null
             ? NewInput(user) with
             {
@@ -362,8 +369,7 @@ public sealed class ContentEditService(
                 Format = postFormats?.Supported(type.Name).Count > 0 ? await postFormats.DefaultAsync(cancellationToken) : null,
             }
             : await FromContentAsync(existing, cancellationToken);
-        var selected = await services.GetRequiredService<ClassicEditorSelection>().ResolveAsync(type, existing, user, editor, cancellationToken);
-        input = await ChooseEditorAsync(input, existing, selected, cancellationToken);
+        input = await PopulateEditorBodyAsync(input, existing, selected, editorPage, cancellationToken);
         return await BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied, cancellationToken, allRevisions, onlyAutosave: editorPage && input.Mode == Modes.Blocks);
     }
 
@@ -443,6 +449,8 @@ public sealed class ContentEditService(
             Slug = Text(form, "slug"),
             Mode = type.BlockEditorOnly ? Modes.Blocks : Text(form, "mode") switch { Modes.Text => Modes.Text, Modes.Blocks => Modes.Blocks, _ => Modes.Classic },
             Content = form["content"].ToString(),
+            ProtectedBody = Text(form, "protectedBody") == "1",
+            ConvertBody = type.Has(ContentFeature.Revisions) && Text(form, "convertBody") == "1",
             BodyJson = form["body"].ToString(),
             Text = form["text"].ToString(),
             Excerpt = Text(form, "excerpt"),
@@ -549,7 +557,8 @@ public sealed class ContentEditService(
         }
 
         // 4. 正文、术语、字段（快速编辑 / 批量编辑不带正文：原样保留）
-        var body = input.KeepBody && existing is not null ? existing.Body : ParseBody(input, existing, errors, translator);
+        var bodyUpdate = BodyUpdate(input, existing);
+        var body = bodyUpdate == ContentBodyUpdate.KeepExisting && existing is not null ? existing.Body : ParseBody(input, existing, errors, translator);
         var termsResult = await ResolveTermsAsync(type, existing, input, user, errors, cancellationToken);
         var template = await ResolveTemplateAsync(type, existing, input, errors, cancellationToken);
         var allFieldErrors = new Dictionary<string, string>(fieldErrors, StringComparer.Ordinal);
@@ -571,6 +580,7 @@ public sealed class ContentEditService(
             CommentsOpen = type.Has(ContentFeature.Comments) ? input.CommentsOpen : null,
             Excerpt = input.Excerpt,
             Body = body,
+            BodyUpdate = bodyUpdate,
             Fields = input.Fields,
             Terms = termsResult,
             Format = input.Format,
@@ -625,12 +635,15 @@ public sealed class ContentEditService(
         }
 
         var errors = new List<string>();
-        var body = ParseBody(input, existing, errors, translator);
+        var bodyUpdate = BodyUpdate(input, existing);
+        var body = bodyUpdate == ContentBodyUpdate.KeepExisting ? existing.Body : ParseBody(input, existing, errors, translator);
         var draft = existing.ToDraft() with
         {
             Title = input.Title,
             Excerpt = input.Excerpt,
             Body = body,
+            BodyUpdate = bodyUpdate,
+            Version = input.Version,
             Fields = input.Fields,
         };
         return await contents.AutosaveAsync(draft, cancellationToken);
@@ -1026,10 +1039,44 @@ public sealed class ContentEditService(
         _ => translator["Mediapicker.Saved"].Value,
     };
 
+    internal static bool HasStructuredBody(Content? content) => content is { Body.IsEmpty: false } && ClassicHtmlProperty(content.Body).ValueKind != JsonValueKind.String;
+
+    private static ContentBodyUpdate BodyUpdate(ContentEditInput input, Content? existing)
+    {
+        if (input.KeepBody)
+        {
+            return ContentBodyUpdate.KeepExisting;
+        }
+        if (existing is null || input.Mode == Modes.Blocks || !(input.ProtectedBody || HasStructuredBody(existing)))
+        {
+            return ContentBodyUpdate.Replace;
+        }
+        return input.ConvertBody ? ContentBodyUpdate.ReplaceWithRevision : ContentBodyUpdate.KeepExisting;
+    }
+
     private static BlockTree ParseBody(ContentEditInput input, Content? existing, List<string> errors, IStringLocalizer translator)
     {
         if (input.Mode == Modes.Classic)
         {
+            // 区块编辑器也能只存一个经典区块。修改 HTML 时保留它的稳定 ID、绑定和其他区块属性。
+            if (existing is not null && ClassicHtml(existing.Body) is { } previous)
+            {
+                var html = input.Content.Replace("\r\n", "\n", StringComparison.Ordinal);
+                if (html == previous)
+                {
+                    return existing.Body;
+                }
+                if (!existing.Body.Equals(Classic(previous)))
+                {
+                    var tree = BlockTree.Parse(existing.Body.ToJson());
+                    var block = tree.Blocks[0];
+                    var attrs = System.Text.Json.Nodes.JsonObject.Create(block.Attrs!.Value)!;
+                    attrs["html"] = html;
+                    using var attributes = JsonDocument.Parse(attrs.ToJsonString());
+                    block.Attrs = attributes.RootElement.Clone();
+                    return tree;
+                }
+            }
             return Classic(input.Content);
         }
 
@@ -1075,31 +1122,36 @@ public sealed class ContentEditService(
     public static string? ClassicHtml(BlockTree body)
     {
         ArgumentNullException.ThrowIfNull(body);
-        return body.Blocks is [{ Type: FreeformBlock, Attrs: { ValueKind: JsonValueKind.Object } attrs }] && attrs.TryGetProperty("html", out var html) && html.ValueKind == JsonValueKind.String
-            ? html.GetString()
-            : null;
+        var html = ClassicHtmlProperty(body);
+        return html.ValueKind == JsonValueKind.String ? html.GetString() : null;
     }
 
-    /// <summary>按地址参数换编辑器：要经典而正文是区块，就把区块渲染成 HTML 交给经典编辑器（区块结构会丢，同 WordPress）。</summary>
-    private async Task<ContentEditInput> ChooseEditorAsync(ContentEditInput input, Content? existing, string? editor, CancellationToken cancellationToken)
-    {
-        if (editor == "block" && input.Mode == Modes.Classic)
-        {
-            return input with { Mode = Modes.Blocks };
-        }
+    // 旧稿首次选择编辑器时只读区块类型和属性类型，避免复制整个 HTML 字符串。
+    private static JsonElement ClassicHtmlProperty(BlockTree body) =>
+        body.Blocks is [{ Type: FreeformBlock, Attrs: { ValueKind: JsonValueKind.Object } attrs }] && attrs.TryGetProperty("html", out var html) ? html : default;
 
-        if (editor != "classic" || input.Mode == Modes.Classic)
+    private async Task<ContentEditInput> PopulateEditorBodyAsync(ContentEditInput input, Content? existing, string editor, bool editorPage, CancellationToken cancellationToken)
+    {
+        // 编辑页的区块应用从 REST 加载正文。通用 LoadAsync 仍返回完整的可回填表单值。
+        if (!editorPage && existing is { Body.IsEmpty: false })
+        {
+            input = input with { BodyJson = existing.Body.ToJson() };
+        }
+        if (editor == ClassicEditorSelection.Block)
+        {
+            return input with { Mode = Modes.Blocks, Content = editorPage || existing is null ? "" : ClassicHtml(existing.Body) ?? "" };
+        }
+        if (existing is not { Body.IsEmpty: false })
         {
             return input;
         }
-
-        var html = "";
-        if (existing is { Body.IsEmpty: false } && services.GetService(typeof(IBlockRenderer)) is IBlockRenderer renderer)
+        if (ClassicHtml(existing.Body) is { } classicHtml)
         {
-            html = (await renderer.RenderAsync(existing.Body, null, cancellationToken)).Value ?? "";
+            return input with { Content = classicHtml };
         }
-
-        return input with { Mode = Modes.Classic, Content = html.Trim() };
+        var renderer = services.GetService<IBlockRenderer>();
+        var preview = renderer is null ? null : (await renderer.RenderAsync(existing.Body, null, cancellationToken)).Value;
+        return input with { Content = preview?.Trim() ?? "" };
     }
 
     private async Task<IReadOnlyList<string>?> DeniedAsync(ContentTypeDefinition type, Content? existing, ContentOperation operation, ClaimsPrincipal user, CancellationToken cancellationToken)
@@ -1139,9 +1191,6 @@ public sealed class ContentEditService(
         {
             Title = content.Title,
             Slug = content.Slug,
-            Mode = content.Body.IsEmpty || ClassicHtml(content.Body) is not null ? Modes.Classic : Modes.Blocks,
-            Content = ClassicHtml(content.Body) ?? "",
-            BodyJson = content.Body.IsEmpty ? "" : content.Body.ToJson(),
             Text = "",
             Excerpt = content.Excerpt,
             Status = content.Status == ContentStatus.Scheduled ? ContentStatus.Published : content.Status == ContentStatus.Trashed ? ContentStatus.Draft : content.Status,

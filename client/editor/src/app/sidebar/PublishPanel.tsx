@@ -11,7 +11,8 @@ import { Button } from "../components/Button";
 import { PanelBody } from "../components/PanelBody";
 import { useApp, usePost } from "../services";
 import { useUi } from "../ui";
-import { CheckboxControl, TextControl } from "./controls/controls";
+import { CheckboxControl, PopoverHeader, TextControl } from "./controls/controls";
+import { DocumentPanels } from "./DocumentPanels";
 import { DateTimePicker } from "./post/DateTimePicker";
 import {
   fromZoned,
@@ -260,6 +261,7 @@ function PostPublish({ onClose }: { readonly onClose: () => void }) {
 function PrePublish({ onClose }: { readonly onClose: () => void }) {
   const app = useApp();
   const post = usePost(app.post);
+  const [scheduleReset, setScheduleReset] = useState(0);
   const record = app.post.current();
   const zone = safeZone(app.data.site.timeZone);
   const label = app.data.type.label;
@@ -348,17 +350,35 @@ function PrePublish({ onClose }: { readonly onClose: () => void }) {
               initialOpen={false}
               title={sprintf(__("PublishPanel.Publish"), scheduleLabel(record.publishedAt, zone))}
             >
-              <DateTimePicker
-                value={zonedParts(
-                  record.publishedAt ? new Date(record.publishedAt) : new Date(),
-                  zone,
-                )}
-                weekStart={app.data.site.weekStart}
-                twelveHour={is12Hour(app.data.site.timeFormat)}
-                onChange={(next) =>
-                  app.post.edit({ publishedAt: fromZoned(next, zone).toISOString() })
-                }
-              />
+              <div class="npe-publish-panel__schedule">
+                <PopoverHeader
+                  title={__("Content.Publish")}
+                  actions={
+                    <Button
+                      variant="tertiary"
+                      size="small"
+                      onClick={() => {
+                        app.post.edit({ publishedAt: null });
+                        setScheduleReset((value) => value + 1);
+                      }}
+                    >
+                      {__("Rows.Now")}
+                    </Button>
+                  }
+                />
+                <DateTimePicker
+                  key={scheduleReset}
+                  value={zonedParts(
+                    record.publishedAt ? new Date(record.publishedAt) : new Date(),
+                    zone,
+                  )}
+                  weekStart={app.data.site.weekStart}
+                  twelveHour={is12Hour(app.data.site.timeFormat)}
+                  onChange={(next) =>
+                    app.post.edit({ publishedAt: fromZoned(next, zone).toISOString() })
+                  }
+                />
+              </div>
             </PanelBody>
           </>
         )}
@@ -377,6 +397,7 @@ function PrePublish({ onClose }: { readonly onClose: () => void }) {
             <FlatTerms taxonomy={suggestion} />
           </PanelBody>
         )}
+        <DocumentPanels prePublish />
       </div>
       <div class="npe-publish-panel__footer">
         <CheckboxControl

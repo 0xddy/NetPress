@@ -1142,6 +1142,17 @@ describe("设置栏的「文章」标签", () => {
       "发布：立即",
       "推荐：添加标签",
     ]);
+    app.post.edit({ publishedAt: new Date(Date.now() + 45 * 86_400_000).toISOString() });
+    await flush();
+    ui.querySelectorAll<HTMLButtonElement>(".npe-publish-panel .npe-c-panel__toggle")[1]!.click();
+    await flush();
+    const schedule = ui.querySelector(".npe-publish-panel__schedule")!;
+    expect(schedule.querySelector("h2")?.textContent).toBe("发布");
+    expect(schedule.querySelector("button")?.textContent).toBe("现在");
+    schedule.querySelector("button")!.click();
+    await flush();
+    expect(app.post.current().publishedAt).toBeNull();
+    expect(texts(ui, ".npe-publish-panel .npe-c-panel__toggle")[1]).toBe("发布：立即");
     expect(
       ui.querySelector(".npe-publish-panel__footer .npe-sb-checkbox__label")?.textContent,
     ).toBe("总是显示发布前检查。");

@@ -23,6 +23,35 @@ public sealed class GroupedObjectCacheTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 插件公布的唯一后端配置后接管共享组_未配置与停用时回源()
+    {
+        var backend = new SharedFeedCache();
+        var source = new NewsSource();
+        source.Release.TrySetResult();
+        var configured = false;
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(NewsPlugin)], kernel => kernel.AddShellServices((shell, _) =>
+        {
+            shell.AddSingleton(source);
+            shell.AddKeyedSingleton<IDistributedCache>("news.provider", backend);
+            shell.AddSingleton(new CacheStoreRegistration<IDistributedCache>("news.provider", () => configured));
+        }), null, null, true, Ct);
+        var cache = site.Services.GetRequiredService<IGroupedObjectCache>();
+        var control = site.Services.GetRequiredService<ISharedObjectCacheControl>();
+        Assert.False(cache.SharedEnabled);
+        Assert.Null(control.Provider);
+        await cache.GetOrCreateAsync(Feed, "front", Ct);
+        configured = true;
+        Assert.Equal("news.provider", control.Provider);
+        await cache.GetOrCreateAsync(Feed, "front", Ct);
+        Assert.True((await cache.TryGetAsync(Feed, "front", Ct)).Found);
+        configured = false;
+        Assert.False((await cache.TryGetAsync(Feed, "front", Ct)).Found);
+        await cache.GetOrCreateAsync(Feed, "front", Ct);
+        Assert.Equal(3, source.Loads);
+    }
+
+    [Fact]
     public async Task 同站新闻节点按作用域缓存_合并加载跨换版仍保留新头条()
     {
         var source = new NewsSource();

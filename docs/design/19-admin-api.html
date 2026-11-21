@@ -29,6 +29,21 @@
 
 <p><strong>阶段 6 第 1 周的实现</strong>（见 <a href="../plan/37-admin-phase6.html">37</a>、<a href="../plan/32-progress.html">32</a>）：Blazor 的服务与端点都在 Shell 里（后台子系统的服务贡献者 + 内核新加的 <code>IShellEndpointContributor</code>，由 API 子系统的端点管线调用）；页面默认静态 SSR + 增强导航，<code>blazor.web.js</code> 由 npui.js 启动以挂重连处理器；插件程序集里带 <code>@page "/admin/…"</code> 的组件自动参与路由，不在 <code>/admin/</code> 下的不映射；组件库是独立模块 <code>NetPress.UI</code>（NP/UI）。菜单注册表 <code>shell.Admin.Menu</code>、命令面板 <code>shell.Admin.Commands</code>、通知钩子 <code>Admin.Notices</code> 已落地，内容类型的菜单项按 <code>ShowInAdmin</code> 自动生成；<code>[AdminPage]</code> 特性没有做——插件页面直接用 <code>@page</code>，菜单项的地址指向它即可；JS 应用页（<code>AdminPage.Module</code>）留到插件管理那周。</p>
 
+<h3 id="shared-settings-groups">共享设置入口</h3>
+<p>插件通过 <code>AdminModulePage.SettingsGroup</code> 把模块页放入同一个「设置」入口。后台用 <code>NpTabs</code> 显示分组，即使只有一个可见成员也保留标签栏。打开分组时，优先显示当前用户有权配置的已启用模块。每个标签有独立地址，只有选中的已启用模块才加载脚本与数据。</p>
+<pre data-title="登记缓存连接设置"><code class="cs">var group = AdminSettingsGroups.CacheConnections;
+shell.Admin.Pages.Module(new AdminModulePage
+{
+    Url = group.Url + "/example",
+    SettingsGroup = group,
+    Title = "Example Cache",
+    Module = "admin/settings.js",
+    Capabilities = ["example-cache:manage"],
+    IsPluginSettings = true,
+});</code></pre>
+<p>要在已有分组中保留停用插件的标签，可在 <code>plugin.json</code> 的 <code>settingsTabs</code> 中以成员的完整规范路径为键、标签简称为值。例如 Redis Cache 声明 <code>"/admin/cache-connections/redis": "Redis"</code>。后台从已安装或随附插件的清单读取标签，提示中使用清单的 <code>name</code>。有权管理站点设置或访问同组任一表单的用户可查看该提示。缓存连接是宿主内置的分组，即使 Redis 和 Memcached 都停用，站点设置管理员仍可打开两个标签。</p>
+<p><code>IsPluginSettings</code> 让插件列表与详情直接链接到当前插件的设置。其他扩展也可以用 <code>new AdminSettingsGroup(url, title, textDomain)</code> 定义一组相关页面，由多个插件共用。旧书签可在模块页的 <code>Aliases</code> 中声明。保存、连接测试和数据访问由各模块自己的 API 授权并执行。</p>
+
 <h2>声明式界面</h2>
 <h3>列表页</h3>
 <p>每个内容类型自动得到一个通用数据视图：表格 / 网格切换、搜索、按状态 / 作者 / 术语 / 可索引字段筛选、排序、分页、批量操作、行内操作、保存的视图。插件通过声明扩展：</p>
@@ -40,7 +55,11 @@
     .DefaultSort("starts_at", descending: true));</code></pre>
 <p><strong>阶段 6 第 2 周的实现</strong>（见 <a href="../plan/32-progress.html">32</a>）：<code>shell.Admin.Lists</code> 按上面的样子落地（<code>Column / Computed / ComputedWith&lt;TService&gt; / Filter / Filter&lt;TService&gt; / BulkAction / DefaultSort / HideColumn</code>，计算列不能与 <code>Column</code> 同名——公开 API 分析器不许带可选参数的同名重载；多个插件对同一类型的声明按登记顺序合并）。列表页是静态渲染的：地址就是状态，筛选是 GET 表单，行操作与批量操作提交到 <code>POST /admin/_actions/{content|terms|comments|users}</code>，服务端逐条授权、写闪存 cookie、302 回原地址。各状态计数走 <code>IContentStore.CountByStatusAsync</code> 与 <code>GET /api/v1/content/{type}/counts</code>。表格 / 网格切换与保存的视图没有做。</p>
 
+<p><code>AdminListBuilder.AddComputed</code> 可为计算列声明 <code>Available</code> 和 <code>NumberOrder</code>。站点可用性决定表头、行、显示选项及排序是否提供。数字排序在既有权限和筛选之后、数据库分页之前应用，可从插件自己的表读取唯一的内容 ID、可选版本和整数值。未知值排在末尾，同分按发布时间与 ID 倒序。查询走主库且绕过结果缓存，排序参数只选择已登记且可用的列。</p>
+
 <h3>编辑页</h3>
+<p>术语管理页依次应用 <code>TermHooks.AdminFields</code> 和 <code>TermHooks.AdminPanels</code>。分类法管理授权通过后，已有术语的面板可以按顺序认领允许显示的声明字段，重复认领以首个面板为准。宿主提供 <code>data-np-term-editor</code> 模块挂载点、带 <code>data</code> 的标准后台上下文，以及旁边标记为 <code>data-np-term-panel-fields</code> 的原生字段组。模块加载失败时可继续填写并提交。宿主统一执行防伪、权限、字段校验和并发检查。</p>
+<p><code>TermHooks.AdminColumns</code> 在术语分页后接收当前页快照，可追加按插件标识区分、支持屏幕选项隐藏的纯文本列。过滤器共享请求的取消令牌。初始面板和列集合为空，未登记扩展时沿用标准术语页面。</p>
 <p>编辑页由三部分组成：标题 + 区块编辑器（正文）、字段面板、侧栏（发布、分类、特色图、模板、修订）。字段面板按字段定义自动生成，插件可以：</p>
 <p><strong>阶段 6 第 3 周的实现</strong>（见 <a href="../plan/32-progress.html">32</a>）：字段面板的「字段类型 → 编辑组件 + 读表单」在 SDK 里只登记一次——<code>shell.Admin.FieldEditors.Add&lt;TComponent&gt;(类型名, 读表单)</code>（<code>IAdminFieldEditorRegistry</code>，同名后登记的覆盖先登记的），组件收 <code>AdminFieldContext</code>，读表单收 <code>AdminFieldPost</code> 回 <code>AdminFieldValue</code>；核心 14 种类型由后台子系统登记，内容编辑页与术语页共用，设置页（第 4 周）沿用。编辑页本身是 Blazor 静态渲染的命名表单（没通过时用户填的值留在原位），自动保存走 <code>POST /admin/_actions/content-autosave</code>（表单编码，返回 JSON）与 REST 的 <code>POST /content/{type}/{id}/autosave</code>；草稿预览 <code>GET /_np/preview/{id}[?autosave=1]</code>（SDK <code>ContentPreview.Path</code>）。下面列的分组 / 标签页 / 条件显示的声明还没有做（字段先平铺）。</p>
 <p><strong>阶段 6 第 4 周的实现</strong>（见 <a href="../plan/32-progress.html">32</a>）：声明式设置页落为 <code>shell.Admin.Settings.Add(key, page =&gt; page.Title(…).Description(…).Capability(…).Fields(f =&gt; …))</code>（<code>IAdminSettingsRegistry</code>，字段与内容类型同一套 <code>FieldsBuilder</code>，同键只登记一次）；值是通用设置存储里键为 <code>key</code> 的一行 JSON 对象，字段名就是模块源生成类型的 JSON 属性名，所以模块照常用 <code>ISettingStore.GetAsync&lt;T&gt;</code> 读；后台 <code>/admin/settings/{key}</code> 按字段编辑器注册表渲染，REST 为 <code>GET / PUT /api/v1/settings/{key}</code>（按字段类型校验，没声明的属性原样保留）；「设置」菜单下的子项自动生成。原计划的 <code>[SiteSettings]</code> 特性 + <code>Add&lt;T&gt;()</code> 类型化声明没有做（声明与类型之间靠字段名约定），分组 / 标签页也没有。</p>

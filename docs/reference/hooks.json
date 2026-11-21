@@ -283,7 +283,7 @@
       "namespace": "NetPress.Rendering",
       "field": "Panels",
       "assembly": "NetPress.Sdk",
-      "summary": "给当前内容类型的区块编辑器添加文档面板。字段仍由内容类型和常规保存管线管理。",
+      "summary": "给当前内容类型添加文档面板。字段仍由内容类型和常规保存管线管理。",
       "wordPress": []
     },
     {
@@ -562,7 +562,7 @@
       "namespace": "NetPress.Media",
       "field": "Updated",
       "assembly": "NetPress.Sdk",
-      "summary": "媒体资料或附件归属改变后，数据已经持久化时调用。",
+      "summary": "媒体资料、附件归属或文件表示改变后，数据已经持久化时调用。",
       "wordPress": []
     },
     {
@@ -592,6 +592,19 @@
       "wordPress": [
         "wp_handle_upload_prefilter"
       ]
+    },
+    {
+      "name": "permalink.primary-term",
+      "kind": "filter",
+      "keyed": true,
+      "value": "long",
+      "args": "Content",
+      "owner": "PermalinkHooks",
+      "namespace": "NetPress.Routing",
+      "field": "PrimaryTerm",
+      "assembly": "NetPress.Sdk",
+      "summary": "选择固定链接中分类法段使用的已关联术语 ID，以分类法名为键。 无效选择回退到宿主默认术语。处理器同步执行，仅读取传入的内容快照。",
+      "wordPress": []
     },
     {
       "name": "query.building",
@@ -932,6 +945,19 @@
       ]
     },
     {
+      "name": "term.admin-columns",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "IReadOnlyList<TermAdminColumn>",
+      "args": "TermAdminList",
+      "owner": "TermHooks",
+      "namespace": "NetPress.Contents.Taxonomies",
+      "field": "AdminColumns",
+      "assembly": "NetPress.Sdk",
+      "summary": "给有管理权限的用户追加术语列表计算列。在术语查询分页之后运行，不影响查询。",
+      "wordPress": []
+    },
+    {
       "name": "term.admin-fields",
       "kind": "asyncFilter",
       "keyed": false,
@@ -942,6 +968,19 @@
       "field": "AdminFields",
       "assembly": "NetPress.Sdk",
       "summary": "筛选当前用户可在后台术语表单查看和提交的已声明字段。",
+      "wordPress": []
+    },
+    {
+      "name": "term.admin-panels",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "IReadOnlyList<TermAdminPanel>",
+      "args": "Term",
+      "owner": "TermHooks",
+      "namespace": "NetPress.Contents.Taxonomies",
+      "field": "AdminPanels",
+      "assembly": "NetPress.Sdk",
+      "summary": "为有管理权限的用户组织已有术语的编辑字段，沿用正常的表单提交。",
       "wordPress": []
     },
     {
@@ -1068,6 +1107,19 @@
       "wordPress": [
         "wp_login"
       ]
+    },
+    {
+      "name": "wxr.content-fields",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "IReadOnlyDictionary<string, JsonElement>",
+      "args": "WxrContentFieldsContext",
+      "owner": "WxrHooks",
+      "namespace": "NetPress.Transfer",
+      "field": "ContentFields",
+      "assembly": "NetPress.Sdk",
+      "summary": "新内容保存前，将来源私有元数据转换为目标类型已声明的字段。常规保存负责字段验证。",
+      "wordPress": []
     }
   ]
 }

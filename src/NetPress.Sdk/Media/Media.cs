@@ -379,7 +379,7 @@ public static class MediaHooks
     /// <summary>上传完成、已入库。相当于 WordPress 的 <c>add_attachment</c>。</summary>
     public static readonly ActionHook<MediaUploaded> Uploaded = new("media.uploaded");
 
-    /// <summary>媒体资料或附件归属改变后，数据已经持久化时调用。</summary>
+    /// <summary>媒体资料、附件归属或文件表示改变后，数据已经持久化时调用。</summary>
     public static readonly ActionHook<MediaUpdated> Updated = new("media.updated");
 
     /// <summary>动态图库渲染所用的附件集合标签。</summary>
@@ -606,10 +606,10 @@ public interface IMediaLibrary
     Task<MediaItem> RestoreOriginalAsync(long id, CancellationToken cancellationToken = default);
 }
 
-/// <summary>文件存储（20「媒体」）：本地磁盘，或 S3 兼容存储。每个 Shell 一份。</summary>
+/// <summary>文件存储。插件可在 <c>ConfigureServices</c> 中用 <c>AddKeyedSingleton&lt;IFileStore, TStore&gt;</c> 登记每个 Shell 的具名实现。</summary>
 public interface IFileStore
 {
-    /// <summary>存储名，记在 <c>media_files.storage</c> 里。</summary>
+    /// <summary>稳定存储名，与具名服务键相同。使用不超过 50 个小写 ASCII 字母、数字、点、连字符或下划线，首字符为字母或数字。</summary>
     string Name { get; }
 
     /// <summary>写入（已存在则覆盖）。</summary>
@@ -641,6 +641,19 @@ public interface IFileStore
     /// <param name="path">存储内路径。</param>
     /// <returns>地址。</returns>
     string PublicUrl(string path);
+}
+
+/// <summary>取得本站的默认媒体存储，或按已有文件记录中的名称取得其存储。</summary>
+public interface IFileStoreResolver
+{
+    /// <summary>供新建附件写入的存储，由 <c>Media:Storage</c> 选择。</summary>
+    IFileStore Default { get; }
+
+    /// <summary>取得指定存储。</summary>
+    /// <param name="name">文件记录中的存储名。</param>
+    /// <returns>本站注册的存储实例。</returns>
+    /// <exception cref="InvalidOperationException">本站未注册指定存储。</exception>
+    IFileStore GetRequired(string name);
 }
 
 /// <summary>支持原子创建的文件存储，用于并发上传时保留双方的原件。</summary>

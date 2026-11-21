@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using NetPress.Contents;
 
 namespace NetPress.Admin;
 
@@ -18,6 +19,15 @@ public interface IClassicEditor
 
     /// <summary>保存经过宿主授权和校验的站点设置。</summary>
     Task SaveSettingsAsync(ClassicEditorSettings settings, CancellationToken cancellationToken);
+
+    /// <summary>读取全体作者共用的单篇编辑器记忆；旧插件或尚无记录时返回空。</summary>
+    Task<bool?> ReadLastEditorAsync(Content content, CancellationToken cancellationToken) => Task.FromResult<bool?>(null);
+
+    /// <summary>记住经授权实际打开已有内容的编辑器，不修改内容版本。</summary>
+    Task RememberEditorAsync(Content content, bool classic, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>标记本请求将由指定编辑器新建的类型，插件在该内容的创建事务中记录编辑器。</summary>
+    void SetCreationEditor(string contentType, bool classic) { }
 
     /// <summary>读取个人默认值。空值表示使用站点默认。</summary>
     Task<bool?> ReadPreferenceAsync(long userId, CancellationToken cancellationToken);

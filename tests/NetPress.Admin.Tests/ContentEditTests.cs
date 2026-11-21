@@ -4,11 +4,14 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Data;
 using NetPress.Modules.ClassicEditor;
 using NetPress.Modules.Posts;
 using NetPress.Samples.Events;
@@ -84,6 +87,222 @@ public sealed partial class ContentEditTests
     }
 
     [Fact]
+    public async Task 两位编辑共用上次入口且经典表单只在确认后转换区块正文()
+    {
+        const string classicMount = "data-np-module=\"@netpress/editor/classic\"";
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct);
+        await SetPolicyAsync(defaultToClassic: false, allowSwitching: true);
+        await using (var scope = site.Site.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IClassicEditor>().SavePreferenceAsync(site.Author.GetUserId()!.Value, true, Ct);
+
+        var body = BlockTree.FromText("区块第一段\n区块第二段");
+        var id = await SeedPostAsync(site, "区块旧稿", ContentStatus.Draft, site.Author, body);
+        var original = await GetAsync(site, id);
+        var path = $"/admin/content/post/{id}";
+        var classicPath = path + "?editor=classic";
+        var blockPath = path + "?editor=block";
+        Assert.Null(await LastEditorAsync(original));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(classicPath, site.Subscriber, Ct)).StatusCode);
+        Assert.Null(await LastEditorAsync(original));
+        Assert.Equal(id, EditorData((await site.GetAsync(path, site.Author, Ct)).Body).GetProperty("contentId").GetInt64());
+        Assert.False(await LastEditorAsync(original));
+
+        var classic = await site.GetAsync(classicPath, site.Author, Ct);
+        Assert.Contains(classicMount, classic.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"protectedBody\" value=\"1\"", classic.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"convertBody\" value=\"1\"", classic.Body, StringComparison.Ordinal);
+        Assert.DoesNotMatch("name=\"convertBody\"[^>]*checked", classic.Body);
+        Assert.True(await LastEditorAsync(original));
+        var (openForm, openHeaders) = await FormAsync(site, classicPath, site.Author,
+            ("action", "save"), ("mode", "classic"), ("protectedBody", "1"), ("title", "已打开的经典表单"));
+        Assert.Contains(classicMount, (await site.GetAsync(path, site.Admin, Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(id, EditorData((await site.GetAsync(blockPath, site.Admin, Ct)).Body).GetProperty("contentId").GetInt64());
+        Assert.Equal(id, EditorData((await site.GetAsync(path, site.Author, Ct)).Body).GetProperty("contentId").GetInt64());
+        Assert.False(await LastEditorAsync(original));
+        var reopened = await GetAsync(site, id);
+        Assert.Equal(original.Version, reopened.Version);
+        Assert.Equal(original.Body.ToJson(), reopened.Body.ToJson());
+
+        Redirected(await site.FormAsync(path, openForm, site.Author, openHeaders, Ct));
+        var authorSaved = await GetAsync(site, id);
+        Assert.Equal("已打开的经典表单", authorSaved.Title);
+        Assert.Equal(original.Body.ToJson(), authorSaved.Body.ToJson());
+        Assert.False(await LastEditorAsync(authorSaved));
+
+        await SetPolicyAsync(defaultToClassic: true, allowSwitching: false);
+        Assert.Contains(classicMount, (await site.GetAsync(blockPath, site.Admin, Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains(classicMount, (await site.GetAsync(classicPath, site.Admin, Ct)).Body, StringComparison.Ordinal);
+        var (locked, lockedHeaders) = await FormAsync(site, blockPath, site.Admin,
+            ("action", "save"), ("title", "站点锁定下不应改写"), ("mode", "blocks"), ("body", BlockTree.Empty.ToJson()));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(blockPath, locked, site.Admin, lockedHeaders, Ct)).StatusCode);
+        Assert.Equal(authorSaved.Version, (await GetAsync(site, id)).Version);
+        Assert.False(await LastEditorAsync(original));
+
+        long category;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var result = await scope.ServiceProvider.GetRequiredService<ITermStore>()
+                .SaveAsync(new TermDraft(PostsPlugin.CategoryTaxonomy) { Name = "新分类", Slug = "new-category" }, Ct);
+            Assert.False(result.Vetoed, string.Join("；", result.Messages));
+            category = result.Term!.Id;
+        }
+
+        var (metadata, metadataHeaders) = await FormAsync(site, path, site.Admin,
+            ("action", "save"), ("mode", "classic"), ("protectedBody", "1"), ("title", "只改标题和分类"),
+            ("terms.category.present", "1"), ("terms.category", Id(category)), ("content", "<p>不能覆盖原区块</p>"));
+        Redirected(await site.FormAsync(path, metadata, site.Admin, metadataHeaders, Ct));
+        var updated = await GetAsync(site, id);
+        Assert.Equal("只改标题和分类", updated.Title);
+        Assert.Equal(category, Assert.Single(updated.Terms[PostsPlugin.CategoryTaxonomy]));
+        Assert.Equal(original.Body.ToJson(), updated.Body.ToJson());
+        Assert.False(await LastEditorAsync(updated));
+
+        var (legacyForm, legacyHeaders) = await FormAsync(site, path, site.Admin,
+            ("action", "save"), ("mode", "text"), ("title", updated.Title), ("text", "旧式纯文本也不能覆盖原区块"));
+        Redirected(await site.FormAsync(path, legacyForm, site.Admin, legacyHeaders, Ct));
+        updated = await GetAsync(site, id);
+        Assert.Equal(original.Body.ToJson(), updated.Body.ToJson());
+
+        // 自动保存也从服务端的当前正文确定是否需要保护。
+        var (autosave, autosaveHeaders) = await FormAsync(site, path, site.Admin,
+            ("type", "post"), ("id", Id(id)), ("mode", "classic"), ("title", "自动保存标题"), ("content", "<p>不能覆盖原区块</p>"));
+        var autoResponse = await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, autosave, site.Admin, autosaveHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, autoResponse.StatusCode);
+        var (stale, staleHeaders) = await FormAsync(site, path, site.Admin,
+            ("type", "post"), ("id", Id(id)), ("mode", "classic"), ("protectedBody", "1"), ("version", Id(original.Version)),
+            ("title", "过期自动保存"), ("content", "<p>过期正文</p>"));
+        var staleResponse = await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, stale, site.Admin, staleHeaders, Ct);
+        Assert.Equal(StatusCodes.Status409Conflict, staleResponse.StatusCode);
+        var (wrongAutosave, wrongAutosaveHeaders) = await FormAsync(site, path, site.Admin,
+            ("type", "post"), ("id", Id(id)), ("mode", "blocks"), ("title", "错误的自动保存模式"), ("body", BlockTree.Empty.ToJson()));
+        var rejectedAutosave = await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, wrongAutosave, site.Admin, wrongAutosaveHeaders, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, rejectedAutosave.StatusCode);
+        await using (var scope = site.Site.CreateScope())
+        {
+            var revision = await scope.ServiceProvider.GetRequiredService<IContentStore>().GetAutosaveAsync(id, site.Admin.GetUserId()!.Value, Ct);
+            Assert.NotNull(revision);
+            Assert.Equal("自动保存标题", revision.Title);
+            Assert.Equal(original.Body.ToJson(), revision.Body.ToJson());
+        }
+        Assert.Equal(updated.Version, (await GetAsync(site, id)).Version);
+
+        // 模拟正文仍在、但已经没有正式修订的旧稿。转换必须补齐可恢复的快照。
+        await using (var scope = site.Site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var removed = await db.ContentRevisions.Where(revision => revision.ContentId == id && revision.Kind != "autosave")
+                .ExecuteDeleteAsync(Ct);
+            Assert.True(removed > 0);
+            var revisions = await scope.ServiceProvider.GetRequiredService<IContentStore>().RevisionsAsync(id, includeAutosaves: true, Ct);
+            Assert.Equal(RevisionKind.Autosave, Assert.Single(revisions).Kind);
+        }
+
+        const string convertedHtml = "<p>明确替换为经典内容</p>";
+        var (conversion, conversionHeaders) = await FormAsync(site, path, site.Admin,
+            ("action", "save"), ("mode", "classic"), ("protectedBody", "1"), ("convertBody", "1"),
+            ("title", updated.Title), ("content", convertedHtml));
+        Redirected(await site.FormAsync(path, conversion, site.Admin, conversionHeaders, Ct));
+        var converted = await GetAsync(site, id);
+        Assert.Equal("core/freeform", Assert.Single(converted.Body.Blocks).Type);
+        Assert.Equal(convertedHtml, Services.ContentEditService.ClassicHtml(converted.Body));
+        long revisionId;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var revisions = await scope.ServiceProvider.GetRequiredService<IContentStore>().RevisionsAsync(id, includeAutosaves: false, Ct);
+            revisionId = revisions.First(revision => revision.Title == updated.Title && revision.Body.Equals(updated.Body)).Id;
+        }
+        var (restore, restoreHeaders) = await FormAsync(site, path, site.Admin,
+            ("action", $"restore:{revisionId}"), ("mode", "classic"));
+        Redirected(await site.FormAsync(path, restore, site.Admin, restoreHeaders, Ct));
+        Assert.Equal(original.Body.ToJson(), (await GetAsync(site, id)).Body.ToJson());
+        Assert.False(await LastEditorAsync(original));
+
+        var lockedDraft = await CreateRestDraftAsync("?editor=block", "锁定时建立的 REST 草稿");
+        Assert.Null(await LastEditorAsync(lockedDraft));
+        await SetPolicyAsync(defaultToClassic: false, allowSwitching: true);
+        Assert.Equal(id, EditorData((await site.GetAsync(path, site.Author, Ct)).Body).GetProperty("contentId").GetInt64());
+
+        var largeClassicHtml = "<p>原经典正文的开头</p><p>" + new string('x', 256 * 1024) + "</p><p>原经典正文的结尾 &amp; 标记</p>";
+        var oldClassicBody = Services.ContentEditService.Classic(largeClassicHtml);
+        var oldClassicBlock = Assert.Single(oldClassicBody.Blocks);
+        oldClassicBlock.Id = "legacy-freeform";
+        oldClassicBlock.Name = "旧稿正文块";
+        var oldClassicId = await SeedPostAsync(site, "经典旧稿", ContentStatus.Draft, site.Admin, oldClassicBody);
+        var oldClassic = await GetAsync(site, oldClassicId);
+        var oldClassicPath = $"/admin/content/post/{oldClassicId}";
+        Assert.Null(await LastEditorAsync(oldClassic));
+        var legacyPage = await site.GetAsync(oldClassicPath, site.Admin, Ct);
+        Assert.Contains(classicMount, legacyPage.Body, StringComparison.Ordinal);
+        var textarea = Regex.Match(legacyPage.Body, "<textarea[^>]*id=\"np-edit-content\"[^>]*>(.*?)</textarea>", RegexOptions.Singleline);
+        Assert.True(textarea.Success);
+        Assert.Equal(largeClassicHtml, System.Net.WebUtility.HtmlDecode(textarea.Groups[1].Value));
+        var blockVisit = await site.GetAsync(oldClassicPath + "?editor=block", site.Editor, Ct);
+        Assert.Equal(oldClassicId, EditorData(blockVisit.Body).GetProperty("contentId").GetInt64());
+        Assert.False(await LastEditorAsync(oldClassic));
+        Assert.Equal(oldClassicId, EditorData((await site.GetAsync(oldClassicPath, site.Admin, Ct)).Body).GetProperty("contentId").GetInt64());
+
+        const string editedHtml = "<p>修改经典正文</p>";
+        var (editClassic, editClassicHeaders) = await FormAsync(site, oldClassicPath + "?editor=classic", site.Admin,
+            ("action", "save"), ("mode", "classic"), ("title", "经典旧稿"), ("content", editedHtml));
+        Redirected(await site.FormAsync(oldClassicPath, editClassic, site.Admin, editClassicHeaders, Ct));
+        var editedClassic = await GetAsync(site, oldClassicId);
+        var editedClassicBlock = Assert.Single(editedClassic.Body.Blocks);
+        Assert.Equal(editedHtml, Services.ContentEditService.ClassicHtml(editedClassic.Body));
+        Assert.Equal(oldClassicBlock.Id, editedClassicBlock.Id);
+        Assert.Equal(oldClassicBlock.Name, editedClassicBlock.Name);
+
+        var normalDraft = await CreateRestDraftAsync("", "普通 REST 空草稿");
+        Assert.True(normalDraft.Body.IsEmpty);
+        Assert.Null(await LastEditorAsync(normalDraft));
+        Assert.Contains(classicMount, (await site.GetAsync($"/admin/content/post/{normalDraft.Id}", site.Author, Ct)).Body, StringComparison.Ordinal);
+        Assert.True(await LastEditorAsync(normalDraft));
+        Assert.Contains(classicMount, (await site.GetAsync($"/admin/content/post/{normalDraft.Id}", site.Admin, Ct)).Body, StringComparison.Ordinal);
+
+        var blockDraft = await CreateRestDraftAsync("?editor=block", "标记编辑器的 REST 空草稿");
+        Assert.True(blockDraft.Body.IsEmpty);
+        Assert.False(await LastEditorAsync(blockDraft));
+        Assert.Equal(blockDraft.Id, EditorData((await site.GetAsync($"/admin/content/post/{blockDraft.Id}", site.Author, Ct)).Body).GetProperty("contentId").GetInt64());
+
+        var classicNew = NewPath + "?editor=classic";
+        var (newForm, newHeaders) = await FormAsync(site, classicNew, site.Admin,
+            ("action", "save"), ("mode", "classic"), ("title", "通过经典表单新建的空草稿"));
+        var newResponse = await site.FormAsync(classicNew, newForm, site.Admin, newHeaders, Ct);
+        Redirected(newResponse);
+        var newPath = PathOf(newResponse.Headers.Location);
+        var classicDraft = await GetAsync(site, long.Parse(newPath.Split('/')[^1], CultureInfo.InvariantCulture));
+        Assert.True(classicDraft.Body.IsEmpty);
+        Assert.True(await LastEditorAsync(classicDraft));
+        Assert.Contains(classicMount, (await site.GetAsync(newPath, site.Admin, Ct)).Body, StringComparison.Ordinal);
+
+        async Task SetPolicyAsync(bool defaultToClassic, bool allowSwitching)
+        {
+            await using var scope = site.Site.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<IClassicEditor>()
+                .SaveSettingsAsync(new ClassicEditorSettings(defaultToClassic, allowSwitching), Ct);
+        }
+
+        async Task<bool?> LastEditorAsync(Content content)
+        {
+            await using var scope = site.Site.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<IClassicEditor>().ReadLastEditorAsync(content, Ct);
+        }
+
+        async Task<Content> CreateRestDraftAsync(string query, string title)
+        {
+            var response = await site.Site.SendAsync(new Testing.TestRequest("/api/v1/content/post" + query)
+            {
+                Method = "POST",
+                User = site.Author,
+                ContentType = "application/json",
+                Body = JsonSerializer.Serialize(new { title, status = ContentStatus.Draft }),
+            }, Ct);
+            Assert.Equal(StatusCodes.Status201Created, response.StatusCode);
+            using var json = JsonDocument.Parse(response.Body);
+            return await GetAsync(site, json.RootElement.GetProperty("id").GetInt64());
+        }
+    }
+
+    [Fact]
     public async Task 新建编辑保存发布定时与回收站()
     {
         await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct);
@@ -155,7 +374,8 @@ public sealed partial class ContentEditTests
         Assert.Equal("已提交审核。", Flash(submitted).Text);
 
         // —— 步骤：保存草稿、发布与定时 ——
-        var (create, headers) = await FormAsync(site, NewPath, site.Admin, ("action", "save"), ("title", "川西小环线"), ("mode", "text"), ("text", "第一段\n第二段"), ("excerpt", "摘要"), ("terms.tag.names", "摄影，秦岭"));
+        var draftBody = BlockTree.FromText("第一段\n第二段");
+        var (create, headers) = await FormAsync(site, NewPath + "?editor=block", site.Admin, ("action", "save"), ("title", "川西小环线"), ("mode", "blocks"), ("body", draftBody.ToJson()), ("excerpt", "摘要"), ("terms.tag.names", "摄影，秦岭"));
         var created = await site.FormAsync(NewPath, create, site.Admin, headers, Ct);
         Redirected(created);
         Assert.Equal("已保存。", Flash(created).Text);
@@ -168,7 +388,7 @@ public sealed partial class ContentEditTests
         Assert.Equal(2, draft.Terms[PostsPlugin.TagTaxonomy].Count);
 
         var path = $"/admin/content/post/{id}";
-        // 用区块写的内容缺省打开区块编辑页（文章本身走 REST，页面数据只带 ID）；?editor=classic 把正文渲染成 HTML 交给经典编辑器，标签还在
+        // 区块新稿记住其编辑器。切到经典后，分类标签仍留在编辑页。
         var editPage = await site.GetAsync(path, site.Admin, Ct);
         Assert.Equal(id, EditorData(editPage.Body).GetProperty("contentId").GetInt64());
         Assert.Contains("摄影，秦岭", (await site.GetAsync(path + "?editor=classic", site.Admin, Ct)).Body, StringComparison.Ordinal);
@@ -189,7 +409,7 @@ public sealed partial class ContentEditTests
         var later = await GetAsync(site, id);
         Assert.Equal(ContentStatus.Scheduled, later.Status);
         Assert.Equal(2030, later.PublishedAt!.Value.Year);
-        var again = await site.GetAsync(path + "?editor=classic", site.Admin, Ct);   // 用区块写的内容缺省开区块编辑页；定时的时间在经典编辑器的「发布」框里看
+        var again = await site.GetAsync(path + "?editor=classic", site.Admin, Ct);   // 定时的时间在经典编辑器的「发布」框里看
         Assert.Contains("value=\"2030-01-01T08:00\"", again.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"when\" value=\"later\"", again.Body, StringComparison.Ordinal);   // 经典编辑器的「发布」框用隐藏域记「定时」
         Assert.Contains("<meta name=\"np-utc-offset\" content=\"480\"", again.Body, StringComparison.Ordinal);
@@ -246,9 +466,10 @@ public sealed partial class ContentEditTests
         var blocks = EditorData((await site.GetAsync(path + "?editor=block", site.Admin, Ct)).Body);
         Assert.Contains(blocks.GetProperty("type").GetProperty("supports").EnumerateArray(), static s => s.GetString() == "sticky");
 
-        // 公开 + 置顶
-        var (sticky, h1) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可见性试稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("sticky", "sticky"));
-        Redirected(await site.FormAsync(path, sticky, site.Admin, h1, Ct));
+        // 从区块编辑器显式切回经典，再用「发布」框设置公开和置顶。
+        var classicPath = path + "?editor=classic";
+        var (sticky, h1) = await FormAsync(site, classicPath, site.Admin, ("action", "publish"), ("title", "可见性试稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("sticky", "sticky"));
+        Redirected(await site.FormAsync(classicPath, sticky, site.Admin, h1, Ct));
         var stuck = await GetAsync(site, id);
         Assert.True(stuck.Sticky);
         Assert.Null(stuck.Password);
@@ -686,7 +907,7 @@ public sealed partial class ContentEditTests
 
     private static string Id(long id) => id.ToString(CultureInfo.InvariantCulture);
 
-    private static async Task<long> SeedPostAsync(AdminSite site, string title, string status, System.Security.Claims.ClaimsPrincipal author)
+    private static async Task<long> SeedPostAsync(AdminSite site, string title, string status, System.Security.Claims.ClaimsPrincipal author, BlockTree? body = null)
     {
         await using var scope = site.Site.CreateScope();
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
@@ -698,6 +919,7 @@ public sealed partial class ContentEditTests
                 Title = title,
                 Status = status,
                 AuthorId = author.GetUserId(),
+                Body = body ?? BlockTree.Empty,
                 Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal) { [PostsPlugin.CategoryTaxonomy] = [gear.Id] },
             },
             Ct);

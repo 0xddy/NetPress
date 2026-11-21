@@ -23,3 +23,11 @@ bash eng/dev/reuse.sh shell
 `bash eng/dev/reuse.sh stop` 停止现有容器并保留数据库、工具和缓存。只有 Ubuntu 系统依赖或开发镜像变更时执行 `rebuild-dev`；它只更新开发容器。多批工作后集中清理构建副本、旧日志和下载归档；保留 `toolchains`、`cache`、`reference.env` 和参考站的数据卷供下批复用。
 
 日常查看已部署的本地 NetPress 站点可运行 `bash eng/dev/reuse.sh site`。它复用已有开发容器：站点在线时沿用当前进程，停止时从 `/lab/sites/tt5/runtime` 启动，数据与密钥在 `/lab/sites/tt5/data`，主题通过同级的 `themes` 路径访问，日志写入 `host.log`。从 Mac 打开 [本地站点](http://127.0.0.1:5518/)；已授权的管理员可直接进入 [Query Monitor](http://127.0.0.1:5518/admin/query-monitor)。
+
+用 `bash eng/dev/reuse.sh stack` 一起启动已有的 5518 站点、MySQL 容器 `netpress-mysql-84` 和 PostgreSQL 容器 `netpress-postgres-compat`。三者共用 `netpress-tt5_default` 网络。从开发容器通过 `mysql-84:3306` 或 `postgres-compat:5432` 连接，各测试使用自己的数据库并在结束后清理。
+
+需要 MySQL 和 PostgreSQL 的回归从 `db-exec` 运行。它将现有实例的连接传给开发容器内的命令。测试夹具通过 `NETPRESS_TEST_MYSQL` 和 `NETPRESS_TEST_POSTGRES` 建立独立测试库。验收产物在另一个已有容器的挂载目录时，可用 `db-exec --runner 容器名` 运行。内存紧张时串行运行测试模块。
+
+```sh
+bash eng/dev/reuse.sh db-exec dotnet test --max-parallel-test-modules 1
+```

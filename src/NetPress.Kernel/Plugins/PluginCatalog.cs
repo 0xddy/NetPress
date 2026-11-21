@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace NetPress.Kernel.Plugins;
 
-/// <summary>可用插件目录：内置模块、开发目录、已安装的包。构建 Shell 前刷新一次。</summary>
+/// <summary>可用插件目录：内置模块、随附插件、开发目录、已安装的包。构建 Shell 前刷新一次。</summary>
 public interface IPluginCatalog
 {
     /// <summary>最近一次刷新得到的全部插件。</summary>
@@ -16,7 +16,7 @@ public interface IPluginCatalog
     /// <returns>完成任务。</returns>
     Task RefreshAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>某个 ID 的全部可用版本。开发目录里的排在内置模块之前（同一插件在开发目录里有副本时，开发副本优先）。</summary>
+    /// <summary>某个 ID 的全部可用版本。依次优先选开发版、安装版、随附版和内置模块。</summary>
     /// <param name="id">插件 ID。</param>
     /// <returns>可用的插件描述，可能为空。</returns>
     IReadOnlyList<PluginDescriptor> Find(string id);
@@ -62,7 +62,7 @@ public sealed class PluginCatalog(IEnumerable<IPluginSource> sources, ILogger<Pl
 
             foreach (var list in byId.Values)
             {
-                // 开发副本优先，其次已安装，最后内置；同来源按版本降序
+                // 同来源按版本降序。包安装版与随附版可以在不同版本之间切换。
                 list.Sort(static (a, b) =>
                 {
                     var origin = Rank(a.Origin).CompareTo(Rank(b.Origin));
@@ -97,7 +97,8 @@ public sealed class PluginCatalog(IEnumerable<IPluginSource> sources, ILogger<Pl
     {
         PluginOrigin.Development => 0,
         PluginOrigin.Installed => 1,
-        _ => 2,
+        PluginOrigin.Bundled => 2,
+        _ => 3,
     };
 
     private sealed record Snapshot(IReadOnlyList<PluginDescriptor> Plugins, IReadOnlyList<PluginDiscoveryProblem> Problems, Dictionary<string, List<PluginDescriptor>> ById);

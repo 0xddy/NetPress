@@ -39,17 +39,18 @@ internal static class SeoDiscovery
         var robots = path == "/robots.txt";
         var llms = path == "/llms.txt";
         var index = path is IndexPath or IndexAlias;
+        var schema = SeoSchemaIndex.Handles(path);
         var maybeChild = path.EndsWith(".xml", StringComparison.Ordinal)
             && (path.StartsWith("/sitemap-", StringComparison.Ordinal) || path.Contains("-sitemap", StringComparison.Ordinal))
             && !path.AsSpan(1).Contains('/');
         var feedPrefix = FeedPrefix(path);
-        if (!robots && !llms && !index && !maybeChild && feedPrefix is null)
+        if (!robots && !llms && !index && !schema && !maybeChild && feedPrefix is null)
             return Takeover.Unhandled<IResult>();
 
         var router = services.GetRequiredService<IPermalinkRouter>();
         var token = ctx.CancellationToken;
         var settings = await services.GetRequiredService<SeoStore>().GetAsync(token);
-        if (!robots && !llms && !index && !maybeChild)
+        if (!robots && !llms && !index && !schema && !maybeChild)
         {
             var parent = router.Match(feedPrefix!, http?.Request.Query);
             if (!FeedAvailable(parent, settings))
@@ -62,6 +63,18 @@ internal static class SeoDiscovery
 
         var reading = services.GetService<ISiteOptions>() is { } options ? await options.ReadingAsync(token) : new ReadingSettings();
         var site = services.GetRequiredService<ISiteInfo>().Current;
+        if (schema)
+        {
+            if (!reading.SearchEngineVisible || !SchemaEnabled(settings))
+                return NotFound();
+
+            var schemaIndex = new SeoSchemaIndex(services, site, router, settings, reading, token);
+            if (path == SeoSchemaIndex.IndexPath)
+                return Text(await schemaIndex.IndexAsync(), "application/xml", "noindex, follow");
+
+            return await schemaIndex.DataAsync(path) is { } data ? Text(data, "application/json", "noindex") : NotFound();
+        }
+
         if (robots)
             return Text(Robots(site, settings, reading.SearchEngineVisible), "text/plain");
 
@@ -73,7 +86,7 @@ internal static class SeoDiscovery
                 return Takeover.Unhandled<IResult>();
 
             var discovery = new DiscoverySite(services, site, router, settings, reading, token);
-            return Text(await discovery.LlmsAsync(), "text/plain", noIndex: true);
+            return Text(await discovery.LlmsAsync(), "text/plain", "noindex");
         }
 
         var maps = new DiscoverySite(services, site, router, settings, reading, token);
@@ -84,7 +97,7 @@ internal static class SeoDiscovery
             return NotFound();
 
         var xml = index ? await maps.IndexAsync() : await maps.MapAsync(route!);
-        return xml is null ? NotFound() : Text(xml, "application/xml", noIndex: true);
+        return xml is null ? NotFound() : Text(xml, "application/xml", "noindex");
     }
 
     /// <summary>根据站点可见性与已保存规则返回 robots.txt。</summary>
@@ -94,6 +107,8 @@ internal static class SeoDiscovery
             return "User-agent: *\nDisallow: /\n";
 
         var robots = new StringBuilder("User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /account/\n");
+        if (SchemaEnabled(settings))
+            robots.Append("Allow: ").Append(SeoSchemaIndex.DataPrefix).Append('\n');
         if (!string.IsNullOrWhiteSpace(settings.RobotsRules))
             robots.Append('\n').Append(settings.RobotsRules.Trim().ReplaceLineEndings("\n")).Append('\n');
         if (settings.Features.Sitemap && SeoText.Url(site, IndexPath) is { } sitemap)
@@ -103,6 +118,8 @@ internal static class SeoDiscovery
 
         return robots.ToString();
     }
+
+    private static bool SchemaEnabled(SeoSettings settings) => settings.Features.Schema && settings.Features.SchemaAggregation;
 
     internal static bool ArchiveUnavailable(RouteValues route, SeoSettings settings) =>
         route.Kind == RouteKind.AuthorArchive && !settings.AuthorArchive
@@ -141,13 +158,13 @@ internal static class SeoDiscovery
         return null;
     }
 
-    private static Takeover<IResult> Text(string body, string contentType, bool noIndex = false)
-        => Takeover.Handled<IResult>(new DiscoveryResult(StatusCodes.Status200OK, body, contentType + "; charset=utf-8", noIndex));
+    private static Takeover<IResult> Text(string body, string contentType, string? robots = null)
+        => Takeover.Handled<IResult>(new DiscoveryResult(StatusCodes.Status200OK, body, contentType + "; charset=utf-8", robots));
 
     private static Takeover<IResult> NotFound()
-        => Takeover.Handled<IResult>(new DiscoveryResult(StatusCodes.Status404NotFound, "", "text/plain; charset=utf-8", true));
+        => Takeover.Handled<IResult>(new DiscoveryResult(StatusCodes.Status404NotFound, "", "text/plain; charset=utf-8", "noindex"));
 
-    private sealed class DiscoveryResult(int status, string body, string contentType, bool noIndex) : IResult
+    private sealed class DiscoveryResult(int status, string body, string contentType, string? robots) : IResult
     {
         public async Task ExecuteAsync(HttpContext context)
         {
@@ -155,8 +172,8 @@ internal static class SeoDiscovery
             context.Response.ContentType = contentType;
             context.Response.ContentLength = Encoding.UTF8.GetByteCount(body);
             context.Response.Headers.CacheControl = "no-store";
-            if (noIndex)
-                context.Response.Headers["X-Robots-Tag"] = "noindex";
+            if (robots is not null)
+                context.Response.Headers["X-Robots-Tag"] = robots;
             if (!HttpMethods.IsHead(context.Request.Method) && body.Length > 0)
                 await context.Response.WriteAsync(body, Encoding.UTF8, context.RequestAborted);
         }
@@ -453,6 +470,7 @@ internal static class SeoDiscovery
                 yield break;
 
             var directory = _services.GetRequiredService<IUserDirectory>();
+            var accounts = _services.GetRequiredService<SeoAccounts>();
             long? authorId = null;
             DateTimeOffset? latest = null;
             await foreach (var content in ReadContentAsync(ContentQuery.For(types).OrderBy(ContentOrder.AuthorAscending)))
@@ -462,7 +480,7 @@ internal static class SeoDiscovery
 
                 if (authorId != id)
                 {
-                    if (authorId is { } previous && await AuthorEntryAsync(previous, latest, directory) is { } entry)
+                    if (authorId is { } previous && await AuthorEntryAsync(previous, latest, directory, accounts) is { } entry)
                         yield return entry;
 
                     authorId = id;
@@ -472,13 +490,24 @@ internal static class SeoDiscovery
                     latest = content.UpdatedAt;
             }
 
-            if (authorId is { } last && await AuthorEntryAsync(last, latest, directory) is { } final)
+            if (authorId is { } last && await AuthorEntryAsync(last, latest, directory, accounts) is { } final)
                 yield return final;
         }
 
-        private async ValueTask<MapEntry?> AuthorEntryAsync(long id, DateTimeOffset? latest, IUserDirectory directory)
-            => await directory.GetAsync(id, _token) is { Slug.Length: > 0 } author
-                && SeoText.Url(_site, _router.AuthorArchiveFor(author.Slug)) is { } url ? new MapEntry(url, latest) : null;
+        private async ValueTask<MapEntry?> AuthorEntryAsync(long id, DateTimeOffset? latest, IUserDirectory directory, SeoAccounts accounts)
+        {
+            if (await directory.GetAsync(id, _token) is not { Slug.Length: > 0 } author
+                || SeoText.Url(_site, _router.AuthorArchiveFor(author.Slug)) is not { } url)
+            {
+                return null;
+            }
+            var profile = (await accounts.ReadAsync(id, _token)).Author;
+            if (profile.NoIndex)
+                return null;
+
+            var modified = profile.UpdatedAt is { } profileTime && profileTime > author.UpdatedAt ? profileTime : author.UpdatedAt;
+            return new MapEntry(url, latest is { } contentTime && contentTime > modified ? contentTime : modified);
+        }
 
         private async Task<bool> HasIndexableContentAsync(ContentQuery query)
         {

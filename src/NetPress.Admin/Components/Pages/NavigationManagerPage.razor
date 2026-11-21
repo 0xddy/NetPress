@@ -13,7 +13,7 @@
   return;
 }
 <link rel="stylesheet" href="/_content/NetPress.Admin/pages/navigation-manager.css" />
-<section class="pg-navigation-manager" data-np-navigation-manager data-np-mount="module" data-np-module="/_content/NetPress.Admin/navigation-manager.js" data-np-style="/_content/NetPress.Admin/pages/navigation-manager.css" data-enhance-nav="false" data-conflict="@T["SharedNavigation.Conflict"].Value" data-renamed="@T["SharedNavigation.Renamed"].Value" data-deleted="@T["SharedNavigation.Deleted"].Value" data-error="@T["Comments.NothingWasSaved"].Value">
+<section class="pg-navigation-manager" data-np-navigation-manager data-nav-home-preview="@(Id.HasValue ? null : "")" data-np-mount="module" data-np-module="/_content/NetPress.Admin/navigation-manager.js" data-np-style="/_content/NetPress.Admin/pages/navigation-manager.css" data-enhance-nav="false" data-conflict="@T["SharedNavigation.Conflict"].Value" data-renamed="@T["SharedNavigation.Renamed"].Value" data-deleted="@T["SharedNavigation.Deleted"].Value" data-error="@T["Comments.NothingWasSaved"].Value">
   <script type="application/json" data-np-ctx nonce="@ScriptNonce">@((MarkupString)_ctx)</script>
   <aside class="pg-navigation-manager__sidebar">
     <header class="pg-navigation-manager__heading" data-nav-record="@(_selected is null ? null : "")" data-id="@_selected?.Id" data-title="@_selected?.Title" data-version="@_selected?.Version">
@@ -63,17 +63,20 @@
     <footer class="pg-navigation-manager__saved"><button type="button" class="np-btn" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button></footer>
   </aside>
   <div class="pg-navigation-manager__preview @(_selected is null ? null : "has-menu-editor")">
+    @if (!Id.HasValue || _selected is null)
+    {
+      <iframe class="pg-navigation-manager__site-preview" src="/" title="@Admin.Site.Name" tabindex="-1" inert sandbox=""></iframe>
+    }
     @if (_selected is not null)
     {
-      <div class="pg-navigation-manager__fallback pg-navigation-manager__preview-fallback">
-        <nav aria-label="@_selected.Title" inert><ul>@((MarkupString)_preview)</ul></nav>
-        <a class="pg-navigation-manager__edit-preview" href="@Editor(_selected)" aria-label="@T["Common.Edit"].Value"></a>
-      </div>
+      @if (Id.HasValue)
+      {
+        <div class="pg-navigation-manager__fallback pg-navigation-manager__preview-fallback">
+          <nav aria-label="@_selected.Title" inert><ul>@((MarkupString)_preview)</ul></nav>
+          <a class="pg-navigation-manager__edit-preview" href="@Editor(_selected)" aria-label="@T["Common.Edit"].Value"></a>
+        </div>
+      }
       <ContentEdit Type="@NavigationContent.Type" Id="@_selected.Id" NavigationWorkspace="true" />
-    }
-    else
-    {
-      <iframe src="/" title="@Admin.Site.Name" tabindex="-1" inert sandbox=""></iframe>
     }
   </div>
   <dialog data-nav-dialog="rename" aria-labelledby="nav-rename-title">
@@ -98,8 +101,8 @@
     /// <summary>选中的共享导航内容 ID。</summary>
     [Parameter] public long? Id { get; set; }
     private static string Editor(Content menu) => $"/admin/content/navigation/{menu.Id}?editor=block";
-    private RenderFragment Actions(Content menu) => @<details>
-        <summary role="button" aria-label="@T["MoreMenu.Options"].Value">⋮</summary>
+    private RenderFragment Actions(Content menu) => @<details data-nav-actions>
+        <summary role="button" aria-haspopup="menu" aria-label="@T["MoreMenu.Options"].Value">⋮</summary>
         <div class="pg-navigation-manager__actions" role="menu">
           <button type="button" role="menuitem" data-nav-action="rename">@T["ListView.Rename"].Value</button>
           <a role="menuitem" href="@Editor(menu)" data-nav-workspace-edit>@T["Common.Edit"].Value</a>
@@ -142,7 +145,8 @@
 
     private async Task LoadPreviewAsync(Content menu, CancellationToken ct)
     {
-        _preview = (await Renderer.RenderAsync(menu.Body, new BlockRenderOptions { Preview = true }, ct)).Value;
+        if (Id.HasValue)
+            _preview = (await Renderer.RenderAsync(menu.Body, new BlockRenderOptions { Preview = true }, ct)).Value;
         var parser = new AngleSharp.Html.Parser.HtmlParser();
         var index = 0;
         AddItems(menu.Body.Blocks, 0);

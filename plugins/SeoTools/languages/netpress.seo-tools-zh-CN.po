@@ -2208,3 +2208,467 @@ msgstr "请将标题长度保持在 1 至 60 个字符。"
 #: plugins/SeoTools/wwwroot/editor/analysis.js:125
 msgid "Write a meta description between 80 and 160 characters."
 msgstr "请撰写长度为 80 至 160 个字符的元描述。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:6
+msgid "Add a description to explain what this term covers."
+msgstr "添加说明，交代该术语涵盖的内容。"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:84
+msgid "Choose a content type, then filter by search text, SEO or readability."
+msgstr "选择内容类型，然后按搜索文本、SEO 或可读性筛选。"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:59
+msgid "Choose from media library"
+msgstr "从媒体库选择"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:7
+msgid "Consider using the focus keyphrase in the term name."
+msgstr "可以在术语名称中使用焦点关键词。"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:85
+msgid "Edit the search fields or switch to social appearance. Open an item to review suggestions in the editor."
+msgstr "可编辑搜索信息或切换到社交外观。打开一项可在编辑器查看建议。"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:82
+msgid "How to use the bulk editor"
+msgstr "批量编辑使用指南"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:61
+msgid "Missing"
+msgstr "未填写"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:50
+msgid "Not indexed"
+msgstr "不参与索引"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:29
+msgid "Open SEO settings for this content"
+msgstr "打开此内容的 SEO 设置"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:63
+msgid "Open Schema map"
+msgstr "打开 Schema 地图"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:52
+msgid "Publish a Schema map and make the site’s public structured data available to consumers such as NLWeb."
+msgstr "发布 Schema 地图，让 NLWeb 等服务读取本站的公开结构化数据。"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:80
+msgid "Review the suggestions before publishing."
+msgstr "发布前可以查看以下建议。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:81
+msgid "SEO"
+msgstr "SEO"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:86
+msgid "Save all changes or select the rows you want to save."
+msgstr "可以保存全部改动，也可以选择要保存的行。"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:52
+msgid "Schema aggregation endpoint"
+msgstr "Schema 聚合端点"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:42
+msgid "Search preview"
+msgstr "搜索预览"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:61
+msgid "Set"
+msgstr "已填写"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:91
+msgid "Social media appearance"
+msgstr "社交媒体外观"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:8
+msgid "The term description contains your focus keyphrase."
+msgstr "术语描述包含焦点关键词。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:6
+msgid "The term has a description."
+msgstr "该术语已有描述。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:7
+msgid "The term name contains your focus keyphrase."
+msgstr "术语名称包含焦点关键词。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:166
+msgid "The term preview could not be refreshed."
+msgstr "无法刷新术语预览。"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:82
+msgid "This content and your recent posts use the default SEO title and description."
+msgstr "此内容和近期文章都使用默认的 SEO 标题和描述。"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:83
+msgid "This content and your recent posts use the default SEO title."
+msgstr "此内容和近期文章都使用默认的 SEO 标题。"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:84
+msgid "This content and your recent posts use the default meta description."
+msgstr "此内容和近期文章都使用默认的元描述。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:8
+msgid "Work the focus keyphrase into the term description."
+msgstr "在术语描述中自然地加入焦点关键词。"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:79
+msgid "Your SEO checks look good."
+msgstr "当前 SEO 检查结果良好。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:72
+msgid "Author pages"
+msgstr "作者目录分页"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:18
+msgid "Back to authors"
+msgstr "返回作者列表"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:19
+msgid "Back to your profile"
+msgstr "返回个人资料"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:77
+msgid "Choose an author"
+msgstr "选择作者"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:46
+msgid "Disable SEO analysis"
+msgstr "关闭 SEO 分析"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:48
+msgid "Disable inclusive language analysis"
+msgstr "关闭包容性语言分析"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:47
+msgid "Disable readability analysis"
+msgstr "关闭可读性分析"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:56
+msgid "Editor analysis"
+msgstr "编辑器分析"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:108
+msgid "Enter up to 10 absolute HTTP or HTTPS URLs, one per line."
+msgstr "最多可填写 10 个完整的 HTTP 或 HTTPS 网址，每行一个。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:86
+msgid "Exclude this author archive from search results"
+msgstr "将该作者归档从搜索结果中排除"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:103
+msgid "Leave the title and description blank to use the site’s author archive defaults."
+msgstr "留空时使用站点的作者归档标题和描述模板。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:70
+msgid "No authors found."
+msgstr "未找到作者。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:73
+msgid "Page {0} of {1}"
+msgstr "第 {0} 页，共 {1} 页"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:107
+msgid "Pronouns"
+msgstr "人称代词"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:105
+msgid "Public author profile"
+msgstr "公开作者资料"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:108
+msgid "Public profile URLs"
+msgstr "公开资料网址"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:66
+msgid "Search"
+msgstr "搜索"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:66
+msgid "Search authors"
+msgstr "搜索作者"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:93
+msgid "Selected author"
+msgstr "所选作者"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:106
+msgid "These details can appear in structured data for the author archive and public articles."
+msgstr "这些资料可以出现在作者归档和公开文章的结构化数据中。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:57
+msgid "These preferences follow your account across devices and affect the editor and pre-publish checks. Analysis disabled for the site stays off."
+msgstr "同一账号在不同设备上使用这些偏好，影响编辑器和发布前检查。站点全局关闭的分析保持关闭。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:95
+msgid "View author archive"
+msgstr "查看作者归档"
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:43
+msgid "The author search term is too long."
+msgstr "作者搜索词过长。"
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:86
+msgid "One or more author SEO settings are invalid."
+msgstr "有一项或多项作者 SEO 设置无效。"
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:92
+msgid "Enter valid absolute HTTP or HTTPS author profile URLs."
+msgstr "请输入有效的完整 HTTP 或 HTTPS 作者资料网址。"
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:104
+msgid "These SEO settings changed elsewhere. Reload the page and try again."
+msgstr "其他会话已修改这些 SEO 设置。请重新加载页面后再试。"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:271 plugins/SeoTools/wwwroot/editor/seo.js:427
+msgid "SEO analysis preferences"
+msgstr "SEO 分析偏好"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:275 plugins/SeoTools/wwwroot/admin/settings.js:271
+msgid "Author SEO"
+msgstr "作者 SEO"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:52
+msgid "All analysis is disabled for this site."
+msgstr "本站已关闭所有分析。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:89
+msgid "An author is linked."
+msgstr "已绑定一位作者。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:147
+msgid "Choose {0}"
+msgstr "选择 {0}"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:60
+msgid "Count links between published content and show the counts in the content list and editor."
+msgstr "统计已发布内容正文内的站内链接，在内容列表和编辑器中显示。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:28
+msgid "Edit author SEO"
+msgstr "编辑作者 SEO"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:27
+msgid "Enable the text link counter in Site features to rebuild link counts."
+msgstr "请先在站点功能中启用正文链接计数。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:14
+msgid "Enter an X username such as @netpress or an X profile URL."
+msgstr "请输入 X 用户名（例如 @netpress）或 X 资料网址。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:17
+msgid "Enter public profile URLs for the corresponding platforms. Clear a field to remove its link."
+msgstr "填写相应平台的公开资料网址。清空字段可移除该链接。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:79
+msgid "Link an author to use their display name and public profile in the site’s structured data."
+msgstr "绑定作者后，站点结构化数据会使用该作者的显示名称和公开资料。"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:23
+msgid "Link count rebuild queued."
+msgstr "链接计数重建已加入队列。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:91
+msgid "No author is linked. You can enter a representative name manually."
+msgstr "尚未绑定作者。也可以手动填写代表姓名。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:53 plugins/SeoTools/wwwroot/admin/account.js:129
+msgid "Public social profiles"
+msgstr "公开社交资料"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:26
+msgid "Queue a rebuild of link counts for published content."
+msgstr "将已发布内容的链接计数更新加入后台队列。"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:19
+msgid "Rebuild link counts"
+msgstr "重建链接计数"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:46
+msgid "Representative image URL"
+msgstr "代表人物图片网址"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:59
+msgid "Site structure"
+msgstr "站点结构"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:60 plugins/SeoTools/wwwroot/admin/tools.js:25
+msgid "Text link counter"
+msgstr "正文链接计数"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:123
+msgid "The linked author is unavailable. Unlink them or choose another author."
+msgstr "已绑定的作者不可用。可解除绑定或选择其他作者。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:33
+msgid "The linked author’s public profiles are managed in their author settings."
+msgstr "已绑定作者的公开资料在作者设置中管理。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:90
+msgid "Unlink author"
+msgstr "解除作者绑定"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:344 plugins/SeoTools/wwwroot/admin/account.js:26
+msgid "Your social profiles"
+msgstr "我的社交资料"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:117 plugins/SeoTools/wwwroot/editor/classic-primary.js:30
+msgid "Primary category"
+msgstr "主分类"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:117 plugins/SeoTools/wwwroot/editor/classic-primary.js:30
+msgid "Primary term in {0}"
+msgstr "{0}的主术语"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:115 plugins/SeoTools/wwwroot/editor/classic-primary.js:31
+msgid "No primary term"
+msgstr "自动使用默认术语"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:151
+msgid "Term #{0}"
+msgstr "术语 #{0}"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:72
+msgid "Primary term ID"
+msgstr "主术语 ID"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:181 plugins/SeoTools/wwwroot/editor/seo.js:474
+msgid "Outgoing internal links"
+msgstr "出站内链"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:182 plugins/SeoTools/wwwroot/editor/seo.js:474
+msgid "Incoming internal links"
+msgstr "入站内链"
+
+#: plugins/SeoTools/SeoSocial.cs:24 plugins/SeoTools/SeoSocial.cs:29 plugins/SeoTools/SeoSocial.cs:41
+msgid "Enter valid author social profiles."
+msgstr "请输入相应平台的有效公开资料网址。"
+
+#: plugins/SeoTools/SeoSocial.cs:35
+msgid "Enter a valid X username or profile URL."
+msgstr "请输入有效的 X 用户名或资料网址。"
+
+#: plugins/SeoTools/SeoStore.cs:26
+msgid "Select an existing user as the site representative."
+msgstr "请选择本站已有的用户作为站点代表。"
+
+#: plugins/SeoTools/SeoTransfer.cs:491 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "The WordPress primary term ID is invalid."
+msgstr "WordPress 主术语 ID 无效。"
+
+#: plugins/SeoTools/SeoTransfer.cs:496 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "This primary term has no unambiguous definition in the WordPress export."
+msgstr "WordPress 导出中缺少明确的主术语定义。"
+
+#: plugins/SeoTools/SeoTransfer.cs:502 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "This WordPress primary term is not assigned to the source item."
+msgstr "来源文章未关联这个 WordPress 主术语。"
+
+#: plugins/SeoTools/SeoTransfer.cs:512 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "The matching primary term is not assigned to the local content."
+msgstr "本地内容未关联匹配的主术语。"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "AboutPage"
+msgstr "关于页面"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "AdvertiserContentArticle"
+msgstr "广告主内容文章"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "Article"
+msgstr "文章"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "BlogPosting"
+msgstr "博客文章"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "CheckoutPage"
+msgstr "结账页"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "CollectionPage"
+msgstr "集合页"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "ContactPage"
+msgstr "联系页"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "FAQPage"
+msgstr "常见问题页"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "ItemPage"
+msgstr "条目页"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "MedicalWebPage"
+msgstr "医疗网页"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "NewsArticle"
+msgstr "新闻文章"
+
+#: plugins/SeoTools/SeoFields.cs:60
+msgid "No article schema"
+msgstr "不输出文章结构化数据"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "ProfilePage"
+msgstr "个人资料页"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "QAPage"
+msgstr "问答页"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "RealEstateListing"
+msgstr "房产挂牌页"
+
+#: plugins/SeoTools/SeoFields.cs:33
+msgid "Report"
+msgstr "报告"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "SatiricalArticle"
+msgstr "讽刺文章"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "ScholarlyArticle"
+msgstr "学术文章"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "SearchResultsPage"
+msgstr "搜索结果页"
+
+#: plugins/SeoTools/SeoFields.cs:33
+msgid "SocialMediaPosting"
+msgstr "社交媒体帖子"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "TechArticle"
+msgstr "技术文章"
+
+#: plugins/SeoTools/SeoFields.cs:38
+msgid "Use site default"
+msgstr "使用站点默认设置"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "WebPage"
+msgstr "网页"
+
+msgid "You do not have permission to import this advanced SEO field: {0}."
+msgstr "你没有权限导入此高级 SEO 字段：{0}。"
+
+msgid "The WordPress export contains conflicting values for {0}."
+msgstr "WordPress 导出中的 {0} 有冲突值。"
+
+msgid "The WordPress export contains an invalid value for {0}."
+msgstr "WordPress 导出中的 {0} 值无效。"
+
+msgid "The WordPress primary term cannot be mapped to an assigned local term: {0}."
+msgstr "WordPress 主术语无法映射到本地内容已关联的术语：{0}。"

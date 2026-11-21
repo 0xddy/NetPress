@@ -1,0 +1,187 @@
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using StackExchange.Redis;
+
+namespace NetPress.Plugins.RedisCache;
+
+/// <summary>每个 Shell 持有一对可复用的框架适配器。连接设置变更时，旧请求可用完自己的版本。</summary>
+internal sealed partial class RedisBackend(IServiceScopeFactory scopes, IDataProtectionProvider protection, ILoggerFactory logs) : IDisposable
+{
+    private readonly IDataProtector _password = protection.CreateProtector(RedisSettings.PasswordPurpose);
+    private readonly SemaphoreSlim _refresh = new(1, 1);
+    private readonly Lock _gate = new();
+    private RedisStores? _current;
+    private Guid? _revision;
+
+    public bool IsConfigured() => Volatile.Read(ref _current) is not null;
+
+    public RedisStores Acquire()
+    {
+        lock (_gate)
+        {
+            var stores = _current ?? throw new IOException("Redis 缓存尚未配置。");
+            stores.Retain();
+            return stores;
+        }
+    }
+
+    public async Task RefreshAsync(CancellationToken token)
+    {
+        // 本地保存与跨节点轮询都在锁内重新读取已提交的值，旧查询不会覆盖新版本。
+        await _refresh.WaitAsync(token);
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var settings = await scope.ServiceProvider.GetRequiredService<RedisSettings>().ReadAsync(token);
+            if (settings?.Revision == _revision)
+                return;
+            RedisStores? next = null;
+            if (settings is { Enabled: true })
+            {
+                try
+                {
+                    next = Create(settings, settings.Revision);
+                }
+                catch (CryptographicException)
+                {
+                    // 节点尚未取得密钥时先回源，下一轮同步会重试。
+                    CannotDecrypt(logs.CreateLogger<RedisBackend>());
+                    Swap(null, null);
+                    return;
+                }
+            }
+            Swap(next, settings?.Revision);
+        }
+        finally
+        {
+            _refresh.Release();
+        }
+    }
+
+    public async Task<bool> TestAsync(RedisConfiguration configuration, CancellationToken token)
+    {
+        try
+        {
+            // 使用独立命名空间和短 TTL，测试草稿不会改动运行中的缓存。
+            using var probe = Create(configuration, Guid.NewGuid());
+            const string key = "connection-test";
+            byte[] value = [42];
+            var ttl = TimeSpan.FromSeconds(30);
+            await probe.Objects.SetAsync(key, value, new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl }, token);
+            if (await probe.Objects.GetAsync(key, token) is not [42])
+                return false;
+            await probe.Objects.RemoveAsync(key, token);
+            return await probe.Objects.GetAsync(key, token) is null;
+        }
+        catch (Exception error) when (!token.IsCancellationRequested &&
+            (IsConnectionError(error) || error is CryptographicException or ArgumentException))
+        {
+            return false;
+        }
+    }
+
+    private RedisStores Create(RedisConfiguration settings, Guid revision)
+    {
+        var endpoint = new ConfigurationOptions
+        {
+            User = settings.Username,
+            Password = string.IsNullOrEmpty(settings.ProtectedPassword) ? null : _password.Unprotect(settings.ProtectedPassword),
+            Ssl = settings.Tls,
+            ConnectTimeout = 2000,
+            AsyncTimeout = 2000,
+            SyncTimeout = 2000,
+            ConnectRetry = 0,
+            AbortOnConnectFail = false,
+            BacklogPolicy = BacklogPolicy.FailFast,
+        };
+        endpoint.EndPoints.Add(settings.Host, settings.Port);
+        return new RedisStores(endpoint, revision, logs);
+    }
+
+    internal static bool IsConnectionError(Exception error) => error is RedisException or SocketException or TimeoutException or IOException;
+
+    private void Swap(RedisStores? next, Guid? revision)
+    {
+        RedisStores? previous;
+        lock (_gate)
+        {
+            previous = _current;
+            Volatile.Write(ref _current, next);
+            _revision = revision;
+        }
+        previous?.Dispose();
+    }
+
+    public void Dispose()
+    {
+        Swap(null, null);
+        _refresh.Dispose();
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "本站 Redis 凭据暂时无法解密，请核对节点的数据保护密钥环。")]
+    private static partial void CannotDecrypt(ILogger logger);
+}
+
+/// <summary>两个框架适配器各自管理其长连接，以独立的服务容器限定所有权和生存期。</summary>
+internal sealed class RedisStores : IDisposable
+{
+    private readonly ServiceProvider _services;
+    private int _owners = 1;
+
+    public RedisStores(ConfigurationOptions connection, Guid revision, ILoggerFactory logs)
+    {
+        var prefix = $"netpress:redis:{revision:N}:";
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(logs);
+        services.AddStackExchangeRedisCache(options =>
+        {
+            options.ConfigurationOptions = connection.Clone();
+            options.InstanceName = prefix + "objects:";
+        });
+        services.AddStackExchangeRedisOutputCache(options =>
+        {
+            options.ConfigurationOptions = connection.Clone();
+            options.InstanceName = prefix + "output:";
+        });
+        _services = services.BuildServiceProvider();
+    }
+
+    public IDistributedCache Objects => _services.GetRequiredService<IDistributedCache>();
+    public IOutputCacheStore Pages => _services.GetRequiredService<IOutputCacheStore>();
+    public void Retain() => Interlocked.Increment(ref _owners);
+    public void Dispose()
+    {
+        if (Interlocked.Decrement(ref _owners) == 0)
+            _services.Dispose();
+    }
+}
+
+/// <summary>其他节点从同一设置行读取版本，缓存热路径无需查询设置数据库。</summary>
+internal sealed partial class RedisSettingsWatcher(RedisBackend backend, TimeProvider clock, ILogger<RedisSettingsWatcher> log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5), clock);
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                await backend.RefreshAsync(stoppingToken);
+            }
+            catch (Exception error) when (!stoppingToken.IsCancellationRequested)
+            {
+                RefreshFailed(log, error);
+            }
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "无法刷新本站 Redis 连接设置。")]
+    private static partial void RefreshFailed(ILogger logger, Exception exception);
+}

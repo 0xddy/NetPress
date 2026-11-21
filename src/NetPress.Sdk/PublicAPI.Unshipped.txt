@@ -39,6 +39,15 @@ static NetPress.Admin.ClassicEditorSettings.operator !=(NetPress.Admin.ClassicEd
 static NetPress.Admin.ClassicEditorSettings.operator ==(NetPress.Admin.ClassicEditorSettings? left, NetPress.Admin.ClassicEditorSettings? right) -> bool
 NetPress.Admin.IClassicEditor
 NetPress.Admin.IClassicEditor.Form(Microsoft.AspNetCore.Components.RenderFragment! content, Microsoft.AspNetCore.Components.EventCallback onSubmit, string! leaveMessage, string? autosaveUrl) -> Microsoft.AspNetCore.Components.RenderFragment!
+NetPress.Admin.IClassicEditor.ReadLastEditorAsync(NetPress.Contents.Content! content, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool?>!
+NetPress.Admin.IClassicEditor.RememberEditorAsync(NetPress.Contents.Content! content, bool classic, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+NetPress.Admin.IClassicEditor.SetCreationEditor(string! contentType, bool classic) -> void
+NetPress.Contents.ContentBodyUpdate
+NetPress.Contents.ContentBodyUpdate.KeepExisting = 1 -> NetPress.Contents.ContentBodyUpdate
+NetPress.Contents.ContentBodyUpdate.Replace = 0 -> NetPress.Contents.ContentBodyUpdate
+NetPress.Contents.ContentBodyUpdate.ReplaceWithRevision = 2 -> NetPress.Contents.ContentBodyUpdate
+NetPress.Contents.ContentDraft.BodyUpdate.get -> NetPress.Contents.ContentBodyUpdate
+NetPress.Contents.ContentDraft.BodyUpdate.init -> void
 NetPress.Admin.IClassicEditor.ReadPreferenceAsync(long userId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool?>!
 NetPress.Admin.IClassicEditor.ReadSettingsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Admin.ClassicEditorSettings!>!
 NetPress.Admin.IClassicEditor.SavePreferenceAsync(long userId, bool? classic, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
@@ -2815,6 +2824,9 @@ NetPress.Caching.IPageCacheFeature.Exclude() -> void
 NetPress.Caching.IPageCacheFeature.AddTag(string! tag) -> void
 NetPress.Media.IAtomicFileStore
 NetPress.Media.IAtomicFileStore.TryCreateAsync(string! path, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Media.IFileStoreResolver
+NetPress.Media.IFileStoreResolver.Default.get -> NetPress.Media.IFileStore!
+NetPress.Media.IFileStoreResolver.GetRequired(string! name) -> NetPress.Media.IFileStore!
 NetPress.Contents.PostFormats
 const NetPress.Contents.PostFormats.Standard = "standard" -> string!
 const NetPress.Contents.PostFormats.Taxonomy = "post-format" -> string!
@@ -3680,6 +3692,21 @@ static readonly NetPress.Routing.RequestHooks.Authenticated -> NetPress.Hooks.Ac
 static readonly NetPress.Routing.RequestHooks.Starting -> NetPress.Hooks.TakeoverHook<Microsoft.AspNetCore.Http.HttpContext!, Microsoft.AspNetCore.Http.IResult!>!
 NetPress.Admin.AdminModulePage.IsPluginSettings.get -> bool
 NetPress.Admin.AdminModulePage.IsPluginSettings.init -> void
+NetPress.Admin.AdminModulePage.Aliases.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Admin.AdminModulePage.Aliases.init -> void
+NetPress.Admin.AdminModulePage.SettingsGroup.get -> NetPress.Admin.AdminSettingsGroup?
+NetPress.Admin.AdminModulePage.SettingsGroup.init -> void
+NetPress.Admin.AdminSettingsGroup
+NetPress.Admin.AdminSettingsGroup.AdminSettingsGroup(string! url, string! title, string! textDomain = "netpress") -> void
+NetPress.Admin.AdminSettingsGroup.TextDomain.get -> string!
+NetPress.Admin.AdminSettingsGroup.Title.get -> string!
+NetPress.Admin.AdminSettingsGroup.Url.get -> string!
+NetPress.Admin.AdminSettingsGroups
+NetPress.Plugins.PluginManifest.SettingsTabs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Plugins.PluginManifest.SettingsTabs.set -> void
+NetPress.Sites.SiteInfo.Uid.get -> System.Guid
+NetPress.Sites.SiteInfo.Uid.init -> void
+static NetPress.Admin.AdminSettingsGroups.CacheConnections.get -> NetPress.Admin.AdminSettingsGroup!
 NetPress.Rendering.ContentEditorHooks
 NetPress.Rendering.ContentEditorPanel
 NetPress.Rendering.ContentEditorPanel.<Clone>$() -> NetPress.Rendering.ContentEditorPanel!
@@ -3698,6 +3725,8 @@ NetPress.Rendering.ContentEditorPanel.Module.get -> string!
 NetPress.Rendering.ContentEditorPanel.Module.init -> void
 NetPress.Rendering.ContentEditorPanel.PluginId.get -> string!
 NetPress.Rendering.ContentEditorPanel.PluginId.init -> void
+NetPress.Rendering.ContentEditorPanel.PrePublishModule.get -> string?
+NetPress.Rendering.ContentEditorPanel.PrePublishModule.init -> void
 NetPress.Rendering.ContentEditorPanel.Style.get -> string?
 NetPress.Rendering.ContentEditorPanel.Style.init -> void
 NetPress.Rendering.ContentEditorPanel.Title.get -> string!
@@ -3795,7 +3824,65 @@ static NetPress.Caching.PublicPageCacheRule.operator ==(NetPress.Caching.PublicP
 NetPress.Admin.AdminBulkResult.RedirectPath.get -> string?
 NetPress.Admin.AdminBulkResult.RedirectPath.init -> void
 static readonly NetPress.Sites.FeedHooks.Discovery -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Routing.RouteValues!>!
+NetPress.Contents.Taxonomies.TermAdminColumn
+NetPress.Contents.Taxonomies.TermAdminColumn.<Clone>$() -> NetPress.Contents.Taxonomies.TermAdminColumn!
+NetPress.Contents.Taxonomies.TermAdminColumn.Deconstruct(out string! PluginId, out string! Id, out string! Label, out System.Collections.Generic.IReadOnlyDictionary<long, string!>! Values) -> void
+NetPress.Contents.Taxonomies.TermAdminColumn.Equals(NetPress.Contents.Taxonomies.TermAdminColumn? other) -> bool
+NetPress.Contents.Taxonomies.TermAdminColumn.Id.get -> string!
+NetPress.Contents.Taxonomies.TermAdminColumn.Id.init -> void
+NetPress.Contents.Taxonomies.TermAdminColumn.Label.get -> string!
+NetPress.Contents.Taxonomies.TermAdminColumn.Label.init -> void
+NetPress.Contents.Taxonomies.TermAdminColumn.PluginId.get -> string!
+NetPress.Contents.Taxonomies.TermAdminColumn.PluginId.init -> void
+NetPress.Contents.Taxonomies.TermAdminColumn.TermAdminColumn(string! PluginId, string! Id, string! Label, System.Collections.Generic.IReadOnlyDictionary<long, string!>! Values) -> void
+NetPress.Contents.Taxonomies.TermAdminColumn.Values.get -> System.Collections.Generic.IReadOnlyDictionary<long, string!>!
+NetPress.Contents.Taxonomies.TermAdminColumn.Values.init -> void
+NetPress.Contents.Taxonomies.TermAdminList
+NetPress.Contents.Taxonomies.TermAdminList.<Clone>$() -> NetPress.Contents.Taxonomies.TermAdminList!
+NetPress.Contents.Taxonomies.TermAdminList.Deconstruct(out NetPress.Contents.Taxonomies.TaxonomyDefinition! Taxonomy, out System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>! Terms) -> void
+NetPress.Contents.Taxonomies.TermAdminList.Equals(NetPress.Contents.Taxonomies.TermAdminList? other) -> bool
+NetPress.Contents.Taxonomies.TermAdminList.Taxonomy.get -> NetPress.Contents.Taxonomies.TaxonomyDefinition!
+NetPress.Contents.Taxonomies.TermAdminList.Taxonomy.init -> void
+NetPress.Contents.Taxonomies.TermAdminList.TermAdminList(NetPress.Contents.Taxonomies.TaxonomyDefinition! Taxonomy, System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>! Terms) -> void
+NetPress.Contents.Taxonomies.TermAdminList.Terms.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>!
+NetPress.Contents.Taxonomies.TermAdminList.Terms.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel
+NetPress.Contents.Taxonomies.TermAdminPanel.<Clone>$() -> NetPress.Contents.Taxonomies.TermAdminPanel!
+NetPress.Contents.Taxonomies.TermAdminPanel.Data.get -> System.Text.Json.JsonElement?
+NetPress.Contents.Taxonomies.TermAdminPanel.Data.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Deconstruct(out string! PluginId, out string! Id, out string! Title, out System.Collections.Generic.IReadOnlyList<string!>! Fields) -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Equals(NetPress.Contents.Taxonomies.TermAdminPanel? other) -> bool
+NetPress.Contents.Taxonomies.TermAdminPanel.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Contents.Taxonomies.TermAdminPanel.Fields.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Id.get -> string!
+NetPress.Contents.Taxonomies.TermAdminPanel.Id.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Module.get -> string?
+NetPress.Contents.Taxonomies.TermAdminPanel.Module.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.PluginId.get -> string!
+NetPress.Contents.Taxonomies.TermAdminPanel.PluginId.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Style.get -> string?
+NetPress.Contents.Taxonomies.TermAdminPanel.Style.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.TermAdminPanel(string! PluginId, string! Id, string! Title, System.Collections.Generic.IReadOnlyList<string!>! Fields) -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Title.get -> string!
+NetPress.Contents.Taxonomies.TermAdminPanel.Title.init -> void
+override NetPress.Contents.Taxonomies.TermAdminColumn.Equals(object? obj) -> bool
+override NetPress.Contents.Taxonomies.TermAdminColumn.GetHashCode() -> int
+override NetPress.Contents.Taxonomies.TermAdminColumn.ToString() -> string!
+override NetPress.Contents.Taxonomies.TermAdminList.Equals(object? obj) -> bool
+override NetPress.Contents.Taxonomies.TermAdminList.GetHashCode() -> int
+override NetPress.Contents.Taxonomies.TermAdminList.ToString() -> string!
+override NetPress.Contents.Taxonomies.TermAdminPanel.Equals(object? obj) -> bool
+override NetPress.Contents.Taxonomies.TermAdminPanel.GetHashCode() -> int
+override NetPress.Contents.Taxonomies.TermAdminPanel.ToString() -> string!
+static NetPress.Contents.Taxonomies.TermAdminColumn.operator !=(NetPress.Contents.Taxonomies.TermAdminColumn? left, NetPress.Contents.Taxonomies.TermAdminColumn? right) -> bool
+static NetPress.Contents.Taxonomies.TermAdminColumn.operator ==(NetPress.Contents.Taxonomies.TermAdminColumn? left, NetPress.Contents.Taxonomies.TermAdminColumn? right) -> bool
+static NetPress.Contents.Taxonomies.TermAdminList.operator !=(NetPress.Contents.Taxonomies.TermAdminList? left, NetPress.Contents.Taxonomies.TermAdminList? right) -> bool
+static NetPress.Contents.Taxonomies.TermAdminList.operator ==(NetPress.Contents.Taxonomies.TermAdminList? left, NetPress.Contents.Taxonomies.TermAdminList? right) -> bool
+static NetPress.Contents.Taxonomies.TermAdminPanel.operator !=(NetPress.Contents.Taxonomies.TermAdminPanel? left, NetPress.Contents.Taxonomies.TermAdminPanel? right) -> bool
+static NetPress.Contents.Taxonomies.TermAdminPanel.operator ==(NetPress.Contents.Taxonomies.TermAdminPanel? left, NetPress.Contents.Taxonomies.TermAdminPanel? right) -> bool
 static readonly NetPress.Contents.Taxonomies.TermHooks.AdminFields -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Fields.FieldDefinition!>!, NetPress.Contents.Taxonomies.TaxonomyDefinition!>!
+static readonly NetPress.Contents.Taxonomies.TermHooks.AdminColumns -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermAdminColumn!>!, NetPress.Contents.Taxonomies.TermAdminList!>!
+static readonly NetPress.Contents.Taxonomies.TermHooks.AdminPanels -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermAdminPanel!>!, NetPress.Contents.Taxonomies.Term!>!
 NetPress.Admin.AdminListBuilder.FilterInGroup(string! group, string! id, string! label, System.Func<NetPress.Contents.ContentQuery!, System.IServiceProvider!, NetPress.Contents.ContentQuery!>! apply) -> NetPress.Admin.AdminListBuilder!
 NetPress.Contents.ContentDocumentFilter
 NetPress.Contents.ContentDocumentFilter.<Clone>$() -> NetPress.Contents.ContentDocumentFilter!
@@ -3927,6 +4014,10 @@ static NetPress.Caching.ObjectCacheServiceExtensions.AddObjectCacheGroup<T, TLoa
 ~override NetPress.Caching.CacheLookup<T>.Equals(object obj) -> bool
 ~override NetPress.Caching.CacheLookup<T>.ToString() -> string
 NetPress.Caching.IObjectCacheGroup
+NetPress.Caching.CacheStoreRegistration<TStore>
+NetPress.Caching.CacheStoreRegistration<TStore>.CacheStoreRegistration(string! name, System.Func<bool>? isConfigured = null) -> void
+NetPress.Caching.CacheStoreRegistration<TStore>.IsConfigured.get -> bool
+NetPress.Caching.CacheStoreRegistration<TStore>.Name.get -> string!
 NetPress.Caching.IObjectCacheGroup.Id.get -> string!
 NetPress.Caching.IObjectCacheGroup.Scope.get -> NetPress.Caching.ObjectCacheScope
 NetPress.Caching.ISharedObjectCacheControl
@@ -3949,3 +4040,102 @@ override NetPress.Caching.SharedObjectCacheRule.ToString() -> string!
 static NetPress.Caching.SharedObjectCacheRule.operator !=(NetPress.Caching.SharedObjectCacheRule? left, NetPress.Caching.SharedObjectCacheRule? right) -> bool
 static NetPress.Caching.SharedObjectCacheRule.operator ==(NetPress.Caching.SharedObjectCacheRule? left, NetPress.Caching.SharedObjectCacheRule? right) -> bool
 NetPress.Caching.ISharedObjectCacheControl.InvalidateIfOlderAsync(System.DateTimeOffset requestedAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IPublicReadCachePolicy
+NetPress.Caching.IPublicReadCachePolicy.EvaluateAsync(string! area, Microsoft.AspNetCore.Http.HttpContext! http, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.PublicPageCacheRule?>
+NetPress.Caching.PublicPageCacheRule.PublicCookies.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.PublicPageCacheRule.PublicCookies.init -> void
+NetPress.Caching.PublicReadAreas
+const NetPress.Caching.PublicReadAreas.Fragment = "fragment" -> string!
+const NetPress.Caching.PublicReadAreas.Query = "query" -> string!
+const NetPress.Caching.PublicReadAreas.Rest = "rest" -> string!
+NetPress.Caching.PublicPageCacheRule.VaryByHeaders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.PublicPageCacheRule.VaryByHeaders.init -> void
+NetPress.Caching.IPublicReadCache
+NetPress.Caching.IPublicReadCache.OpenAsync(string! area, string! key, string? group = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.IPublicReadEntry?>
+NetPress.Caching.IPublicReadCache.InvalidateGroupAsync(string! area, string! group, string? storeKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IPublicReadEntry
+NetPress.Caching.IPublicReadEntry.VaryByHeaders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.IPublicReadEntry.ReadAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<byte[]?>
+NetPress.Caching.IPublicReadEntry.WriteAsync(byte[]! value, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.PublicPageCacheRule.KeepDuringEditorialChanges.get -> bool
+NetPress.Caching.PublicPageCacheRule.KeepDuringEditorialChanges.init -> void
+NetPress.Jobs.IJobQueue.MakeDueAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Jobs.JobRetryException
+NetPress.Jobs.JobRetryException.JobRetryException(string! message, System.Exception! innerException) -> void
+NetPress.Caching.IPublicResponsePolicy
+NetPress.Caching.IPublicResponsePolicy.EvaluateAsync(Microsoft.AspNetCore.Http.HttpContext! http, NetPress.Caching.PublicResponseKind kind, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.PublicResponseRule?>
+NetPress.Caching.PublicResponseKind
+NetPress.Caching.PublicResponseKind.Asset = 0 -> NetPress.Caching.PublicResponseKind
+NetPress.Caching.PublicResponseKind.Document = 1 -> NetPress.Caching.PublicResponseKind
+NetPress.Caching.PublicResponseKind.Media = 2 -> NetPress.Caching.PublicResponseKind
+NetPress.Caching.PublicResponseRule
+NetPress.Caching.PublicResponseRule.PublicResponseRule() -> void
+NetPress.Caching.PublicResponseRule.Brotli.get -> bool
+NetPress.Caching.PublicResponseRule.Brotli.init -> void
+NetPress.Caching.PublicResponseRule.ETag.get -> bool
+NetPress.Caching.PublicResponseRule.ETag.init -> void
+NetPress.Caching.PublicResponseRule.Expires.get -> bool
+NetPress.Caching.PublicResponseRule.Expires.init -> void
+NetPress.Caching.PublicResponseRule.Gzip.get -> bool
+NetPress.Caching.PublicResponseRule.Gzip.init -> void
+NetPress.Caching.PublicResponseRule.LastModified.get -> bool
+NetPress.Caching.PublicResponseRule.LastModified.init -> void
+NetPress.Caching.PublicResponseRule.MaxAge.get -> System.TimeSpan?
+NetPress.Caching.PublicResponseRule.MaxAge.init -> void
+NetPress.Assets.IPublicAssetTransformPolicy
+NetPress.Assets.IPublicAssetTransformPolicy.EvaluateAsync(Microsoft.AspNetCore.Http.HttpContext! http, NetPress.Assets.AssetDefinition! asset, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Assets.PublicAssetTransform?>
+NetPress.Assets.IPublicAssetTransformPolicy.Transform(NetPress.Assets.AssetDefinition! asset, System.ReadOnlyMemory<byte> content) -> byte[]?
+NetPress.Assets.IPublicDocumentTransform
+NetPress.Assets.IPublicDocumentTransform.TransformAsync(Microsoft.AspNetCore.Http.HttpContext! http, string! html, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
+NetPress.Assets.PublicAssetTransform
+NetPress.Assets.PublicAssetTransform.PublicAssetTransform(string! partition, System.TimeSpan lifetime) -> void
+NetPress.Assets.PublicAssetTransform.Lifetime.get -> System.TimeSpan
+NetPress.Assets.PublicAssetTransform.Partition.get -> string!
+NetPress.Assets.PublicAssetTransform.StoreKey.get -> string?
+NetPress.Assets.PublicAssetTransform.StoreKey.init -> void
+NetPress.Routing.PermalinkHooks
+static readonly NetPress.Routing.PermalinkHooks.PrimaryTerm -> NetPress.Hooks.KeyedFilterHook<long, NetPress.Contents.Content!>!
+NetPress.Media.IPublicImageVariantPolicy
+NetPress.Media.IPublicImageVariantPolicy.EvaluateAsync(Microsoft.AspNetCore.Http.HttpContext! http, string! sourceContentType, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Media.PublicImageVariant?>
+NetPress.Media.PublicImageVariant
+NetPress.Media.PublicImageVariant.PublicImageVariant(string? contentType, string! partition, System.TimeSpan lifetime) -> void
+NetPress.Media.PublicImageVariant.ContentType.get -> string?
+NetPress.Media.PublicImageVariant.Lifetime.get -> System.TimeSpan
+NetPress.Media.PublicImageVariant.Partition.get -> string!
+NetPress.Media.PublicImageVariant.Quality.get -> int
+NetPress.Media.PublicImageVariant.Quality.init -> void
+NetPress.Media.PublicImageVariant.StoreKey.get -> string?
+NetPress.Media.PublicImageVariant.StoreKey.init -> void
+NetPress.Admin.AdminListBuilder.AddComputed(NetPress.Admin.AdminListColumn! column) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListColumn.Available.get -> System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>?
+NetPress.Admin.AdminListColumn.Available.init -> void
+NetPress.Admin.AdminListColumn.NumberOrder.get -> NetPress.Contents.ContentNumericOrder?
+NetPress.Admin.AdminListColumn.NumberOrder.init -> void
+NetPress.Contents.ContentNumericOrder
+NetPress.Contents.ContentNumericOrder.<Clone>$() -> NetPress.Contents.ContentNumericOrder!
+NetPress.Contents.ContentNumericOrder.ContentNumericOrder(System.FormattableString! Projection, bool Descending, bool PublicOnly = false) -> void
+NetPress.Contents.ContentNumericOrder.Deconstruct(out System.FormattableString! Projection, out bool Descending, out bool PublicOnly) -> void
+NetPress.Contents.ContentNumericOrder.Descending.get -> bool
+NetPress.Contents.ContentNumericOrder.Descending.init -> void
+NetPress.Contents.ContentNumericOrder.Equals(NetPress.Contents.ContentNumericOrder? other) -> bool
+NetPress.Contents.ContentNumericOrder.Projection.get -> System.FormattableString!
+NetPress.Contents.ContentNumericOrder.Projection.init -> void
+NetPress.Contents.ContentNumericOrder.PublicOnly.get -> bool
+NetPress.Contents.ContentNumericOrder.PublicOnly.init -> void
+NetPress.Contents.ContentQuery.OrderByNumber.get -> NetPress.Contents.ContentNumericOrder?
+NetPress.Contents.ContentQuery.OrderByNumber.init -> void
+NetPress.Rendering.ContentEditorPanel.ClassicModule.get -> string?
+NetPress.Rendering.ContentEditorPanel.ClassicModule.init -> void
+override NetPress.Contents.ContentNumericOrder.Equals(object? obj) -> bool
+override NetPress.Contents.ContentNumericOrder.GetHashCode() -> int
+override NetPress.Contents.ContentNumericOrder.ToString() -> string!
+static NetPress.Contents.ContentNumericOrder.operator !=(NetPress.Contents.ContentNumericOrder? left, NetPress.Contents.ContentNumericOrder? right) -> bool
+static NetPress.Contents.ContentNumericOrder.operator ==(NetPress.Contents.ContentNumericOrder? left, NetPress.Contents.ContentNumericOrder? right) -> bool
+NetPress.Transfer.WxrContentFieldsContext
+NetPress.Transfer.WxrContentFieldsContext.MapAssignedTermId.get -> System.Func<string!, long, long?>!
+NetPress.Transfer.WxrContentFieldsContext.Metadata.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>!
+NetPress.Transfer.WxrContentFieldsContext.ReportProblem.get -> System.Action<string!>!
+NetPress.Transfer.WxrContentFieldsContext.Type.get -> NetPress.Contents.ContentTypeDefinition!
+NetPress.Transfer.WxrContentFieldsContext.WxrContentFieldsContext(NetPress.Contents.ContentTypeDefinition! type, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>! metadata, System.Func<string!, long, long?>! mapAssignedTermId, System.Action<string!>! reportProblem) -> void
+NetPress.Transfer.WxrHooks
+static readonly NetPress.Transfer.WxrHooks.ContentFields -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!, NetPress.Transfer.WxrContentFieldsContext!>!

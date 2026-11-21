@@ -182,6 +182,15 @@ public sealed class JobQueue : IJobQueue
     }
 
     /// <inheritdoc />
+    public async Task<bool> MakeDueAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var now = _time.GetUtcNow().UtcDateTime;
+        return await _db.Jobs.Where(job => job.Id == id && (job.Status == JobStatus.Pending || job.Status == JobStatus.Failed)
+                && job.RunAt > now)
+            .ExecuteUpdateAsync(update => update.SetProperty(static job => job.RunAt, now), cancellationToken) > 0;
+    }
+
+    /// <inheritdoc />
     public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
         var deleted = await _db.Jobs.Where(j => j.Id == id && j.Status != JobStatus.Running).ExecuteDeleteAsync(cancellationToken);

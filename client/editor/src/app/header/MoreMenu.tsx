@@ -8,12 +8,17 @@ import { copyBlocks } from "../../toolbar/clipboard";
 import { switchEditorMode } from "../actions";
 import { editorAccessLabel } from "../shortcut-platform";
 import { DropdownMenu, type MenuGroup } from "../components/DropdownMenu";
-import { useApp } from "../services";
+import { useApp, usePost } from "../services";
+import { editUrl } from "../data";
 import { useUi } from "../ui";
 
 /** ⋮ 菜单。 */
 export function MoreMenu() {
   const app = useApp();
+  const id = usePost(app.post).record.id;
+  const classicUrl = app.data.urls.classic && app.data.contentId === null && id !== null
+    ? editUrl(app.data, id).split("?")[0] + "?editor=classic"
+    : app.data.urls.classic;
   const ui = useUi(app.ui);
   const groups = (): MenuGroup[] => [
     {
@@ -80,13 +85,13 @@ export function MoreMenu() {
     },
     {
       label: __("MoreMenu.Panels"),
-      items: app.data.urls.classic
+      items: classicUrl
         ? [
             {
               id: "classic",
               label: __("MoreMenu.SwitchToTheClassicEditor"),
               icon: "classic",
-              href: app.data.urls.classic,
+              href: classicUrl,
             },
           ]
         : [],

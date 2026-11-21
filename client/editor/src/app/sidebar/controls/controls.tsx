@@ -35,7 +35,7 @@ export function PopoverHeader({
   actions,
 }: {
   readonly title: string;
-  readonly onClose: () => void;
+  readonly onClose?: () => void;
   readonly actions?: ComponentChildren;
 }) {
   return (
@@ -43,13 +43,15 @@ export function PopoverHeader({
       <h2 class="npe-sb-popover-header__title">{title}</h2>
       <span class="npe-sb-popover-header__spacer" />
       {actions}
-      <Button
-        class="npe-sb-popover-header__close"
-        size="small"
-        icon="close-small"
-        label={__("Common.Close")}
-        onClick={onClose}
-      />
+      {onClose && (
+        <Button
+          class="npe-sb-popover-header__close"
+          size="small"
+          icon="close-small"
+          label={__("Common.Close")}
+          onClick={onClose}
+        />
+      )}
     </div>
   );
 }

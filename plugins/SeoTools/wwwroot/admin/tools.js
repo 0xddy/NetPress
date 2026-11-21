@@ -9,7 +9,23 @@ export function toolsPage(app) {
       card(t("Import and export"), help(t("Back up Site SEO settings or preview a migration from WordPress and Yoast SEO.")),
         row(action(t("Open import and export"), `${base}/transfer`))),
       card(t("robots.txt editor"), help(t("Review the rules delivered to crawlers and manage site-specific directives.")),
-        row(action(t("Open robots.txt editor"), `${base}/robots`)))));
+        row(action(t("Open robots.txt editor"), `${base}/robots`))),
+      linkCounter(app)));
+}
+
+function linkCounter(app) {
+  const enabled = app.data.settings.features?.textLinkCounter !== false;
+  const status = statusHost();
+  const rebuild = node("form", { class: "seo-stack" }, row(submit(t("Rebuild link counts"))), status);
+  rebuild.querySelector('[type="submit"]').disabled = !enabled;
+  if (enabled) bindForm(app, rebuild, status, async () => {
+    await app.request("/links/rebuild", { method: "POST" });
+    if (!app.disposed) status.replaceChildren(notice(t("Link count rebuild queued."), "success"));
+  });
+  return card(t("Text link counter"), help(enabled
+    ? t("Queue a rebuild of link counts for published content.")
+    : t("Enable the text link counter in Site features to rebuild link counts.")),
+  rebuild, !enabled && row(action(t("Review site features"), `${base}/settings?section=features&field=textLinkCounter`)));
 }
 
 function transferSummary(data, completed, format) {

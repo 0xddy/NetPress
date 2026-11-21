@@ -7,7 +7,7 @@ using NuGet.Versioning;
 
 namespace NetPress.Kernel.Plugins;
 
-/// <summary>插件来源：内置模块、开发目录、已安装的包。目录在每次构建 Shell 前刷新。</summary>
+/// <summary>插件来源：内置模块、随附插件、开发目录、已安装的包。目录在每次构建 Shell 前刷新。</summary>
 public interface IPluginSource
 {
     /// <summary>来源名，诊断用。</summary>

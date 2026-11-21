@@ -1,40 +1,73 @@
-@* /admin 下的兜底路由：先按 JS 应用页注册表（shell.Admin.Pages.Module，19「JS 应用页」）查这个地址——
-   登记过就渲染外壳、标题与一个挂载点，页面本体由 npui.js 以 ES 模块加载（默认导出 mount(el, ctx)，返回 unmount）；
-   没登记过就交给路由器的「找不到」以 404 渲染。这类页面不走增强导航（整页进出，否则 DOM 替换会把应用卸掉）。 *@
+@* 模块页及共享设置分组。每次请求只挂载当前用户打开的模块。 *@
 @page "/admin/{*Path:nonfile}"
 @inherits AdminPage
 @inject IAdminPageRegistry Pages
+@inject AdminSettingsTabs SettingsTabs
 @inject IReadOnlyList<PluginContext> Plugins
 @inject AdminNonce Nonce
 @inject AdminModuleContextFactory ModuleContext
 @inject NavigationManager Navigation
 @inject Microsoft.Extensions.Logging.ILogger<ModulePage> Logger
-@if (_page is null)
+@if (_page is null && _group is null)
 {
   return;
 }
-<PageTitle>@Admin.Localize(_page.PluginId, _page.Title) · @Admin.Site.Name</PageTitle>
-<NpPageHeader Title="@Admin.Localize(_page.PluginId, _page.Title)" />
+<PageTitle>@_title · @Admin.Site.Name</PageTitle>
+<NpPageHeader Title="@_title" />
 @if (Forbidden)
 {
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
-@if (_module is null)
+@if (_selected is { } selected)
 {
-  <NpAlert Tone="NpTone.Danger" Alert>@T["Module.ThePageScriptDidNotLoad"].Value</NpAlert>
-  return;
+  <NpTabs Id="settings-group" Label="@_title" Value="@selected.Url">
+    @foreach (var member in _members)
+    {
+      <NpTab Value="@member.Url" Label="@Admin.Localize(member.PluginId, member.Title)" Href="@member.Url">
+        @if (member == selected)
+        {
+          if (member.Page is not null)
+          {
+            @Mount
+          }
+          else
+          {
+            <NpAlert>@T["AdminSettings.PluginInactive", member.InactivePluginName!].Value</NpAlert>
+          }
+        }
+      </NpTab>
+    }
+  </NpTabs>
 }
-<div class="pg-module" data-np-mount="module" data-np-module="@_module" data-np-style="@_style" data-enhance-nav="false">
-  <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_ctx)</script>
-</div>
+else
+{
+  @Mount
+}
 
 @code {
     private AdminModulePage? _page;
+    private AdminSettingsGroup? _group;
+    private AdminSettingsTab? _selected;
+    private IReadOnlyList<AdminSettingsTab> _members = [];
+    private string _title = "";
     private string? _module;
     private string? _style;
     private string _ctx = "{}";
     private string _nonce = "";
+
+    private RenderFragment Mount => @<text>
+      @if (_module is null)
+      {
+        <NpAlert Tone="NpTone.Danger" Alert>@T["Module.ThePageScriptDidNotLoad"].Value</NpAlert>
+      }
+      else
+      {
+        <div class="pg-module" data-np-mount="module" data-np-module="@_module" data-np-style="@_style" data-enhance-nav="false">
+          <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_ctx)</script>
+        </div>
+      }
+    </text>;
 
     /// <summary>没匹配上的路径（<c>/admin/</c> 之后那一段）。</summary>
     [Parameter]
@@ -42,15 +75,47 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _page = Pages.Find(AdminPaths.Root + "/" + (Path ?? "").Trim('/'));
-        if (_page is null)
+        var url = AdminPaths.Root + "/" + (Path ?? "").Trim('/');
+        _page = Pages.Find(url);
+        _group = _page is not null ? _page.SettingsGroup : SettingsTabs.All.FirstOrDefault(tab =>
+            string.Equals(tab.Group.Url, url, StringComparison.OrdinalIgnoreCase) || string.Equals(tab.Url, url, StringComparison.OrdinalIgnoreCase))?.Group;
+        if (_group is not null)
+        {
+            _title = Admin.Localize(_group.TextDomain, _group.Title);
+            var owned = await Admin.GetCapabilitiesAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+            _members = SettingsTabs.Visible(owned).Where(tab => tab.Group.Url == _group.Url).ToList();
+            _selected = string.Equals(url, _group.Url, StringComparison.OrdinalIgnoreCase)
+                ? _members.FirstOrDefault()
+                : _members.FirstOrDefault(tab => string.Equals(tab.Url, _page?.Url ?? url, StringComparison.OrdinalIgnoreCase));
+            if (_selected is null)
+            {
+                Forbid(_page?.Capabilities ?? []);
+                return;
+            }
+
+            _page = _selected.Page;
+            if (_page is null)
+            {
+                return;
+            }
+        }
+        else if (_page is not null)
+        {
+            _title = Admin.Localize(_page.PluginId, _page.Title);
+            if (!await RequireAsync(_page.Capabilities))
+            {
+                return;
+            }
+        }
+        else
         {
             Navigation.NotFound();
             return;
         }
 
-        if (!await RequireAsync(_page.Capabilities))
+        if (!string.Equals(url, _page.Url, StringComparison.OrdinalIgnoreCase) && !string.Equals(url, _group?.Url, StringComparison.OrdinalIgnoreCase))
         {
+            Navigation.NavigateTo(_page.Url, replace: true);
             return;
         }
 

@@ -982,6 +982,32 @@ public sealed partial class PatternWorkspaceTests
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(previewPath + "aurora%2Fmissing", site.Admin, ct)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("&thumbnail=true")]
+    public async Task 二〇二五样板卡片和内页预览保留绑定提示和特色图占位(string previewMode)
+    {
+        const string preview = "/_np/pattern-preview?name=twentytwentyfive%2F";
+        var ct = TestContext.Current.CancellationToken;
+        var themes = Path.GetFullPath(Path.Combine(AdminSite.ThemesPath, "..", "..", "..", "themes"));
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", ct);
+        await using var scope = site.Site.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("post")
+        {
+            Title = "Published post without an image",
+            Status = ContentStatus.Published,
+        }, ct);
+
+        var binding = await site.GetAsync(preview + "binding-format" + previewMode, site.Admin, ct);
+        Assert.Equal(StatusCodes.Status200OK, binding.StatusCode);
+        Assert.Matches("<p[^>]*>文章形式名称</p>", binding.Body);
+
+        var photos = await site.GetAsync(preview + "template-query-loop-photo-blog" + previewMode, site.Admin, ct);
+        Assert.Equal(StatusCodes.Status200OK, photos.StatusCode);
+        Assert.Contains("np-post-featured-image__placeholder", photos.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Sorry, but nothing was found.", photos.Body, StringComparison.Ordinal);
+    }
+
     /// <summary>导入原生样板、下载并重新导入，验证改名与副本各自保存且受权限和版本保护。</summary>
     [Fact]
     public async Task 用户样板可导入下载改名及独立复制()

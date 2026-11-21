@@ -191,6 +191,11 @@ html:has(.npe-app) {
   padding-right: 8px;
 }
 
+/* 发布确认接管右侧操作，保留顶栏网格尺寸和关闭后的回焦目标。 */
+.npe-header__settings[inert] {
+  visibility: hidden;
+}
+
 .npe-header__settings > .npe-c-button {
   border: 1px solid transparent;
 }

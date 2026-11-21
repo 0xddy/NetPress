@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Text;
+using NetPress.Caching;
 using NetPress.Routing;
 using NetPress.Theming.Assets;
 using NetPress.Theming.Views;
@@ -12,6 +14,9 @@ namespace NetPress.Theming.Liquid;
 /// </summary>
 public sealed class PageContext
 {
+    private const int FragmentBudget = 512 * 1024;
+    private List<(IPublicReadEntry Entry, byte[] Value)>? _fragments;
+    private int _fragmentBytes;
     /// <summary>AmbientValues 里的键。</summary>
     public const string AmbientKey = "np.page";
 
@@ -63,9 +68,43 @@ public sealed class PageContext
     internal bool UseTemplateExamples { get; init; }
 
     /// <summary>防伪字段（<c>{% csrf %}</c> 与 <c>{% form %}</c> 输出）。</summary>
-    public Html? CsrfField { get => field ?? DeferredCsrfField?.Value; init; }
+    public Html? CsrfField
+    {
+        get
+        {
+            MarkFragmentEffect();
+            return field ?? DeferredCsrfField?.Value;
+        }
+        init;
+    }
 
     internal Lazy<Html>? DeferredCsrfField { get; init; }
+    internal Func<string?>? ReadCreatedCsrfToken { get; init; }
+
+    internal bool CacheFragments { get; init; }
+    internal IPageCacheFeature? DocumentCache { get; init; }
+    internal long FragmentEffects { get; private set; }
+
+    internal void MarkFragmentEffect() => FragmentEffects++;
+
+    internal void StageFragment(IPublicReadEntry entry, string output)
+    {
+        var length = Encoding.UTF8.GetByteCount(output);
+        if (length == 0 || length > FragmentBudget - _fragmentBytes)
+            return;
+
+        (_fragments ??= []).Add((entry, Encoding.UTF8.GetBytes(output)));
+        _fragmentBytes += length;
+    }
+
+    internal async ValueTask PublishFragmentsAsync()
+    {
+        if (_fragments is not { } fragments)
+            return;
+
+        foreach (var (entry, value) in fragments)
+            await entry.WriteAsync(value, CancellationToken);
+    }
 
     /// <summary>取消令牌。</summary>
     public CancellationToken CancellationToken { get; init; }

@@ -209,7 +209,7 @@ export function objectCachePanel({ request, signal, numberFormat, isSettings, is
     unavailable: t("Unavailable"),
     unconfigured: t("Not configured"),
   };
-  const unconfigured = t("Configure a shared object cache provider in the deployment to enable shared caching.");
+  const unconfigured = t("Enable and configure a shared object cache provider, such as the Redis Cache plugin.");
   const fallback = t("NetPress loads data from its source when shared storage is unavailable.");
   const purgeUnavailable = t("Shared cache purging may fail until storage is available.");
   const objectDisabled = t("Enable and save object caching to purge the shared object cache.");

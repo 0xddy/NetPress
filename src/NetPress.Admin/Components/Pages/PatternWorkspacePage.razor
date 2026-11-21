@@ -261,9 +261,12 @@
           }
         </ul>
         }
+      }
+      @if (_total > 0)
+      {
         @if (InSiteEditor)
         {
-          @if (HasSelection) { @PatternBulk() }
+          @if (_parts ? CanSelectParts : HasSelection) { @PatternBulk() }
           @DirectoryPager()
         }
         else { <NpPagination Id="np-pattern-pager" Page="@_page" PageCount="@_pages" Total="@_total" PageSize="@_pageSize" UrlFor="@PageUrl" /> }
@@ -1058,8 +1061,10 @@
         ? (Admin.Descriptor.Theme is { } theme ? Themes.Find(theme)?.Name : null) ?? SourceLabel(BlockPatternSource.Theme)
         : part.Author ?? SourceLabel(BlockPatternSource.User);
 
+    private bool CanSelectParts => _canManageParts && _partItems.Any(static part => part.Version is not null);
+
     private RenderFragment PartCards() => @<text>
-      @{ var selectable = _canManageParts && _partItems.Any(static part => part.Version is not null); }
+      @{ var selectable = CanSelectParts; }
       @if (_view == "table")
       {
         <table class="pg-pattern-workspace__table pg-pattern-workspace__parts-table" aria-label="@DirectoryTitle">
@@ -1116,8 +1121,6 @@
           }
         </ul>
       }
-      @DirectoryPager()
-      @if (selectable) { @PatternBulk() }
     </text>;
 
     private RenderFragment PartThumbnail(SiteTemplatePart part, bool table = false) => @<div
@@ -1250,8 +1253,18 @@
         var url = WorkspaceUrl(_page, _selected?.Name);
         if (!InSiteEditor)
             return url;
-        var focus = _actionPattern?.ContentId is { } id ? UserPatternTrigger(id) : _operation == "import" ? PartAddId : null;
-        return focus is null ? url : url + "#" + focus;
+        if (_operation == "import")
+            return url + "#" + PartAddId;
+        if (_actionPattern?.ContentId is { } id)
+            return url + "#" + UserPatternTrigger(id);
+        if (_selected is not null)
+            return url + "#np-pattern-actions-selected-trigger";
+        for (var index = 0; index < _items.Count; index++)
+        {
+            if (_items[index].Name == _actionPattern?.Name)
+                return url + $"#np-pattern-actions-{index}-trigger";
+        }
+        return url;
     }
 
     private static string UserPatternTrigger(long id) => "np-pattern-user-" + id.ToString(CultureInfo.InvariantCulture);

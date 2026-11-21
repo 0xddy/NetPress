@@ -74,6 +74,21 @@ function resultText(result) {
   }
 }
 
+function editingGuide(app) {
+  const key = `netpress.seo-tools.bulk-guide:${app.data.site.url}:${app.ctx.user.id}`;
+  let open = true;
+  try {
+    open = localStorage.getItem(key) !== "seen";
+    if (open) localStorage.setItem(key, "seen");
+  } catch { /* Browser storage is optional. */ }
+  return node("details", { class: "np-box np-box--flat seo-bulk-guide", open },
+    node("summary", {}, t("How to use the bulk editor")),
+    node("div", { class: "np-box__body" }, node("ol", {},
+      node("li", {}, t("Choose a content type, then filter by search text, SEO or readability.")),
+      node("li", {}, t("Edit the search fields or switch to social appearance. Open an item to review suggestions in the editor.")),
+      node("li", {}, t("Save all changes or select the rows you want to save.")))));
+}
+
 export function bulkPage(app) {
   const settings = app.data.settings;
   const canKeyphrase = settings?.features?.seoAnalysis !== false;
@@ -99,7 +114,7 @@ export function bulkPage(app) {
   });
   saveActions.append(saveAll, saveSelected, discard);
   const counts = node("span", { class: "seo-muted", "aria-live": "polite" });
-  const pane = stack(heading(t("Bulk editor")), toolbar, status,
+  const pane = stack(heading(t("Bulk editor")), editingGuide(app), toolbar, status,
     node("div", { class: "seo-bulk-actions" }, counts, saveActions), content);
   root.append(nav, pane);
   let response;

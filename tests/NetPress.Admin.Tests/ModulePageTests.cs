@@ -1,14 +1,15 @@
 using System.Text.RegularExpressions;
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Kernel.Plugins;
 using NetPress.Modules.Posts;
+using NetPress.Testing;
 
 namespace NetPress.Admin.Tests;
 
 /// <summary>
-/// JS 应用页（19「JS 应用页」），两条场景：插件 <c>shell.Admin.Pages.Module</c> 登记的地址渲染出外壳、标题与挂载点（模块地址映射到 <c>/_plugins/{id}/{version}/…</c>）
-/// → 没有登记的能力时整页 403 → 每个后台页面都带 import map → 没配策略时不发 CSP 头；配了策略时发 CSP 头且每个脚本都带同一个随机数。
+/// JS 应用页的模块挂载、权限、import map 与 CSP，以及设置分组在插件启停前后的导航。
 /// </summary>
 public sealed partial class ModulePageTests
 {
@@ -16,6 +17,111 @@ public sealed partial class ModulePageTests
 
     /// <summary>Acme 插件在当前 Shell 里的版本（合成清单给的 1.0.0，不写死）。</summary>
     private static string AcmeVersion => TypePluginSource.Describe(typeof(AcmePlugin)).Version.ToNormalizedString();
+
+    [Fact]
+    public async Task 设置分组按用户权限显示菜单与标签且只加载当前模块()
+    {
+        var root = AdminSettingsGroups.CacheConnections.Url;
+        var manifest = TypePluginSource.Describe(typeof(GroupedSettingsTestPlugin)).Manifest with
+        {
+            SettingsTabs = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [root + "/b"] = "连接 B",
+                [root + "/retired"] = "旧连接",
+            },
+        };
+        var grouped = new TypePluginSource.Entry(typeof(GroupedSettingsTestPlugin), manifest);
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), grouped], Ct);
+        var dashboard = await site.GetAsync("/admin", site.Admin, Ct);
+        Assert.Contains($"href=\"{root}\"", dashboard.Body, StringComparison.Ordinal);
+        var both = await site.GetAsync(root + "/b", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, both.StatusCode);
+        Assert.Contains("缓存连接", both.Body, StringComparison.Ordinal);
+        Assert.Contains("role=\"tablist\"", both.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"{root}/a\"", both.Body, StringComparison.Ordinal);
+        Assert.Contains("/provider-b.js\"", both.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("/provider-a.js\"", both.Body, StringComparison.Ordinal);
+        Assert.Single(CtxPattern().Matches(both.Body));
+        Assert.DoesNotContain($"href=\"{root}/retired\"", both.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(root + "/retired", site.Admin, Ct)).StatusCode);
+
+        var only = await site.GetAsync(root, site.Author, Ct);
+        Assert.Equal(StatusCodes.Status200OK, only.StatusCode);
+        Assert.Contains($"href=\"{root}\"", only.Body, StringComparison.Ordinal);
+        Assert.Contains("/provider-a.js\"", only.Body, StringComparison.Ordinal);
+        using var singlePage = new HtmlParser().ParseDocument(only.Body);
+        var singleTab = Assert.Single(singlePage.QuerySelectorAll("[role=tablist] [role=tab]"));
+        Assert.Equal(root + "/a", singleTab.GetAttribute("href"));
+        Assert.Equal("true", singleTab.GetAttribute("aria-selected"));
+        Assert.DoesNotContain("provider-b", only.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/admin/settings/reading\"", only.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(root + "/b", site.Author, Ct)).StatusCode);
+        var alias = await site.GetAsync(GroupedSettingsTestPlugin.ProviderBAlias, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status302Found, alias.StatusCode);
+        Assert.EndsWith(root + "/b", alias.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(GroupedSettingsTestPlugin.ProviderBAlias, site.Author, Ct)).StatusCode);
+        var denied = await site.GetAsync(root, site.Subscriber, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+        Assert.DoesNotContain("data-np-mount=\"module\"", denied.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain($"href=\"{root}\"", denied.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 设置分组保留已停用插件的标签且优先打开有权使用的模块()
+    {
+        var root = AdminSettingsGroups.CacheConnections.Url;
+        var installed = new TypePluginSource([]);
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)],
+            services => services.AddSingleton<IPluginSource>(installed), Ct);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(root, site.Admin, Ct)).StatusCode);
+
+        // 安装一个排在 /a 之前的适配器，只启用另一个提供 /a、/b 的插件。
+        var inactiveUrl = root + "/0-archive";
+        const string tabName = "归档连接";
+        const string pluginName = "Acme & Archive";
+        var manifest = TypePluginSource.Describe(typeof(AcmePlugin)).Manifest with
+        {
+            Name = pluginName,
+            SettingsTabs = new Dictionary<string, string>(StringComparer.Ordinal) { [inactiveUrl] = tabName },
+        };
+        installed.Entries.Add(new TypePluginSource.Entry(typeof(AcmePlugin), manifest));
+        var mixed = await site.Site.ReloadAsync([typeof(PostsPlugin), typeof(GroupedSettingsTestPlugin)], Ct);
+        Assert.True(mixed.Succeeded, mixed.Error?.Message);
+
+        var authorPage = await site.GetAsync(root, site.Author, Ct);
+        Assert.Equal(StatusCodes.Status200OK, authorPage.StatusCode);
+        Assert.Contains($"href=\"{inactiveUrl}\"", authorPage.Body, StringComparison.Ordinal);
+        Assert.Contains("/provider-a.js\"", authorPage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain($"href=\"{root}/b\"", authorPage.Body, StringComparison.Ordinal);
+        AssertInactiveTab(await site.GetAsync(inactiveUrl, site.Author, Ct), inactiveUrl, tabName, pluginName);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(inactiveUrl, site.Subscriber, Ct)).StatusCode);
+        var subscriberMenu = await site.GetAsync("/admin", site.Subscriber, Ct);
+        Assert.Equal(StatusCodes.Status200OK, subscriberMenu.StatusCode);
+        Assert.DoesNotContain($"href=\"{root}\"", subscriberMenu.Body, StringComparison.Ordinal);
+
+        // 全组只剩清单标签时，站点设置管理员仍能从菜单进入，作者失去最后一个可用模块的权限入口。
+        var allInactive = await site.Site.ReloadAsync([typeof(PostsPlugin)], Ct);
+        Assert.True(allInactive.Succeeded, allInactive.Error?.Message);
+        var adminMenu = await site.GetAsync("/admin", site.Admin, Ct);
+        Assert.Contains($"href=\"{root}\"", adminMenu.Body, StringComparison.Ordinal);
+        AssertInactiveTab(await site.GetAsync(root, site.Admin, Ct), inactiveUrl, tabName, pluginName);
+        var denied = await site.GetAsync(root, site.Author, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+        Assert.DoesNotContain($"href=\"{root}\"", denied.Body, StringComparison.Ordinal);
+    }
+
+    private static void AssertInactiveTab(TestResponse response, string url, string title, string pluginName)
+    {
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        using var page = new HtmlParser().ParseDocument(response.Body);
+        var selected = Assert.Single(page.QuerySelectorAll("[role=tablist] [role=tab][aria-selected=true]"));
+        Assert.Equal(url, selected.GetAttribute("href"));
+        Assert.Equal(title, selected.TextContent);
+        var panel = Assert.Single(page.QuerySelectorAll("[role=tabpanel]:not([hidden])"));
+        Assert.Equal($"「{pluginName}」插件尚未启用，启用后即可在此配置。", panel.TextContent.Trim());
+        Assert.Null(panel.QuerySelector("form, input, select, textarea, button, a, script"));
+        Assert.Null(page.QuerySelector("[data-np-mount=module], script[data-np-ctx]"));
+    }
 
     [Fact]
     public async Task 挂载点能力import_map与缺省不发CSP()
@@ -110,4 +216,19 @@ public sealed partial class ModulePageTests
     /// <summary>每一个 <c>&lt;script</c> 开标签（含属性）。</summary>
     [GeneratedRegex("<script[^>]*>")]
     private static partial Regex ScriptPattern();
+}
+
+/// <summary>给站点管理员及内容作者分授两页，验证分组独立于具体适配器。</summary>
+public sealed class GroupedSettingsTestPlugin : Plugin
+{
+    internal const string ProviderBAlias = "/admin/test-connection-b";
+
+    /// <inheritdoc />
+    public override void Configure(IShellBuilder shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        var group = AdminSettingsGroups.CacheConnections;
+        shell.Admin.Pages.Module(new AdminModulePage { Url = group.Url + "/a", Title = "A", Module = "provider-a.js", Capabilities = [NetPress.Users.Capabilities.Content("post", NetPress.Users.Capabilities.Edit)], SettingsGroup = group });
+        shell.Admin.Pages.Module(new AdminModulePage { Url = group.Url + "/b", Title = "B", Module = "provider-b.js", Capabilities = [NetPress.Users.Capabilities.SiteSettings], SettingsGroup = group, Aliases = [ProviderBAlias] });
+    }
 }

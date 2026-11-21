@@ -1,0 +1,43 @@
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../plugins/RedisCache/NetPress.Plugins.RedisCache.csproj"
+                      ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" ExcludeAssets="all"
+                      GlobalPropertiesToRemove="OutputPath;OutDir"
+                      OutputItemType="_NetPressBundledPluginEntry" BundleId="netpress.redis-cache" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj"
+                      ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" ExcludeAssets="all"
+                      GlobalPropertiesToRemove="OutputPath;OutDir"
+                      OutputItemType="_NetPressBundledPluginEntry" BundleId="netpress.memcached-cache" />
+  </ItemGroup>
+
+  <!-- 只部署插件产物。项目引用负责构建顺序，不把插件或其依赖加入宿主依赖图。 -->
+  <Target Name="NetPressCollectBundledPluginFiles" DependsOnTargets="ResolveProjectReferences"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_NetPressBundledPluginFile Include="%(_NetPressBundledPluginEntry.RootDir)%(_NetPressBundledPluginEntry.Directory)**/*"
+                                 Condition="'%(_NetPressBundledPluginEntry.BundleId)' != ''">
+        <BundleId>%(_NetPressBundledPluginEntry.BundleId)</BundleId>
+      </_NetPressBundledPluginFile>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="NetPressCopyBundledPluginsToOutput" AfterTargets="CopyFilesToOutputDirectory"
+          DependsOnTargets="NetPressCollectBundledPluginFiles">
+    <Copy SourceFiles="@(_NetPressBundledPluginFile)"
+          DestinationFiles="@(_NetPressBundledPluginFile->'$(OutDir)bundled-plugins/%(BundleId)/%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
+
+  <Target Name="NetPressIncludeBundledPluginsInPublish" AfterTargets="ComputeFilesToPublish"
+          DependsOnTargets="NetPressCollectBundledPluginFiles">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_NetPressBundledPluginFile)">
+        <RelativePath>bundled-plugins/%(_NetPressBundledPluginFile.BundleId)/%(_NetPressBundledPluginFile.RecursiveDir)%(_NetPressBundledPluginFile.Filename)%(_NetPressBundledPluginFile.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

@@ -2,6 +2,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { splitListItem } from "prosemirror-schema-list";
 import {
+  __,
   createPreviewClient,
   type BindingEditor,
   type Block,
@@ -260,6 +261,46 @@ it("同一字段的两块原文经输入与输入法同步，工具栏和快捷�
   expect(form.querySelector<HTMLInputElement>('[name="field.readonly"]')!.value).toBe("只读字段");
   leaveBindingForText(canvas, "second", "first");
   expect(input.value).toBe("元框外部编辑");
+});
+
+it("只在文章形式绑定没有值时显示画布占位，保存树保留原文和绑定", async () => {
+  const bound = (id: string, key: string, text = ""): Block => ({
+    id,
+    type: "core/paragraph",
+    attrs: { text },
+    bindings: { text: { source: "core/content", args: { key } } },
+  });
+  const preview = createPreviewClient({
+    apiBase: "/api/v1",
+    csrf: { header: "X-CSRF", token: "t" },
+    fetcher: async (_input, init) => {
+      const { block, context } = JSON.parse(String(init?.body)) as {
+        block: Block;
+        context: { contentId?: number };
+      };
+      const text = block.id === "empty-format" && context.contentId === 2 ? "音频" : block.attrs?.text ?? "";
+      return Response.json({ html: `<p>${text}</p>`, cacheTags: [], styles: [] });
+    },
+  });
+  const canvas = mount([
+    bound("empty-format", "format"),
+    bound("empty-title", "title"),
+    bound("stored-format", "format", "原样保留"),
+  ], preview);
+  const saved = canvas.getTree();
+  const lookup = (id: string) => canvas.view.nodeDOM(findById(canvas.view.state.doc, id)!.pos) as HTMLElement;
+  const placeholder = ".npe-bound-block__format-placeholder";
+  await vi.waitFor(() =>
+    expect(lookup("empty-format").querySelector(placeholder)?.textContent).toBe(__("BlockBindingRegistry.PostFormatName")),
+  );
+  expect(lookup("empty-title").textContent).toBe("");
+  expect(lookup("stored-format").textContent).toBe("原样保留");
+  expect(canvas.getTree()).toEqual(saved);
+
+  preview.setContext?.({ contentId: 2, contentType: "post" });
+  await vi.waitFor(() => expect(lookup("empty-format").textContent).toBe("音频"));
+  expect(lookup("empty-format").querySelector(placeholder)).toBeNull();
+  expect(canvas.getTree()).toEqual(saved);
 });
 
 it("绑定的渲染与原始文字分离，编辑中上下文刷新、转换、复制、撤销、解除后保存都不丢数据", async () => {

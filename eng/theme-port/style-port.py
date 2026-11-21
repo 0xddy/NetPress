@@ -558,7 +558,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.34",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.36",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -609,7 +609,9 @@ SEARCH_CSS = """/* 搜索按钮沿用主题按钮间距，窄容器优先为输�
 """
 
 
-FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自己的内边距。 */
+FRONT_CSS = """/* 鼠标操作时隐藏正文和查询结果容器的焦点轮廓，保留键盘焦点提示。 */
+body.np-twentytwentyfive :where(main,#main,.np-template-main,.np-post-template,.np-query)[tabindex="-1"]:focus:is(:not(:focus-visible),:root[data-np-pointer-focus] *){outline:none}
+/* 原版的整页版式和页眉铺满视口，保留区块自己的内边距。 */
 /* 已生成的样式变体仍含旧的 body 留白。 */
 body.np-twentytwentyfive{
   padding-left:var(--np-tt5-root-padding-left);

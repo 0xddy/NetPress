@@ -226,6 +226,7 @@ export function StatusRow() {
 export function ScheduleRow() {
   const app = useApp();
   usePost(app.post);
+  const [reset, setReset] = useState(0);
   const post = app.post.current();
   const zone = safeZone(app.data.site.timeZone);
   const parts = zonedParts(post.publishedAt ? new Date(post.publishedAt) : new Date(), zone);
@@ -240,7 +241,10 @@ export function ScheduleRow() {
           variant="tertiary"
           size="small"
           disabled={post.publishedAt === null}
-          onClick={() => app.post.edit({ publishedAt: null })}
+          onClick={() => {
+            app.post.edit({ publishedAt: null });
+            setReset((value) => value + 1);
+          }}
         >
           {__("Rows.Now")}
         </Button>
@@ -248,6 +252,7 @@ export function ScheduleRow() {
     >
       {() => (
         <DateTimePicker
+          key={reset}
           value={parts}
           weekStart={app.data.site.weekStart}
           twelveHour={is12Hour(app.data.site.timeFormat)}

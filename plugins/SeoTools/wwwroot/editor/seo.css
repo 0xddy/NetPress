@@ -21,6 +21,12 @@
 .npseo-field .np-label { font-weight: 600; }
 .npseo-field :is(input, textarea, select) { max-inline-size: 100%; min-inline-size: 0; }
 .npseo-panel p, .npseo-dialog p { margin: 0; }
+.npseo-publish { padding-block: 0; }
+.npseo-publish__results, .npseo-publish dl { display: grid; gap: 8px; margin: 0; }
+.npseo-publish dl:empty, .npseo-publish .np-help:empty { display: none; }
+.npseo-publish dl > div { display: flex; gap: 4px 8px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.npseo-publish dd { margin: 0; }
+.npseo-publish > button { justify-self: start; text-wrap: wrap; text-align: start; }
 .npseo-choices .np-check { min-block-size: 24px; }
 .npseo-choices legend { margin-block-end: 5px; }
 

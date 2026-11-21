@@ -15,6 +15,9 @@ public enum PluginOrigin
 
     /// <summary>从插件包安装到 <c>plugins/{id}/{version}/</c> 的插件（阶段 5）。</summary>
     Installed,
+
+    /// <summary>随应用部署在 <c>bundled-plugins/{id}/</c>，可由用户启停或换用安装版。</summary>
+    Bundled,
 }
 
 /// <summary>目录里可用的一个插件：清单加上「从哪里、怎样加载」。还没有加载。</summary>

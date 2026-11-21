@@ -9,6 +9,16 @@ namespace NetPress.Modules.Sitemaps;
 /// <param name="maxAge">缓存秒数。</param>
 internal sealed class StaticResult(string body, string contentType, int maxAge) : IResult
 {
+    internal static IResult Sitemap(HttpContext? http, string body, int maxAge)
+    {
+        const string xml = "application/xml; charset=utf-8";
+        if (http is null)
+            return new StaticResult(body, xml, maxAge);
+
+        http.Response.Headers.CacheControl = $"public,max-age={maxAge}";
+        return TypedResults.Content(body, xml, Encoding.UTF8, StatusCodes.Status200OK);
+    }
+
     /// <inheritdoc />
     public async Task ExecuteAsync(HttpContext httpContext)
     {

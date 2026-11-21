@@ -20,7 +20,8 @@ public sealed partial class MediaLibrary
         var content = await _contents.GetAsync(id, cancellationToken);
         if (content is null || content.FeaturedMediaId is not null)
             return item;
-        var source = await ReadAllAsync(ConfiguredFileStores.For(_store, item.Storage), item.Path, cancellationToken);
+        var store = _files.GetRequired(item.Storage);
+        var source = await ReadAllAsync(store, item.Path, cancellationToken);
         if (source is null || AudioMetadataReader.Read(source, source.Length, item.MimeType, _time, cancellationToken)?.Cover is not { } bytes)
             return item;
         var created = new List<string>();
@@ -29,9 +30,9 @@ public sealed partial class MediaLibrary
         MediaItem? added = null;
         try
         {
-            var prepared = await PrepareArtworkAsync(bytes, Path.GetFileNameWithoutExtension(item.FileName), item.AuthorId, created, cancellationToken);
+            var prepared = await PrepareArtworkAsync(store, bytes, Path.GetFileNameWithoutExtension(item.FileName), item.AuthorId, created, cancellationToken);
             await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
-            var (cover, newCover) = await SaveArtworkAsync(prepared, created, cancellationToken);
+            var (cover, newCover) = await SaveArtworkAsync(store, prepared, created, cancellationToken);
             if (cover is null)
                 return item;
             var saved = await _contents.SaveAsync(content.ToDraft() with { FeaturedMediaId = cover.Id }, cancellationToken);
@@ -49,7 +50,7 @@ public sealed partial class MediaLibrary
                 foreach (var entry in _db.ChangeTracker.Entries<ContentRecord>().Where(entry => !trackedBefore.Contains(entry.Entity)).ToArray())
                     entry.State = EntityState.Detached;
                 foreach (var file in created)
-                    await TryDeleteAsync(_store, file, CancellationToken.None);
+                    await TryDeleteAsync(store, file, CancellationToken.None);
             }
         }
         if (added is not null)
@@ -57,7 +58,7 @@ public sealed partial class MediaLibrary
         return await GetAsync(id, cancellationToken);
     }
 
-    private async Task<(MediaItem? Cover, MediaItem? Added)> SaveArtworkAsync(PreparedArtwork? artwork, List<string> created, CancellationToken cancellationToken)
+    private async Task<(MediaItem? Cover, MediaItem? Added)> SaveArtworkAsync(IFileStore store, PreparedArtwork? artwork, List<string> created, CancellationToken cancellationToken)
     {
         if (artwork?.Pending is not { } pending)
             return (artwork?.Existing, null);
@@ -80,7 +81,7 @@ public sealed partial class MediaLibrary
         }
         foreach (var file in artwork.Created)
         {
-            await TryDeleteAsync(_store, file, CancellationToken.None);
+            await TryDeleteAsync(store, file, CancellationToken.None);
             created.Remove(file);
         }
         return (null, null);
@@ -153,7 +154,7 @@ public sealed partial class MediaLibrary
         }
     }
 
-    private async Task<PreparedArtwork?> PrepareArtworkAsync(byte[]? bytes, string stem, long? authorId, List<string> created, CancellationToken cancellationToken)
+    private async Task<PreparedArtwork?> PrepareArtworkAsync(IFileStore store, byte[]? bytes, string stem, long? authorId, List<string> created, CancellationToken cancellationToken)
     {
         if (bytes is not { Length: > 0 and <= 4 * 1024 * 1024 } || _resizer is null)
             return null;
@@ -191,9 +192,9 @@ public sealed partial class MediaLibrary
             if (uploading.IsVetoed)
                 return null;
             using var content = new MemoryStream(bytes, writable: false);
-            var path = await WriteOriginalAsync(stem + "-image", type.Extension, content, cancellationToken);
+            var path = await WriteOriginalAsync(store, stem + "-image", type.Extension, content, cancellationToken);
             coverCreated.Add(path);
-            var derived = await DeriveAsync(_store, bytes, type.Mime, path, cancellationToken, created: coverCreated);
+            var derived = await DeriveAsync(store, bytes, type.Mime, path, cancellationToken, created: coverCreated);
             var pending = new ContentDraft(MediaContentType.Name)
             {
                 Title = stem + "-image",
@@ -203,7 +204,7 @@ public sealed partial class MediaLibrary
             var file = new MediaFileRecord
             {
                 FileName = fileName,
-                Storage = _store.Name,
+                Storage = store.Name,
                 Path = path,
                 MimeType = type.Mime,
                 Size = bytes.Length,
@@ -227,7 +228,7 @@ public sealed partial class MediaLibrary
             foreach (var file in coverCreated)
             {
                 if (!created.Contains(file, StringComparer.Ordinal))
-                    await TryDeleteAsync(_store, file, CancellationToken.None);
+                    await TryDeleteAsync(store, file, CancellationToken.None);
             }
         }
     }

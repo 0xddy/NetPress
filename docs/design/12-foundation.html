@@ -136,7 +136,7 @@
 <div class="tbl-wrap"><table>
   <tr><th>方式</th><th>命令</th><th>适合</th></tr>
   <tr><td>零依赖</td><td><code>dotnet run --project src/NetPress.Host</code></td><td>SQLite + 内存缓存，开箱即用</td></tr>
-  <tr><td>完整环境</td><td><code>dotnet run --project src/NetPress.AppHost</code></td><td>Aspire 拉起 PostgreSQL、Redis、Mailpit（收测试邮件）、可选 Meilisearch，附带 OpenTelemetry 仪表盘</td></tr>
+  <tr><td>完整环境</td><td><code>dotnet run --project src/NetPress.AppHost</code></td><td>Aspire 拉起 PostgreSQL、Mailpit（收测试邮件），可用 <code>Redis__Enabled=true</code> 增加开发 Redis，以及可选 Meilisearch，附带 OpenTelemetry 仪表盘</td></tr>
   <tr><td>插件开发</td><td>在 <code>appsettings.Development.json</code> 的 <code>Plugins:DevPaths</code> 里指向插件项目输出目录</td><td>插件重新编译后宿主自动重建 Shell，不用重启</td></tr>
   <tr><td>前端</td><td><code>pnpm dev</code>（client/）</td><td>编辑器热更新，宿主通过开发代理加载</td></tr>
 </table></div>

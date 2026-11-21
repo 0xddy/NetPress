@@ -44,13 +44,13 @@ public sealed partial class ContentStore
 
     private static string SearchPattern(string text) => "%" + DatabaseDialect.EscapeLike(text.ToLowerInvariant()) + "%";
 
-    private IQueryable<IContentRow> ApplyBodySearch(IQueryable<IContentRow> rows, SearchTerms search, VisitorScope? visitor)
+    private static IQueryable<IContentRow> ApplyBodySearch(NetPressDbContext database, IQueryable<IContentRow> rows, SearchTerms search, VisitorScope? visitor)
     {
         if (visitor is null)
             rows = rows.Where(static row => EF.Property<string?>(row, nameof(ContentRecord.Password)) == null);
         foreach (var term in search.Terms)
         {
-            var body = MatchingBodies(term.Pattern);
+            var body = MatchingBodies(database, term.Pattern);
             var text = SearchCondition(ExcerptMatches(term.Pattern), row => body.Any(id => id == row.Id));
             var match = SearchCondition(TitleMatches(term.Pattern), GuardSearchText(text, visitor));
             rows = rows.Where(term.Excluded
@@ -89,7 +89,7 @@ public sealed partial class ContentStore
         return Expression.Lambda<Func<IContentRow, bool>>(body, parameter);
     }
 
-    private Expression<Func<IContentRow, int>> SearchRank(SearchTerms search, VisitorScope? visitor)
+    private static Expression<Func<IContentRow, int>> SearchRank(NetPressDbContext database, SearchTerms search, VisitorScope? visitor)
     {
         var row = Expression.Parameter(typeof(IContentRow), "row");
         var titles = search.Terms.Where(static term => !term.Excluded)
@@ -97,7 +97,7 @@ public sealed partial class ContentStore
         Expression rank = Expression.Constant(6);
         if (search.MultipleTokens && search.PhrasePattern is { } phrase)
         {
-            var body = MatchingBodies(phrase);
+            var body = MatchingBodies(database, phrase);
             Rank(Predicate(GuardSearchText(value => body.Any(id => id == value.Id), visitor)), 5);
             Rank(Predicate(GuardSearchText(ExcerptMatches(phrase), visitor)), 4);
         }
@@ -122,6 +122,6 @@ public sealed partial class ContentStore
     }
 
     // 只读区块中的内容属性。数据库会解码 JSON 字符串，并在排序与分页前完成匹配。
-    private IQueryable<long> MatchingBodies(string pattern) =>
-        _db.Database.SqlQuery<long>(_db.Dialect.MatchingContentBodies(pattern));
+    private static IQueryable<long> MatchingBodies(NetPressDbContext database, string pattern) =>
+        database.Database.SqlQuery<long>(database.Dialect.MatchingContentBodies(pattern));
 }

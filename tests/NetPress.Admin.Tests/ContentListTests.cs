@@ -31,7 +31,7 @@ public sealed partial class ContentListTests
         Assert.Contains("写文章", html, StringComparison.Ordinal);
         Assert.Contains("全部<span class=\"np-views__count\">（4）</span>", html, StringComparison.Ordinal);
         Assert.Contains("已发布<span class=\"np-views__count\">（2）</span>", html, StringComparison.Ordinal);
-        Assert.Contains("待审核<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
+        Assert.Contains("待审<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
         Assert.Contains("回收站<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
         foreach (var title in new[] { "秋日登山装备清单", "川西小环线", "冬季装备保养", "徒步鞋的选择与保养" })
         {

@@ -69,6 +69,7 @@ export interface DocumentPanelInfo {
   readonly title: string;
   readonly module: string;
   readonly style?: string | null;
+  readonly prePublishModule?: string | null;
   readonly fields: readonly string[];
   readonly data: unknown;
 }

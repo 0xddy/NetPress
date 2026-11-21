@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin;
+using NetPress.Contents;
+using NetPress.Documents;
+using NetPress.Plugins;
 using NetPress.Settings;
 
 namespace NetPress.Modules.ClassicEditor;
@@ -16,13 +19,50 @@ public sealed class ClassicEditorPlugin : Plugin
     public override void ConfigureServices(IServiceCollection services, PluginContext context)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddScoped<IClassicEditor, ClassicEditor>();
+        services.AddScoped<ClassicEditor>();
+        services.AddScoped<IClassicEditor>(static services => services.GetRequiredService<ClassicEditor>());
+        services.AddScoped<IContentCommitParticipant>(static services => services.GetRequiredService<ClassicEditor>());
     }
 }
 
-internal sealed class ClassicEditor(ISettingStore store) : IClassicEditor
+internal sealed class ClassicEditor(ISettingStore store, IDocumentStoreFactory documents, IDistributedLock writeLock) : IClassicEditor, IContentCommitParticipant
 {
     private const string Key = "netpress.classic-editor";
+
+    private const string History = "last-editor";
+    private readonly IDocumentStore<EditorVisit> _history = documents.Create(Key, ClassicEditorJsonContext.Default.EditorVisit, new DocumentIndexes<EditorVisit>());
+    private (string Type, bool Classic)? _creation;
+
+    public async Task<bool?> ReadLastEditorAsync(Content content, CancellationToken cancellationToken)
+    {
+        var visit = await _history.GetAsync(History, content.Id.ToString(CultureInfo.InvariantCulture), cancellationToken);
+        return visit?.Uid == content.Uid ? visit.Classic : null;
+    }
+
+    public async Task RememberEditorAsync(Content content, bool classic, CancellationToken cancellationToken)
+    {
+        var key = content.Id.ToString(CultureInfo.InvariantCulture);
+        await using var lease = await writeLock.AcquireAsync(Key + "." + key, cancellationToken);
+        if (await ReadLastEditorAsync(content, cancellationToken) != classic)
+        {
+            await _history.SaveAsync(History, key, new EditorVisit { Uid = content.Uid, Classic = classic }, cancellationToken);
+        }
+    }
+
+    public void SetCreationEditor(string contentType, bool classic) => _creation = (contentType, classic);
+
+    public async ValueTask PrepareSaveAsync(ContentSaved change, CancellationToken cancellationToken)
+    {
+        if (change.IsNew && _creation is { } creation && creation.Type == change.Content.Type)
+        {
+            _creation = null;
+            await _history.SaveAsync(History, change.Content.Id.ToString(CultureInfo.InvariantCulture),
+                new EditorVisit { Uid = change.Content.Uid, Classic = creation.Classic }, cancellationToken);
+        }
+    }
+
+    public async ValueTask PrepareDeleteAsync(ContentRef content, CancellationToken cancellationToken) =>
+        await _history.DeleteAsync(History, content.Id.ToString(CultureInfo.InvariantCulture), cancellationToken);
 
     public RenderFragment Form(RenderFragment content, EventCallback onSubmit, string leaveMessage, string? autosaveUrl) => builder =>
     {
@@ -67,6 +107,13 @@ internal sealed class ClassicEditor(ISettingStore store) : IClassicEditor
     private static string UserKey(long userId) => Key + ".user." + userId.ToString(CultureInfo.InvariantCulture);
 }
 
+internal sealed class EditorVisit
+{
+    public Guid Uid { get; set; }
+    public bool Classic { get; set; }
+}
+
+[JsonSerializable(typeof(EditorVisit))]
 [JsonSerializable(typeof(ClassicEditorSettings))]
 [JsonSerializable(typeof(bool))]
 internal sealed partial class ClassicEditorJsonContext : JsonSerializerContext;

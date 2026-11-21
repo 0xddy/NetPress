@@ -1,0 +1,131 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Redis Cache\n"
+"Language: en-US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:143
+msgid "A password is saved. Leave the field blank to keep it."
+msgstr "A password is saved. Leave the field blank to keep it."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:87
+msgid "ACL username"
+msgstr "ACL username"
+
+#: plugins/RedisCache/RedisSettings.cs:99
+msgid "Changing the host, port, username, or TLS requires entering a password or clearing the saved password."
+msgstr "Changing the host, port, username, or TLS requires entering a password or clearing the saved password."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:78
+msgid "Clear saved password"
+msgstr "Clear saved password"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:84
+msgid "Connection"
+msgstr "Connection"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:91
+msgid "Enable Redis cache"
+msgstr "Enable Redis cache"
+
+#: plugins/RedisCache/RedisSettings.cs:93
+msgid "Enter a new password or clear the saved password. Choose one."
+msgstr "Enter a new password or clear the saved password. Choose one."
+
+#: plugins/RedisCache/RedisSettings.cs:91
+msgid "Enter a password with at most 4,096 characters."
+msgstr "Enter a password with at most 4,096 characters."
+
+#: plugins/RedisCache/RedisSettings.cs:83
+msgid "Enter a port between 1 and 65,535."
+msgstr "Enter a port between 1 and 65,535."
+
+#: plugins/RedisCache/RedisSettings.cs:87
+msgid "Enter a Redis ACL username with at most 512 characters and no control characters."
+msgstr "Enter a Redis ACL username with at most 512 characters and no control characters."
+
+#: plugins/RedisCache/RedisSettings.cs:79
+msgid "Enter a Redis hostname or IP address without a scheme or port."
+msgstr "Enter a Redis hostname or IP address without a scheme or port."
+
+#: plugins/RedisCache/RedisAdmin.cs:94
+msgid "Enter valid Redis connection settings."
+msgstr "Enter valid Redis connection settings."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:85
+msgid "Hostname or IP address"
+msgstr "Hostname or IP address"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:166
+msgid "Loading Redis settings…"
+msgstr "Loading Redis settings…"
+
+#: plugins/RedisCache/RedisAdmin.cs:18
+msgid "Manage Redis cache settings"
+msgstr "Manage Redis cache settings"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:144
+msgid "No password is saved."
+msgstr "No password is saved."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:88
+msgid "Password"
+msgstr "Password"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:86
+msgid "Port"
+msgstr "Port"
+
+#: plugins/RedisCache/RedisAdmin.cs:22
+msgid "Redis"
+msgstr "Redis"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:190
+msgid "Redis connection test failed. Check the address, credentials, TLS, and cache permissions."
+msgstr "Redis connection test failed. Check the address, credentials, TLS, and cache permissions."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:189
+msgid "Redis connection test passed."
+msgstr "Redis connection test passed."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:173
+msgid "Redis settings could not be loaded."
+msgstr "Redis settings could not be loaded."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:197
+msgid "Redis settings could not be saved."
+msgstr "Redis settings could not be saved."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:193
+msgid "Redis settings saved."
+msgstr "Redis settings saved."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:52
+msgid "Retry"
+msgstr "Retry"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:94
+msgid "Save changes"
+msgstr "Save changes"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:184
+msgid "Saving Redis settings…"
+msgstr "Saving Redis settings…"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:95
+msgid "Test connection"
+msgstr "Test connection"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:184
+msgid "Testing the Redis connection…"
+msgstr "Testing the Redis connection…"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:197
+msgid "The Redis connection test could not be completed."
+msgstr "The Redis connection test could not be completed."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js:91
+msgid "Use TLS"
+msgstr "Use TLS"

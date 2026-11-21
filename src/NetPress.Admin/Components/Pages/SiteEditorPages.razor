@@ -318,9 +318,11 @@
           {
             <button type="button" class="np-btn np-btn--sm" data-page-open="bulk-quick" aria-haspopup="dialog" hidden>@T["SiteEditor.QuickEdit"].Value</button>
           }
-          @foreach (var action in Model.BulkActions.Where(static action => action.Id is "trash" or "restore" or "publish"))
+          @foreach (var action in Model.BulkActions.Where(action => action.Id is "trash" or "restore" or "publish"
+              || !Model.InTrash && action.Id.StartsWith("bulk:", StringComparison.Ordinal)))
           {
-            <button type="submit" class="np-btn np-btn--sm" form="site-page-actions" name="action" value="@action.Id" data-page-bulk-action="@action.Id" hidden>@action.Label</button>
+            <button type="submit" class="np-btn np-btn--sm" form="site-page-actions" name="action" value="@action.Id" data-page-bulk-action="@action.Id"
+                    data-np-confirm="@(action.Danger ? T["Announce.Label", action.Label, T["ContentList.ThisCannotBeUndone"].Value].Value : null)" hidden>@action.Label</button>
           }
           @if (canPermanentlyDelete)
           {

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Admin;
@@ -9,6 +10,7 @@ using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Data;
 using NetPress.Documents;
 using NetPress.Hooks;
 using NetPress.Media;
@@ -16,6 +18,7 @@ using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
+using NetPress.Transfer;
 using NetPress.Users;
 using NuGet.Versioning;
 
@@ -40,8 +43,15 @@ public sealed class SeoToolsPlugin : Plugin
         services.AddScoped<SeoTransfer>();
         services.AddScoped<SeoContentAdmin>();
         services.AddScoped<SeoAssessmentStore>();
+        services.AddScoped<SeoAccounts>();
+        services.AddPluginDbContext<SeoLinkDbContext>(context);
+        services.AddScoped<SeoLinkTargets>();
+        services.AddScoped<SeoLinkGraph>();
+        services.AddScoped<SeoLinkCommit>();
+        services.AddScoped<IContentCommitParticipant>(static provider => provider.GetRequiredService<SeoLinkCommit>());
         services.AddDocumentStore(context, SeoJson.Default.SeoAssessment, SeoAssessmentStore.Indexes);
         services.AddDocumentStore(context, SeoJson.Default.SeoAssessmentDependency, SeoAssessmentStore.DependencyIndexes);
+        services.AddDocumentStore(context, SeoJson.Default.SeoAccountDocument);
     }
 
     /// <inheritdoc />
@@ -55,16 +65,44 @@ public sealed class SeoToolsPlugin : Plugin
         RegisterPages(shell);
         foreach (var type in shell.ContentTypes.All.Where(IsManagedType).ToArray())
         {
-            shell.ContentTypes.Modify(type.Name, static builder => builder.Fields(SeoFields.Declare));
+            var primaryFields = SeoPrimaryTerms.FieldsFor(type, shell.Taxonomies).Values;
+            shell.ContentTypes.Modify(type.Name, builder => builder.Fields(fields =>
+            {
+                SeoFields.Declare(fields);
+                foreach (var name in primaryFields)
+                    fields.Integer(name, "Primary term ID", min: 1);
+            }));
             shell.Admin.Lists.For(type.Name, RegisterList);
         }
         foreach (var taxonomy in shell.Taxonomies.All.Where(static taxonomy => taxonomy.IsPublic && taxonomy.Archive is not null).ToArray())
             shell.Taxonomies.Modify(taxonomy.Name, static builder => builder.Fields(SeoFields.Declare));
 
         shell.Hooks.FilterAsync(ContentEditorHooks.Panels, EditorPanelAsync, id: "document");
+        shell.Hooks.FilterAsync(WxrHooks.ContentFields, SeoTransfer.ImportSiteFieldsAsync, id: "wxr-private-fields");
+        shell.Hooks.FilterAsync(ContentHooks.Normalize, SeoPrimaryTerms.NormalizeAsync, id: "primary-terms");
+        shell.Hooks.Filter(PermalinkHooks.PrimaryTerm.For("category"), static (current, content) =>
+            SeoPrimaryTerms.Choose(content, "category", current), id: "primary-permalink-term");
         shell.Hooks.On(ContentHooks.Saving, ValidateContentAsync, id: "validate-fields");
         shell.Hooks.On(ContentHooks.Saved, ScoreSavedAsync, id: "score-saved");
         shell.Hooks.On(ContentHooks.Deleted, RemoveScoreAsync, id: "score-deleted");
+        shell.Hooks.On(ContentHooks.Saved, static (change, context) =>
+            context.Services.GetRequiredService<SeoLinkCommit>().RefreshAsync(change.Content.Ref, context.CancellationToken), id: "text-links-saved");
+        shell.Hooks.On(ContentHooks.Deleted, static (content, context) =>
+            context.Services.GetRequiredService<SeoLinkCommit>().RefreshAsync(content, context.CancellationToken), id: "text-links-deleted");
+        shell.Hooks.On(SettingsHooks.Changed.For(ReadingSettings.Key), QueueLinkRebuildAsync, id: "text-links-reading");
+        shell.Hooks.On(SettingsHooks.Changed.For("netpress.permalinks"), QueueLinkRebuildAsync, id: "text-links-permalinks");
+        shell.Hooks.On(SettingsHooks.Changed.For(Id), static async (change, context) =>
+        {
+            if (!LinkCounterEnabled(change.Before) && LinkCounterEnabled(change.After))
+                _ = await SeoLinkBackfill.QueueAsync(context.Services, context.CancellationToken);
+        }, id: "text-links-enabled");
+        shell.Hooks.On(TermHooks.Saved, static async (change, context) =>
+        {
+            if (change.Before is { } before && (before.Slug != change.Term.Slug || before.ParentId != change.Term.ParentId))
+                _ = await SeoLinkBackfill.QueueAsync(context.Services, context.CancellationToken);
+        }, id: "text-links-term-address");
+        shell.Hooks.On(UserHooks.Deleted, static (change, context) =>
+            context.Services.GetRequiredService<SeoAccounts>().DeleteAsync(change.User.Id, context.CancellationToken), id: "remove-account-seo");
         shell.Hooks.On(MediaHooks.Uploaded, static (change, context) => ScoreMediaAsync(change.Item, null, context), id: "score-media-uploaded");
         shell.Hooks.On(MediaHooks.Updated, static (change, context) => ScoreMediaAsync(change.After, change.Before.AttachedTo, context), id: "score-media-updated");
         shell.Hooks.On(MediaHooks.Edited, static (item, context) => ScoreMediaAsync(item, null, context), id: "score-media-edited");
@@ -76,6 +114,7 @@ public sealed class SeoToolsPlugin : Plugin
         shell.Hooks.On(TermHooks.Deleted, static (_, context) => InvalidateScoresAsync([CacheTags.Terms], context), id: "score-term-deleted");
         shell.Hooks.On(SettingsHooks.Changed.For(ReadingSettings.Key), ScoreReadingSettingsAsync, id: "score-reading-settings");
         shell.Hooks.FilterAsync(TermHooks.AdminFields, SelectTermFieldsAsync, id: "term-form");
+        SeoTermAdmin.Configure(shell);
         shell.Hooks.Takeover(RenderHooks.Metadata, static async (args, context) => Takeover.Handled(
             await context.Services.GetRequiredService<SeoMetadata>().ForPageAsync(args, context.CancellationToken)), id: "metadata");
         shell.Hooks.Takeover(RequestHooks.Intercept, SeoDiscovery.HandleAsync, priority: 2, id: "discovery");
@@ -87,6 +126,8 @@ public sealed class SeoToolsPlugin : Plugin
             advertise && SeoDiscovery.FeedAvailable(route, await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken)), id: "feed-links");
         shell.Liquid.Tag("seo_breadcrumbs", SeoBreadcrumbs.TagAsync);
         shell.Jobs.AddRecurring<SeoAssessmentBackfill>(SeoAssessmentBackfill.JobType, "*/5 * * * *");
+        shell.Jobs.Add<SeoLinkCommit, long>(SeoLinkCommit.JobType);
+        shell.Jobs.Add<SeoLinkBackfill, bool>(SeoLinkBackfill.JobType);
         SeoStructuredBlocks.Configure(shell);
         shell.Api.Map("v1", SeoApi.Map);
     }
@@ -101,12 +142,35 @@ public sealed class SeoToolsPlugin : Plugin
                 .GrantAsync(CoreRoles.Editor, [Bulk, Advanced], context.CancellationToken);
         }
         _ = await SeoAssessmentBackfill.QueueAsync(context);
+        _ = await SeoLinkBackfill.QueueAsync(context.Services, context.CancellationToken);
     }
 
     /// <inheritdoc />
-    public override Task OnUpgradedAsync(PluginLifecycleContext context, SemanticVersion from, SemanticVersion to) =>
-        SeoAssessmentBackfill.QueueAsync(context);
+    public override async Task OnUpgradedAsync(PluginLifecycleContext context, SemanticVersion from, SemanticVersion to)
+    {
+        _ = await SeoAssessmentBackfill.QueueAsync(context);
+        _ = await SeoLinkBackfill.QueueAsync(context.Services, context.CancellationToken);
+    }
 
+    /// <inheritdoc />
+    public override async Task OnUninstallingAsync(PluginLifecycleContext context, bool deleteData)
+    {
+        if (!deleteData)
+            return;
+        await using var lease = await context.Services.GetRequiredService<IDistributedLock>().AcquireAsync(SeoLinkGraph.LockName, context.CancellationToken);
+        await using var db = new SeoLinkDbContext(context.Services.CreatePluginDbContextOptions<SeoLinkDbContext>(context.Plugin));
+        await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS netpress_seo_tools_link_edges", context.CancellationToken);
+        await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS netpress_seo_tools_link_sources", context.CancellationToken);
+        await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS __efmigrations_netpress_seo_tools", context.CancellationToken);
+    }
+
+    private static async ValueTask QueueLinkRebuildAsync(SettingChanged _, HookContext context) =>
+        await SeoLinkBackfill.QueueAsync(context.Services, context.CancellationToken);
+
+    private static bool LinkCounterEnabled(JsonElement? settings) =>
+        settings is not { ValueKind: JsonValueKind.Object } item || !item.TryGetProperty("features", out var features)
+        || features.ValueKind != JsonValueKind.Object || !features.TryGetProperty("textLinkCounter", out var enabled)
+        || enabled.ValueKind != JsonValueKind.False;
     internal static bool IsManagedType(ContentTypeDefinition type) => type.IsPublic && type.Permalink is not null && type.ShowInAdmin && type.Name != "attachment";
 
     private static void RegisterList(AdminListBuilder list)
@@ -116,6 +180,24 @@ public sealed class SeoToolsPlugin : Plugin
             .Computed("seo-score", "SEO score", static cell => ScoreCellAsync(cell, readability: false))
             .Computed("seo-readability", "Readability score", static cell => ScoreCellAsync(cell, readability: true))
             .Computed("seo-images", "Image alt text issues", ImageCellAsync, hidden: true)
+            .AddComputed(new AdminListColumn
+            {
+                Id = "seo-links-out",
+                Label = "Outgoing internal links",
+                Align = AdminAlign.End,
+                Available = LinkColumnsAvailableAsync,
+                NumberOrder = SeoLinkGraph.OutgoingOrder,
+                Render = static cell => LinkCellAsync(cell, incoming: false),
+            })
+            .AddComputed(new AdminListColumn
+            {
+                Id = "seo-links-in",
+                Label = "Incoming internal links",
+                Align = AdminAlign.End,
+                Available = LinkColumnsAvailableAsync,
+                NumberOrder = SeoLinkGraph.IncomingOrder,
+                Render = static cell => LinkCellAsync(cell, incoming: true),
+            })
             .BulkAction("seo-selection", "Edit SEO for selected items", BulkSelectionAsync, Bulk);
         foreach (var level in SeoAssessmentStore.Levels)
         {
@@ -157,6 +239,15 @@ public sealed class SeoToolsPlugin : Plugin
         var score = await cell.Services.GetRequiredService<SeoAssessmentStore>().GetAsync(cell.Content, cell.CancellationToken);
         return score.Images.Length == 0 ? null : score.Images.Count(static check => check.Score < 9).ToString(System.Globalization.CultureInfo.CurrentCulture);
     }
+
+    private static async ValueTask<string?> LinkCellAsync(AdminCellContext cell, bool incoming)
+    {
+        var count = await cell.Services.GetRequiredService<SeoLinkGraph>().ReadAsync(cell.Content, cell.CancellationToken);
+        return (incoming ? count.Incoming : count.Outgoing)?.ToString(System.Globalization.CultureInfo.CurrentCulture);
+    }
+
+    private static async ValueTask<bool> LinkColumnsAvailableAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        (await services.GetRequiredService<SeoStore>().GetAsync(cancellationToken)).Features.TextLinkCounter;
 
     private static async ValueTask ScoreSavedAsync(ContentSaved change, HookContext context)
     {
@@ -261,14 +352,38 @@ public sealed class SeoToolsPlugin : Plugin
                 IsPluginSettings = path == "/settings",
             });
         }
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/preferences",
+            Title = "SEO analysis preferences",
+            Module = "admin/account.js",
+            Style = "admin/seo.css",
+        });
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/author-social",
+            Title = "Your social profiles",
+            Module = "admin/account.js",
+            Style = "admin/seo.css",
+        });
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/authors",
+            Title = "Author SEO",
+            Module = "admin/account.js",
+            Style = "admin/seo.css",
+            Capabilities = [Capabilities.UsersEdit],
+        });
 
         shell.Admin.Menu.Remove(AdminMenuIds.SettingsPage("netpress.seo"));
-        shell.Admin.Menu.Add(Id, "Site SEO", null, icon: "search", order: 85, capability: [Manage, Bulk]);
+        shell.Admin.Menu.Add(Id, "Site SEO", null, icon: "search", order: 85);
         shell.Admin.Menu.AddChild(Id, Id + ":overview", "SEO overview", AdminPath, order: 5, capability: Manage);
         foreach (var (path, title, capability) in pages.Where(static page => page.Item1 is "/settings" or "/tools" or "/bulk" or "/setup"))
         {
             shell.Admin.Menu.AddChild(Id, Id + ":" + path[1..], title, AdminPath + path, order: path == "/settings" ? 10 : 30, capability: capability);
         }
+        shell.Admin.Menu.AddChild(Id, Id + ":authors", "Author SEO", AdminPath + "/authors", order: 35, capability: Capabilities.UsersEdit);
+        shell.Admin.Menu.AddChild(Id, Id + ":preferences", "SEO analysis preferences", AdminPath + "/preferences", order: 40);
     }
 
     private static async ValueTask<IReadOnlyList<ContentEditorPanel>> EditorPanelAsync(IReadOnlyList<ContentEditorPanel> panels, ContentTypeDefinition type, HookContext context)
@@ -277,15 +392,25 @@ public sealed class SeoToolsPlugin : Plugin
             return panels;
         var settings = await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
         var rule = settings.ForType(type.Name);
+        var primaryFields = SeoPrimaryTerms.FieldsFor(type, context.Services.GetRequiredService<ITaxonomyRegistry>());
         if (!rule.Controls)
-            return [.. panels, new ContentEditorPanel(Id, "metadata", "Search engine optimization", "", []) { HiddenFields = SeoFields.All }];
+        {
+            return [.. panels, new ContentEditorPanel(Id, "metadata", "Search engine optimization", "", [])
+            {
+                HiddenFields = [.. SeoFields.All, .. primaryFields.Values],
+            }];
+        }
 
         var site = context.Services.GetRequiredService<ISiteInfo>().Current;
         var reading = await context.Services.GetRequiredService<ISiteOptions>().ReadingAsync(context.CancellationToken);
         var allowAdvanced = await CanEditAdvancedAsync(context, settings);
+        var features = await context.Services.GetRequiredService<SeoAccounts>().VisibleFeaturesAsync(
+            settings.Features, context.Services.GetRequiredService<ICurrentUser>(), context.CancellationToken);
+        var (recentDefaultTitles, recentDefaultDescriptions) = features.SeoAnalysis && reading.SearchEngineVisible
+            ? await RecentDefaultsAsync(context, settings, reading, site) : (false, false);
         var data = JsonSerializer.SerializeToElement(new SeoEditorData
         {
-            Features = settings.Features,
+            Features = features,
             Rule = rule,
             SiteName = SeoText.Plain(settings.SiteName) ?? site.Name,
             SiteDescription = site.Description ?? "",
@@ -294,12 +419,53 @@ public sealed class SeoToolsPlugin : Plugin
             DefaultImage = settings.DefaultImage,
             AllowAdvanced = allowAdvanced,
             SiteIndexable = reading.SearchEngineVisible,
+            RecentDefaultTitles = recentDefaultTitles,
+            RecentDefaultDescriptions = recentDefaultDescriptions,
+            PrimaryFields = primaryFields,
         }, SeoJson.Default.SeoEditorData);
         return [.. panels, new ContentEditorPanel(Id, "metadata", "Search engine optimization", "editor/seo.js",
-            allowAdvanced ? SeoFields.All : [.. SeoFields.All.Except(SeoFields.Advanced, StringComparer.Ordinal)])
+            [.. (allowAdvanced ? SeoFields.All : SeoFields.All.Except(SeoFields.Advanced, StringComparer.Ordinal)), .. primaryFields.Values])
         {
-            Style = "editor/seo.css", Data = data, HiddenFields = allowAdvanced ? [] : SeoFields.Advanced,
+            Style = "editor/seo.css",
+            ClassicModule = primaryFields.Count > 0 ? "editor/classic-primary.js" : null,
+            PrePublishModule = features.SeoAnalysis || features.Readability ? "editor/pre-publish.js" : null,
+            Data = data,
+            HiddenFields = allowAdvanced ? [] : SeoFields.Advanced,
         }];
+    }
+
+    private static async ValueTask<(bool Titles, bool Descriptions)> RecentDefaultsAsync(HookContext context, SeoSettings settings,
+        ReadingSettings reading, SiteInfo site)
+    {
+        var contents = context.Services.GetRequiredService<IContentStore>();
+        var router = context.Services.GetRequiredService<IPermalinkRouter>();
+        var query = new ContentQuery
+        {
+            Types = ["post"],
+            Statuses = [ContentStatus.Published],
+            Order = ContentOrder.UpdatedDescending,
+            PageSize = 30,
+        };
+        var titles = true;
+        var descriptions = true;
+        var count = 0;
+        for (var pageNumber = 1; ; pageNumber++)
+        {
+            var page = await contents.QueryAsync(query with { Page = pageNumber }, context.CancellationToken);
+            foreach (var content in page.Items)
+            {
+                if (SeoDiscovery.IndexableContentUrl(content, settings, reading, site, router) is null)
+                    continue;
+                titles &= string.IsNullOrWhiteSpace(content.Fields.GetText(SeoFields.Title));
+                descriptions &= string.IsNullOrWhiteSpace(content.Fields.GetText(SeoFields.Description));
+                if (++count == 5)
+                    return (titles, descriptions);
+                if (!titles && !descriptions)
+                    return (false, false);
+            }
+            if (pageNumber >= page.TotalPages)
+                return (false, false);
+        }
     }
 
     private static async ValueTask<IReadOnlyList<FieldDefinition>> SelectTermFieldsAsync(IReadOnlyList<FieldDefinition> fields,
@@ -312,7 +478,12 @@ public sealed class SeoToolsPlugin : Plugin
         var settings = await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
         var hidden = !settings.ForTaxonomy(taxonomy.Name).Controls ? SeoFields.All
             : await CanEditAdvancedAsync(context, settings) ? [] : SeoFields.Advanced;
-        return hidden.Length == 0 ? fields : fields.Where(field => !hidden.Contains(field.Name, StringComparer.Ordinal)).ToArray();
+        var localizer = context.Services.GetRequiredService<IStringLocalizerFactory>().Create(Id, "");
+        return fields.Where(field => !hidden.Contains(field.Name, StringComparer.Ordinal))
+            .Select(field => SeoFields.All.Contains(field.Name, StringComparer.Ordinal)
+                ? field with { Label = localizer[field.Label].Value }
+                : field)
+            .ToArray();
     }
 
     private static ValueTask ValidateContentAsync(ContentSaving change, HookContext context) =>
@@ -350,7 +521,7 @@ public sealed class SeoToolsPlugin : Plugin
         return !string.Equals(next, previous, StringComparison.Ordinal);
     }
 
-    private static async ValueTask<bool> CanEditAdvancedAsync(HookContext context, SeoSettings settings)
+    internal static async ValueTask<bool> CanEditAdvancedAsync(HookContext context, SeoSettings settings)
     {
         var principal = context.Services.GetRequiredService<ICurrentUser>().Principal;
         return !settings.RestrictAdvanced || await context.Services.GetRequiredService<ICapabilityChecker>().HasAsync(principal, Advanced, context.CancellationToken);

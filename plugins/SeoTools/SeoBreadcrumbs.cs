@@ -64,7 +64,7 @@ internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalink
         trail.AddRange(parents.Where(crumb => !string.Equals(crumb.Url, trail[0].Url, StringComparison.Ordinal)));
 
         if (parents.Count == 0 && settings.BreadcrumbTaxonomy.Length > 0 && content.Terms.TryGetValue(settings.BreadcrumbTaxonomy, out var ids) && ids.Count > 0)
-            await TermParentsAsync(ids[0], site, trail, cancellationToken);
+            await TermParentsAsync(SeoPrimaryTerms.Choose(content, settings.BreadcrumbTaxonomy, ids[0]), site, trail, cancellationToken);
     }
 
     private async Task TermParentsAsync(long id, SiteInfo site, List<SeoCrumb> trail, CancellationToken cancellationToken)

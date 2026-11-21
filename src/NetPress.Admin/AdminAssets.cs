@@ -15,4 +15,6 @@ public static class AdminAssets
 
     /// <summary>核心页面专用版式（pg-*）。</summary>
     public static string PagesCss { get; } = "/_content/NetPress.Admin/admin.css?v=" + Version;
+
+    internal static string BrandMark { get; } = "/_content/NetPress.Admin/netpress-mark.svg?v=" + Version;
 }

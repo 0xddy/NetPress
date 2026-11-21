@@ -99,6 +99,11 @@ public static partial class BlockSchema
             {
                 continue;
             }
+            // WordPress 主题样板用 # 表示待替换的音频，播放器会保留该占位。
+            if (definition.Name == "core/audio" && attribute.Name == "src" && actual.ValueKind == JsonValueKind.String && actual.GetString() == "#")
+            {
+                continue;
+            }
             if (definition.Name == "core/image" && attribute.Name is "width" or "height")
             {
                 if (ImageDimensions.Length(actual) is null)

@@ -200,10 +200,9 @@ public sealed class DevelopmentPluginTests : IDisposable
         {
             await watcher.StartAsync(Ct);
 
-            // .NET 10 的后台服务异步安装监视器；触碰清单并等真实事件日志，避免 StartAsync 与写 DLL 竞争。
+            // .NET 10 的后台服务异步安装监视器；每次调整清单时间并等真实事件，避免 StartAsync 与写 DLL 竞争。
             // 此时不推进时钟，安静期不会结束，也不会提前重建 Shell。
             var manifest = Path.Combine(development, "plugin.json");
-            var manifestWrite = File.GetLastWriteTimeUtc(manifest).AddSeconds(1);
             await TestFeed.WaitAsync(() =>
             {
                 if (sink.Entries.Any(e => e.Category == typeof(DevPluginWatcher).FullName && e.Message.Contains(manifest, StringComparison.Ordinal)))
@@ -211,7 +210,7 @@ public sealed class DevelopmentPluginTests : IDisposable
                     return true;
                 }
 
-                File.SetLastWriteTimeUtc(manifest, manifestWrite);
+                File.SetLastWriteTimeUtc(manifest, File.GetLastWriteTimeUtc(manifest).AddSeconds(1));
                 return false;
             }, () => "开发目录监视器尚未收到真实文件事件");
 

@@ -1303,6 +1303,16 @@ msgstr "查看原因"
 msgid "AdminNotice.ViewUpdates"
 msgstr "查看更新"
 
+#. 缓存连接
+#: src/NetPress.Sdk/Admin/AdminPages.cs:23
+msgid "AdminSettings.CacheConnections"
+msgstr "缓存连接"
+
+#. 「{0}」插件尚未启用，启用后即可在此配置。
+#: src/NetPress.Admin/Components/Pages/ModulePage.razor:36
+msgid "AdminSettings.PluginInactive"
+msgstr "「{0}」插件尚未启用，启用后即可在此配置。"
+
 #. 新建
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:51
 #: src/NetPress.Admin/Services/AdminCommandService.cs:40
@@ -13513,6 +13523,12 @@ msgstr "您现在还没有任何插件。"
 msgid "PluginList.BuiltIn"
 msgstr "内置"
 
+#. 随附
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:343
+#: src/NetPress.Admin/Services/PluginListService.cs:187
+msgid "PluginList.Bundled"
+msgstr "随附"
+
 #. 已停用
 #: src/NetPress.Admin/Services/PluginListService.cs:188
 #: src/NetPress.Admin/Services/PluginListService.cs:260
@@ -22568,6 +22584,9 @@ msgstr "编辑页面列表"
 msgid "PageList.Empty"
 msgstr "页面列表：无法获取页面。"
 
+msgid "PageList.NoPublishedPages"
+msgstr "页面列表：暂无已发布的页面。"
+
 msgid "PageList.NoChildren"
 msgstr "页面列表：「{0}」页面没有子页面。"
 
@@ -27052,7 +27071,16 @@ msgid "ClassicEditor.SiteDefault"
 msgstr "站点默认"
 
 msgid "ClassicEditor.ConversionWarning"
-msgstr "在经典编辑器中保存会把当前区块转为 HTML，区块结构将丢失。"
+msgstr "保存转换后，正文将成为一段 HTML。可在修订版本中恢复原区块。"
+
+msgid "ClassicEditor.ConvertBody"
+msgstr "转换为经典正文"
+
+msgid "ClassicEditor.ProtectedBody"
+msgstr "这篇内容使用区块。编辑标题、分类等信息时会保留原区块。"
+
+msgid "ClassicEditor.ViewBlockHtml"
+msgstr "查看区块生成的 HTML"
 
 msgid "SiteIcon.AppPreview"
 msgstr "应用图标预览"

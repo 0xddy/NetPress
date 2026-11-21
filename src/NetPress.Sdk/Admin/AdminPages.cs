@@ -1,5 +1,28 @@
 namespace NetPress.Admin;
 
+/// <summary>后台「设置」中的一组相关模块页。各插件用同一组地址登记自己的页面。</summary>
+/// <param name="url">分组入口，例如 <c>/admin/cache-connections</c>。</param>
+/// <param name="title">侧栏及页头使用的翻译键。</param>
+/// <param name="textDomain">标题所属的翻译域。</param>
+public sealed class AdminSettingsGroup(string url, string title, string textDomain = "netpress")
+{
+    /// <summary>分组入口。</summary>
+    public string Url { get; } = url;
+
+    /// <summary>分组标题。</summary>
+    public string Title { get; } = title;
+
+    /// <summary>标题所属的翻译域。</summary>
+    public string TextDomain { get; } = textDomain;
+}
+
+/// <summary>后台与插件共享的设置页分组。</summary>
+public static class AdminSettingsGroups
+{
+    /// <summary>供缓存适配器登记连接设置的分组。</summary>
+    public static AdminSettingsGroup CacheConnections { get; } = new("/admin/cache-connections", Localization.I18n.Mark("AdminSettings.CacheConnections"));
+}
+
 /// <summary>
 /// 后台的 JS 应用页（后台页面三档里的第三档，见 19）：后台只渲染外壳、标题与一个挂载点，页面本体是一个 ES 模块。
 /// 模块默认导出 <c>mount(el, ctx)</c>，返回 <c>unmount()</c>；<c>ctx</c> 带 <c>apiBase</c>、<c>csrf { header, token }</c>、
@@ -28,6 +51,12 @@ public sealed record AdminModulePage
 
     /// <summary>作为插件列表的「设置」快捷入口；优先使用首个有访问权限的标记页，未指定时沿用声明式设置表单。仅在插件启用时显示。</summary>
     public bool IsPluginSettings { get; init; }
+
+    /// <summary>所属的设置分组。页面地址应位于组地址下；各成员独立授权和加载。</summary>
+    public AdminSettingsGroup? SettingsGroup { get; init; }
+
+    /// <summary>仍可访问此模块的旧地址。菜单与插件设置链接始终使用 <see cref="Url"/>。</summary>
+    public IReadOnlyList<string> Aliases { get; init; } = [];
 
     /// <summary>登记它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; init; } = "";

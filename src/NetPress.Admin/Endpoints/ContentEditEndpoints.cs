@@ -91,13 +91,23 @@ public static class ContentEditEndpoints
         }
 
         var (input, _) = edit.Parse(form, type, existing);
-        if (await editors.ResolveAsync(type, existing, http.User, ClassicEditorSelection.Classic, cancellationToken) != ClassicEditorSelection.Classic)
+        if (input.Mode == ContentEditService.Modes.Blocks ||
+            await editors.ResolveAsync(type, existing, http.User, ClassicEditorSelection.Classic, cancellationToken) != ClassicEditorSelection.Classic)
         {
             http.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
 
-        var revision = await edit.AutosaveAsync(type, existing, input, http.User, cancellationToken);
+        Revision? revision;
+        try
+        {
+            revision = await edit.AutosaveAsync(type, existing, input, http.User, cancellationToken);
+        }
+        catch (ContentConflictException)
+        {
+            await WriteAsync(http, StatusCodes.Status409Conflict, new AutosaveResponse(null, null, translator["ConflictDialog.ThisContentWasChangedAfterYouOpenedIt"].Value), cancellationToken);
+            return;
+        }
         if (revision is null)
         {
             await WriteAsync(http, StatusCodes.Status403Forbidden, new AutosaveResponse(null, null, translator["ContentEdit.YouDoNotHavePermissionToEditThisContent"].Value), cancellationToken);

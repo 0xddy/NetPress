@@ -189,7 +189,7 @@ export function Header({ covered = false, onBack }: {
   const mobile = useViewportMatch("(max-width: 781px)");
   const phone = useViewportMatch("(width < 600px)");
   const templateWorkbench = !app.overlayRoot && !!app.data.region?.parts?.length;
-  const workspaceBack = onBack !== undefined || app.data.siteEditor;
+  const workspaceBack = onBack !== undefined || app.data.siteEditor || !!app.data.region;
   const backClass = app.overlayRoot && overlays.active?.part
     ? "is-part-back" : workspaceBack ? "is-workspace-back" : "";
   return (
@@ -220,7 +220,7 @@ export function Header({ covered = false, onBack }: {
       ) : (
         <DocumentBar />
       )}
-      <div key="settings" class="npe-header__settings">
+      <div key="settings" class="npe-header__settings" inert={ui.publishPanel !== null}>
         {!app.overlayRoot && <SavedState />}
         {!app.overlayRoot && <PreviewDropdown />}
         {!app.overlayRoot && app.data.region?.versioned && !!app.data.region.parts?.length && <TemplatePartsControl />}

@@ -18,8 +18,8 @@
 <div class="tbl-wrap"><table>
   <tr><th>层</th><th>实现</th><th>存什么</th><th>失效</th></tr>
   <tr><td>请求内</td><td>请求作用域字典</td><td>同一请求里重复读取的对象、权限判断</td><td>请求结束</td></tr>
-  <tr><td>对象缓存</td><td><code>IObjectCache</code> 每个 Shell 一份，随 Shell 回收。<a href="21-object-cache.html">分组对象缓存</a>为可共享的组增加可选 Redis 后端。</td><td>查询结果、术语解析及可重建的对象</td><td>本地按标签失效。共享组按 TTL 或数据版本失效。</td></tr>
-  <tr><td>整页缓存</td><td>ASP.NET Core 输出存储，支持 Shell 内存、磁盘和可选 Redis</td><td>匿名访客看到的页面 HTML</td><td>标签和已提交的数据库版本</td></tr>
+  <tr><td>对象缓存</td><td><code>IObjectCache</code> 每个 Shell 一份，随 Shell 回收。<a href="21-object-cache.html">分组对象缓存</a>的共享组可使用 Redis 或 Memcached 插件提供的后端。</td><td>查询结果、术语解析及可重建的对象</td><td>本地按标签失效。共享组按 TTL 或数据版本失效。</td></tr>
+  <tr><td>整页缓存</td><td>ASP.NET Core 输出存储，支持 Shell 内存、磁盘及可选的 Redis 和 Memcached</td><td>匿名访客看到的页面 HTML</td><td>标签和已提交的数据库版本</td></tr>
   <tr><td>边缘缓存</td><td>CDN / 反向代理</td><td>静态资源（带版本，长期缓存）、可选整页</td><td><code>Cache-Control</code>、可选按代理键清除（插件）</td></tr>
 </table></div>
 <ul>
@@ -35,9 +35,14 @@
 <p>在 <code>Caching:Pages:Enabled</code> 打开后，将可以向所有匿名访客交付同一份 HTML 的路径列入 <code>Caching:Pages:Paths</code>。例如配置路径数组 <code>["/", "/hello-world"]</code>。路径逐个精确匹配；主题编辑预览、草稿预览、后台和账户操作不应列入。请求仍经过当前路由、权限检查、拦截与结束钩子。缓存只复用主题渲染的正文，默认有效一分钟，单页上限 256 KiB，每个 Shell 的输出存储默认上限 32 MiB。</p>
 <p>带身份、Cookie、查询串、条件或范围头的请求绕过共享输出。表单首次需要防伪令牌才写 Cookie；有私有响应头或个性化渲染副作用的页面不会写入缓存。命中时替换 HTML 中本次渲染的随机数，并用相同的新值生成 CSP 头。插件按请求决定显示内容时，应在路由或拦截钩子中调用 <code>http.Features.Get&lt;IPageCacheFeature&gt;()?.Exclude()</code>。插件可以用 <code>AddTag</code> 登记依赖；文章、主查询、区块及对象缓存依赖也会加入输出条目的标签。</p>
 <p>扩展可以在 Shell 中注册 <code>IPublicPageCachePolicy</code>。宿主按注册顺序调用 <code>EvaluateAsync</code>，传入当前匿名请求和取消令牌。返回 <code>null</code> 表示此策略未选择该请求，非正寿命否决共享。命中多条允许规则时，宿主采用最短寿命，把每条规则的稳定分区加入键。启动配置中的显式路径也参与判断，寿命为一分钟。空策略集合沿用启动配置。策略异常与取消按请求管线传播。身份、权限、CSP 与最终响应条件继续由宿主验证。</p>
-<p>共享策略可在 <code>PublicPageCacheRule.StoreKey</code> 选择 Shell 中具名的 <code>IOutputCacheStore</code>。默认使用 Shell 内存。多个有效策略指定不同存储时，宿主直接渲染页面。<code>disk</code> 使用 <code>Caching:Pages:DiskPath</code>，缺省位于站点数据目录的 <code>cache/pages/</code>。配置 <code>ConnectionStrings:redis</code> 后可选择 <code>redis</code>，复用 ASP.NET Core 的 Redis 输出存储。后端读取故障时直接渲染页面。实际命中时响应带 <code>Cache-Status: NetPress; hit</code>。</p>
+<p>共享策略可在 <code>PublicPageCacheRule.StoreKey</code> 选择 Shell 中具名的 <code>IOutputCacheStore</code>。默认使用 Shell 内存。多个有效策略指定不同存储时，宿主直接渲染页面。<code>disk</code> 使用 <code>Caching:Pages:DiskPath</code>，缺省位于站点数据目录的 <code>cache/pages/</code>。启用官方 Redis Cache 或 Memcached Cache 插件，再在「设置 → 缓存连接」保存并启用对应连接，即可选用 <code>redis</code> 或 <code>memcached</code>。第三方插件也可以公布自己的具名存储。后端读取故障时直接渲染页面。实际命中时响应带 <code>Cache-Status: NetPress; hit</code>。</p>
 <p>SQLite、PostgreSQL 和 MySQL 的核心及插件迁移为业务表设置事务内版本跟踪。首次实际使用公开页面缓存才激活版本计数。站点 UUID、Shell 描述版本、已提交的数据库版本、路径及区域性共同限定输出，使用共享后端时，同站节点可以读取相同条目。后台任务与审计日志写入不推进公开版本。依赖这些表、外部服务、时间或用户位置的页面应调用 <code>Exclude()</code>，或提供能区分输出的有效分区。渲染回填会复查版本并回收跨过失效的旧代写入。</p>
 <p><code>Caching:TrackDatabaseWrites</code> 可独立开启对象缓存的跨连接写观察。SQLite 使用 <code>PRAGMA main.data_version</code>，PostgreSQL 使用完整事务快照，MySQL 使用数据库写入计数。本地观察代数按 Shell 生成。<a href="21-object-cache.html#versioning">共享缓存版本设计</a> · <a href="../plan/32-progress.html#phase9-site-benchmark">阶段 9 宿主基准</a> · <a href="../plan/total-cache-reference.html">Total Cache 行为对照</a></p>
+
+<h3 id="public-response-delivery">公开资源与 HTTP 交付</h3>
+<p>扩展可在 Shell 注册 <code>IPublicResponsePolicy</code>，为已确认公开的资源、文档和媒体声明有效期、验证器与允许的内容编码。宿主合并多条策略时采用更短的期限和共同允许的选项。身份、Cookie、私密响应、原始缓存限制和已有编码在交付边界判断。浏览器缓存相关响应头与服务器的共享正文期限分别计算。公开动态文档用 <code>Vary: Cookie, Authorization</code> 区分可能的身份表示。</p>
+<p>主题输出经过 <code>AssetHooks.Enqueue</code> 和依赖排序，<code>IPublicAssetTransformPolicy</code> 可为已登记、由宿主管理且没有完整性校验的文件选择派生表示。来源字节、资源标识与稳定变换分区生成链接版本，变换应保持原目录中的相对引用与执行语义。发布相同资源的节点可用同一具名输出存储复用派生字节。<code>IPublicDocumentTransform</code> 可在已完成的公开 HTML 上工作。不同的缓存产品可以选择同一契约接入。</p>
+<p>宿主使用 ASP.NET Core 的文件验证器、范围请求和压缩流。gzip、Brotli 与 identity 的取舍遵循 <code>Accept-Encoding</code> 质量值，统一声明 <code>Vary</code>。跨编码共享的内容标签为弱 ETag，条件 GET 或 HEAD 可返回空 304。整页缓存保存编码前的 HTML；每次交付仍执行正常的 CSP 随机数替换。</p>
 
 <h2>后台任务</h2>
 <pre data-title="任务表"><code class="sql">CREATE TABLE jobs (
@@ -77,8 +82,22 @@
   <li><strong>安全</strong>：上传目录不执行任何内容；SVG 默认禁止上传，开启时强制清洗；可配置独立的媒体域名。</li>
 </ul>
 <p><strong>媒体实现。</strong>上传先检查大小和文件内容，再确定存储路径。默认上限为 20 MB。原件与派生尺寸写入配置的存储；已入库附件按自身记录的存储名继续读取。Skia 负责可解码图片的派生尺寸与重新生成。分片上传与独立 EXIF 清理未在本阶段验收。</p>
+<p>本地公开图片交付可以注册 <code>IPublicImageVariantPolicy</code>，从请求及来源类型选择表示。宿主保留原文件、本地访问边界和文件响应协议，使用来源内容、编码器版本及策略分区读取或写入具名输出缓存。<code>PublicImageVariant.ContentType</code> 为空时发送原图并保留 <code>Vary: Accept</code>。选中的表示编码失败时回源，失败响应禁止边缘保存。宿主编码器与原来的编辑、派生尺寸服务独立。</p>
+<p>附件资料、归属或文件表示变化后复用 <code>MediaHooks.Updated</code> 发布前后快照。插件可据此清理旧地址与新地址，异步调用边缘控制面。边缘地址策略和供应商协议属于插件。<a href="../plan/total-cache-reference.html#media-delivery-and-cdn">资源分发对照</a></p>
 <p><code>Media:AllowSvg</code> 默认为 false。开启后，静态图形、渐变、本地片段引用和允许的绘图样式可以保留；脚本、事件、外部资源、动画及外来标签不写入原件。包含 DTD 或无法按 XML 安全解析的文件被拒绝。历史本地 SVG 的原始磁盘文件保留；访问媒体 URL 时只返回清洗过的字节，并设置 sandbox CSP 和 nosniff。条件请求和范围请求也使用这份公开表示。</p>
 <p>使用 S3 时，<code>Media:Storage</code> 设为 <code>s3</code>，配置 <code>Media:S3:Bucket</code>、<code>Region</code> 和 <code>PublicBaseUrl</code>。最后一项是对象实际可公开读取的桶或 CDN 根地址。兼容服务可指定 <code>Endpoint</code> 与 <code>ForcePathStyle</code>，<code>KeyPrefix</code> 将本站对象放入桶内子目录。凭证使用 AWS SDK 标准凭证链，由部署环境提供。换回 <code>local</code> 后，只要仍保留 S3 配置，就能读取旧对象。整站备份需同时保存本地数据目录和相应桶前缀中的对象。</p>
+
+<h3 id="media-storage-extension">注册和切换媒体存储</h3>
+<p>WordPress 允许扩展在文件通过校验后接管写入，分别处理附件地址、派生文件元数据和删除。NetPress 在同样的边界使用类型化服务。宿主完成上传校验、权限判断、派生尺寸和附件入库，插件实现所选存储的字节读写和公开地址。<a href="https://developer.wordpress.org/reference/hooks/pre_move_uploaded_file/">上传接管</a> · <a href="https://developer.wordpress.org/reference/hooks/wp_get_attachment_url/">附件 URL</a> · <a href="https://developer.wordpress.org/reference/functions/wp_generate_attachment_metadata/">派生元数据</a> · <a href="https://developer.wordpress.org/reference/functions/wp_delete_attachment_files/">附件清理</a></p>
+<p>插件实现 <code>IFileStore</code>，由 <code>PublicUrl</code> 返回对象的公开读取地址。后端支持原子创建时，实现 <code>IAtomicFileStore</code>，以便并发上传时保留已有文件。插件在 <code>ConfigureServices(IServiceCollection services, PluginContext context)</code> 中注册实现。</p>
+<pre><code>services.AddKeyedSingleton&lt;IFileStore, ExampleStore&gt;("example.media");</code></pre>
+<p>注册键必须与 <code>IFileStore.Name</code> 完全一致。名称长 1 至 50 个字符，以小写 ASCII 字母或数字开头，其余字符可用小写 ASCII 字母、数字、点、下划线和连字符。正常 Shell 构建会拒绝重名、键与名称不一致或未注册的默认存储。安全模式可用于检查配置，缺失的默认存储会拒绝写入。</p>
+<ol>
+  <li>首次部署时保留默认存储 <code>local</code>，启用插件并配置该后端的公开读取地址。</li>
+  <li>在同一站点将 <code>Media:Storage</code> 设为注册名（环境变量示例为 <code>Media__Storage=example.media</code>），重启宿主以读取新配置。新媒体和新上传的字体写入新默认存储。</li>
+  <li>已有文件留在原处。读取、编辑、重新生成派生尺寸和删除时，宿主按记录中的存储名定位原件及派生文件。只要仍有文件引用该存储，就要保留其提供者和配置。</li>
+</ol>
+<p>插件可直接注入 <code>IFileStore</code> 使用默认存储，也可通过 <code>IFileStoreResolver.Default</code> 取得默认实例，或调用 <code>GetRequired(string name)</code> 取得记录指定的存储。插件自设上传入口时调用 <code>IMediaLibrary.UploadAsync</code>，沿用宿主的校验、派生和入库流程。扩展可通过 <code>MediaHooks.Uploading</code> 审核上传，通过 <code>MediaHooks.Uploaded</code>、<code>MediaHooks.Updated</code> 和 <code>MediaHooks.Deleted</code> 接收附件变更通知。</p>
 
 <h2>搜索</h2>
 <ul>
@@ -166,6 +185,11 @@
   <tr><td>Shell 重建（20 个插件）</td><td>&lt; 1 s，切换期间零失败请求</td></tr>
 </table></div>
 <p>这些数字在阶段 2 有了基准测试之后再校准，之后每晚的性能测试与基线比较，回退超过 10% 视为问题。</p>
+
+<h2 id="page-regeneration-and-read-replica">页面再生与数据库读副本</h2>
+<p><code>PublicPageCacheRule.KeepDuringEditorialChanges</code> 允许已缓存匿名页面在原有效期内跨过普通文案编辑。已提交公开版本和连续编辑起点出自同一事务快照。撤回、删除、密码、访问条件或其他公开依赖变更会切换旧页的查找键。页面仍经过现有的路由、授权和缓存候选检查。显式匿名 <code>Cache-Control: no-cache</code> 可在适用策略下重新渲染，来自早期版本的并发请求不能覆盖新输出。</p>
+<p>扩展可用既有 <code>ContentHooks.Saved</code>、<code>RequestHooks.Completed</code> 和 Jobs 队列安排再生。<code>IJobQueue.MakeDueAsync</code> 提前尚未执行的作业，并保留尝试次数、租约和去重。可预期的短期外部访问失败可使用 <code>JobRetryException</code> 交给原有退避和死信记录。</p>
+<p>数据库副本由 <code>ConnectionStrings:netpressReplica</code> 按部署启用。宿主仅将显式公开、可重放且在返回前已物化的内容查询交给副本。它先采样主库的已提交版本，再在同一个只读重复读事务内核对副本站点与版本、计数和获取结果。事务及主库 EF 写入后的同作用域读取沿用原连接。副本延迟、连接异常或读取超时会回到主库，所有迁移和写入也使用主库。</p>
 
 </article></main>
 </body>

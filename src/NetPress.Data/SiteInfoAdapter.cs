@@ -10,11 +10,11 @@ internal sealed class SiteInfoAdapter(SiteSnapshotProvider snapshots, IHttpConte
     {
         get
         {
-            // 管理端预览只在此请求内覆盖站点标识。
-            if (requests?.HttpContext?.Features.Get<SiteInfo>() is { } preview)
-                return preview;
             var site = snapshots.Current;
-            return new SiteInfo(site.Name, site.Description, site.PrimaryUrl, site.Locale, site.TimeZone) { LogoId = site.LogoId, IconId = site.IconId };
+            // 管理端可预览名称、Logo 等展示设置，站点身份取自安装记录。
+            if (requests?.HttpContext?.Features.Get<SiteInfo>() is { } preview)
+                return preview with { Uid = site.Uid };
+            return new SiteInfo(site.Name, site.Description, site.PrimaryUrl, site.Locale, site.TimeZone) { Uid = site.Uid, LogoId = site.LogoId, IconId = site.IconId };
         }
     }
 }

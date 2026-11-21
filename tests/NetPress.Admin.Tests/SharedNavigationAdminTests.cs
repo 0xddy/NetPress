@@ -42,12 +42,14 @@ public sealed class SharedNavigationAdminTests
         Assert.Equal(StatusCodes.Status200OK, list.StatusCode);
         using var listDocument = new HtmlParser().ParseDocument(list.Body);
         Assert.Equal(2, listDocument.QuerySelectorAll("[data-nav-record]").Length);
+        Assert.NotNull(listDocument.QuerySelector("[data-nav-home-preview] iframe[src='/']"));
         Assert.Contains("Draft menu", list.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("<导航>", list.Body, StringComparison.Ordinal);
         var opened = await site.GetAsync(detail, site.Admin, Ct);
         using var page = new HtmlParser().ParseDocument(opened.Body);
         Assert.Equal(StatusCodes.Status200OK, opened.StatusCode);
         Assert.Equal(menu.Title, page.QuerySelector("h1")!.TextContent);
+        Assert.Null(page.QuerySelector(".pg-navigation-manager__site-preview"));
         Assert.NotNull(page.QuerySelector("a[data-nav-item='0'][href='" + editor + "&navigationItem=0']"));
         Assert.NotNull(page.QuerySelector("a[data-nav-add][href='" + editor + "&addNavigationLink=1']"));
         Assert.NotNull(page.QuerySelector("a[href='" + editor + "']"));
@@ -82,6 +84,7 @@ public sealed class SharedNavigationAdminTests
         var lastMenu = await site.GetAsync(manager, site.Admin, Ct);
         using var lastMenuDocument = new HtmlParser().ParseDocument(lastMenu.Body);
         Assert.Equal(draft.Title, lastMenuDocument.QuerySelector("h1")!.TextContent);
+        Assert.NotNull(lastMenuDocument.QuerySelector("[data-nav-home-preview] iframe[src='/']"));
         Assert.Equal(draft.Id.ToString(CultureInfo.InvariantCulture),
             lastMenuDocument.QuerySelector("[data-np-navigation-workspace]")?.GetAttribute("data-np-content-id"));
         Assert.Null(lastMenuDocument.QuerySelector("[data-nav-fallback]"));

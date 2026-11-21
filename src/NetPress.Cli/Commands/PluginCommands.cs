@@ -55,7 +55,7 @@ internal static class PluginCommands
         var candidates = runtime.Catalog.Find(pluginId);
         if (candidates.Count == 0)
         {
-            await runtime.Error.WriteLineAsync($"插件 {pluginId} 没有安装（目录：内置模块、已安装的包 Plugins:InstallDirectory 与 Plugins:DevPaths）。");
+            await runtime.Error.WriteLineAsync($"插件 {pluginId} 不在目录中（内置模块、随附插件、已安装的包 Plugins:InstallDirectory 与 Plugins:DevPaths）。");
             return CliApp.Failed;
         }
 
@@ -78,11 +78,19 @@ internal static class PluginCommands
             await using var runtime = context.CreateRuntime(parse);
             await runtime.Catalog.RefreshAsync(cancellationToken);
             var (descriptor, stored) = await runtime.CurrentDescriptorAsync(cancellationToken);
-            var enabled = descriptor.Plugins.ToDictionary(static p => p.Id, static p => p.Version, StringComparer.Ordinal);
+            var enabled = new HashSet<PluginDescriptor>();
+            foreach (var plugin in descriptor.Plugins)
+            {
+                var candidates = runtime.Catalog.Find(plugin.Id);
+                if (candidates.Count > 0)
+                {
+                    enabled.Add(candidates.FirstOrDefault(p => p.Version == plugin.Version) ?? candidates[0]);
+                }
+            }
             await runtime.Output.WriteLineAsync(stored ? DescriptorTools.Summarize(descriptor) : "站点尚未安装，显示默认描述");
             foreach (var available in runtime.Catalog.Plugins.OrderBy(static p => p.Id, StringComparer.Ordinal))
             {
-                var mark = enabled.ContainsKey(available.Id) ? "启用" : "停用";
+                var mark = enabled.Contains(available) ? "启用" : "停用";
                 await runtime.Output.WriteLineAsync($"  [{mark}] {available.Id} {available.Version} ({available.Origin}) {available.Manifest.Name}");
             }
 

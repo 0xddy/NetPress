@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using Fluid;
 using Fluid.Values;
@@ -9,12 +10,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using NetPress.Assets;
+using NetPress.Caching;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
+using NetPress.Kernel.Http;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
 using NetPress.Media;
@@ -135,6 +139,7 @@ public sealed class FluidPageRenderer : IPageRenderer
     private async Task RenderCoreAsync(HttpContext http, IRequestContext request, int statusCode, CancellationToken cancellationToken)
     {
         string html;
+        PageContext? page = null;
         var preview = http.Features.Get<ITemplatePreviewFeature>();
         var editorCanvas = http.Features.Get<IContentEditorCanvasFeature>();
         if (request is CustomRequest && preview is not null &&
@@ -142,8 +147,20 @@ public sealed class FluidPageRenderer : IPageRenderer
         {
             preview = null;
         }
+        var documentCache = http.Features.Get<IPageCacheFeature>();
+        var publicDocument = preview is null && editorCanvas is null && request is not CustomRequest
+            && !ThemeRuntime.HasFragmentStylePreview(http) && statusCode == StatusCodes.Status200OK
+            && request.Data.Count == 0 && (request.Content is null or { IsPublished: true, IsProtected: false })
+            && (HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method))
+            && !http.User.Identities.Any(static i => i.IsAuthenticated)
+            && !http.Request.Headers.ContainsKey(HeaderNames.Authorization) && !http.Request.Headers.ContainsKey(HeaderNames.Cookie)
+            && !http.Request.Query.ContainsKey("preview") && !http.Request.Query.ContainsKey("password");
         var cache = preview is null && editorCanvas is null && request is not CustomRequest && statusCode == StatusCodes.Status200OK
-            ? http.Features.Get<NetPress.Caching.IPageCacheFeature>() as PublicPageCacheRequest : null;
+            ? documentCache as PublicPageCacheRequest : null;
+        var cacheFragments = preview is null && editorCanvas is null && !ThemeRuntime.HasFragmentStylePreview(http)
+            && request is not CustomRequest && statusCode == StatusCodes.Status200OK && PublicReadCache.AllowsRequest(http)
+            && (request.Content is null or { IsPublished: true, IsProtected: false })
+            && !http.Request.Query.ContainsKey("preview") && !http.Request.Query.ContainsKey("password");
         try
         {
             if (cache is not null && await cache.ReadAsync(http, request, _queue.Nonce, cancellationToken) is { } cached)
@@ -155,9 +172,10 @@ public sealed class FluidPageRenderer : IPageRenderer
                 var policyId = http.RequestServices.GetService<ISiteOptions>() is { } options
                     ? (await options.PrivacyAsync(cancellationToken)).PolicyPageId : null;
                 var privacyPolicy = request.Content is { Type: "page" } current && current.Id == policyId;
-                var (context, content) = await CreateContextAsync(http, request, preview?.UseExamples == true, policyId, privacyPolicy, cancellationToken);
+                var (context, content) = await CreateContextAsync(http, request, preview?.UseExamples == true, policyId, privacyPolicy,
+                    cacheFragments, documentCache, cancellationToken);
                 using var writer = new StringWriter(CultureInfo.InvariantCulture);
-                var page = (PageContext)context.AmbientValues[PageContext.AmbientKey];
+                page = (PageContext)context.AmbientValues[PageContext.AmbientKey];
                 var pageAssets = page.Assets;
                 pageAssets.DeferOutput();
                 if (editorCanvas is { ContentOnly: true } && content is not null)
@@ -169,7 +187,14 @@ public sealed class FluidPageRenderer : IPageRenderer
                     var template = preview?.TemplatePath ?? _theme.Resolver.Resolve(request, _hooks, privacyPolicy);
                     await _theme.RenderPageTemplateAsync(writer, template, context, cancellationToken);
                 }
+                if (publicDocument)
+                    await pageAssets.PrepareLinksAsync(http, cancellationToken);
                 html = pageAssets.CompleteOutput(MainContentLink.Bind(writer.ToString()));
+                if (publicDocument && PublicReadCache.AllowsResponse(http.Response))
+                {
+                    foreach (var transform in http.RequestServices.GetServices<IPublicDocumentTransform>())
+                        html = await transform.TransformAsync(http, html, cancellationToken) ?? html;
+                }
                 cache?.Stage(http, request, _queue.Nonce, html);
             }
         }
@@ -190,7 +215,22 @@ public sealed class FluidPageRenderer : IPageRenderer
             http.Response.Headers.ContentSecurityPolicy = policy.Replace("{nonce}", _queue.Nonce, StringComparison.Ordinal);
         }
 
-        await http.Response.WriteAsync(html, Encoding.UTF8, cancellationToken);
+        if (page is not null && !http.Response.HasStarted)
+            await page.PublishFragmentsAsync();
+
+        var delivery = publicDocument ? await PublicResponseDelivery.SelectAsync(http, PublicResponseKind.Document, cancellationToken) : null;
+        if (delivery is null)
+        {
+            await http.Response.WriteAsync(html, Encoding.UTF8, cancellationToken);
+            return;
+        }
+
+        var body = Encoding.UTF8.GetBytes(html);
+        var tag = delivery is { MaxAge: not null, ETag: true }
+            ? new EntityTagHeaderValue("\"" + Convert.ToHexStringLower(SHA256.HashData(body)) + "\"", isWeak: true)
+            : null;
+        var result = Results.File(body, http.Response.ContentType, entityTag: tag);
+        await PublicResponseDelivery.ExecuteAsync(http, delivery, result.ExecuteAsync, variesByIdentity: true);
     }
 
     private async Task RenderEditorDocumentAsync(HttpContext http, TextWriter writer, PageContext page, ContentView content)
@@ -301,7 +341,8 @@ public sealed class FluidPageRenderer : IPageRenderer
             $"<meta name=\"msapplication-TileImage\" content=\"{Url(270)}\">\n");
     }
 
-    private async Task<(TemplateContext Context, ContentView? Content)> CreateContextAsync(HttpContext http, IRequestContext request, bool useTemplateExamples, long? policyId, bool privacyPolicy, CancellationToken cancellationToken)
+    private async Task<(TemplateContext Context, ContentView? Content)> CreateContextAsync(HttpContext http, IRequestContext request, bool useTemplateExamples,
+        long? policyId, bool privacyPolicy, bool cacheFragments, IPageCacheFeature? documentCache, CancellationToken cancellationToken)
     {
         var site = _site.Current;
         if (http.Features.Get<NetPress.Sites.SiteInfo>() is { } identity)
@@ -411,6 +452,9 @@ public sealed class FluidPageRenderer : IPageRenderer
         {
             UseTemplateExamples = useTemplateExamples,
             DeferredCsrfField = csrfField,
+            ReadCreatedCsrfToken = tokens is null ? null : () => tokens.IsValueCreated ? tokens.Value.RequestToken : null,
+            CacheFragments = cacheFragments,
+            DocumentCache = documentCache,
             Title = metadata.Title,
             Description = metadata.Description,
             Canonical = metadata.Canonical,
@@ -433,7 +477,11 @@ public sealed class FluidPageRenderer : IPageRenderer
         context.SetValue("site", siteView);
         context.SetValue("request", requestView);
         context.SetValue("theme", _theme.CreateThemeView());
-        context.SetValue("csp_nonce", pageAssets.Nonce);
+        context.SetValue("csp_nonce", new FactoryValue(() =>
+        {
+            page.MarkFragmentEffect();
+            return StringValue.Create(pageAssets.Nonce);
+        }));
         context.SetValue("user", await UserViewAsync(cancellationToken));
         context.SetValue("menus", menus.ToDictionary(static m => m.Key, static m => (object?)m.Value.ToList(), StringComparer.Ordinal));
         context.SetValue("contents", contents);
@@ -446,8 +494,12 @@ public sealed class FluidPageRenderer : IPageRenderer
         // 防伪令牌：表单放 {{ csrf_field }} 或 {% csrf %}，脚本用 {{ csrf_token }}（头名见 API 的 /account/csrf）
         if (csrfField is not null && tokens is not null)
         {
-            context.SetValue("csrf_token", new FactoryValue(() => StringValue.Create(tokens.Value.RequestToken ?? "")));
-            context.SetValue("csrf_field", new FactoryValue(() => StringValue.Create(csrfField.Value.Value, encode: false)));
+            context.SetValue("csrf_token", new FactoryValue(() =>
+            {
+                page.MarkFragmentEffect();
+                return StringValue.Create(tokens.Value.RequestToken ?? "");
+            }));
+            context.SetValue("csrf_field", new FactoryValue(() => StringValue.Create(page.CsrfField?.Value ?? "", encode: false)));
         }
 
         // 评论表单：评论模块启用时才有地址；「讨论」设置决定要不要登录、名字邮箱是否必填、回复的是哪条

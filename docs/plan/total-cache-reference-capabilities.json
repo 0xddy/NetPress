@@ -698,7 +698,11 @@
         "Cache.php:56-62",
         "inc/options/parts/memcached.php",
         "inc/options/parts/memcached_extension.php"
-      ]
+      ],
+      "netpressImplementation": {
+        "summary": "页面和公开读取使用具名 memcached 输出存储，共享对象使用 core.memcached；后台引擎选项由宿主连接配置决定。",
+        "reference": "total-cache-reference.html#public-read-batch"
+      }
     },
     {
       "id": "nginx_memcached",
@@ -1562,6 +1566,10 @@
           }
         ],
         "note": "本机验证覆盖设备组、普通请求及配置复原。来源组与 Cookie 组由界面和源码定位。"
+      },
+      "netpressImplementation": {
+        "summary": "UA、Referer 与公开 Cookie 独立首组匹配、组合分区或绕过；原版的主题更换、引导跳转另计。",
+        "reference": "total-cache-reference.html#public-read-batch"
       }
     },
     {
@@ -1589,6 +1597,10 @@
           "pro-license"
         ],
         "note": "免费界面显示保留原行为、缓存和禁用选项，运行核验需要授权及匿名 REST 路由。"
+      },
+      "netpressImplementation": {
+        "summary": "公开内容列表与详情的 GET 和 HEAD，以及插件显式标记的公开 JSON；条件与身份请求保留原端点。",
+        "reference": "total-cache-reference.html#public-read-batch"
       }
     },
     {
@@ -1625,6 +1637,11 @@
           "#/cli/runtime/helpSubcommands/alwayscached_process"
         ],
         "note": "实际队列菜单依赖扩展启用。CLI 帮助仅证明队列命令已注册。"
+      },
+      "netpressImplementation": {
+        "summary": "普通已发布文案编辑后的页面保留、延迟再生、队列查看和手动处理由既有 Jobs 与通用 SDK 提供，提交撤回或私密保护立即失效。",
+        "reference": "total-cache-reference.html#regeneration-and-read-replica",
+        "access": "free"
       }
     },
     {
@@ -1670,6 +1687,10 @@
           }
         ],
         "note": "查询命中、SQL 执行次数按适配验收独立核对。"
+      },
+      "netpressImplementation": {
+        "summary": "公开内容类型及参数显式选择的只读查询，支持路径排除、事务与 NoCache 回源、提交版本失效。",
+        "reference": "total-cache-reference.html#public-read-batch"
       }
     },
     {
@@ -1702,6 +1723,11 @@
           "replica-database"
         ],
         "note": "集群 Pro 页面入口和服务端调用保持源码证据，执行需要主库及副本。"
+      },
+      "netpressImplementation": {
+        "summary": "部署级主从连接。公开内容的物化查询可用同版本的 PostgreSQL 或 MySQL 只读快照。事务、写后读取及副本落后或故障时走主库。",
+        "reference": "total-cache-reference.html#regeneration-and-read-replica",
+        "access": "free"
       }
     },
     {
@@ -1780,6 +1806,10 @@
           "pro-license"
         ],
         "note": "运行和专属菜单依赖 Pro 许可及扩展启用。"
+      },
+      "netpressImplementation": {
+        "summary": "页面、partial 和 Liquid 区块共用 cache 标签，支持按组清理、有效期及模板改动失效。",
+        "reference": "total-cache-reference.html#public-read-batch"
       }
     },
     {
@@ -1819,7 +1849,12 @@
             "scope": "记录匿名页面响应，样式 GET 和 HEAD 返回 200，条件 GET 返回 304"
           }
         ],
-        "note": "已验证夹具样式的缓存响应头及条件请求。其他服务器和资源类型按适配验收扩展。"
+        "note": "已在独立站核对 Caddy 上的 PHP Minify、Disk Basic 和原版 Apache 规则。分别验证 CSS/JS、HTML/XML、媒体的期限字段，以及各路径的条件请求、编码协商和差异。"
+      },
+      "netpressImplementation": {
+        "summary": "三类公开响应可独立控制 Cache-Control、Expires、验证器和 gzip/Brotli。文件保留条件、HEAD、Range；整页缓存保留未编码的字节。查询参数兼容选项仍在对照范围。",
+        "reference": "total-cache-reference.html#asset-delivery",
+        "access": "free"
       }
     },
     {
@@ -1890,7 +1925,12 @@
             "scope": "恢复默认界面采集条件"
           }
         ],
-        "note": "开关与产物行为各有验收。后端依赖和可用条件见 minifierEngines。"
+        "note": "已实测 Auto 和 Manual 组合、HTML/内联与排除、清理和版本标记。原版以主题、模板和位置组织手动组合，源码入口与运行证据分别保留。"
+      },
+      "netpressImplementation": {
+        "summary": "复用已登记队列。CSS、经典 JS 按文件精简，手动选择或排除句柄，可选 HTML 和内联精简。来源和配置参与资源版本。保留依赖、相对引用及模块身份，按模板组合另行跟踪。",
+        "reference": "total-cache-reference.html#asset-delivery",
+        "access": "free"
       }
     },
     {
@@ -1961,7 +2001,12 @@
             "scope": "向导里的图片懒加载步骤"
           }
         ],
-        "note": "保存和页面图片实际行为按适配验收核对。"
+        "note": "独立站保存启停、图片与背景开关、排除、有效阈值和脚本位置。Chromium 记录首屏、滚动加载、排除项及禁用脚本行为。"
+      },
+      "netpressImplementation": {
+        "summary": "原生图片懒加载，含首图数量、显式优先级和排除。内联单图背景可独立延迟，提供无脚本显示。浏览器控制图片阈值。",
+        "reference": "total-cache-reference.html#media-delivery-and-cdn",
+        "access": "free"
       }
     },
     {
@@ -2183,7 +2228,12 @@
           "external-service",
           "pro-license-for-avif"
         ],
-        "note": "本地证据覆盖扩展入口和开关。转换服务、用量及 AVIF 依据相应服务与授权条件。"
+        "note": "已实测 Free 匿名 WebP 官方调用、用量计数、产物、Apache 格式协商和撤回。AVIF 在 Free 后台禁用，运行依据 Pro 条件。"
+      },
+      "netpressImplementation": {
+        "summary": "通过宿主本地编码器按需交付 JPEG/静态 PNG 的 WebP 或 AVIF，保留原件，支持来源回退、Accept 权重和派生缓存清理。供应商批量队列和配额不适用于本地路径。",
+        "reference": "total-cache-reference.html#media-delivery-and-cdn",
+        "access": "free"
       }
     },
     {
@@ -2218,8 +2268,13 @@
         "cliHelp": [
           "#/cli/runtime/helpSubcommands/cdn_purge"
         ],
-        "note": "供应商实际分发、上传和清理取决于有权限的凭据、域名或镜像源。",
+        "note": "实测 Generic Mirror 配置、排除、CSS/JS/上传图改址和真实 Pull 命中。原版全清及 CLI 清理均未删除 Mirror 边缘对象。",
         "providerReview": "#/providerReview/staticCdn"
+      },
+      "netpressImplementation": {
+        "summary": "通用 Pull 站点静态资源分发，以 Varnish 实现和验证精确及本站静态清理。主题与插件按版本换址，媒体变化后台清理。供应商推送与整站配送分别登记。",
+        "reference": "total-cache-reference.html#media-delivery-and-cdn",
+        "access": "free"
       }
     },
     {
@@ -2284,7 +2339,12 @@
         "requirements": [
           "reverse-proxy"
         ],
-        "note": "后台可以定位选项。清理执行要有 Varnish 实例和准入配置。"
+        "note": "独立站协议观察器见全量 PURGE /.*、精确 URL 与查询；503 写 Debug。NetPress 用真实 Varnish 验证缓存对象已清除。"
+      },
+      "netpressImplementation": {
+        "summary": "固定部署控制面、认证、按 CDN 主机和静态路径范围发 BAN。手动确认真实状态，媒体更新委托现有 Jobs。",
+        "reference": "total-cache-reference.html#media-delivery-and-cdn",
+        "access": "free"
       }
     },
     {

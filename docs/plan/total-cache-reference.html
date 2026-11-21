@@ -96,6 +96,61 @@
   </tbody>
 </table></div>
 <p>NetPress 提交 <code>818df0ba</code> 的 <code>1.0.0-preview.0.790</code> 包在共享 PostgreSQL 与 Redis 的两个独立宿主完成实测。两个 worker 同时越过到期时间，只有一个作业成功一次，Redis 本站对象版本写入一次。B 的前两次对象读取分别回源 1 次、0 次。站点地图发现及其两个批处理成功后，B 首访两篇文章均命中，定时清对象后的首次匿名访问仍全部命中。改期和关闭后的旧轮都没有写入对象版本。<a href="context-handoff.md">双节点、后台及发布验收记录</a></p>
+<h2 id="public-read-batch">Memcached、只读查询、请求分组、公开 REST 与模板片段</h2>
+<p>独立 WordPress 7.1.3 站点安装 W3 Total Cache 2.11.0，使用专用 Memcached 1.6.45。先保存后台设置，再用连续 HTTP 请求、数据库变更和缓存状态核对运行效果。REST 的 Cache 选项和 Fragment Cache 扩展要求 Pro，本次在免费站核对可达交互，并以 2.11.0 源码确认付费路径。</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th scope="col">功能</th><th scope="col">WordPress 参考站</th><th scope="col">NetPress 实现</th></tr></thead>
+<tbody>
+<tr><th scope="row">Memcached</th><td>页面、对象和数据库三个模块可分别配置并测试连接。匿名页面与普通对象跨请求命中，只清对象时页面保持命中。</td><td>同一连接可供具名对象与输出存储使用。两个站点的键相互隔离，标签清理作用于本站。故障回源后，管理清理只在后端确认时报告成功。</td></tr>
+<tr><th scope="row">只读查询</th><td>默认关闭，TTL 180 秒。登录和事务内查询绕过。直接从站外修改数据库后仍可读到旧的 SELECT 结果，通过 wpdb 修改或清理后读到新值。</td><td>以显式的公开类型、查询参数和已提交版本选择结果。写事务、NoCache、身份和拒绝路径回数据库。第三方可用 SDK 声明自己的查询和依赖。后台可设置期限和排除路径。</td></tr>
+<tr><th scope="row">请求分组</th><td>UA、Referer、Cookie 分别单独启用时首个匹配组生效；Cookie 匹配 name=value。UA 与 Referer 同时启用时，部分 Referer 匹配会被原版复用的 UA 结果覆盖。原版支持用 Cookie 保留来源。</td><td>三类独立匹配、按设定顺序选首组，组合为公开分区，可指定直接回源。Referer 只取本次请求头。Cookie 规则显式指定公开名字，未声明的 Cookie 使本次访问回源。</td></tr>
+<tr><th scope="row">公开 REST</th><td>默认 Don't cache。切换 Disable REST API 后，匿名请求为 401，登录为 403，恢复设置后正常。Cache 模式须有 Pro 授权。</td><td>给核心内容列表、详情，以及显式标记的扩展端点提供 GET／HEAD 缓存。保留 ETag 和分页信息，条件、私有或需授权的响应由原端点处理。</td></tr>
+<tr><th scope="row">模板片段</th><td>免费站的扩展页标明需要 Pro，详情返回 403。源码可核实组注册、片段读写、清理与 TTL。</td><td>Liquid 页面、partial、区块使用同一 cache 标签。模板位置、表达式键和区块实例参与分区，支持单组清理。包含逐请求标记或渲染副作用的结果直接渲染。</td></tr>
+</tbody></table></div>
+<p>双节点使用同一站点 Host、PostgreSQL 和 Memcached。A 的冷查询执行 2 条内容 SQL，B 首次复用时为 0 条。公开内容提交后，B 首读取得新内容并可再命中。只清一个片段组时，同页另一组保持热状态。停止两个宿主到 Memcached 的连接期间两端都能返回源数据。真实 Kestrel 的暖 HEAD 返回空正文并保留 GET 的 ETag。中英文后台分别验证了桌面与窄屏保存和重载。</p>
+<p>正式安装包 <code>1.0.0-preview.0.803</code> 与宿主来自提交 <code>3f97a697</code>。156 个 HTTP 请求覆盖两节点与独立站。片段共享从 Memcached 切换至节点内存、再切回后均按所选范围命中；断连清组返回 503，恢复后返回 204，另一组仍命中。原始请求与两种语言的浏览器报告见<a href="context-handoff.md">批次接续记录</a>。</p>
+<p>原版入口见 <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/DbCache_WpdbInjection_QueryCaching.php">数据库读写处理</a>、<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/PgCache_ContentGrabber.php">请求分组与 REST 输出</a>及<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_FragmentCache_Api.php">片段接口</a>。部署配置、标签写法与清理入口见 <a href="../../plugins/TotalCache/README.md">Total Cache 使用说明</a>。</p>
+<h2 id="regeneration-and-read-replica">Always Cached 与数据库读副本</h2>
+<p>独立 WordPress 7.1.3 站点安装 W3 Total Cache 2.11.0，在管理员、订阅者、匿名请求和 WP-CLI 下检查入口与行为。Always Cached 的队列实际运行和数据库集群实际选路要求 Pro。本轮对这两项保留免费站 HTTP 证据与固定版本源码结论。NetPress 的页面再生及数据库读副本免费开放，启用由本站设置和部署控制。</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th scope="col">原版功能</th><th scope="col">原版入口与结果</th><th scope="col">NetPress 实现</th></tr></thead>
+<tbody>
+<tr><th scope="row">Always Cached</th><td>Free 扩展行显示授权要求，CLI 帮助可见、执行返回功能未启用。Pro 源码会把合格 URL 的清理改为保留缓存并入队，支持定时、处理和清队列。没有找到撤回或加密会立即绕过保留策略的独立分支。</td><td>公开标题、正文和摘要编辑后可在原 TTL 内继续提供旧页，后台 Jobs 按保存后的可配延迟再生，也可人工提前执行或清理队列。撤回、私密、密码、改链和其他硬失效随事务提交生效。页排除沿用现有配置，分组变体按普通缓存规则更新。</td></tr>
+<tr><th scope="row">数据库读副本</th><td>Free 管理员可经 General Settings 参数查看集群 PHP 样例，独立入口为 403。Pro 源码按 SQL 前缀和读写池分流，候选连接失败再试主库。事务和写后读没有通用的主库绑定。</td><td>主库和副本使用部署连接配置。只将显式公开的已发布内容查询交给同版本的只读快照。事务、同作用域写后读和明确要求实时的读取走主库。复制滞后或断连时改用主库。</td></tr>
+</tbody>
+</table></div>
+<p>原版依据见 <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_AlwaysCached_Plugin.php">Always Cached</a> 和 <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Enterprise_Dbcache_WpdbInjection_Cluster.php">数据库集群</a>。完整后台截图与 HTTP 记录由 <a href="context-handoff.md">接续记录</a> 索引。</p>
+<h2 id="asset-delivery">资源精简、浏览器缓存和压缩</h2>
+<p>使用独立 WordPress 7.1.3 和发行版 W3 Total Cache 2.11.0 Free 保存各项配置。Chromium 验证主题内注册资源的布局与执行顺序，HTTP 分别核对 Caddy 的原始文件、W3 PHP 产物和加载原版规则的 Apache 静态夹具。三个模块在 NetPress 中均可免费启用。</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th scope="col">功能</th><th scope="col">原版运行结果</th><th scope="col">NetPress 交付</th></tr></thead>
+<tbody>
+<tr><th scope="row">Minify</th><td>Auto 为 CSS 和 JS 各生成组合资源。Manual 选择主题、模板、位置和有序文件，保存后的样式及执行顺序正确。内联精简、文件排除和清理有实测。原文件编辑后可以从原派生 URL 读取新产物，单独更新媒体查询标记可切换生成链接。</td><td>自动选择已登记的本地 CSS 和经典脚本，手动按句柄选择，支持排除及可选 HTML、内联精简。按文件保留相对引用、依赖属性和执行顺序。来源字节与配置参与链接版本。ES 模块保留 URL 身份，外链和完整性校验继续使用原资源。</td></tr>
+<tr><th scope="row">浏览器缓存</th><td>CSS/JS、HTML/XML、媒体分别保存 777、888、999 秒。Caddy 上原版的 PHP 产物应用到期规则。Apache 加载生成规则后，三组的 ETag 及 Last-Modified 条件请求返回空 304。</td><td>宿主按类别应用期限和验证器。静态条件请求和 Range 使用 ASP.NET Core 的文件处理。公开动态文档声明身份分区，有逐请求 CSP 随机数时 ETag 跟随实际字节。客户端期限与服务器缓存各自生效。</td></tr>
+<tr><th scope="row">gzip 与 Brotli</th><td>原版 Free 可打开两种编码，Apache 与 PHP 处理路径均校验解码字节。相同质量值的选择依路径而定，原版 Disk Basic 的部分 q=0 组合仍返回 gzip。</td><td>按显式质量值选编码，平局优先 Brotli，q=0 的编码不能由通配符重新开启。共享输出缓存保存原始字节，传输时协商内容编码。可压缩的公开文件声明 <code>Vary: Accept-Encoding</code>。</td></tr>
+</tbody></table></div>
+<p>本次范围为本地资源精简和源站 HTTP 交付。按模板组合、查询字符串兼容选项、临界 CSS、脚本延迟及 CDN 继续按各自台账核对。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Minify_Plugin.php">Minify 源码</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/BrowserCache_Environment.php">浏览器缓存规则</a> · <a href="context-handoff.md">实测记录</a></p>
+<p>正式版 <code>1.0.0-preview.0.808</code> 在共享 PostgreSQL 和 Redis 的两节点实测 162 次 HTTP 请求。Twenty Twenty-Five 在桌面和手机保持导航、脚本依赖、相对字体和图片。A 生成的精简结果首次在 B 命中。更新主题后旧地址失效，新地址使用新验证器；清理精简项后另一节点重新生成页面资源链接。公开 CSS、JS、RSS、Atom 和 Sitemap 的协商用例、条件请求及两种语言的后台回执见 <a href="context-handoff.md">正式验收记录</a>。</p>
+<h2 id="media-delivery-and-cdn">图片转换、懒加载与静态 CDN</h2>
+<p>独立 WordPress 7.1.3 站安装 W3 Total Cache 2.11.0 Free。使用合成图片核对官方 Free WebP 调用，并用浏览器、Caddy、加载原版规则的 Apache 和本地镜像区分各自行为。参考站设置和数据已恢复。</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th scope="col">功能</th><th scope="col">参考站实测</th><th scope="col">NetPress 交付</th></tr></thead>
+<tbody>
+<tr><th scope="row">图片转换</th><td>启用扩展后可在媒体入口转换。Free 匿名 WebP 调用从提交到下载成功，额度加一。撤回删除派生文件，来源字节保持。AVIF 在 Free 中禁用。Apache 按 Accept 供 WebP，Caddy 的原始地址继续发送 PNG。</td><td>本地 JPEG 与静态 PNG 按请求生成 WebP 或 AVIF，两项均免费。原件保留，可显式取原图。按质量值协商，缓存使用来源内容与配置分区。编码异常或动画保持来源文件。</td></tr>
+<tr><th scope="row">懒加载</th><td>开启后，普通图、picture 和内联背景滚动后下载。eager、排除词可立即取图。带 CSS 单位的阈值改变请求时机。关闭脚本时原版普通项保留占位。</td><td>图片使用浏览器原生延迟加载，保留首图数量、显式优先级和排除。可对明确的内联单图背景单独启用观察器，提供无脚本显示路径。</td></tr>
+<tr><th scope="row">静态 CDN</th><td>Generic Mirror 把 CSS、JS 和上传图指到实测的 Pull 代理，页面保留源站。边缘出现 MISS → HIT。原版 Mirror 清理回执后仍有边缘旧对象。Reverse Proxy 可发精确和全站 PURGE，接口 503 记入原版 Debug。</td><td>公开静态链接可按类别改址并保留目录和参数。Varnish 用经过认证的 BAN 清理精确路径的所有变体或本站静态对象。手动清理使用真实接口回执，媒体变化使用同一控制面和现有作业。</td></tr>
+</tbody></table></div>
+<p>本批覆盖本地按需转换及 Pull 型静态 CDN。原版云转换的单项和批量入口、供应商推送及整站 CDN 分别记录在自己的台账。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_ImageService_Api.php">原版图片接口</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/CdnEngine_Mirror.php">原版 Mirror</a> · <a href="../../plugins/TotalCache/README.md">NetPress 配置</a></p>
+<p>正式版 <code>1.0.0-preview.0.811</code> 在 Twenty Twenty-Five、两个宿主、PostgreSQL 与 Varnish 7.7.3 上完成中英文 166 次 HTTP 请求。第二节点复用编码字节。首图提前加载，后续图和内联背景在滚动后加载，禁用 JavaScript 时背景也可从 CDN 读取。精确清理覆盖查询和 Accept 的四种变体。主题更新后新资源在边缘重新取得，清理后旧路径返回 404。实际媒体旋转和删除各完成一次清理作业。<a href="context-handoff.md">正式验收记录</a></p>
+
+<h3 id="cdn-provider-delivery">CDN 供应商接入</h3>
+<p>按 <a href="total-cache-reference-capabilities.json">2.11.0 台账</a> 实现静态回源、对象推送和整站分发。原版选项中的四种整站分发在 NetPress 免费开放。增加 Cloudflare 静态回源配置。管理页面保存站点选择，并从部署配置取得已绑定的连接。</p>
+<ul>
+  <li>通用镜像沿用 Varnish 清理协议。CloudFront、Bunny、Rackspace CDN 和 Cloudflare 分别验证连接及清理回执。独立报告已完成和服务已受理。</li>
+  <li>CloudFront 加 S3、Amazon S3 及兼容协议、Azure Blob 的共享密钥与托管身份、Rackspace Cloud Files、Google Drive 和 FTP 实现推送。使用主机作业同步资源，发布清单决定链接是否可以指向远端。Google Drive 的公开交付使用保留路径的只读网关。</li>
+  <li>整站连接支持 Cloudflare、CloudFront、Bunny 和 TransparentCDN。源站仅为匿名公开主题文档提供共享期限。内容和评论变化清理已绑定的边缘，临时失败由现有作业重试。</li>
+</ul>
+<p>运维部署各供应商的分发、私有请求绕过规则和凭证。多节点源站使用数据库写入版本跟踪。<a href="../../plugins/TotalCache/README.md">供应商参数与部署步骤</a></p>
 </article></main>
 </body>
 </html>

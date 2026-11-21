@@ -628,8 +628,11 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         }
         if (source is null)
         {
-            if (context.Options.UseTemplateExamples)
+            if (context.Options.UseTemplateExamples ||
+                context.Options.Preview && context.Context.GetValueOrDefault(BlockContextKeys.PatternThumbnail) is true)
+            {
                 return TemplateExample(context);
+            }
             return context.Inner.Options.Preview
                 ? new Html($"<figure{context.Wrapper("np-post-featured-image")}{PostData.PreviewIdentity(context.Inner, content)}></figure>\n") : Html.Empty;
         }

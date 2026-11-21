@@ -1,5 +1,8 @@
 @* 后台的 HTML 文档（Blazor 根组件）。页面默认静态服务端渲染 + 增强导航；需要交互的组件自己标 @rendermode InteractiveServer。 *@
+@using NetPress.Blocks
+@using NetPress.Media
 @inject ISiteInfo Site
+@inject IServiceProvider Services
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @inject AdminNonce Nonce
 @inject IClientTranslations ClientTranslations
@@ -17,6 +20,7 @@
     @* 一周从哪天开始（0 = 周日，常规选项）：日期选择器的星期表头按它排 *@
     <meta name="np-week-start" content="@((int)Clock.Formats.WeekStart)" />
     <base href="/" />
+    <link rel="icon" href="@_iconUrl" />
     <link rel="stylesheet" href="@AdminAssets.Css" />
     <link rel="stylesheet" href="@AdminAssets.PagesCss" />
     <HeadOutlet />
@@ -40,6 +44,7 @@
 @code {
     private string _csrf = "";
     private string _nonce = "";
+    private string _iconUrl = "/favicon.ico";
     private bool _ready;
 
     /// <summary>当前请求。</summary>
@@ -51,7 +56,13 @@
         _csrf = HttpContext is { } http ? Antiforgery.GetAndStoreTokens(http).RequestToken ?? "" : "";
         _nonce = HttpContext is { } current ? AdminNonce.For(current) : Nonce.Value;
         // 静态 SSR 可在根组件第一次 await 时渲染子组件。先加载日期和时间格式，再让路由组件查询同一请求作用域的数据。
-        await Clock.ReadFormatsAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        await Clock.ReadFormatsAsync(cancellationToken);
+        if (Site.Current.IconId is { } iconId && Services.GetService(typeof(IMediaLibrary)) is IMediaLibrary media
+            && await media.GetAsync(iconId, cancellationToken) is { IsImage: true } icon && InlineImage.IsSafeSource(icon.Url))
+        {
+            _iconUrl = icon.Url;
+        }
         _ready = true;
     }
 }

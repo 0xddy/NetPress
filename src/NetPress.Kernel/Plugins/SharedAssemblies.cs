@@ -1,11 +1,11 @@
+using System.Collections.Frozen;
 using System.Reflection;
 
 namespace NetPress.Kernel.Plugins;
 
 /// <summary>
-/// 共享程序集白名单：这些程序集由宿主提供，插件加载上下文遇到它们一律回落到默认上下文，保证
-/// 插件和宿主看到的是同一个类型。与插件构建 SDK（<c>NetPress.Plugin.Common.targets</c>）里不复制到输出的列表一致。
-/// 阶段 0 原型 S1 的结论：EF Core 要共享就必须连同提供者及其原生绑定一起共享。
+/// 共享程序集由宿主提供，插件加载上下文回落到默认上下文以统一类型。
+/// 共享框架程序集与额外的宿主契约均由插件构建 SDK 在打包时排除。
 /// </summary>
 public static class SharedAssemblies
 {
@@ -15,8 +15,7 @@ public static class SharedAssemblies
         "NetPress.Sdk",
         "NetPress.Testing",
         "NetPress.UI",
-        "Microsoft.AspNetCore.",
-        "Microsoft.Extensions.",
+        "Microsoft.Extensions.Caching.Hybrid",
         "Microsoft.EntityFrameworkCore",
         "Microsoft.Data.Sqlite",
         "SQLitePCLRaw.",
@@ -25,7 +24,6 @@ public static class SharedAssemblies
         "MySql.Data",
         "Fluid",
         "NuGet.Versioning",
-        "System.",
         "Microsoft.CodeAnalysis",
         "Microsoft.CSharp",
         "Microsoft.Win32.",
@@ -34,6 +32,8 @@ public static class SharedAssemblies
         "netstandard",
         "mscorlib",
     ];
+
+    private static readonly FrozenSet<string> FrameworkAssemblies = ReadFrameworkAssemblies();
 
     /// <summary>程序集名是否在白名单里。</summary>
     /// <param name="name">程序集名。</param>
@@ -50,6 +50,10 @@ public static class SharedAssemblies
     public static bool IsShared(string simpleName)
     {
         ArgumentNullException.ThrowIfNull(simpleName);
+        if (FrameworkAssemblies.Contains(simpleName))
+        {
+            return true;
+        }
         foreach (var prefix in Prefixes)
         {
             if (prefix.EndsWith('.'))
@@ -66,5 +70,17 @@ public static class SharedAssemblies
         }
 
         return false;
+    }
+
+    private static FrozenSet<string> ReadFrameworkAssemblies()
+    {
+        using var reader = new StreamReader(typeof(SharedAssemblies).Assembly.GetManifestResourceStream("NetPress.FrameworkAssemblies.txt")!);
+        var names = new List<string>();
+        while (reader.ReadLine() is { } name)
+        {
+            names.Add(name);
+        }
+
+        return names.ToFrozenSet(StringComparer.Ordinal);
     }
 }

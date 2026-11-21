@@ -179,6 +179,25 @@
       </div>
     }
 
+    @{
+      var compactSortColumns = _model.Columns.Where(static column => column.Column?.NumberOrder is not null && column.SortUrl is not null).ToArray();
+    }
+    @if (compactSortColumns.Length > 0)
+    {
+      <div class="pg-list__compact-sort" role="group" aria-labelledby="np-compact-sort-label">
+        <span id="np-compact-sort-label">@T["TemplateWorkspace.SortBy"].Value</span>
+        @foreach (var column in compactSortColumns)
+        {
+          var ascending = column.Sorted == "desc";
+          <a class="np-btn np-btn--sm" href="@column.SortUrl" data-np-col="@column.Id" hidden="@_screen.Hidden.Contains(column.Id)">
+            @column.Label
+            <span aria-hidden="true">@(ascending ? "↑" : "↓")</span>
+            <span class="np-sr">@(ascending ? T["SiteEditor.SortAscending"].Value : T["SiteEditor.SortDescending"].Value)</span>
+          </a>
+        }
+      </div>
+    }
+
     <NpTable Caption="@ListLabel" class="@("np-table--fixed pg-list__table table-view-" + (_model.Expanded ? "excerpt" : "list"))" data-np-list-table>
       <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>

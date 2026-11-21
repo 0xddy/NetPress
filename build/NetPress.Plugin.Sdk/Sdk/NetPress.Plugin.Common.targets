@@ -35,8 +35,7 @@
     <NetPressSharedAssemblyPrefix Include="NetPress.Sdk" />
     <NetPressSharedAssemblyPrefix Include="NetPress.Testing" />
     <NetPressSharedAssemblyPrefix Include="NetPress.UI" />
-    <NetPressSharedAssemblyPrefix Include="Microsoft.AspNetCore." />
-    <NetPressSharedAssemblyPrefix Include="Microsoft.Extensions." />
+    <NetPressSharedAssemblyPrefix Include="Microsoft.Extensions.Caching.Hybrid" />
     <NetPressSharedAssemblyPrefix Include="Microsoft.EntityFrameworkCore" />
     <NetPressSharedAssemblyPrefix Include="Microsoft.Data.Sqlite" />
     <NetPressSharedAssemblyPrefix Include="SQLitePCLRaw." />
@@ -45,7 +44,6 @@
     <NetPressSharedAssemblyPrefix Include="MySql.Data" />
     <NetPressSharedAssemblyPrefix Include="Fluid" />
     <NetPressSharedAssemblyPrefix Include="NuGet.Versioning" />
-    <NetPressSharedAssemblyPrefix Include="System." />
     <NetPressSharedAssemblyPrefix Include="Microsoft.CodeAnalysis" />
     <NetPressSharedAssemblyPrefix Include="Microsoft.CSharp" />
     <NetPressSharedAssemblyPrefix Include="Microsoft.Win32." />
@@ -65,6 +63,14 @@
       <_NetPressSharedCopyLocal Remove="@(_NetPressSharedCopyLocal)" />
       <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('$(_NetPressSharedPrefix)'))" />
       <ReferenceCopyLocalPaths Remove="@(_NetPressSharedCopyLocal)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- 框架引用由运行时提供。独立的 System.* NuGet 组件按普通私有依赖一起交付。 -->
+  <Target Name="NetPressRemoveFrameworkAssemblies" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <_NetPressFrameworkReference Include="@(ReferencePath)" Condition="'%(ReferencePath.FrameworkReferenceName)' != ''" />
+      <ReferenceCopyLocalPaths Remove="@(_NetPressFrameworkReference)" MatchOnMetadata="Filename;Extension" />
     </ItemGroup>
   </Target>
 
@@ -231,6 +237,7 @@ Remove = remove.ToArray();
   <Target Name="NetPressIncludePrivateDependencies" DependsOnTargets="ResolveReferences;NetPressValidateManifest" Condition="'$(IsNetPressPlugin)' == 'true'">
     <ItemGroup>
       <TfmSpecificPackageFile Include="$(_NetPressSyncedManifest)" PackagePath="/" />
+      <TfmSpecificPackageFile Include="$(TargetDir)$(AssemblyName).deps.json" Condition="Exists('$(TargetDir)$(AssemblyName).deps.json')" PackagePath="lib/$(TargetFramework)/" />
       <TfmSpecificPackageFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll'" PackagePath="lib/$(TargetFramework)/%(ReferenceCopyLocalPaths.DestinationSubDirectory)%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)" />
     </ItemGroup>
   </Target>

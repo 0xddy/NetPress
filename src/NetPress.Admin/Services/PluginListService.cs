@@ -152,14 +152,7 @@ public sealed class PluginListService(
         var updates = updater.Available.ToDictionary(static u => u.Id, StringComparer.Ordinal);
         var observations = updater.Observations.Where(o => o.Until > clock.Now).ToDictionary(static o => o.Id, StringComparer.Ordinal);
         var capabilities = await admin.GetCapabilitiesAsync(cancellationToken);
-        var settingsByPlugin = settingsPages.All.Where(page => capabilities.Contains(page.Capability))
-            .GroupBy(static page => page.PluginId, StringComparer.Ordinal)
-            .ToDictionary(static group => group.Key, static group => AdminPaths.SettingsPage(group.First().Key), StringComparer.Ordinal);
-        foreach (var group in modulePages.All.Where(page => page.IsPluginSettings && AdminContext.Satisfies(capabilities, page.Capabilities))
-            .GroupBy(static page => page.PluginId, StringComparer.Ordinal))
-        {
-            settingsByPlugin[group.Key] = group.First().Url;
-        }
+        var settingsByPlugin = PluginSettingsLinks.Resolve(settingsPages, modulePages, capabilities);
 
         var rows = new List<PluginListRow>();
         foreach (var id in catalog.Plugins.Select(static p => p.Id).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
@@ -180,7 +173,13 @@ public sealed class PluginListService(
             {
                 Plugin = plugin,
                 Enabled = enabled,
-                OriginLabel = plugin.Origin switch { PluginOrigin.BuiltIn => translator["PluginList.BuiltIn"].Value, PluginOrigin.Development => translator["PluginDetailPage.DevelopmentDirectory"].Value, _ => translator["Plugins.InstalledStatus"].Value },
+                OriginLabel = plugin.Origin switch
+                {
+                    PluginOrigin.BuiltIn => translator["PluginList.BuiltIn"].Value,
+                    PluginOrigin.Development => translator["PluginDetailPage.DevelopmentDirectory"].Value,
+                    PluginOrigin.Bundled => translator["PluginList.Bundled"].Value,
+                    _ => translator["Plugins.InstalledStatus"].Value,
+                },
                 Status = Status(enabled, suspended, state, observation),
                 State = state,
                 UpdateAvailable = enabled && updates.TryGetValue(id, out var update) ? update.Latest.ToNormalizedString() : null,
@@ -192,29 +191,29 @@ public sealed class PluginListService(
         }
 
         var filter = query.Text("filter");
+        var plugins = rows.FindAll(static row => !row.IsBuiltIn);
         var tabs = new List<PluginListTab>
         {
-            Tab(null, translator["PatternsPanel.All"].Value, rows.Count, query, filter, alert: false),
-            Tab(Filters.Enabled, translator["PluginDetailPage.Active"].Value, rows.Count(static r => r.Enabled), query, filter, alert: false),
-            Tab(Filters.Disabled, translator["PluginList.Inactive"].Value, rows.Count(static r => !r.Enabled), query, filter, alert: false),
-            Tab(Filters.BuiltIn, translator["PluginList.BuiltIn"].Value, rows.Count(static r => r.IsBuiltIn), query, filter, alert: false),
-            Tab(Filters.Installed, translator["Plugins.InstalledStatus"].Value, rows.Count(static r => r.IsInstalled), query, filter, alert: false),
-            Tab(Filters.Development, translator["PluginDetailPage.DevelopmentDirectory"].Value, rows.Count(static r => r.IsDevelopment), query, filter, alert: false),
-            Tab(Filters.Updates, translator["PluginList.UpdateAvailable"].Value, rows.Count(static r => r.UpdateAvailable is not null), query, filter, alert: false),
-            Tab(Filters.Suspended, translator["PluginList.Paused"].Value, rows.Count(static r => r.Suspended), query, filter, alert: true),
+            Tab(null, translator["PatternsPanel.All"].Value, plugins.Count, query, filter, alert: false),
+            Tab(Filters.Enabled, translator["PluginDetailPage.Active"].Value, plugins.Count(static r => r.Enabled), query, filter, alert: false),
+            Tab(Filters.Disabled, translator["PluginList.Inactive"].Value, plugins.Count(static r => !r.Enabled), query, filter, alert: false),
+            Tab(Filters.BuiltIn, translator["PluginList.BuiltIn"].Value, rows.Count - plugins.Count, query, filter, alert: false),
+            Tab(Filters.Installed, translator["Plugins.InstalledStatus"].Value, plugins.Count(static r => r.IsInstalled), query, filter, alert: false),
+            Tab(Filters.Development, translator["PluginDetailPage.DevelopmentDirectory"].Value, plugins.Count(static r => r.IsDevelopment), query, filter, alert: false),
+            Tab(Filters.Updates, translator["PluginList.UpdateAvailable"].Value, plugins.Count(static r => r.UpdateAvailable is not null), query, filter, alert: false),
+            Tab(Filters.Suspended, translator["PluginList.Paused"].Value, plugins.Count(static r => r.Suspended), query, filter, alert: true),
         };
 
-        IEnumerable<PluginListRow> shown = rows;
-        shown = filter switch
+        IEnumerable<PluginListRow> shown = filter switch
         {
-            Filters.Enabled => shown.Where(static r => r.Enabled),
-            Filters.Disabled => shown.Where(static r => !r.Enabled),
-            Filters.BuiltIn => shown.Where(static r => r.IsBuiltIn),
-            Filters.Installed => shown.Where(static r => r.IsInstalled),
-            Filters.Development => shown.Where(static r => r.IsDevelopment),
-            Filters.Updates => shown.Where(static r => r.UpdateAvailable is not null),
-            Filters.Suspended => shown.Where(static r => r.Suspended),
-            _ => shown,
+            Filters.Enabled => plugins.Where(static r => r.Enabled),
+            Filters.Disabled => plugins.Where(static r => !r.Enabled),
+            Filters.BuiltIn => rows.Where(static r => r.IsBuiltIn),
+            Filters.Installed => plugins.Where(static r => r.IsInstalled),
+            Filters.Development => plugins.Where(static r => r.IsDevelopment),
+            Filters.Updates => plugins.Where(static r => r.UpdateAvailable is not null),
+            Filters.Suspended => plugins.Where(static r => r.Suspended),
+            _ => plugins,
         };
         if (query.Search is { } search)
         {

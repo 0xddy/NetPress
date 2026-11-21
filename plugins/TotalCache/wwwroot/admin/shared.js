@@ -5,14 +5,51 @@ export const t = (message, ...args) => localizer.sprintf(localizer.__(message), 
 export const dashboardUrl = "/admin/total-cache";
 export const settingsUrl = `${dashboardUrl}/settings`;
 export const objectCacheUrl = `${dashboardUrl}/object-cache`;
+export const regenerationUrl = `${dashboardUrl}/regeneration`;
+export const minifyUrl = `${dashboardUrl}/minify`;
+export const browserCacheUrl = `${dashboardUrl}/browser-cache`;
+export const mediaDeliveryUrl = `${dashboardUrl}/media-delivery`;
+export const cdnUrl = `${dashboardUrl}/cdn`;
 export const minLifetime = 1;
 export const maxLifetime = 86400;
+export const maxExclusionCount = 64;
+const maxExclusionLength = 200;
+
+export function isSitePath(path) {
+  return path.startsWith("/") && !path.includes("//") && !/[?#\\%*]|\p{Cc}/u.test(path) &&
+    !path.split("/").some((part) => part === "." || part === "..");
+}
+
+export function isExclusion(rule) {
+  return rule.length <= maxExclusionLength && isSitePath(rule.endsWith("/*") ? rule.slice(0, -1) : rule);
+}
 
 export function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
   return element;
+}
+
+const storageNames = new Map([
+  ["memory", () => t("In-process memory")], ["disk", () => t("Disk")], ["redis", () => t("Redis")], ["memcached", () => t("Memcached")],
+]);
+
+export function storageLabel(key) {
+  return storageNames.get(key)?.() ?? key;
+}
+
+export function setStorageOptions(select, available, selected) {
+  const keys = new Set([...storageNames.keys(), ...available, selected]);
+  select.replaceChildren(...Array.from(keys, (key) => {
+    const label = storageLabel(key);
+    const enabled = available.includes(key);
+    const item = node("option", "", enabled ? label : t("{0} (unavailable)", label));
+    item.value = key;
+    item.disabled = !enabled;
+    return item;
+  }));
+  select.value = selected;
 }
 
 export function tab(url, label, activeUrl) {

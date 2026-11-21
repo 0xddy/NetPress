@@ -1303,6 +1303,16 @@ msgstr "View the reason"
 msgid "AdminNotice.ViewUpdates"
 msgstr "View updates"
 
+#. 缓存连接
+#: src/NetPress.Sdk/Admin/AdminPages.cs:23
+msgid "AdminSettings.CacheConnections"
+msgstr "Cache connections"
+
+#. 「{0}」插件尚未启用，启用后即可在此配置。
+#: src/NetPress.Admin/Components/Pages/ModulePage.razor:36
+msgid "AdminSettings.PluginInactive"
+msgstr "The {0} plugin is inactive. Activate it to configure its settings here."
+
 #. 新建
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:51
 #: src/NetPress.Admin/Services/AdminCommandService.cs:40
@@ -13513,6 +13523,12 @@ msgstr "You do not have any plugins yet."
 msgid "PluginList.BuiltIn"
 msgstr "Built-in"
 
+#. 随附
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:343
+#: src/NetPress.Admin/Services/PluginListService.cs:187
+msgid "PluginList.Bundled"
+msgstr "Bundled"
+
 #. 已停用
 #: src/NetPress.Admin/Services/PluginListService.cs:188
 #: src/NetPress.Admin/Services/PluginListService.cs:260
@@ -22568,6 +22584,9 @@ msgstr "Edit Page List"
 msgid "PageList.Empty"
 msgstr "Page List: Cannot retrieve Pages."
 
+msgid "PageList.NoPublishedPages"
+msgstr "Page List: No published pages."
+
 msgid "PageList.NoChildren"
 msgstr "Page List: \"{0}\" page has no children."
 
@@ -27052,7 +27071,16 @@ msgid "ClassicEditor.SiteDefault"
 msgstr "Site Default"
 
 msgid "ClassicEditor.ConversionWarning"
-msgstr "Saving in the classic editor converts the current blocks to HTML. The block structure will be lost."
+msgstr "Saving the conversion replaces the blocks with HTML. You can restore the original blocks from revisions."
+
+msgid "ClassicEditor.ConvertBody"
+msgstr "Convert to classic content"
+
+msgid "ClassicEditor.ProtectedBody"
+msgstr "This content uses blocks. Editing the title, categories or other details preserves the original blocks."
+
+msgid "ClassicEditor.ViewBlockHtml"
+msgstr "View HTML generated from the blocks"
 
 msgid "SiteIcon.AppPreview"
 msgstr "App icon preview"

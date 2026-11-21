@@ -76,13 +76,11 @@ public interface IObjectCacheLoader&lt;T&gt;
 <p>跨站共享随将来明确的网络作用域扩展。批量操作、原子条件写和计数器按使用场景添加，由后端声明所支持的能力。<a href="https://developer.wordpress.org/reference/functions/wp_cache_supports/">WordPress 后端能力查询</a></p>
 
 <h2 id="providers">后端选择与插件生命周期</h2>
-<p>后端通过现有 <code>Plugin.ConfigureServices</code> 注册具名 <code>IDistributedCache</code>，服务键使用稳定的提供者 ID。宿主选定一个后端，配置示例为 <code>ObjectCache:Provider = core.redis</code>。冻结 Shell 前确认所选服务键有唯一注册。无选定后端时，站点共享组直接访问数据源，请求与 Shell 组可继续使用各自内存。配置错误沿已有候选 Shell 校验流程报告。</p>
-<pre data-title="宿主选择已登记的 Redis 后端"><code class="csharp">services.AddKeyedSingleton&lt;IDistributedCache&gt;("core.redis", (sp, _) =&gt;
-    new RedisCache(sp.GetRequiredService&lt;IOptions&lt;RedisCacheOptions&gt;&gt;()));
-
-services.AddHybridCache(options =&gt;
-    options.DistributedCacheServiceKey = "core.redis");</code></pre>
-<p>示例中的 Redis 配置由宿主读取。生产实现让连接由 DI 管理，按端点复用并按所有者释放。业务插件仍可注册其它具名后端，Shell 只实例化选中的后端。插件包通过宿主共享的 Microsoft 扩展程序集交换接口。组描述、加载器与序列化配置随 Shell 生命周期回收。启停、替换和后端选型沿用构建并交换 Shell 的流程。</p>
+<p>插件通过 <code>ConfigureServices</code> 登记具名 <code>IDistributedCache</code>，并可用 <code>CacheStoreRegistration&lt;IDistributedCache&gt;</code> 公布后端及其配置状态。只有一个公布的后端时，宿主自动选用；多个提供方共存时，用 <code>ObjectCache:Provider</code> 显式选择。仅注册具名服务的现有插件仍可显式选用。停用选中的提供方后，共享组回源，请求与 Shell 组继续使用各自内存。一个服务键重复注册仍会触发候选 Shell 校验。</p>
+<pre data-title="插件登记共享存储"><code class="csharp">services.AddKeyedSingleton&lt;IDistributedCache, ExampleCache&gt;("example.cache");
+services.AddSingleton(new CacheStoreRegistration&lt;IDistributedCache&gt;("example.cache"));</code></pre>
+<p>主题与业务插件通过 <code>IGroupedObjectCache</code> 访问对象。输出存储使用 <code>IOutputCacheStore</code>，可同样公布给管理页。Redis Cache 和 Memcached Cache 通过这两个契约独立提供服务。共享对象缓存选 Redis 时设置 <code>ObjectCache:Provider=core.redis</code>，选 Memcached 时设置 <code>ObjectCache:Provider=core.memcached</code>。页面缓存开关、缓存范围、内容变更后的失效和预热规则由 Total Cache 等业务插件定义。</p>
+<p>「设置 → 缓存连接」通过 Redis 和 Memcached 标签分别管理连接。已安装或随附的插件停用时，站点设置管理员仍能打开对应标签，查看启用提示。插件启用后，即使连接开关关闭，有权限的用户也可编辑、测试和保存连接。保存并启用连接后，选用该后端的共享对象组即可读写。</p>
 
 <h2 id="versioning">共享缓存的失效方式</h2>
 <p>两种方式共用同一套 SDK 和存储后端，组登记时选择。共享键包含部署实例、站点、组、契约版本与业务键。同站节点共用 <code>ObjectCache:Instance</code>，缺省为 <code>default</code>。恢复数据库时切换标识。清组在缓存后端切换本组的命名空间，由 TTL 回收旧条目。组版本记录缺失时使用新值，避免重新使用仍有条目的命名空间。</p>
@@ -101,7 +99,7 @@ services.AddHybridCache(options =&gt;
 
 <h2 id="delivery">试点与验收</h2>
 <ol>
-  <li><strong>启用共享。</strong> 同站各个宿主设置 <code>ObjectCache__Provider=core.redis</code> 和 <code>ConnectionStrings__redis</code>。组的查找、写入、逐键删除和清组沿用同一 SDK。<code>SharedEnabled</code> 可用于选择仍使用进程内缓存的业务路径。</li>
+  <li><strong>启用共享。</strong> 启用所需的缓存插件，在「设置 → 缓存连接」测试、启用并保存连接。Memcached 使用已有的 <code>ConnectionStrings:memcached</code> 作为部署默认值，后台保存的配置优先。多节点共用站点数据库，Redis 密码还依赖共享的数据保护密钥环。组的查找、写入、逐键删除和清组沿用同一 SDK。<code>SharedEnabled</code> 可用于选择仍使用进程内缓存的业务路径。</li>
   <li><strong>共享试点。</strong> WordPress.tv 的公开视频 ID 和尺寸按 TTL 共享。公开分类法的祖先路径按事务版本失效，术语存储负责判断是否直接读取当前事务。可在 SQLite、MySQL 和 PostgreSQL 核对版本，再用两个宿主连接同一 Redis 验证写入、失效、回源和站点隔离。</li>
 </ol>
 <div class="tbl-wrap"><table>
@@ -115,6 +113,9 @@ services.AddHybridCache(options =&gt;
 </table></div>
 <p>设计已用独立 .NET 10 探针验证 HybridCache 10.11.0 的具名 Redis、跨实例内存副本行为、仅使用 L2 的读取、版本键、空值命中、站点键隔离及同实例加载取消。探针在同一进程中的两个独立容器连接真实 Redis。上表是实现后的 NetPress 宿主验收。</p>
 
+<h2 id="public-read">公开查询、响应与模板片段</h2>
+<p>任意插件可注入 <code>IPublicReadCache</code>，用 <code>OpenAsync(area, key, group)</code> 取得本次读取的条目。调用者提供带有所有者和完整输入的键，负责回源并在成功后写入字节。没有适用策略时直接读取来源。<code>IPublicReadCachePolicy</code> 沿用公开页面的有效期、分区、Cookie 和具名存储契约。分组对象继续使用 <code>IGroupedObjectCache</code>；公开输出和查询使用主体、请求与响应可见性，以及本站已提交的公开数据版本。</p>
+<p>宿主提供 <code>PublicReadAreas.Query</code>、<code>Rest</code> 和 <code>Fragment</code>。多个策略的分区组合、有效期取最短值。变更公开数据或显式切换某组版本后，旧请求完成回填也只能写入旧键。通过 <code>InvalidateGroupAsync</code> 只清对应区域、站点和存储中的组。后端不可用时读取回源，管理端可判断清理是否成功。</p>
 </article></main>
 </body>
 </html>

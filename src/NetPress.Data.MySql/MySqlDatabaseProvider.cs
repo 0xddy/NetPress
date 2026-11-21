@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ using NetPress.Diagnostics;
 namespace NetPress.Data.MySql;
 
 /// <summary>官方驱动的 MySQL 8.4 提供者；使用 InnoDB、原生 JSON 与 UTC 时间。</summary>
-public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IPublicPageRevisionProvider, IContentIdReservation
+public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IPublicPageRevisionProvider, IContentIdReservation, IDatabaseReadReplicaProvider
 {
     private readonly MySqlDialect _dialect = new MySqlDialect();
 
@@ -68,6 +69,23 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
     /// <inheritdoc />
     public DatabaseCacheRevision CreatePageRevision(string connectionString) =>
         DatabaseCacheRevision.ForPublicPages(new MySqlConnection(connectionString));
+
+    /// <inheritdoc />
+    public void ConfigureReplica(DbContextOptionsBuilder options, string connectionString)
+    {
+        // 取消可能落在设置下一事务的访问模式与 BEGIN 之间。归池后的下一个借用者使用干净会话。
+        var replica = new MySqlConnectionStringBuilder(connectionString) { ConnectionReset = true };
+        Configure(options, replica.ConnectionString);
+    }
+
+    /// <inheritdoc />
+    public async Task<IDbContextTransaction> BeginReplicaReadAsync(NetPressDbContext database, CancellationToken cancellationToken)
+    {
+        // 访问模式只作用于下一次事务。驱动随后单独设置该事务的隔离级别。
+        await database.Database.OpenConnectionAsync(cancellationToken);
+        await database.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken);
+        return await database.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async Task<long[]> ReserveContentIdsAsync(NetPressDbContext database, int count, CancellationToken cancellationToken)

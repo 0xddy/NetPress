@@ -50,4 +50,5 @@
     <ProjectReference Include="../../modules/NetPress.Modules.Notifications/NetPress.Modules.Notifications.csproj" />
   </ItemGroup>
 
+  <Import Project="../../build/NetPress.BundledPlugins.targets" />
 </Project>

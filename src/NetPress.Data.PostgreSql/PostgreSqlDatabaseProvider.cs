@@ -1,9 +1,11 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace NetPress.Data.PostgreSql;
 
 /// <summary>PostgreSQL：一等公民。jsonb + GIN、全文检索、<c>SKIP LOCKED</c> 任务队列。</summary>
-public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IPublicPageRevisionProvider, IContentIdReservation
+public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IPublicPageRevisionProvider, IContentIdReservation, IDatabaseReadReplicaProvider
 {
     private static readonly PostgreSqlDialect Dialect = new PostgreSqlDialect();
 
@@ -63,6 +65,22 @@ public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCac
     /// <inheritdoc />
     public DatabaseCacheRevision CreatePageRevision(string connectionString) =>
         DatabaseCacheRevision.ForPublicPages(new Npgsql.NpgsqlConnection(connectionString));
+
+    /// <inheritdoc />
+    public async Task<IDbContextTransaction> BeginReplicaReadAsync(NetPressDbContext database, CancellationToken cancellationToken)
+    {
+        var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        try
+        {
+            await database.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
 
     private sealed class PostgreSqlFeatures : IDatabaseFeatures
     {

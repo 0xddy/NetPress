@@ -1,13 +1,24 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
+using Microsoft.Net.Http.Headers;
+using NetPress.Caching;
 using NetPress.Contents;
+using NetPress.Data;
+using NetPress.Hooks;
 using NetPress.Jobs;
+using NetPress.Kernel.Http;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
+using NetPress.Settings;
+using NetPress.Sites;
 using NetPress.Users;
 
 namespace NetPress.Media;
@@ -43,24 +54,25 @@ public static class ServiceCollectionExtensions
         options.UploadsDirectory ??= Path.Combine(Path.GetTempPath(), "netpress", "uploads");
         services.AddSingleton(options);
         services.AddSingleton<IShellRegistryContributor, MediaRegistryContributor>();
-        services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
+        services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, context) =>
         {
             var settings = host.GetRequiredService<MediaOptions>();
             shell.AddSingleton(settings);
-            shell.AddSingleton<IFileStore>(_ =>
-            {
-                var local = new LocalFileStore(settings.UploadsDirectory!, settings.PublicPath);
-                return settings.Storage.ToLowerInvariant() switch
-                {
-                    "local" when string.IsNullOrWhiteSpace(settings.S3.Bucket) => local,
-                    "local" => new ConfiguredFileStores(local, new S3FileStore(settings.S3)),
-                    "s3" => new ConfiguredFileStores(new S3FileStore(settings.S3), local),
-                    _ => throw new InvalidOperationException($"未知媒体存储「{settings.Storage}」。"),
-                };
-            });
+            shell.AddKeyedSingleton<IFileStore>("local", (_, _) => new LocalFileStore(settings.UploadsDirectory!, settings.PublicPath));
+            if (!string.IsNullOrWhiteSpace(settings.S3.Bucket))
+                shell.AddKeyedSingleton<IFileStore>("s3", (_, _) => new S3FileStore(settings.S3));
+
+            shell.AddSingleton<IFileStoreResolver>(provider => FileStoreResolver.Build(provider, shell, settings, requireDefault: !context.IsSafeMode));
+            shell.AddSingleton<IFileStore>(static provider => DefaultFileStore.For(provider.GetRequiredService<IFileStoreResolver>().Default));
             // 插件要换图像库，就在自己的 Configure 里再注册一个 IImageResizer（后注册的赢）
             shell.AddSingleton<IImageResizer, SkiaImageResizer>();
-            shell.AddScoped<IMediaLibrary, MediaLibrary>();
+            shell.AddSingleton<PublicImageCodec>();
+            shell.AddScoped<IMediaLibrary>(static provider => new MediaLibrary(
+                provider.GetRequiredService<NetPressDbContext>(), provider.GetRequiredService<IFileStoreResolver>(),
+                provider.GetRequiredService<IContentStore>(), provider.GetRequiredService<IHooks>(), provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<MediaOptions>(), provider.GetRequiredService<ILogger<MediaLibrary>>(),
+                provider.GetService<ISiteOptions>(), provider.GetService<IImageResizer>(), provider.GetService<IImageSizeRegistry>(),
+                provider.GetService<ISiteInfo>(), provider.GetService<IStringLocalizer>()));
             shell.AddScoped<IMediaUsageQuery, MediaUsageQuery>();
         }));
         services.AddSingleton<IShellPipelineContributor, UploadsPipeline>();
@@ -99,10 +111,22 @@ public static class ServiceCollectionExtensions
     /// <summary>上传目录按 <see cref="MediaOptions.PublicPath"/> 对外：只出已知类型、长期缓存、禁嗅探；上传目录里不执行任何内容。</summary>
     private sealed class UploadsPipeline(MediaOptions options) : IShellPipelineContributor
     {
+        private const string DefaultCacheControl = "public,max-age=604800";
+        private const string SvgType = "image/svg+xml";
+
         public int Order => 110;
 
         public void Configure(IApplicationBuilder app, ShellBuildContext context)
         {
+            // 插件服务已登记，查验媒体配置。安全模式仍可启动，但无法写入未注册的默认存储。
+            try
+            {
+                _ = app.ApplicationServices.GetRequiredService<IFileStoreResolver>();
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                throw new ShellBuildException(ShellBuildStep.Freeze, null, $"媒体存储校验失败：{error.Message}", error);
+            }
             if (context.HostServices.GetService<IWebHostEnvironment>() is null)
             {
                 return;
@@ -113,6 +137,7 @@ public static class ServiceCollectionExtensions
             var files = new PhysicalFileProvider(root);
             var publicPath = new PathString(options.PublicPath.TrimEnd('/'));
             var types = NativeMediaTypes.ContentTypes();
+            var policies = app.ApplicationServices.GetRequiredService<IServiceProviderIsService>();
             // 历史站点曾允许原样保存 SVG。访客、WXR 下载与范围请求都只能取到清洗后的表示。
             app.Use(async (http, next) =>
             {
@@ -139,11 +164,64 @@ public static class ServiceCollectionExtensions
                 }
                 http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:";
                 http.Response.Headers["X-Content-Type-Options"] = "nosniff";
-                http.Response.Headers.CacheControl = "public,max-age=604800";
-                var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
-                await Results.File(bytes, "image/svg+xml", lastModified: file.LastModified,
-                    entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{hash}\""), enableRangeProcessing: true).ExecuteAsync(http);
+                http.Response.Headers.TryAdd(HeaderNames.CacheControl, DefaultCacheControl);
+                var rule = await PublicResponseDelivery.SelectAsync(http, PublicResponseKind.Media, http.RequestAborted);
+                var tag = rule is { ETag: false } ? null :
+                    new EntityTagHeaderValue($"\"{Convert.ToHexStringLower(SHA256.HashData(bytes))}\"", WeakValidator(http, rule, SvgType));
+                var output = Results.File(bytes, SvgType, lastModified: rule is { LastModified: false } ? null : file.LastModified,
+                    entityTag: tag, enableRangeProcessing: AllowsRange(http, rule));
+                await PublicResponseDelivery.ExecuteAsync(http, rule, output.ExecuteAsync);
             });
+            var imageVariants = policies.IsService(typeof(IPublicImageVariantPolicy));
+            if (policies.IsService(typeof(IPublicResponsePolicy)) || imageVariants)
+            {
+                app.Use(async (http, next) =>
+                {
+                    if ((!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method)) ||
+                        http.GetEndpoint()?.RequestDelegate is not null ||
+                        !http.Request.Path.StartsWithSegments(publicPath, out var relative) ||
+                        !types.TryGetContentType(relative.Value ?? "", out var mime) ||
+                        files.GetFileInfo(relative.Value ?? "") is not { Exists: true, IsDirectory: false } file)
+                    {
+                        await next(http);
+                        return;
+                    }
+                    if (imageVariants && await PublicImageDelivery.TryServeAsync(http, file, mime, DefaultCacheControl))
+                        return;
+                    if (await PublicResponseDelivery.SelectAsync(http, PublicResponseKind.Media, http.RequestAborted) is not { } rule)
+                    {
+                        await next(http);
+                        return;
+                    }
+
+                    // 沿用静态文件中间件的时间和长度验证器。FileResult 按范围从现有文件流传输。
+                    Stream stream;
+                    try
+                    {
+                        stream = file.CreateReadStream();
+                    }
+                    catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+                    {
+                        await next(http);
+                        return;
+                    }
+                    await using (stream)
+                    {
+                        var modified = file.LastModified;
+                        var version = (modified.ToFileTime() - modified.Ticks % TimeSpan.TicksPerSecond) ^ stream.Length;
+                        var tag = rule.ETag ? new EntityTagHeaderValue($"\"{Convert.ToString(version, 16)}\"", WeakValidator(http, rule, mime)) : null;
+                        http.Response.Headers.TryAdd(HeaderNames.CacheControl, DefaultCacheControl);
+                        SetFileSafetyHeaders(http.Response, mime);
+                        // 原静态文件管线只处理 GET 的范围请求，HEAD 仍声明所支持的单位。
+                        var head = HttpMethods.IsHead(http.Request.Method);
+                        if (head)
+                            http.Response.Headers.AcceptRanges = "bytes";
+                        var output = Results.File(stream, mime, lastModified: rule.LastModified ? modified : null,
+                            entityTag: tag, enableRangeProcessing: !head && AllowsRange(http, rule));
+                        await PublicResponseDelivery.ExecuteAsync(http, rule, output.ExecuteAsync);
+                    }
+                });
+            }
             app.UseStaticFiles(new StaticFileOptions
             {
                 RequestPath = publicPath,
@@ -152,15 +230,26 @@ public static class ServiceCollectionExtensions
                 ServeUnknownFileTypes = false,
                 OnPrepareResponse = static response =>
                 {
-                    response.Context.Response.Headers.CacheControl = "public,max-age=604800";
-                    response.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-                    var mime = response.Context.Response.ContentType ?? "";
-                    if (NativeMediaTypes.DownloadOnly(mime))
-                    {
-                        response.Context.Response.Headers.ContentDisposition = "attachment";
-                    }
+                    response.Context.Response.Headers.TryAdd(HeaderNames.CacheControl, DefaultCacheControl);
+                    SetFileSafetyHeaders(response.Context.Response, response.Context.Response.ContentType ?? "");
                 },
             });
+        }
+
+        private static bool WeakValidator(HttpContext http, PublicResponseRule? rule, string mime) =>
+            rule is { Gzip: true } or { Brotli: true } &&
+            (mime == SvgType || ResponseCompressionDefaults.MimeTypes.Contains(mime, StringComparer.OrdinalIgnoreCase)) &&
+            !http.Request.Headers.ContainsKey(HeaderNames.Range) && !http.Request.Headers.ContainsKey(HeaderNames.IfMatch);
+
+        private static bool AllowsRange(HttpContext http, PublicResponseRule? rule) =>
+            http.Request.GetTypedHeaders().IfRange is not { } validator ||
+            (validator.EntityTag is not null ? rule is not { ETag: false } : rule is not { LastModified: false });
+
+        private static void SetFileSafetyHeaders(HttpResponse response, string mime)
+        {
+            response.Headers["X-Content-Type-Options"] = "nosniff";
+            if (NativeMediaTypes.DownloadOnly(mime))
+                response.Headers.ContentDisposition = "attachment";
         }
     }
 }

@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NetPress.Assets;
 
@@ -14,8 +16,15 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
 {
     private readonly ILogger _logger = queue.Logger;
     private bool _deferred;
+    private Dictionary<string, string>? _links;
 
     internal void DeferOutput() => _deferred = true;
+
+    internal async Task PrepareLinksAsync(HttpContext http, CancellationToken token)
+    {
+        if (http.RequestServices.GetService<HostedAssetDelivery>() is { } delivery)
+            _links = await delivery.LinksAsync(http, Resolve().Ordered, token);
+    }
 
     internal string CompleteOutput(string html)
     {
@@ -87,7 +96,7 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
             writer.Write("<link rel=\"stylesheet\" id=\"");
             writer.Write(asset.Handle);
             writer.Write("-css\" href=\"");
-            writer.Write(WebUtility.HtmlEncode(Href(asset)));
+            writer.Write(WebUtility.HtmlEncode(ResolvedHref(asset)));
             writer.Write('"');
             if (!string.IsNullOrEmpty(asset.Media))
             {
@@ -120,7 +129,7 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
             foreach (var module in modules.Where(m => !roots.Contains(m.Handle)))
             {
                 writer.Write("<link rel=\"modulepreload\" href=\"");
-                writer.Write(WebUtility.HtmlEncode(Href(module)));
+                writer.Write(WebUtility.HtmlEncode(ResolvedHref(module)));
                 writer.Write("\">\n");
             }
 
@@ -129,7 +138,7 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
                 writer.Write("<script type=\"module\" id=\"");
                 writer.Write(module.Handle);
                 writer.Write("-js\" src=\"");
-                writer.Write(WebUtility.HtmlEncode(Href(module)));
+                writer.Write(WebUtility.HtmlEncode(ResolvedHref(module)));
                 writer.Write('"');
                 WriteAttributes(writer, module);
                 writer.Write("></script>\n");
@@ -184,7 +193,9 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
         return string.IsNullOrEmpty(asset.Version) ? asset.Url : asset.Url + (asset.Url.Contains('?') ? '&' : '?') + "v=" + Uri.EscapeDataString(asset.Version);
     }
 
-    private static string ImportMap(IEnumerable<AssetDefinition> modules)
+    private string ResolvedHref(AssetDefinition asset) => _links?.GetValueOrDefault(asset.Handle) ?? Href(asset);
+
+    private string ImportMap(IEnumerable<AssetDefinition> modules)
     {
         var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer))
@@ -193,7 +204,7 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
             json.WriteStartObject("imports");
             foreach (var module in modules)
             {
-                json.WriteString(module.Handle, Href(module));
+                json.WriteString(module.Handle, ResolvedHref(module));
             }
 
             json.WriteEndObject();
@@ -203,12 +214,12 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
-    private static void WriteScript(TextWriter writer, AssetDefinition script)
+    private void WriteScript(TextWriter writer, AssetDefinition script)
     {
         writer.Write("<script id=\"");
         writer.Write(script.Handle);
         writer.Write("-js\" src=\"");
-        writer.Write(WebUtility.HtmlEncode(Href(script)));
+        writer.Write(WebUtility.HtmlEncode(ResolvedHref(script)));
         writer.Write('"');
         WriteAttributes(writer, script);
         writer.Write("></script>\n");

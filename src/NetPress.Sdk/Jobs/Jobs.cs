@@ -2,6 +2,11 @@ using System.Text.Json;
 
 namespace NetPress.Jobs;
 
+/// <summary>外部依赖暂时不可用。保留作业失败、退避重试和死信记录，无须把故障计入插件熔断。</summary>
+/// <param name="message">可用于操作记录的简要失败说明。</param>
+/// <param name="innerException">来源异常。</param>
+public sealed class JobRetryException(string message, Exception innerException) : Exception(message, innerException);
+
 /// <summary>任务状态（20「后台任务」）。</summary>
 public static class JobStatus
 {
@@ -243,6 +248,9 @@ public interface IJobQueue
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>任务；不存在为 <see langword="null"/>。</returns>
     Task<Job?> RetryAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>让预约或等待重试的任务提前到期。保留尝试次数和去重键；执行中或已结束的任务不变。</summary>
+    Task<bool> MakeDueAsync(long id, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
     /// <summary>删除（执行中的不能删）。</summary>
     /// <param name="id">任务 ID。</param>

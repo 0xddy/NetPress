@@ -2208,3 +2208,467 @@ msgstr "Use a title between 1 and 60 characters."
 #: plugins/SeoTools/wwwroot/editor/analysis.js:125
 msgid "Write a meta description between 80 and 160 characters."
 msgstr "Write a meta description between 80 and 160 characters."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:6
+msgid "Add a description to explain what this term covers."
+msgstr "Add a description to explain what this term covers."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:84
+msgid "Choose a content type, then filter by search text, SEO or readability."
+msgstr "Choose a content type, then filter by search text, SEO or readability."
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:59
+msgid "Choose from media library"
+msgstr "Choose from media library"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:7
+msgid "Consider using the focus keyphrase in the term name."
+msgstr "Consider using the focus keyphrase in the term name."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:85
+msgid "Edit the search fields or switch to social appearance. Open an item to review suggestions in the editor."
+msgstr "Edit the search fields or switch to social appearance. Open an item to review suggestions in the editor."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:82
+msgid "How to use the bulk editor"
+msgstr "How to use the bulk editor"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:61
+msgid "Missing"
+msgstr "Missing"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:50
+msgid "Not indexed"
+msgstr "Not indexed"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:29
+msgid "Open SEO settings for this content"
+msgstr "Open SEO settings for this content"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:63
+msgid "Open Schema map"
+msgstr "Open Schema map"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:52
+msgid "Publish a Schema map and make the site’s public structured data available to consumers such as NLWeb."
+msgstr "Publish a Schema map and make the site’s public structured data available to consumers such as NLWeb."
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:80
+msgid "Review the suggestions before publishing."
+msgstr "Review the suggestions before publishing."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:81
+msgid "SEO"
+msgstr "SEO"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:86
+msgid "Save all changes or select the rows you want to save."
+msgstr "Save all changes or select the rows you want to save."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:52
+msgid "Schema aggregation endpoint"
+msgstr "Schema aggregation endpoint"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:42
+msgid "Search preview"
+msgstr "Search preview"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:61
+msgid "Set"
+msgstr "Set"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:91
+msgid "Social media appearance"
+msgstr "Social media appearance"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:8
+msgid "The term description contains your focus keyphrase."
+msgstr "The term description contains your focus keyphrase."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:6
+msgid "The term has a description."
+msgstr "The term has a description."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:7
+msgid "The term name contains your focus keyphrase."
+msgstr "The term name contains your focus keyphrase."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:166
+msgid "The term preview could not be refreshed."
+msgstr "The term preview could not be refreshed."
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:82
+msgid "This content and your recent posts use the default SEO title and description."
+msgstr "This content and your recent posts use the default SEO title and description."
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:83
+msgid "This content and your recent posts use the default SEO title."
+msgstr "This content and your recent posts use the default SEO title."
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:84
+msgid "This content and your recent posts use the default meta description."
+msgstr "This content and your recent posts use the default meta description."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:8
+msgid "Work the focus keyphrase into the term description."
+msgstr "Work the focus keyphrase into the term description."
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:79
+msgid "Your SEO checks look good."
+msgstr "Your SEO checks look good."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:72
+msgid "Author pages"
+msgstr "Author pages"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:18
+msgid "Back to authors"
+msgstr "Back to authors"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:19
+msgid "Back to your profile"
+msgstr "Back to your profile"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:77
+msgid "Choose an author"
+msgstr "Choose an author"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:46
+msgid "Disable SEO analysis"
+msgstr "Disable SEO analysis"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:48
+msgid "Disable inclusive language analysis"
+msgstr "Disable inclusive language analysis"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:47
+msgid "Disable readability analysis"
+msgstr "Disable readability analysis"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:56
+msgid "Editor analysis"
+msgstr "Editor analysis"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:108
+msgid "Enter up to 10 absolute HTTP or HTTPS URLs, one per line."
+msgstr "Enter up to 10 absolute HTTP or HTTPS URLs, one per line."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:86
+msgid "Exclude this author archive from search results"
+msgstr "Exclude this author archive from search results"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:103
+msgid "Leave the title and description blank to use the site’s author archive defaults."
+msgstr "Leave the title and description blank to use the site’s author archive defaults."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:70
+msgid "No authors found."
+msgstr "No authors found."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:73
+msgid "Page {0} of {1}"
+msgstr "Page {0} of {1}"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:107
+msgid "Pronouns"
+msgstr "Pronouns"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:105
+msgid "Public author profile"
+msgstr "Public author profile"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:108
+msgid "Public profile URLs"
+msgstr "Public profile URLs"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:66
+msgid "Search"
+msgstr "Search"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:66
+msgid "Search authors"
+msgstr "Search authors"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:93
+msgid "Selected author"
+msgstr "Selected author"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:106
+msgid "These details can appear in structured data for the author archive and public articles."
+msgstr "These details can appear in structured data for the author archive and public articles."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:57
+msgid "These preferences follow your account across devices and affect the editor and pre-publish checks. Analysis disabled for the site stays off."
+msgstr "These preferences follow your account across devices and affect the editor and pre-publish checks. Analysis disabled for the site stays off."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:95
+msgid "View author archive"
+msgstr "View author archive"
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:43
+msgid "The author search term is too long."
+msgstr "The author search term is too long."
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:86
+msgid "One or more author SEO settings are invalid."
+msgstr "One or more author SEO settings are invalid."
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:92
+msgid "Enter valid absolute HTTP or HTTPS author profile URLs."
+msgstr "Enter valid absolute HTTP or HTTPS author profile URLs."
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:104
+msgid "These SEO settings changed elsewhere. Reload the page and try again."
+msgstr "These SEO settings changed elsewhere. Reload the page and try again."
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:271 plugins/SeoTools/wwwroot/editor/seo.js:427
+msgid "SEO analysis preferences"
+msgstr "SEO analysis preferences"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:275 plugins/SeoTools/wwwroot/admin/settings.js:271
+msgid "Author SEO"
+msgstr "Author SEO"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:52
+msgid "All analysis is disabled for this site."
+msgstr "All analysis is disabled for this site."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:89
+msgid "An author is linked."
+msgstr "An author is linked."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:147
+msgid "Choose {0}"
+msgstr "Choose {0}"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:60
+msgid "Count links between published content and show the counts in the content list and editor."
+msgstr "Count links between published content and show the counts in the content list and editor."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:28
+msgid "Edit author SEO"
+msgstr "Edit author SEO"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:27
+msgid "Enable the text link counter in Site features to rebuild link counts."
+msgstr "Enable the text link counter in Site features to rebuild link counts."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:14
+msgid "Enter an X username such as @netpress or an X profile URL."
+msgstr "Enter an X username such as @netpress or an X profile URL."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:17
+msgid "Enter public profile URLs for the corresponding platforms. Clear a field to remove its link."
+msgstr "Enter public profile URLs for the corresponding platforms. Clear a field to remove its link."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:79
+msgid "Link an author to use their display name and public profile in the site’s structured data."
+msgstr "Link an author to use their display name and public profile in the site’s structured data."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:23
+msgid "Link count rebuild queued."
+msgstr "Link count rebuild queued."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:91
+msgid "No author is linked. You can enter a representative name manually."
+msgstr "No author is linked. You can enter a representative name manually."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:53 plugins/SeoTools/wwwroot/admin/account.js:129
+msgid "Public social profiles"
+msgstr "Public social profiles"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:26
+msgid "Queue a rebuild of link counts for published content."
+msgstr "Queue a rebuild of link counts for published content."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:19
+msgid "Rebuild link counts"
+msgstr "Rebuild link counts"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:46
+msgid "Representative image URL"
+msgstr "Representative image URL"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:59
+msgid "Site structure"
+msgstr "Site structure"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:60 plugins/SeoTools/wwwroot/admin/tools.js:25
+msgid "Text link counter"
+msgstr "Text link counter"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:123
+msgid "The linked author is unavailable. Unlink them or choose another author."
+msgstr "The linked author is unavailable. Unlink them or choose another author."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:33
+msgid "The linked author’s public profiles are managed in their author settings."
+msgstr "The linked author’s public profiles are managed in their author settings."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:90
+msgid "Unlink author"
+msgstr "Unlink author"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:344 plugins/SeoTools/wwwroot/admin/account.js:26
+msgid "Your social profiles"
+msgstr "Your social profiles"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:117 plugins/SeoTools/wwwroot/editor/classic-primary.js:30
+msgid "Primary category"
+msgstr "Primary category"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:117 plugins/SeoTools/wwwroot/editor/classic-primary.js:30
+msgid "Primary term in {0}"
+msgstr "Primary term in {0}"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:115 plugins/SeoTools/wwwroot/editor/classic-primary.js:31
+msgid "No primary term"
+msgstr "No primary term"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:151
+msgid "Term #{0}"
+msgstr "Term #{0}"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:72
+msgid "Primary term ID"
+msgstr "Primary term ID"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:181 plugins/SeoTools/wwwroot/editor/seo.js:474
+msgid "Outgoing internal links"
+msgstr "Outgoing internal links"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:182 plugins/SeoTools/wwwroot/editor/seo.js:474
+msgid "Incoming internal links"
+msgstr "Incoming internal links"
+
+#: plugins/SeoTools/SeoSocial.cs:24 plugins/SeoTools/SeoSocial.cs:29 plugins/SeoTools/SeoSocial.cs:41
+msgid "Enter valid author social profiles."
+msgstr "Enter valid author social profiles."
+
+#: plugins/SeoTools/SeoSocial.cs:35
+msgid "Enter a valid X username or profile URL."
+msgstr "Enter a valid X username or profile URL."
+
+#: plugins/SeoTools/SeoStore.cs:26
+msgid "Select an existing user as the site representative."
+msgstr "Select an existing user as the site representative."
+
+#: plugins/SeoTools/SeoTransfer.cs:491 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "The WordPress primary term ID is invalid."
+msgstr "The WordPress primary term ID is invalid."
+
+#: plugins/SeoTools/SeoTransfer.cs:496 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "This primary term has no unambiguous definition in the WordPress export."
+msgstr "This primary term has no unambiguous definition in the WordPress export."
+
+#: plugins/SeoTools/SeoTransfer.cs:502 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "This WordPress primary term is not assigned to the source item."
+msgstr "This WordPress primary term is not assigned to the source item."
+
+#: plugins/SeoTools/SeoTransfer.cs:512 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "The matching primary term is not assigned to the local content."
+msgstr "The matching primary term is not assigned to the local content."
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "AboutPage"
+msgstr "AboutPage"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "AdvertiserContentArticle"
+msgstr "AdvertiserContentArticle"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "Article"
+msgstr "Article"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "BlogPosting"
+msgstr "BlogPosting"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "CheckoutPage"
+msgstr "CheckoutPage"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "CollectionPage"
+msgstr "CollectionPage"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "ContactPage"
+msgstr "ContactPage"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "FAQPage"
+msgstr "FAQPage"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "ItemPage"
+msgstr "ItemPage"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "MedicalWebPage"
+msgstr "MedicalWebPage"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "NewsArticle"
+msgstr "NewsArticle"
+
+#: plugins/SeoTools/SeoFields.cs:60
+msgid "No article schema"
+msgstr "No article schema"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "ProfilePage"
+msgstr "ProfilePage"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "QAPage"
+msgstr "QAPage"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "RealEstateListing"
+msgstr "RealEstateListing"
+
+#: plugins/SeoTools/SeoFields.cs:33
+msgid "Report"
+msgstr "Report"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "SatiricalArticle"
+msgstr "SatiricalArticle"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "ScholarlyArticle"
+msgstr "ScholarlyArticle"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "SearchResultsPage"
+msgstr "SearchResultsPage"
+
+#: plugins/SeoTools/SeoFields.cs:33
+msgid "SocialMediaPosting"
+msgstr "SocialMediaPosting"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "TechArticle"
+msgstr "TechArticle"
+
+#: plugins/SeoTools/SeoFields.cs:38
+msgid "Use site default"
+msgstr "Use site default"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "WebPage"
+msgstr "WebPage"
+
+msgid "You do not have permission to import this advanced SEO field: {0}."
+msgstr "You do not have permission to import this advanced SEO field: {0}."
+
+msgid "The WordPress export contains conflicting values for {0}."
+msgstr "The WordPress export contains conflicting values for {0}."
+
+msgid "The WordPress export contains an invalid value for {0}."
+msgstr "The WordPress export contains an invalid value for {0}."
+
+msgid "The WordPress primary term cannot be mapped to an assigned local term: {0}."
+msgstr "The WordPress primary term cannot be mapped to an assigned local term: {0}."

@@ -8,6 +8,9 @@ namespace NetPress.Sites;
 /// <param name="TimeZone">IANA 时区。</param>
 public sealed record SiteInfo(string Name, string? Description, string Url, string Locale, string TimeZone)
 {
+    /// <summary>安装时生成的站点唯一标识，同一站点的各个节点共享。</summary>
+    public Guid Uid { get; init; }
+
     /// <summary>站点 Logo 的图片附件 ID。</summary>
     public long? LogoId { get; init; }
 

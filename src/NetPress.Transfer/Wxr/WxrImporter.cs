@@ -11,6 +11,7 @@ using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Hooks;
 using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Settings;
@@ -39,6 +40,7 @@ public sealed partial class WxrImporter : IWxrImporter
     private readonly IEditorNoteStore? _editorNotes;
     private readonly IBlockRegistry? _blockRegistry;
     private readonly IPermalinkRouter? _router;
+    private readonly IHooks? _hooks;
 
     /// <summary>创建导入器。</summary>
     /// <param name="contents">内容存储。</param>
@@ -91,6 +93,16 @@ public sealed partial class WxrImporter : IWxrImporter
         : this(contents, terms, users, types, taxonomies, site, converter, fetcher, logger, comments, media, general, editorNotes, blockRegistry, router)
     {
         _groups = groups;
+    }
+
+    /// <summary>使用站点钩子转换新内容的来源私有元数据。</summary>
+    public WxrImporter(IHooks hooks, IContentGroupCreator groups, IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types,
+        ITaxonomyRegistry taxonomies, ISiteInfo site, HtmlBlockConverter converter, IAttachmentFetcher fetcher, ILogger<WxrImporter> logger,
+        ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null, IEditorNoteStore? editorNotes = null, IBlockRegistry? blockRegistry = null, IPermalinkRouter? router = null)
+        : this(groups, contents, terms, users, types, taxonomies, site, converter, fetcher, logger, comments, media, general, editorNotes, blockRegistry, router)
+    {
+        ArgumentNullException.ThrowIfNull(hooks);
+        _hooks = hooks;
     }
 
     /// <summary>WordPress 自己的内部类型：不是内容，跳过不报。</summary>
@@ -599,6 +611,7 @@ public sealed partial class WxrImporter : IWxrImporter
             var hasForwardLinks = RemapNavigation(body, state, origin);
             RemapQueryContents(body, state, origin);
             var fields = FieldsOf(item, type, out var references);
+            var terms = TermsOf(item, type, state);
             var draft = new ContentDraft(type.Name)
             {
                 ImportKey = importKey,
@@ -608,7 +621,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 Excerpt = item.Excerpt,
                 Body = body,
                 AllowCustomCss = state.Options.AllowCustomCss,
-                Terms = TermsOf(item, type, state),
+                Terms = terms,
                 FeaturedMediaId = long.TryParse(item.MetaValue(WxrNamespaces.ThumbnailMeta), NumberStyles.None, CultureInfo.InvariantCulture, out var thumbnail) && state.MediaIds.TryGetValue(thumbnail, out var featured) ? featured : null,
                 AuthorId = state.AuthorOf(item.Creator),
                 SortOrder = item.MenuOrder,
@@ -617,7 +630,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 Password = item.Password,
                 Sticky = item.Sticky,
                 CommentsOpen = item.CommentsOpen,
-                Fields = fields,
+                Fields = await ImportContentFieldsAsync(item, type, terms, fields, state, cancellationToken),
                 CustomFields = CustomFieldsOf(item, type, state),
             };
 
@@ -1167,6 +1180,27 @@ public sealed partial class WxrImporter : IWxrImporter
         }
 
         return terms;
+    }
+
+    private async ValueTask<IReadOnlyDictionary<string, JsonElement>> ImportContentFieldsAsync(WxrItem item, ContentTypeDefinition type,
+        Dictionary<string, IReadOnlyList<long>> terms, IReadOnlyDictionary<string, JsonElement> fields, ImportState state, CancellationToken cancellationToken)
+    {
+        if (_hooks is null || !_hooks.HasHandlers(WxrHooks.ContentFields))
+            return fields;
+        var metadata = item.Meta.Where(static field => field.Key.StartsWith('_'))
+            .Select(static field => KeyValuePair.Create(field.Key, field.Value)).ToArray();
+        if (metadata.Length == 0)
+            return fields;
+
+        long? MapAssigned(string taxonomy, long source)
+        {
+            var key = (taxonomy, source);
+            return !state.AmbiguousTermIds.Contains(key) && state.NavigationTerms.TryGetValue(key, out var mapped)
+                && terms.TryGetValue(TaxonomyFor(taxonomy), out var assigned) && assigned.Contains(mapped) ? mapped : null;
+        }
+
+        var context = new WxrContentFieldsContext(type, metadata, MapAssigned, message => state.Problem($"{item.Title}: {message}"));
+        return await _hooks.ApplyAsync(WxrHooks.ContentFields, fields, context, cancellationToken);
     }
 
     private static Dictionary<string, IReadOnlyList<string>> CustomFieldsOf(WxrItem item, ContentTypeDefinition type, ImportState state)
@@ -1738,6 +1772,7 @@ public sealed partial class WxrImporter : IWxrImporter
         private readonly string? _sourceSite = Uri.TryCreate(document.BaseSiteUrl, UriKind.Absolute, out var siteUri) && siteUri.Scheme is "http" or "https"
             ? siteUri.GetLeftPart(UriPartial.Path).TrimEnd('/') : null;
         private readonly Dictionary<string, string> _urls = new(StringComparer.Ordinal);
+        private HashSet<(string Taxonomy, long SourceId)>? _ambiguousTermIds;
 
         public WxrImportOptions Options { get; } = options;
 
@@ -1748,6 +1783,10 @@ public sealed partial class WxrImporter : IWxrImporter
         public Dictionary<(string Taxonomy, string Slug), long> TermIds { get; } = [];
 
         public Dictionary<(string Taxonomy, long SourceId), long> NavigationTerms { get; } = [];
+        public HashSet<(string Taxonomy, long SourceId)> AmbiguousTermIds => _ambiguousTermIds ??= document.Terms.Where(static term => term.SourceId > 0)
+            .GroupBy(static term => (term.Taxonomy, term.SourceId))
+            .Where(static group => group.Select(static term => (Uri.UnescapeDataString(term.Slug).Trim(), Name: term.Slug.Length == 0 ? term.Name : ""))
+                .Distinct().Skip(1).Any()).Select(static group => group.Key).ToHashSet();
         public List<(long ContentId, string Origin)> PendingNavigation { get; } = [];
         public List<(long ContentId, string Origin)> PendingQueries { get; } = [];
         public List<Content> EmbedHolders { get; } = [];

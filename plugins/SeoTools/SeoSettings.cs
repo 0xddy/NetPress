@@ -12,6 +12,8 @@ internal sealed class SeoSettings
     public string SiteName { get; set; } = "";
     public string AlternateName { get; set; } = "";
     public string Representation { get; set; } = "organization";
+    public long? RepresentativeUserId { get; set; }
+    public string RepresentativeImage { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string Logo { get; set; } = "";
     public string DefaultImage { get; set; } = "";
@@ -21,7 +23,7 @@ internal sealed class SeoSettings
     public SeoRule Home { get; set; } = new() { Title = "%%sitename%% %%page%% %%sep%% %%sitedesc%%" };
     public Dictionary<string, SeoRule> ContentTypes { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, SeoRule> Taxonomies { get; set; } = new(StringComparer.Ordinal);
-    public SeoRule Author { get; set; } = new() { Title = "%%title%% %%page%% %%sep%% %%sitename%%" };
+    public SeoRule Author { get; set; } = new() { PageType = "ProfilePage" };
     public SeoRule Date { get; set; } = new() { Index = false, PageType = "CollectionPage" };
     public SeoRule Search { get; set; } = new() { Title = "", Index = false, PageType = "SearchResultsPage" };
     public SeoRule NotFound { get; set; } = new() { Title = "", Index = false };
@@ -64,12 +66,23 @@ internal sealed class SeoFeatures
     public bool SeoAnalysis { get; set; } = true;
     public bool Readability { get; set; } = true;
     public bool InclusiveLanguage { get; set; }
+    public bool TextLinkCounter { get; set; } = true;
     public bool OpenGraph { get; set; } = true;
     public bool Twitter { get; set; } = true;
     public bool Schema { get; set; } = true;
+    public bool SchemaAggregation { get; set; }
     public bool Sitemap { get; set; } = true;
     public bool MetadataApi { get; set; } = true;
     public bool Breadcrumbs { get; set; } = true;
+
+    public SeoFeatures WithPreferences(SeoAnalysisPreferences preferences)
+    {
+        var visible = (SeoFeatures)MemberwiseClone();
+        visible.SeoAnalysis &= !preferences.DisableSeo;
+        visible.Readability &= !preferences.DisableReadability;
+        visible.InclusiveLanguage &= !preferences.DisableInclusiveLanguage;
+        return visible;
+    }
 }
 
 internal sealed class SeoRule
@@ -93,6 +106,18 @@ internal sealed class SeoRule
 [JsonSerializable(typeof(SeoAssessment))]
 [JsonSerializable(typeof(SeoAssessmentDependency))]
 [JsonSerializable(typeof(SeoAssessmentInput))]
+[JsonSerializable(typeof(SeoTermEditorData))]
+[JsonSerializable(typeof(SeoTermAssessmentInput))]
+[JsonSerializable(typeof(SeoTermAssessment))]
+[JsonSerializable(typeof(SeoAccountDocument))]
+[JsonSerializable(typeof(SeoAnalysisPreferences))]
+[JsonSerializable(typeof(SeoPreferencePage))]
+[JsonSerializable(typeof(SeoAuthorProfile))]
+[JsonSerializable(typeof(SeoAuthorEntry))]
+[JsonSerializable(typeof(SeoAuthorDirectory))]
+[JsonSerializable(typeof(SeoAuthorChoice))]
+[JsonSerializable(typeof(SeoAuthorSocial))]
+[JsonSerializable(typeof(SeoLinkCounts))]
 internal sealed partial class SeoJson : JsonSerializerContext;
 
 internal sealed class SeoEditorData
@@ -106,4 +131,36 @@ internal sealed class SeoEditorData
     public string DefaultImage { get; set; } = "";
     public bool AllowAdvanced { get; set; }
     public bool SiteIndexable { get; set; } = true;
+    public bool RecentDefaultTitles { get; set; }
+    public bool RecentDefaultDescriptions { get; set; }
+    public Dictionary<string, string> PrimaryFields { get; set; } = new(StringComparer.Ordinal);
+}
+
+internal sealed class SeoTermEditorData
+{
+    public string AssessmentUrl { get; set; } = "";
+    public SeoFeatures Features { get; set; } = new();
+    public string Locale { get; set; } = "";
+    public string SiteName { get; set; } = "";
+    public SeoTermAssessment Initial { get; set; } = new();
+}
+
+internal sealed class SeoTermAssessmentInput
+{
+    public string Name { get; set; } = "";
+    public string Slug { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string SeoTitle { get; set; } = "";
+    public string SeoDescription { get; set; } = "";
+    public string Keyphrase { get; set; } = "";
+    public string? Index { get; set; }
+}
+
+internal sealed class SeoTermAssessment
+{
+    public SeoAssessment Assessment { get; set; } = new();
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public string? Url { get; set; }
+    public bool Indexable { get; set; }
 }

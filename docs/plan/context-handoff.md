@@ -1,3 +1,119 @@
+# 插件列表默认隐藏内置模块 · 2026-11-20
+
+- 「全部」「已启用」「已停用」及其他日常筛选按随附、已安装及开发目录中的插件计算行数和计数。内置模块集中在现有「内置」筛选，搜索只查当前筛选中的条目。随附的 Redis、Memcached 仍在「全部」中。[插件列表规格](35-admin-pages-spec.html)
+- NetPress `1.0.0-preview.0.822` 已更新到 5518。隔离站和实站均看到 5 个插件和 12 个内置模块，实站在 1440、390 像素视口切换成功。菜单、评论和文章与页面模块仍处于启用状态。实站记录在 `/Volumes/NetPress-TotalCache/plugin-list-822/deployment/verification.json`。
+- 主管负责服务端筛选、经典编辑器测试夹具、最终发布和实站验证。独立任务分别交付后台与浏览器回归、构建与完整门禁。
+- Debug 和 Release 整库构建均为零警告。两种配置各有 997 项通过，57 项条件跳过，0 项失败，包含各 6 项 Chromium 实测。改动文件格式检查通过，整库仍报告 `SeoLinkOrderTests.cs` 首行既有的导入排序问题。报告在 `/Volumes/NetPress-TotalCache/plugin-list-822/test-results/verification.json`。
+
+# Total Cache 菜单与缓存连接标签 · 2026-11-20
+
+- 独立安装的 Total Cache 插件以自己的名称显示在后台一级菜单。提交 `2168310` 对应插件包 `1.0.0-preview.0.820`。5518 已启用该包，桌面和手机菜单均为单行。
+- 5518 的基座及随附缓存适配器已更新至 `1.0.0-preview.0.821`。「设置 → 缓存连接」以标签展示已安装的适配器。Redis 表单读到已保存的端口 `26379`。Memcached 标签显示启用提示。第三方插件可通过清单声明停用时显示的标签。[设置分组契约](../design/19-admin-api.html#shared-settings-groups)
+- 主管负责通用清单、权限与路由、菜单、实站和发布。独立任务分别交付双语资源与文档、HTTP 权限场景、整库构建与回归。隔离站在同一版本验证了两种适配器的全部四种启停组合。5518 在 1440 和 390 像素视口验证了标签来回切换，停用标签没有挂载插件模块或请求其 API。实站记录在 `/Volumes/NetPress-TotalCache/cache-tabs-821/deployment/verification.json`。
+- Debug 和 Release 整库构建均为零警告。每种配置在默认套件及四项浏览器实测中合计 995 项通过，59 项条件跳过，0 项失败。改动文件的格式检查通过，整库仍报告 `SeoLinkOrderTests.cs` 首行既有的导入排序问题。测试汇总在 `/Volumes/NetPress-TotalCache/cache-tabs-821/test-results/verification.json`。
+
+# 缓存连接设置与可选 Memcached 适配器 · 2026-11-20
+
+- 本批从 `9ea316b` 接续，在当前共享工作区完成。后台「设置 → 缓存连接」由启用插件登记生成。只有一个有权访问的连接时直接显示表单，多个连接按标签展示。旧 Redis 书签以及插件列表和详情页的设置链接会进入对应表单。[后台扩展契约](../design/19-admin-api.html#shared-settings-groups)
+- 基座提供具名对象缓存和输出存储。Redis、Memcached 插件独立维护连接、权限和读写测试。「启用」让当前连接供已选用它的缓存功能使用。缓存对象的选择、页面策略、失效和预热由业务插件决定。Memcached 作为可选随附插件分发，保留 `core.memcached`、`memcached` 及原部署连接配置；启用该适配器后可在后台覆盖部署配置。[对象缓存扩展](../design/21-object-cache.html) · [Memcached 配置](../../plugins/MemcachedCache/README.md)
+- 主管负责 SDK 分组、菜单与路由、站点标识、集成回归及发布。三个独立任务分别负责插件表单、Memcached 存储及打包、双节点与浏览器验收。预览站沿用 5518 和现有 Redis `host.docker.internal:26379`。Redis 和 Total Cache 均升级为 `1.0.0-preview.0.819`，Memcached 在预览站默认停用。现有对象缓存选用 `core.redis`，页面缓存保持关闭。
+- 正式安装包在隔离的两台宿主、同一 PostgreSQL 站点、真实 Redis 与 Memcached 1.6.45 上通过 132 次 HTTP 操作。已验证无提供方、单表单、双标签、权限筛选、候选测试隔离、分别保存与删除、跨节点对象和页面命中、清理、断线回源及恢复。Memcached 断线时清理返回 503，Redis 仍可服务。桌面和 390 像素宽的中文界面截图、请求记录及清理证明位于 `/Volumes/NetPress-TotalCache/cache-connections/acceptance/run.cbrTaNxh/`。
+
+- 在站点副本升级成功后更新现有容器。最终宿主与 CLI 目录为 `/opt/netpress-runtimes/cache-connections-819-2fcd250b1613/`。实站 Chromium 确认单入口、单 Redis 表单、只请求一次 Redis 设置，旧书签重定向到 Redis 标签。实际连接测试成功，临时令牌已撤销。部署前备份位于容器 `/lab/sites/tt5/backups/before-cache-connections-819.hx9Wtem2/`，宿主归档、47 个安装包和验收记录位于外置目录 `/Volumes/NetPress-TotalCache/cache-connections/`。
+- Release 和 Debug 构建均为零警告。按配置汇总后各 1,049 项通过、4 项条件跳过、0 失败，其中 Chromium 各 59 项全部通过。三个性能基准和独立 S3 验收按原条件跳过。Release 的后台回焦、拖拽及重定向场景在相同产物上串行复验通过。CLI 重新生成原文清单后复验通过，另用程序集内的源文件校验和核对了两个配置的改动源码，重编受旧增量缓存影响的测试产物并复跑。改动文件格式检查通过，整库格式检查仍报告既有的 `SeoLinkOrderTests.cs` 导入排序。最终报告在 `cache-connections/test-results/verification.json` 和 `cache-connections/browser-accounting.json`。本批以本地标签 `v1.0.0-preview.0.819` 对应源码。
+
+# 可选 Redis 对象缓存与页面缓存 · 2026-11-20
+
+- 直接在当前共享工作区开发，基座起点为 `2e7ef39`。主管负责通用提供方登记、缓存路由、Redis 适配器、Total Cache 接线与部署。独立任务分别负责随附插件的发现和打包、双语管理页和凭据设置、双节点及浏览器验收。Redis ACL 与 TLS 在单独的临时站点复验。
+- 官方插件 `netpress.redis-cache` 随宿主和 CLI 分发，站点可以独立启停或用安装包升级。主题与插件沿用 `IGroupedObjectCache`，第三方提供方可登记具名的 `IDistributedCache` 或 `IOutputCacheStore`。Total Cache 负责选用存储、组策略与清理。Redis 的服务器、ACL 和 TLS 在「设置 → Redis 缓存」管理。[SDK 设计](../design/21-object-cache.html) · [插件配置和多节点条件](../../plugins/RedisCache/README.md)
+- 冻结版本 `1.0.0-preview.0.818` 在两个宿主、共享 PostgreSQL 和真实 Redis 上完成 151 次 HTTP 请求。对象回源次数依次为 1、0、1、0，页面依次为 MISS、HIT、MISS、HIT。断开缓存网络后两节点继续回源，清理返回 503。恢复后清理返回 204，宿主进程无需重启。未保存的候选配置独立于正在服务的连接。另用命名 ACL、匹配的 TLS 证书、错误密码、错误主机名与不受信任的 CA 验证连接测试。外置证据目录为 `redis-provider/acceptance/run.103Frszt` 和 `redis-provider/acl-tls`。
+- Debug 和 Release 整库构建零警告，打包 46 个。两种配置各 1,044 项通过、5 项条件跳过、0 失败，包含各 59 个浏览器场景。浏览器夹具补齐静态资源与 Chrome 路径，并对超时及剪贴板场景串行复验。真实数据库复用 MySQL 和 PostgreSQL。改动文件格式检查通过，整库检查报告原有 `SeoLinkOrderTests.cs` 的导入排序。按项目与配置汇总的结果在 `redis-provider/test-results/verification.json`。
+- 现有 5518 站点先用数据库副本演练，再备份并升级宿主、CLI 和 Total Cache，启用随附的 Redis Cache。通过站点管理 API 测试并保存已选的本机开发 Redis，容器内为 `host.docker.internal:26379`。对象缓存为 `core.redis / available`，页面缓存保留原有的关闭设置。两个正式插件包的 SHA-256 在 `redis-provider/packages.sha256`，站点验证在 `redis-provider/deployment/live.log`。
+- 交付时合入共享基座后台导航提交 `3758a91`。同版宿主重新发布，70 条后台静态资源端点通过校验，两个插件包的 SHA-256 一致。9 项导航测试通过，Chromium 在 Total Cache 和 Redis 设置间三次切换均能操作新页面、测试连接并重新读取设置。5518 重启后再次核对公开响应、实际 JS、Redis 读写测试与缓存状态。最终证据在 `redis-provider/deployment/final-rollout.log` 和 `redis-provider/latest-ui/enhanced-navigation/result.json`。
+
+# 基座具名媒体存储 · 2026-11-20
+
+- 在当前共享工作区开发。Shell 按名称注册 `IFileStore`，`IFileStoreResolver` 提供默认实例与按名解析。`Media:Storage` 选择后续写入的默认项。原件、派生图、动画伴生文件、音频封面与新上传的字体按各自文件记录路由。沿用现有媒体存储字段与通用钩子。[注册与部署](../design/20-crosscutting.html#media-storage-extension)
+- 主管负责 SDK、注册校验、媒体和字体集成、打包及回归。独立任务负责路由与 Shell 勘察、单站点场景测试、文档和安装包实测。候选 Shell 无法解析默认存储或包含重名时保持原 Shell。安全模式可进入恢复界面，涉及缺失存储的写入会报错。
+- `1.0.0-preview.0.817` Host、CLI 和 SDK 用独立包 `fixture.media` `0.1.0` 实测，插件包 SHA-256 `71c15b12ad33da2eeba399cea227ff8817e47436039a3d89e2539eca188e34bb`。固定容器的隔离站口 5525 三次启动，默认项 `local → fixture.media → local`。上传否决返回 422，成功上传返回 201 并触发钩子。核对原件、150×150 缩略图及后端实际字节。切回后编辑、还原及删除具名附件，当前文件、未编辑附件与各自派生对象按记录移除，历史编辑 URL 可继续读取。隔离文件和进程已清理，5518 健康。证据 `/Volumes/NetPress-TotalCache/named-media-storage/acceptance/http.log`。
+- 同版插件在原件写入异常时返回 500。核对媒体列表、成功回调、插件临时文件和本地目录，均无该次上传产生的记录或文件。清除故障后在同站继续上传及读取。证据 `/Volumes/NetPress-TotalCache/named-media-storage/acceptance-write-failure/http.log`。
+- 整库 Debug 和 Release 构建均零警告。复用 MySQL 和 PostgreSQL 实例，测试的 SQLite 与临时文件放在容器临时目录。两套回归各 975 项通过、64 项条件跳过、0 失败。Release PostgreSQL 集成首次并行运行出现版本计数断言失败，串行重跑 24 项通过。后台装站用例使用 `TZ=Asia/Shanghai` 重跑通过。CLI 在刷新本批改动对应的翻译清单源码引用后通过。
+- 新增具名存储场景和固定开发容器中的 Chromium 媒体后台回归通过。改动文件格式检查通过，整库格式检查报告基座已有的 `SeoLinkOrderTests.cs` 导入排序。最终测试记录 `/Volumes/NetPress-TotalCache/named-media-storage/logs/completed-gates.tsv`。
+
+# Total Cache CDN 供应商与整站分发 · 2026-11-20
+
+- 本批沿用 W3 Total Cache 2.11.0 台账。13 项静态配置覆盖原版 12 项并加入 Cloudflare，另提供 Cloudflare、CloudFront、Bunny、TransparentCDN 的整站选项。部署负责编排分发和凭证。推送完成后用共享发布清单改写链接，后台作业处理媒体变化、定期同步和边缘重试。[原版与实现对照](total-cache-reference.html#cdn-provider-delivery) · [部署文档](../../plugins/TotalCache/README.md)
+- 主管负责站点配置、发布和清理作业、匿名 HTML 交付策略、AWS 与 FTP 接口、打包和整合。独立任务负责其他供应商协议、双语后台及协议和双节点验收。沿用通用请求、内容、评论和媒体钩子。基座与插件构建 SDK 修复独立 `System.*` NuGet 组件的私有打包和加载，插件依赖清单随包分发。
+- `1.0.0-preview.0.815` 安装包 SHA-256 `939efb8606621e90581d26bc3fb40440b33c324e73ed2970327653c52b90e3f0`。同版 Host 和 CLI 双节点运行 88 次宿主 HTTP 及 12 次对象读回。Twenty Twenty-Five CSS、字体和媒体实际发布到 SeaweedFS S3，跨节点更新链接，删除后原件和编辑副本均返回 404。Varnish 7.7 匿名 MISS → HIT，Cookie 和查询请求 BYPASS。模拟 Cloudflare 清理先返回 503，作业重试后触发真实 BAN，边缘随后 MISS / 404。启用数据库写入版本跟踪后，两个节点在撤回后 0、1、5、15 秒返回私有 404。
+- FTP 实服完成上传、覆盖读回和重复删除。AWS 签名及 CloudFront 清理、Azure Blob 与托管身份、Rackspace、Drive、Bunny、Cloudflare 和 TransparentCDN 的云控制面使用环回测试。商业云账号与实际边缘传播仍需对应账户联调。证据位于 `/Volumes/NetPress-TotalCache/cdn-providers/verification/`。
+- 整库 Release 构建零警告并生成 44 个包，格式检查、插件模板、Release 内核与架构测试通过。共享磁盘负载下浏览器导航出现超时，完整 Debug 与浏览器回归仍待确认。构建和测试日志位于 `/Volumes/NetPress-TotalCache/cdn-providers/logs/`。
+- 单独记录了按稳定名称注册第三方媒体存储的基座设计。按新建数据验证注册、写入、派生文件和删除。[具名媒体存储扩展设计](../design/20-crosscutting.html#media-storage-extension)
+
+# Total Cache 本地图片交付、懒加载与 CDN · 2026-11-19
+
+- 开发与提交在当前共享工作区完成。产品源码 `cb65220e`，正式宿主、插件、SDK 和 CLI 为 `1.0.0-preview.0.811`。原版独立 WordPress 7.1.3 / W3 Total Cache 2.11.0 Free 已核对云 WebP 转换、撤回、图片和背景延迟加载、Generic Mirror 实际命中及原版 Varnish 清理请求。结束后恢复参考站。[原版与实现对照](total-cache-reference.html#media-delivery-and-cdn)
+- 主管负责公共图片交付契约、宿主和插件接线、HTML 改写、边缘适配与发布。独立任务负责原版勘察、宿主 NetVips 编码器和协议回归、两页双语后台与 API，以及真实双节点和 Varnish 的安装包验收。插件复用公开 HTML 变换、输出存储、媒体钩子和 Jobs。编码器、标记处理、配置和边缘控制面各有独立职责。
+- 本地 JPEG 和静态 PNG 可按需交付 WebP/AVIF，按 Accept 质量协商，保留原件和强制原图入口。输入超过 20 MiB 或 2400 万像素、动画 PNG 和无法编码的原件沿用来源。源码内容和设置参与缓存键。浏览器原生懒加载与可选内联背景观察器可独立启用。静态 Pull CDN 按类别映射，通过认证 Varnish BAN 清理精确路径或本站静态对象。[部署与配置](../../plugins/TotalCache/README.md)
+- 正式包共 166 次 HTTP 请求，使用真正的 Twenty Twenty-Five、PostgreSQL、双宿主和 Varnish 7.7.3。示例原图 332,461 字节，AVIF 146,614，WebP 88,350。第二节点共享命中。截断 JPEG 返回来源字节且边缘连续 MISS，二帧 APNG 保留。桌面、手机及禁用脚本均查到正确图片和背景。精确清理覆盖四种变体，更新后新主题资源回源，清理后旧 URL 404。媒体旋转和删除各运行一次清理作业。
+- Debug 和 Release 编译零警告。全部 8 个测试项目在每种配置的合并结果均为 1,024 项通过、6 项条件跳过。首次运行各有生成钩子参考和 Vimeo 页面加载两项失败。用正式 CLI 更新两份参考，在同一构建上复验文档；在独立 Chromium 中隔离 Vimeo 域名后复验编辑器。原始和复验 TRX 均保留。45 个包、模板验证、23 项宿主兼容约束及宿主档案校验完成。
+- 合入 Query Monitor 的共享提交 `e2671904` 用 `.812` 宿主加载同一 `.811` 包，通过 83 次请求的额外双节点复验。证据根目录为 `/Volumes/NetPress-TotalCache/total-cache-media-cdn/`。原版在 `reference/README.md`，正式双语在 `live/run.ua6kKZ/` 与 `live/run.sqrfR6/`，合入复验在 `live/run.WALdzD/`。发布统计、编码和接口回退、NetVips 许可与 AngleSharp 随附许可均可从 `delivery/` 或 `codec/` 追溯。
+
+# 站点 SEO 八轮内链排序、经典主术语和 WXR 映射 · 2026-11-19
+
+- 用户优先要求入链和出链跨页排序、关闭时隐藏列、经典编辑器主术语、WordPress 导入映射。四项具备常用入口和中英文实站验证。Yoast AI 按要求排除。[八轮移植台账](seo-tools-port.md#八轮内链排序经典主术语和-wxr-映射)
+- 主管确定数据库排序、列生命周期、经典宿主挂载和导入的版本与权限边界，实施核心契约、映射并合并验收。复用原版勘察代理合并采集源码、原版经典编辑器、计数开关和真实导出。两个 Sol 中档代理按共享契约分别交付三库排序回归和经典下拉交互。视觉修正、全量复验、打包及提交由主管负责。
+- 最初以 `f024044` 验证 `.810`。媒体及数据库诊断改动合入后，将 `e267190` 与本轮改动冻结为 `.812`，合并公共 API 清单、钩子参考和翻译模板。CLI 覆盖安装中文 5687 和英文 5688，两站各有一个有效版本。20 张截图、包校验和源码坐标见 `artifacts/seo-sorted-mapped/README.md`。
+- 缺 WXR 术语定义、定义冲突、源或目标缺少术语关联时，导入预览逐项解释并保留本地设置。主术语使用 NetPress 原生下拉。回填过程中显示已知入链数，未知值排末尾。纯文本术语描述和依赖实时查询、第三方重定向的链接分析仍受现有数据与失效契约限制。
+- 最终 Debug、Release 开启 E2E 的全量各 1,035 项，1,031 通过、4 条件跳过、0 失败，各跑完 59 个 Chromium 用例。三库排序及导入回归均通过。原型产物、Vimeo 本地测试响应和热替换文件时间戳在初跑后补齐，两个完整复验均使用冻结 `.812`。中英文预览站保留运行。[全量结果](../../artifacts/seo-sorted-mapped/verified-gates.json)
+
+# 站点 SEO 七轮内链、主术语与作者身份 · 2026-11-19
+
+- 用户优先要求内链计数、主术语选择、按平台的作者社交资料及作者绑定站点代表。四项在同批完成，Yoast AI 按要求排除。原版行为、实现和遗留原因见[七轮移植台账](seo-tools-port.md#七轮内链主术语与作者身份)。
+- 主管负责索引事务和迁移、首选术语路由、授权及账号存储、Schema、语言资源、整合和最终门禁。复用原版代理合并采集四项证据。Sol 中档分别交付正文提取和完整场景、主术语界面、账号与代表界面。后两项在核心契约编译后施工，沿用集中勘查结果。宿主列表的视觉返修和回归由主管合并完成。
+- 冻结产品基座为 `ecf4d03`，`62fafb3` 仅补充并行批次的验收文档。本轮新 `PermalinkHooks.PrimaryTerm` 需要 `.809` SDK，配套插件清单最低宿主同版。CLI 安装覆盖两个 `.807` 站点副本，中文 5683、英文 5684 各启用一个 `.809`。源码、原版、38 张实拍、迁移回填和包校验见 `artifacts/seo-link-identity/`。
+- macOS ARM64 的最终 Debug 和 Release 都开启 E2E，各 1,029 项，1,025 通过、4 条件跳过、0 失败，59 个 Chromium 场景全部通过。两套真实数据库夹具按配置隔离。试跑的数据库连接和计算列兼容问题已解决，两份全量重跑采用同一冻结产品源码。构建零警告及格式检查通过，实站保留运行。
+
+# Total Cache 资源精简、浏览器缓存和压缩 · 2026-11-19
+
+- 本批在当前共享工作区开发和提交，源码为 `ecf4d037`，统一版本 `1.0.0-preview.0.808`，Total Cache 最低宿主为同版。精简、浏览器缓存和 gzip/Brotli 均可免费启用。按模板组合和其他资源交付项保留在[移植台账](total-cache-reference.html#asset-delivery)。
+- 独立 WordPress 7.1.3 / W3 Total Cache 2.11.0 Free 先核对后台保存、Auto 与 Manual 产物、HTML 和内联、排除、清理及版本标记，再比较 Caddy 下的 PHP 产物和加载原版规则的 Apache 静态夹具。参考站已恢复。主管承担资产变换、主题接线、整页失效、发布和门禁；独立任务负责原版和媒体/XML 接线、通用 HTTP 交付与 Kestrel 回归、双语后台及双节点实测。
+- 复用资产队列、具名输出存储和 ASP.NET Core 的验证器、范围及压缩流。自动选择已登记的本地 CSS 与经典 JS，手动按句柄选择。来源、配置和变换器参与版本，旧链接在源站作废。ES 模块保留原地址。浏览器期限独立于共享整页的期限。各保护条件在既有请求和输出边界判断。协议配置由插件维护。[宿主契约](../design/20-crosscutting.html#public-response-delivery)
+- 正式包在共享 PostgreSQL 和 Redis 的两节点上分中英文完成 162 次 HTTP 请求与 12 张 Chromium 截图。CSS 36,743 → 33,573 字节，经典 JS 118 → 38，实际导航内联脚本 10,285 → 7,418。桌面与窄屏菜单、脚本顺序、动态导入、相对字体和图片通过。B 首次直接复用 A 的派生结果；同包更新后旧链接 404，旧 ETag 对新资源返回 200。清理和配置变更后另一节点首读回源。还验证空 304、br HEAD、identity Range、无可接受编码的空 406、公开 XML 以及私密响应。
+- 干净检出构建与打包使用同一冻结源码。Release、Debug 均零编译警告，各 1,022 项通过、6 项条件跳过、0 失败。核验 45 个包及 23 个插件宿主约束。外置卷 `/Volumes/NetPress-TotalCache/total-cache-assets/` 保存 `reference/README.md`、`delivery/acceptance.json`、`delivery/verification.json`、安装包及配套宿主。正式浏览器和 HTTP 原始记录为 `live/run.yJQ5JY/` 与 `live/run.fRHomT/`。
+
+# 站点 SEO 六轮账号偏好、作者 SEO 与页面目录 · 2026-11-19
+
+- 用户优先要求修复英文桌面发布确认露边，以及跨设备分析偏好、作者 SEO 和站点编辑器页面批量入口。四项均已落地，Yoast AI 按本轮要求排除。功能和差异逐项记录在[移植台账](seo-tools-port.md#六轮账号偏好作者-seo-和站点编辑器批量入口)。
+- 主管负责发布工具栏、账号授权与并发存储、前台 Schema 和作者地图、接线、双语资源、部署及最终门禁。沿用原版勘察代理核对 WordPress 7.1.3 和 Yoast 28.9 Free，Sol 中档探查账号契约后承担后台表单，另一 Sol 中档接入站点编辑器和其定向测试。后台表单在版本及权限契约编译后施工，沿用探查证据。账号文档、用户删除、编辑器面板和批量动作使用现有 SDK。
+- 基座为 `5359ffe`。配套宿主、SDK、CLI、安装包为 `1.0.0-preview.0.807`，兼容宿主最低 `1.0.0-preview.0.799`。旧数据副本覆盖安装到 5681 中文和 5682 英文，各加载一个版本。源码核对、35 张截图、两份全量 TRX 和补验位于 `artifacts/seo-account-workflow/`。
+- 两种配置的最终结果各 1,027 项、1,023 通过、4 条件跳过、0 失败，共同覆盖 59 个 Chromium 场景。Release 全量通过。Debug 启用 E2E 的全量中两个失败已定向复验。归档断言确定主题主区并以旧文章覆盖内层 main。PostgreSQL 独立实例串行复验，保留原断言。POT 与发布前的中文入口均已校正和复验。产品源码和安装包在两组测试调整期间保持同一版本。
+
+# Total Cache 页面再生与读副本 · 2026-11-19
+
+- 用户要求在共享工作区完成 Always Cached 与读副本，页面再生及副本读路由作为免费能力提供。参考站为独立 WordPress 7.1.3／W3 Total Cache 2.11.0。当前参考证据有后台三种身份、CLI、原版免费缓存保存和 2.11.0 源码。Pro 队列和集群实际运行没有原站授权，分别列为源码结论。详见[本批对照](total-cache-reference.html#regeneration-and-read-replica)。
+- 主会话完成公开输出与读路由契约、内容读取接线和整体门禁。独立任务分别负责参考站和 SQLite 站点回归、三种数据库版本迁移、插件后台和作业、真实 PostgreSQL 物理复制夹具及双宿主实测。产品在当前检出施工。独立源码只用于验证和打包。
+- 再生复用已提交公开版本、匿名缓存策略、内容及请求钩子和 Jobs。默认分区支持编辑后延迟再生。撤回、私密、密码和路由变化随提交失效。读副本使用强类型可重放查询和只读重复读快照。主库采样晚于副本、事务、同作用域写入和副本故障时使用主库。
+- 独立双节点预验收共 133 个 HTTP 请求。普通编辑后两端继续命中旧 HTML，单一作业只发一条强制再生请求，两端首读命中新版。暂停回放、追平、断开和恢复均保留正确来源。同作用域写后副本已同步的对照仍走主库。现场证据位于外置卷 `/Volumes/NetPress-TotalCache/total-cache-regeneration/`，原版在 `reference/`，数据库版本和 SQLite 回归在 `editorial/`，后台在 `ui/`，双节点在 `live/`。
+- 正式源码提交 `0439ff07`，统一标签 `v1.0.0-preview.0.804`。干净检出生成 45 个包。Release 和 Debug 各 962 项通过，各 63 项条件跳过，均零失败、零编译警告。正式包实测 153 个 HTTP 请求，另完成真实 Chromium 的保存、提前运行和清队列。MySQL 会话取消后可安全回池已实测。同一插件包也在合入后台改动的宿主 `94b93bdb` 复验。汇总在证据目录的 `delivery/acceptance.json`，全库门禁在 `delivery/verification.json`。
+
+
+# 站点 SEO 五轮发布前建议、术语与 Schema · 2026-11-19
+
+- 用户优先要求发布前建议、术语 SEO、站点级 Schema 索引，并排除 Yoast AI。另补首次配置的站内媒体选择与批量工作台引导。原版基准为 WordPress 7.1.3 和 Yoast SEO 免费版 28.9。功能、宿主差异和余项见[移植台账](seo-tools-port.md)。
+- 主管负责 SDK 与宿主、发布前功能、接线、视觉修复和最终门禁。Sol 高推理施工各负责术语与 Schema。沿用原版勘察代理完成隔离参考站的源码、桌面、窄屏及匿名输出。SEO 评估规则、字段和 Schema 业务均留在插件，宿主只提供只读发布确认面板、术语原生面板和分页后的计算列。
+- 预览宿主、CLI、SDK 与插件包为 `1.0.0-preview.0.803`，冻结基座含 `3f97a69`。插件最低宿主为 `1.0.0-preview.0.799`。中文站 5677、英文站 5678 使用旧站副本各覆盖安装一个有效版本，Schema 聚合在两站启用供查看。临时编译在内盘 APFS 副本，制品和记录在 `artifacts/seo-free-parity/`。
+- 项目验收在 macOS ARM64 完成。开启 E2E 的 Debug、Release 全量各 1,024 项，1,020 通过、4 条件跳过、0 失败。各跑完 59 个浏览器场景。首轮两个术语用例的字面 HTML 断言因窄屏列标签失效，更新相关断言后两套完整复验。复用 MySQL、PostgreSQL、Memcached 测试资源，两配置零警告构建、格式与 CLI 冒烟通过。38 张中英版式截图和另行移动端焦点复核均存档。
+- 英文桌面原生发布工具栏仍有底层保存字样露边，与关闭本次建议模块时的覆盖层几何相同。个人分析偏好、站点编辑器独立列表入口、作者公开资料、内部链接索引等差异逐项保留在台账。
+
+# Total Cache 公开读取与 Memcached · 2026-11-19
+
+- 在当前共享检出完成本批开发。五项后台与运行行为先在独立 WordPress 7.1.3／W3 Total Cache 2.11.0 站点复核。免费站能测 Memcached、数据库缓存和分组；公开 REST Cache 与模板片段的 Pro 路径取固定源码依据。对照见[五项移植清单](total-cache-reference.html#public-read-batch)。
+- 主管收口公开读取契约、查询缓存、站点设置、权限和失效接线。独立任务分别承担 Memcached、REST 与 HTTP 协议、参考站／请求规则／Liquid 片段、双进程与浏览器验收。复用具名 IDistributedCache、IOutputCacheStore、站点已有公开版本和分布式锁。开发与提交均在共享工作区完成，独立检出仅用于验证和打包。
+- 两个独立宿主的 134 个 HTTP 预验收请求确认冷查询执行 2 条内容 SQL，另一个节点首读为 0 条；REST 列表、详情和 HEAD 均可跨节点命中，条件请求保留协议；只清片段组保留同页其他组。预验收发现的 Kestrel 响应头和跨节点路由旧数据回填已修复。实站另验证中英文后台、登录与预览隔离、停用后端与恢复。
+- 五项的设置、配置示例和使用约束见[插件说明](../../plugins/TotalCache/README.md)。参考站快照、按请求记录的实站结果、测试和生成的发布包保存在外置卷 `/Volumes/NetPress-TotalCache/total-cache-next/`。同站两个进程使用同一公开 Host 和数据库，独立站使用自己的数据库。安装包最低宿主使用本批的统一预览标签。
+- 正式源码提交 `3f97a697`，统一标签 `v1.0.0-preview.0.803`，插件与配套宿主同版。干净检出产出 45 个包，宿主接受全部 23 个插件的版本约束。Release 959 项通过、63 项条件跳过，Debug 959 项通过、63 项条件跳过，两者均零失败、零编译警告。正式宿主执行 156 个 HTTP 请求：Memcached 与内存切换、两端断连回源、按组清理的 503／204、ETag、HEAD 和片段 TTL 均通过。中英文 Chromium 在 1440 和 390 像素留有保存、刷新及截图记录。详见外置证据目录中的 `delivery/acceptance.json` 和 `delivery/verification.json`。
+
+
 # macOS Chromium 全量复验 · 2026-11-19
 
 - 本轮在 macOS ARM64 原生运行。纯框架与上轮候选分别为 `05e0ebb` 和 `d0ff9c7`。最终输入为 `ab81da6` 加本轮变更，构建版本为 `1.0.0-preview.0.802`。验收期间共享分支合并至 `ff6c18d`，与冻结基准的源码树一致。外置 APFS 卷空间有限，使用内盘隔离编译副本和专用临时站点。
@@ -1021,3 +1137,15 @@ HTTP 统一安全 Problem Details / HTML、code / traceId / X-Request-ID，覆�
 交付基座为 818df0b，包和隔离宿主均使用 1.0.0-preview.0.793。中文站 5675、英文站 5676。三处替代文本从问题值更新到描述性文本后，两个站点的 SEO 分数均从 69 变为 74，文章版本维持不变。测试先请求批量筛选，再验证评分接口、已打开编辑器和匿名前台 DOM。每站有 1440、390 和 320 px 的 15 张截图。证据、每项 TRX、包及校验信息都在 `artifacts/seo-rendered-alt/delivery/`。5518 与上一任务的测试站数据保持原状。
 
 初轮五个本批媒体与区块缓存回归均修正并通过。额外启用的 macOS Chromium 旧候选套件中，媒体网格、快捷键等六个用例在纯 05e0ebb 基线复现，额外套件在后续无障碍用例超时后停止。Debug 和 Release 全量各发现 1,001 项，939 项通过，62 项条件跳过，0 失败。两配置的用例集合相同。汇总见 `delivery/verified-gates.json`，本功能的两站 Chrome 验收见 `delivery/visual/results.json`。数据库用例分场景隔离进程串行执行，MySQL 8.4 和 PostgreSQL 17 使用独立容器。外置 APFS 构建卷容量不足，编译使用现有工具链及内盘冻结副本。
+
+## 2026-11-21 单篇编辑器记忆与受保护的经典正文
+
+本批在 `codex/redirection`、基座 `6e479f9` 上完成 P-011 的后续。主管实现 SDK、插件事务、正文存储、REST 和编辑页接线。原探查代理复核修订和首存路径后编写双作者站点回归；另一代理准备隔离编译环境，浏览器代理验证新稿首次保存到经典正文转换。主管统一复核并验收。对照 WordPress Classic Editor 1.7.0 的打开时记忆，行为与源码链接见[经典编辑器台账](46-page-parity-audit.html#classic-editor-history)。
+
+内置插件按内容保存共享的编辑器选择，新稿与内容在同一事务中写入。区块编辑器仅在其创建请求中标记来源，普通 REST 调用、导入及自动保存沿用各自语义。已有结构化正文的经典整页默认保护原树；手动转换在内容事务中保留原修订，无旧修订时补建。经典自动保存在数据库锁内核对版本，旧表单仍能按站点当前策略保存。单个经典区块保留原 ID 和属性。
+
+共享开发容器挂载的 APFS 空余不足，本批编译及依赖临时放置于该容器的 `/classic-switch`，日志和截图导出到外置工作区 `artifacts/classic-editor-switch/`。隔离站通过 CLI 安装并使用随宿主交付的经典编辑器，程序集版本 `1.0.0-preview.0.822+6e479f9`。5518 的配置继续由站点管理员控制。
+
+大正文路径复核后，编辑页复用已读取的文章，先解析编辑器选择，按需准备要显示的正文。仅无共享记录的非空旧稿需要看顶层区块与属性类型。Release 真程序集上，4 KiB 和 4 MiB 的单经典块、四段落文章各判断 1,280 次，四组执行线程新增托管分配都是 0 B。后台集成用例以 256 KiB 旧稿验证经典 HTML 完整回显，另一位作者切块后原作者再次打开仍采用共享选择。见[分配实测](../../artifacts/classic-editor-switch/performance/result.log)。
+
+Debug、Release 均零警告、零错误。使用现有 MySQL 和 PostgreSQL 分配置串行完成全量，两种配置各发现 1,056 项，991 项通过，65 项按条件跳过，0 项失败。Release 全量期间追加大正文优化，最终程序集另行复跑全部后台测试（127 通过，1 条件跳过）、翻译提取和 Chromium。前端构建、类型检查、12 项针对性测试、CLI 与独立宿主均通过。为通过整解格式检查，整理了一个既有测试文件的两条 using 顺序。[本批门禁和截图](../../artifacts/classic-editor-switch/verified-gates.json)。

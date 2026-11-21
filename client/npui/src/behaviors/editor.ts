@@ -75,7 +75,9 @@ function adopt(form: HTMLFormElement | null): void {
 /** 比较用的串：标题、正文（经典 / 纯文本 / 区块）、摘要（autosave.js 的 getCompareString）。 */
 export function compareString(form: HTMLFormElement): string {
   const data = new FormData(form);
-  return ["title", "content", "text", "body", "excerpt"]
+  const keys = ["title", "content", "text", "body", "excerpt"];
+  if (data.has("protectedBody")) keys.push("convertBody");
+  return keys
     .map((key) => String(data.get(key) ?? ""))
     .join("::");
 }
@@ -203,6 +205,7 @@ interface LocalBackup {
   title: string;
   content: string;
   excerpt: string;
+  conversionVersion?: string;
   time: number;
 }
 
@@ -218,6 +221,7 @@ function fields(form: HTMLFormElement): LocalBackup {
     title: String(data.get("title") ?? ""),
     content: String(data.get("content") ?? ""),
     excerpt: String(data.get("excerpt") ?? ""),
+    ...(data.get("convertBody") === "1" ? { conversionVersion: String(data.get("version")) } : {}),
     time: Date.now(),
   };
 }
@@ -249,7 +253,8 @@ function saveLocal(form: HTMLFormElement): void {
     stored !== null &&
     same(stored.title, now.title) &&
     same(stored.content, now.content) &&
-    same(stored.excerpt, now.excerpt)
+    same(stored.excerpt, now.excerpt) &&
+    stored.conversionVersion === now.conversionVersion
   ) {
     return;
   }
@@ -277,7 +282,8 @@ function checkLocal(form: HTMLFormElement): void {
   if (
     same(stored.title, now.title) &&
     same(stored.content, now.content) &&
-    same(stored.excerpt, now.excerpt)
+    same(stored.excerpt, now.excerpt) &&
+    stored.conversionVersion === now.conversionVersion
   ) {
     // 和页面一样（保存成功了）：备份没用了
     try {
@@ -311,6 +317,10 @@ function restoreLocal(form: HTMLFormElement, notice: HTMLElement): void {
     excerpt.value = stored.excerpt;
     excerpt.dispatchEvent(new Event("input", { bubbles: true }));
   }
+
+  const conversion = form.querySelector<HTMLInputElement>("[name='convertBody']");
+  if (conversion && stored.conversionVersion !== undefined && stored.conversionVersion === form.querySelector<HTMLInputElement>("[name='version']")?.value)
+    conversion.checked = true;
 
   // 正文：先切到「代码」视图（可视化视图从文本框重新解析），再写回文本框
   form.querySelector<HTMLElement>("[data-np-classic-mode='html']")?.click();

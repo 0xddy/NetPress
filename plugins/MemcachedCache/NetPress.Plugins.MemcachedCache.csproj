@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Plugins.MemcachedCache</RootNamespace>
+    <Description>可选的 Memcached 对象缓存与输出缓存提供方。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="EnyimMemcachedCore" PrivateAssets="all" />
+    <Content Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
+    <Content Include="languages/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="languages/" />
+  </ItemGroup>
+</Project>

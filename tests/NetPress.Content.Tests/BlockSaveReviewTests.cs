@@ -44,7 +44,12 @@ public sealed class BlockSaveReviewTests
               {"id":"query-negative","type":"core/query","attrs":{"offset":"-1"}},
               {"id":"query-size","type":"core/query","attrs":{"perPage":"101"}},
               {"id":"query-fraction","type":"core/query","attrs":{"pages":"1.5"}},
-              {"id":"query-overflow","type":"core/query","attrs":{"offset":"2147483648"}}
+              {"id":"query-overflow","type":"core/query","attrs":{"offset":"2147483648"}},
+              {"id":"audio-placeholder","type":"core/audio","attrs":{"src":"#"}},
+              {"id":"audio-placeholder-old","type":"core/audio","needsReview":true,"attrs":{"src":"#"}},
+              {"id":"audio-fragment","type":"core/audio","attrs":{"src":"#section"}},
+              {"id":"audio-unsafe","type":"core/audio","attrs":{"src":"javascript:alert(1)"}},
+              {"id":"image-fragment","type":"core/image","attrs":{"src":"#"}}
             ]}
             """);
         var rawJson = raw.ToJson();
@@ -52,7 +57,8 @@ public sealed class BlockSaveReviewTests
         foreach (var block in expected.Flatten())
         {
             block.NeedsReview = block.Id is "invalid-child" or "missing" or "non-object" or "bad-fallback"
-                or "unknown" or "future" or "bad-migration" or "query-negative" or "query-size" or "query-fraction" or "query-overflow";
+                or "unknown" or "future" or "bad-migration" or "query-negative" or "query-size" or "query-fraction" or "query-overflow"
+                or "audio-fragment" or "audio-unsafe" or "image-fragment";
         }
 
         // SDK 正式保存仅改诊断位；迁移和缺省值只用于检查，不覆盖编辑器原始数据。
