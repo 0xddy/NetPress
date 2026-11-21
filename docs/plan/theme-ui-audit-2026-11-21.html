@@ -119,6 +119,18 @@
 <p>主会话负责 NetPress 实测、合并与部署。参考组完成 WordPress 工作流，绑定组补齐编辑画布字段提示，保存组修复空音频误标。<a href="../../artifacts/theme-pattern-insertion-20261121/wordpress/report.md">WordPress 逐项截图与源码</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/netpress/assertions.json">NetPress 十条流程</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/netpress/media-and-breakpoint.json">媒体加载和列断点</a>。</p>
 <p>两处修复随 <code>1.0.0-preview.0.830</code> 部署到 5518，源码 <code>14d4ff3e9817</code>。数据库备份校验通过，在线首页返回 HTTP 200，健康检查通过。部署后的 1440 和 390 px 编辑器只读冒烟均可看到并定位到字段提示。<a href="../../artifacts/theme-pattern-insertion-20261121/5518-smoke.json">5518 冒烟</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/wordpress/video-url/report.md">WordPress MP4 替换</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/netpress/video-controls.json">NetPress 播放控件保存</a>。</p>
 <p>Debug 和 Release 构建零警告。两套全量测试各通过 961 项，各有 99 项按环境条件跳过。前端生产构建、类型检查、CSS 检查、格式和 CLI 冒烟通过。整套编辑器测试有间歇性计时和测试清理错误，单独复跑的 64 个相关用例及共享 UI 的 272 个用例通过。<a href="../../artifacts/theme-pattern-insertion-20261121/frontend-focused.log">前端复跑日志</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/test-release.log">Release 全量日志</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/test-debug.log">Debug 全量日志</a>。</p>
+<h2 id="front-focus-outline">前台鼠标与键盘焦点轮廓</h2>
+<table>
+<thead><tr><th>编号</th><th>成因与修复</th><th>WordPress 对照</th></tr></thead>
+<tbody>
+<tr id="npth-18"><td>NPTH-18 正文空白处黑框</td><td>主题的通用焦点描边套在 <code>MainContentLink.cs</code> 设为 <code>tabindex="-1"</code> 的正文容器上，鼠标落入时画出 2 px 黑框。主题隐藏由鼠标或触控引起的容器轮廓。再次点按已由键盘聚焦的正文时，浏览器可能继续匹配 <code>:focus-visible</code>，由 <code>assets/main.js</code> 记录输入切换。键盘激活「跳到主内容」后，正文继续显示 2 px 焦点提示。</td><td>WordPress 的正文容器点击空白时不获取焦点，画面无框。键盘激活跳转链接后定位到正文，下一次 Tab 可进入正文链接。</td></tr>
+<tr id="npth-19"><td>NPTH-19 增强分页结果黑框</td><td><code>query-navigation.js</code> 在查询结果没有链接时把焦点移到列表或查询容器。主题隐藏鼠标翻页后的容器轮廓。键盘翻页仍标示结果位置，有结果链接时仍聚焦真实链接。</td><td>原版增强分页脚本只聚焦首个结果链接，无链接时不会在结果容器画框。隔离站以真实翻页验证两条路径。</td></tr>
+</tbody>
+</table>
+<p>主会话复现正文路径，修正主题实际资源及生成器，负责构建、部署及复验。参考组核对 WordPress 两种输入方式、原版分页脚本及隔离站查询夹具。后台组在 1440 和 390 px 核对 17 个管理入口和内页，共点按 63 次非交互留白，未见同类黑框。<a href="../../artifacts/focus-outline-20261121/reference/report.md">前台对照与分页复验</a>、<a href="../../artifacts/focus-outline-20261121/admin/report.md">后台排查</a>。</p>
+<p>隔离站 5549 以实际主题 1.0.36 验证 36 组增强分页场景，共更新查询结果 60 次。两种浏览器的三宽用例均覆盖从键盘切到鼠标再切回键盘的路径，首条结果有实际链接时仍显示焦点描边。复验后已停止临时站点。<a href="../../artifacts/focus-outline-20261121/reference-final/report.md">增强分页最终报告</a>。</p>
+<p>宿主 <code>1.0.0-preview.0.830</code> 的 Debug、Release 构建均为零警告，两套全量测试各通过 961 项，各有 99 项按环境条件跳过。格式与 CLI 检查通过。最终主题的资源和渲染测试在两套配置下各通过 9 项，主题脚本语法与生成器产物差异均已核验。<a href="../../artifacts/focus-outline-20261121/test-release.log">Release 全量</a>、<a href="../../artifacts/focus-outline-20261121/test-debug.log">Debug 全量</a>、<a href="../../artifacts/focus-outline-20261121/theme-tests-final.log">最终主题测试</a>、<a href="../../artifacts/focus-outline-20261121/generator-delta-final.log">生成器比对</a>。</p>
+<p>5518 部署主题 1.0.36，在线 CSS 和脚本返回 HTTP 200 且字节与源码一致。以 Chromium 和 WebKit 在 1440、390、320 px 对照本地 WordPress，核对首页、文章、分类归档、搜索结果、空搜索及 404，共 72 次页面观察。六类页面均通过留白点击和键盘跳转检查。首页另验证触控模拟及键盘、鼠标切换。<a href="../../artifacts/focus-outline-20261121/deployment-final.log">部署检查</a>、<a href="../../artifacts/focus-outline-20261121/final-chromium/front.json">Chromium 三宽记录</a>、<a href="../../artifacts/focus-outline-20261121/final-webkit/front.json">WebKit 三宽记录</a>、<a href="../../artifacts/focus-outline-20261121/final-home-input.json">输入切换记录</a>。</p>
 </article></main>
 </body>
 </html>

@@ -111,6 +111,8 @@ h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
 .np-site-title.is-tt5-large-site-title,.is-tt5-large-site-title>.np-site-title{font-size:clamp(50.171px,3.136rem + ((var(--npe-preview-viewport-unit,1vw) - 3.2px) * 4.885),100px)}
 .is-tt5-fluid-product-title{font-size:clamp(4.371rem,4.371rem + ((var(--npe-preview-viewport-unit,1vw) - 0.2rem) * 8.202),9.6rem)}
 .is-tt5-fluid-bio-title{font-size:clamp(8.042rem,8.042rem + ((var(--npe-preview-viewport-unit,1vw) - 0.2rem) * 21.895),22rem)}
+/* 鼠标操作时隐藏正文和查询结果容器的焦点轮廓，保留键盘焦点提示。 */
+body.np-twentytwentyfive :where(main,#main,.np-template-main,.np-post-template,.np-query)[tabindex="-1"]:focus:is(:not(:focus-visible),:root[data-np-pointer-focus] *){outline:none}
 /* 原版的整页版式和页眉铺满视口，保留区块自己的内边距。 */
 /* 已生成的样式变体仍含旧的 body 留白。 */
 body.np-twentytwentyfive{
