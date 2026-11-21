@@ -399,7 +399,7 @@
                           {
                             <option value="@month.ToString("00", CultureInfo.InvariantCulture)">@T["Datepicker.Month", month].Value</option>
                           }
-                        </select></label> <label><span class="np-sr">@T["DateTimePicker.Day"].Value</span><input class="np-input pg-inline__jj" name="jj" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="jj" /></label> @T["DateTimePicker.Day"].Value <label><span class="np-sr">@T["Datepicker.Hour"].Value</span><input class="np-input pg-inline__hh" name="hh" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="hh" /></label>:<label><span class="np-sr">@T["Datepicker.Minute"].Value</span><input class="np-input pg-inline__mn" name="mn" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="mn" /></label>
+                        </select></label> <label><span class="np-sr">@T["DateTimePicker.Day"].Value</span><input class="np-input pg-inline__jj" name="jj" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="jj" /></label> @T["DateTimePicker.Day"].Value <span class="pg-inline__clock"><label><span class="np-sr">@T["Datepicker.Hour"].Value</span><input class="np-input pg-inline__hh" name="hh" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="hh" /></label>:<label><span class="np-sr">@T["Datepicker.Minute"].Value</span><input class="np-input pg-inline__mn" name="mn" form="np-inline-form" size="2" maxlength="2" inputmode="numeric" autocomplete="off" data-np-inline-field="mn" /></label></span>
                       </div>
                       <input type="hidden" name="origDate" form="np-inline-form" data-np-inline-orig-date />
                     </fieldset>
@@ -447,7 +447,7 @@
                         <ul class="pg-inline__checklist" data-np-inline-terms="@key">
                           @foreach (var (term, depth) in panel.Tree)
                           {
-                            <li style="@(depth > 0 ? $"margin-left: {depth * 18}px" : null)"><label class="np-check"><input type="checkbox" name="@("terms." + key)" value="@term.Id" form="np-inline-form" />@term.Name</label></li>
+                            <li style="@(depth > 0 ? $"--pg-inline-term-indent: {depth * 18}px" : null)"><label class="np-check"><input type="checkbox" name="@("terms." + key)" value="@term.Id" form="np-inline-form" />@term.Name</label></li>
                           }
                         </ul>
                       }
@@ -567,7 +567,7 @@
                         <ul class="pg-inline__checklist" data-np-bulk-terms="@key">
                           @foreach (var (term, depth) in panel.Tree)
                           {
-                            <li style="@(depth > 0 ? $"margin-left: {depth * 18}px" : null)"><label class="np-check"><input type="checkbox" name="@("terms." + key)" value="@term.Id" form="np-actions" />@term.Name</label></li>
+                            <li style="@(depth > 0 ? $"--pg-inline-term-indent: {depth * 18}px" : null)"><label class="np-check"><input type="checkbox" name="@("terms." + key)" value="@term.Id" form="np-actions" />@term.Name</label></li>
                           }
                         </ul>
                       }

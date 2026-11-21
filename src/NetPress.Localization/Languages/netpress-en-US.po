@@ -7238,15 +7238,15 @@ msgstr "R — Intended for adult audiences above 17"
 msgid "Discussion.RatingX"
 msgstr "X — Even more mature than above"
 
-#. 当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。
+#. 当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:102
 msgid "Discussion.DisallowedKeysHelp"
-msgstr "When a comment contains any of these words in its content, name, URL, email, IP address or browser user agent string, it will be moved to the Trash. One word or IP address per line. NetPress will also match inside words, so “press” will match “WordPress”."
+msgstr "When a comment contains any of these words in its content, name, URL, email, IP address or browser user agent string, it will be moved to the Trash. One word or IP address per line."
 
-#. 当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被设为待审。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:98
+#. 当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被设为待审。每行输入一个词或 IP 地址。
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:97
 msgid "Discussion.ModerationKeysHelp"
-msgstr "When a comment contains any of these words in its content, name, URL, email, IP address or browser user agent string, it will be held for moderation. One word or IP address per line. NetPress will also match inside words, so “press” will match “WordPress”."
+msgstr "When a comment contains any of these words in its content, name, URL, email, IP address or browser user agent string, it will be held for moderation. One word or IP address per line."
 
 #. 有评论等待审核
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:83

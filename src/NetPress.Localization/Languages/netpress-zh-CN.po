@@ -7238,15 +7238,15 @@ msgstr "R —— 成人级，适合 17 岁及以上访客查看"
 msgid "Discussion.RatingX"
 msgstr "X —— 最高分级，含成人内容"
 
-#. 当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。
+#. 当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:102
 msgid "Discussion.DisallowedKeysHelp"
-msgstr "当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。"
+msgstr "当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。"
 
-#. 当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被设为待审。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:98
+#. 当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被设为待审。每行输入一个词或 IP 地址。
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:97
 msgid "Discussion.ModerationKeysHelp"
-msgstr "当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被设为待审。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。"
+msgstr "当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被设为待审。每行输入一个词或 IP 地址。"
 
 #. 有评论等待审核
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:83

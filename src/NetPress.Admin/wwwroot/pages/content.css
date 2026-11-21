@@ -32,6 +32,10 @@
 .pg-inline--bulk .pg-inline__col--right { width: 69%; margin-top: 0; }
 .pg-inline--bulk.pg-inline--post .pg-inline__col--right { width: 50%; }
 
+@media screen and (max-width: 782px) {
+  .pg-inline--post .pg-inline__wrap > .pg-inline__col { float: none; width: 100%; padding-right: 0; }
+}
+
 .pg-inline__legend { margin: 0; padding: 0.2em 0; line-height: 2.5; font-weight: var(--npa-fw-semibold); text-transform: uppercase; color: var(--npa-text-heading); }
 .pg-inline__field, .pg-inline__cats-label { display: block; margin: 0.2em 0; line-height: 2.5; }
 .pg-inline__title { margin: 0; padding: 0; }
@@ -59,18 +63,25 @@
 .pg-inline__group:has(> .pg-inline__sticky) > .pg-inline__status { float: left; margin-right: 0.5em; }
 .pg-inline__clear { clear: both; }   /* WordPress 日期 fieldset 后面的 br.clear */
 
-/* 日期：年月日时分一排，数字框居中、左右 4 */
-.pg-inline__date { float: left; width: 100%; margin: 0; padding: 0; border: 0; }
+/* 日期：空间不足时按标签换行，数字框居中、左右 4 */
+.pg-inline__date { float: left; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
 .pg-inline__date > legend { display: block; float: left; width: 6em; padding: 0; line-height: 2.5; }
-.pg-inline__stamp { white-space: nowrap; }
 .pg-inline__stamp label { display: inline-block; margin: 0; vertical-align: baseline; line-height: 2; }   /* WordPress 的 fieldset.inline-edit-date label */
+.pg-inline__clock { display: inline-block; white-space: nowrap; }
 .pg-inline__stamp .np-input { width: auto; vertical-align: middle; text-align: center; padding: 0 4px; }   /* 宽由 size 定（年 4 格 66px、其余 2 格 53px） */
 .pg-inline__stamp .np-select { vertical-align: middle; }
+@media screen and (max-width: 782px) {
+  .pg-inline__date > legend { float: none; width: auto; }
+  .pg-inline__stamp { margin-left: 0; }
+}
 
 /* 分类复选框与批量编辑的标题列表：14em 高、细边、滚动 */
 .pg-inline__checklist, .pg-inline__titles { box-sizing: content-box; height: 14em; margin: 0 0 5px; padding: 0.2em 5px; overflow-y: scroll; border: 1px solid var(--npa-border-disabled); list-style: none; }   /* content-box：WordPress 的 14em 不含内边距与边 */
-.pg-inline__checklist li { margin: 0; }
-.pg-inline__checklist .np-check { display: inline-flex; margin: 0; padding: 3px 0; line-height: 20px; vertical-align: top; }
+.pg-inline__checklist { padding-inline: 8px; }
+.pg-inline__checklist li { margin: 0; margin-inline-start: min(var(--pg-inline-term-indent, 0px), 50%); }
+.pg-inline__checklist .np-check { display: inline-flex; align-items: center; margin: 0; padding: 3px 0; line-height: 20px; vertical-align: top; overflow-wrap: anywhere; }
+/* 分类项用 flex 对齐，复选框无需行内控件的负外边距。 */
+.pg-inline__checklist .np-check > input { margin: 0; }
 .pg-inline__checklist input:indeterminate { background: var(--npa-surface); }
 
 .pg-inline__tags-label { margin-top: 0; }   /* WordPress 的 label.inline-edit-tags：只有里面的标题带 .2em 上边距 */
