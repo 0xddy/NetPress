@@ -2215,6 +2215,7 @@ msgstr ""
 msgid "BlockBindingRegistry.PostData"
 msgstr ""
 
+#: client/editor/src/canvas/views/bindings.ts:714
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:168
 msgid "BlockBindingRegistry.PostFormatName"
 msgstr ""
@@ -2577,77 +2578,77 @@ msgstr ""
 msgid "BlockSchema.CannotBeEmpty"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:343
+#: src/NetPress.Blocks/BlockSchema.cs:348
 msgid "BlockSchema.CannotBeGreaterThan"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:342
+#: src/NetPress.Blocks/BlockSchema.cs:347
 msgid "BlockSchema.CannotBeLessThan"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:105
 #: src/NetPress.Blocks/BlockSchema.cs:110
-#: src/NetPress.Blocks/BlockSchema.cs:326
+#: src/NetPress.Blocks/BlockSchema.cs:115
+#: src/NetPress.Blocks/BlockSchema.cs:331
 msgid "BlockSchema.HasTheWrongFormat"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:344
+#: src/NetPress.Blocks/BlockSchema.cs:349
 msgid "BlockSchema.IsOutOfRange"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:321
+#: src/NetPress.Blocks/BlockSchema.cs:326
 msgid "BlockSchema.MayBeAtMostCharacters"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:250
+#: src/NetPress.Blocks/BlockSchema.cs:255
 msgid "BlockSchema.MustBe"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:295
+#: src/NetPress.Blocks/BlockSchema.cs:300
 msgid "BlockSchema.MustBeAColorNameFromThePalette"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:288
+#: src/NetPress.Blocks/BlockSchema.cs:293
 msgid "BlockSchema.MustBeAContentID"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:281
+#: src/NetPress.Blocks/BlockSchema.cs:286
 msgid "BlockSchema.MustBeAMediaID"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:234
+#: src/NetPress.Blocks/BlockSchema.cs:239
 msgid "BlockSchema.MustBeANumber"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:302
+#: src/NetPress.Blocks/BlockSchema.cs:307
 msgid "BlockSchema.MustBeAnAddress"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:255
+#: src/NetPress.Blocks/BlockSchema.cs:260
 msgid "BlockSchema.MustBeAnArrayOfValues"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:308
+#: src/NetPress.Blocks/BlockSchema.cs:313
 msgid "BlockSchema.MustBeAnHttpSAddressOrASiteAddress"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:225
+#: src/NetPress.Blocks/BlockSchema.cs:230
 msgid "BlockSchema.MustBeAnInteger"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:276
+#: src/NetPress.Blocks/BlockSchema.cs:281
 msgid "BlockSchema.MustBeAnObject"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:341
+#: src/NetPress.Blocks/BlockSchema.cs:346
 msgid "BlockSchema.MustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:215
+#: src/NetPress.Blocks/BlockSchema.cs:220
 msgid "BlockSchema.MustBeText"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:243
+#: src/NetPress.Blocks/BlockSchema.cs:248
 msgid "BlockSchema.MustBeYesOrNo"
 msgstr ""
 
@@ -19579,7 +19580,7 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:248
-#: client/editor/src/canvas/views/bindings.ts:718
+#: client/editor/src/canvas/views/bindings.ts:725
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:323
 #: client/editor/src/canvas/views/post-comments-form.ts:318
@@ -19599,7 +19600,7 @@ msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:295
 #: client/editor/src/app/content-templates.ts:22
-#: client/editor/src/canvas/views/bindings.ts:719
+#: client/editor/src/canvas/views/bindings.ts:726
 #: client/editor/src/canvas/views/categories.ts:181
 #: client/editor/src/canvas/views/comment-template.ts:122
 #: client/editor/src/canvas/views/post-comments-form.ts:321

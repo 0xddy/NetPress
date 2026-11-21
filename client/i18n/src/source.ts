@@ -125,6 +125,7 @@ export const sourceMessages: Record<string, string> = {
   "BindingsPanel.ResetAll": "\u91CD\u7F6E\u5168\u90E8",
   "BindingsPanel.Show": "\u663E\u793A {0}",
   "BindingsPanel.SourceNotRegistered": "\u6765\u6E90\u672A\u6CE8\u518C",
+  "BlockBindingRegistry.PostFormatName": "\u6587\u7AE0\u5F62\u5F0F\u540D\u79F0",
   "BlockEditorPage.Pattern": "\u6837\u677F",
   "BlockFormats.DecorativeImage": "\u82E5\u4EC5\u4F5C\u88C5\u9970\uFF0C\u8BF7\u7559\u7A7A\u3002",
   "BlockFormats.DescribeImagePurpose": "\u63CF\u8FF0\u56FE\u7247\u7684\u7528\u9014\u3002",

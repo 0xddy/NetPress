@@ -30,6 +30,10 @@
   content: none;
 }
 
+.npe-bound-block__format-placeholder {
+  opacity: 0.62;
+}
+
 .npe-bound-block :is(p, h1, h2, h3, h4, h5, h6, figcaption) > [data-np-bound-field] {
   display: block;
   min-block-size: 1lh;

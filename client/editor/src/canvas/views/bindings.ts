@@ -707,6 +707,13 @@ class BoundBlockView implements NodeView {
           // 服务端行尾换行属于 HTML 排版；画布继承 pre-wrap，不能让它多占一行。
           template.innerHTML = html.trim();
           this.attachQueryField(item, key, template.content.firstElementChild);
+          const binding = bindingsOf(this.node).text;
+          const slot = template.content.firstElementChild;
+          if (binding?.source === "core/content" && binding.args?.key === "format" && slot?.matches(":empty")) {
+            const placeholder = el("span", "npe-bound-block__format-placeholder");
+            placeholder.textContent = __("BlockBindingRegistry.PostFormatName");
+            slot.appendChild(placeholder);
+          }
           this.paint(template.content, result.styles);
         },
         () => {
