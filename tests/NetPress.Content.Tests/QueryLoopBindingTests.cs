@@ -55,15 +55,21 @@ public sealed class QueryLoopBindingTests
         var contents = services.GetRequiredService<IContentStore>();
         var image = Assert.IsType<MediaItem>((await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload
         {
-            FileName = "sample.png", Content = new MemoryStream(ApiClient.Pixel), Alt = "有特色图的文章",
+            FileName = "sample.png",
+            Content = new MemoryStream(ApiClient.Pixel),
+            Alt = "有特色图的文章",
         }, Ct)).Item);
         var missing = Assert.IsType<Content>((await contents.SaveAsync(new ContentDraft("post")
         {
-            Title = "Photo pattern no image", Slug = "photo-pattern-no-image", Status = ContentStatus.Published,
+            Title = "Photo pattern no image",
+            Slug = "photo-pattern-no-image",
+            Status = ContentStatus.Published,
         }, Ct)).Content);
         var present = Assert.IsType<Content>((await contents.SaveAsync(new ContentDraft("post")
         {
-            Title = "Photo pattern with image", Slug = "photo-pattern-with-image", Status = ContentStatus.Published,
+            Title = "Photo pattern with image",
+            Slug = "photo-pattern-with-image",
+            Status = ContentStatus.Published,
             FeaturedMediaId = image.Id,
         }, Ct)).Content);
         var tree = BlockTree.Parse("""

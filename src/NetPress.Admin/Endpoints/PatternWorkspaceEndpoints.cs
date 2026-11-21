@@ -96,6 +96,7 @@ internal static partial class PatternWorkspaceEndpoints
             aspect-ratio: 5 / 2;
         }
         :where([data-np-pattern-preview] .np-image img[src=""]) {
+            content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'/%3E");
             display: block;
             width: 100%;
             aspect-ratio: 4 / 3;
