@@ -467,10 +467,10 @@
 .pg-auth__login { width: 320px; max-width: calc(100% - 32px); margin: 0 auto; padding: 5% 0 0; }
 .pg-auth__logo a { display: block; width: 84px; height: 84px; margin: 0 auto 24px; border-radius: 24px; }
 .pg-auth__mark { display: block; }
-.pg-auth__mark-box { fill: var(--npa-accent); }
-.pg-auth__logo a:is(:hover, :focus-visible) .pg-auth__mark-box { fill: var(--npa-accent-hover); }
-.pg-auth__mark-page { fill: #fff; }
-.pg-auth__mark-page--back { fill: #c9d8ff; }
+.pg-auth__logo a:is(:hover, :focus-visible) .pg-auth__mark { filter: brightness(.95); }
+@media screen and (max-width: 782px) {
+  .np-ab__item--logo .np-logo { width: 28px; height: 28px; }
+}
 .pg-auth__notice { margin-bottom: 20px; }
 .pg-auth__form { margin: 24px 0; padding: 26px 24px; overflow: hidden; background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }
 .pg-auth__field { margin: 0; }
