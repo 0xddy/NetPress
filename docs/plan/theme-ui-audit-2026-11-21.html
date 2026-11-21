@@ -53,14 +53,38 @@
 </tbody>
 </table>
 
-<h2 id="differences-and-limits">视觉差异、边界与后续验收</h2>
+<h2 id="differences-and-limits">初次巡检的视觉差异与边界</h2>
 <ul>
 <li>样板同素材卡片约有 10 px 的预览白边，原版预览贴合卡片。标题、锁图标的视觉层级也不同。模板卡片的作者呈现、320 px 向导按钮与 WordPress 的图标卡片也有造型差异。分别在同素材或同一步骤下比较，避免以语言或原始排序造成的差异判断故障。</li>
 <li>390 px 导航的重命名弹层，WordPress 贴底全宽，本地居中且宽 350 px。NetPress 目录默认首项高亮并额外提供一个编辑入口，底栏使用较窄的描边已保存状态。两站动作顺序相同并均无页面横向溢出。详细尺寸和截图见导航组。</li>
 <li>未在共享环境执行删除、恢复、发布或设置写入。少数据条件下的多页模板分页、部分角色权限、真实手机软键盘和触控设备未能重新验收，详见分组明细。既有 W03/W04/W06 和后续验收可作回归依据。</li>
 </ul>
 <p>分组证据：<a href="../../artifacts/theme-ui-audit-20261121/patterns-regions/report.md">样板与七个区域</a>、<a href="../../artifacts/theme-ui-audit-20261121/navigation-menus/report.txt">导航与经典菜单</a>、<a href="../../artifacts/theme-ui-audit-20261121/templates/report.md">模板和内页</a>、<a href="../../artifacts/theme-ui-audit-20261121/shell/shell.json">设计入口与回焦测量</a>、<a href="../../artifacts/theme-ui-audit-20261121/publish/netpress.png">发布前检查修后截图</a>。</p>
-<p>阶段：发布时间已修复。主题部分为本轮集中巡检问题清单。可按共享弹层与键盘、窄屏目录和区域返回、导航的数据空态分批修正，验收按上表复现条件执行。</p>
+<h2 id="repair-acceptance">修复与部署复验</h2>
+<p>2026-11-21，5518 已部署 <code>1.0.0-preview.0.828</code>，源码 <code>f10779e154c3</code>。切换前校验 SQLite 备份并保留旧宿主；切换后首页返回 HTTP 200，健康检查通过，Redis 对象缓存和 Total Cache 仍处于活动状态。</p>
+<p>复验使用部署后的 5518 和 WordPress 7.1.3 / Twenty Twenty-Five 1.5，Chromium 视口为 1440、390、320 px。桌面对照右侧画布与内页预览，窄屏同时检查可见范围、命中区域和返回操作。修改或保存数据的回归在隔离站和集成测试中完成。</p>
+<table>
+<thead><tr><th>编号</th><th>部署后结果</th><th>WordPress 对照及覆盖</th></tr></thead>
+<tbody>
+<tr><td><a href="#npth-01">NPTH-01</a></td><td>导入 JSON、复制弹窗在三宽首帧和脚本就绪后均居中。取消回到原分类和触发器。</td><td>WordPress 导入直接打开系统文件选择器。NetPress 的导入表单和复制弹窗分别验收。</td></tr>
+<tr><td><a href="#npth-02">NPTH-02</a></td><td>模板更多菜单在首次打开、滚动后重开和切换表格后贴靠触发器。</td><td>两站三宽均检查触发器与菜单坐标。</td></tr>
+<tr><td><a href="#npth-03">NPTH-03</a></td><td>Enter 打开并聚焦首项，ArrowUp/Down 和 Home/End 可换项，Escape 关闭并回焦。</td><td>两站三宽均实测键盘进入菜单与退出回焦。</td></tr>
+<tr><td><a href="#npth-04">NPTH-04</a></td><td>独立区域七个内页在三宽均可点击返回目录，共 21 条路径。从样板进入仍返回原分类。</td><td>WordPress 无独立区域目录，对照同一主题的页眉模板部件编辑器与返回路径。</td></tr>
+<tr><td><a href="#npth-05">NPTH-05</a></td><td>三宽分别验证 200 空列表、请求失败、正常页面列表，三种状态各自显示对应内容。</td><td>WordPress 同类区块源码共用错误文案。NetPress 明确区分无已发布页面和请求失败。</td></tr>
+<tr><td><a href="#npth-06">NPTH-06</a></td><td>样板、导航、菜单、模板、区域五个入口在三宽的交叠均为 0 px。320 px 修前为 29 px。分别命中扩展按钮与头像。</td><td>参考站无 Query Monitor。重叠和命中以带扩展的 5518 为准。</td></tr>
+<tr><td><a href="#npth-07">NPTH-07</a></td><td>样板网格和表格的第一页、最后一页，分页均在可视目录底部。三宽验证翻页和边界状态。</td><td>对照 WordPress 分页固定在可见目录底部的行为。</td></tr>
+<tr><td><a href="#npth-08">NPTH-08</a></td><td>390 和 320 px 的搜索框从 y187 开始，首个结果从 y233 开始。320 px 表格作者区到操作区间隔 10 px。桌面首列卡宽 251 px。</td><td>搜索框和首个结果的纵向起点与 WordPress 实测一致。</td></tr>
+<tr><td><a href="#npth-09">NPTH-09</a></td><td>关闭按钮在无脚本首帧和脚本就绪后均位于模板部件弹窗内。关闭或按 Escape 回到原分类。</td><td>三宽对照 WordPress 的部件弹窗和取消路径。</td></tr>
+<tr><td><a href="#npth-10">NPTH-10</a></td><td>桌面先显示加载状态再显示首页，选中 404 后预览对应模板，取消回首页。进入编辑再返回保留选择和查询参数。窄屏检查同一选择流程。</td><td>对照 WordPress 桌面初始及选中预览，窄屏按目录布局检查选中状态和回路。</td></tr>
+<tr><td><a href="#npth-11">NPTH-11</a></td><td>封面颜色铺到预览边界，图片保留主题内侧留白并在三宽加载完成，320 px 的 <code>Stories</code> 为单行。视频样板的六个占位均可见。</td><td>按相同封面和视频样板分别核对背景、图内留白和六块占位。</td></tr>
+<tr><td><a href="#npth-12">NPTH-12</a></td><td>导航根页使用首页预览，单导航详情用独立菜单画布。三宽核对可见性，集成测试覆盖单菜单及多菜单。</td><td>桌面与 WordPress 一致，根页保留首页上下文，详情独立。窄屏按侧栏模式核对。</td></tr>
+<tr><td><a href="#npth-13">NPTH-13</a></td><td>导航画布的浏览器后退、前进和内置返回均恢复正确页面，从编辑或更多入口进入均可回焦。</td><td>与 WordPress 在同一导航详情和画布间返回的行为一致。</td></tr>
+<tr><td><a href="#npth-14">NPTH-14</a></td><td>空菜单库直达时高亮「管理位置」，可创建首个菜单或为位置新建菜单。集成验证有菜单后的挂载和回读。</td><td>WordPress 实测当前 TT5 主题未启用经典菜单管理。</td></tr>
+<tr><td><a href="#npth-15">NPTH-15</a></td><td>三宽均验证导航更多菜单点击外部关闭、重新打开、键盘进入、Escape 关闭，以及取消重命名后回焦。</td><td>外部关闭与 WordPress 一致，并复验 Escape 和逐步焦点恢复。</td></tr>
+</tbody>
+</table>
+<p>Debug、Release 构建零警告，编辑器和共享 UI 共 1413 项前端测试通过。两套 .NET 全量回归初跑的失败均在翻译清单生成检查；清单重新生成后，Debug、Release 各复跑并通过 24 项受影响测试。格式、CLI 冒烟、宿主健康检查通过。手机验证使用 Chromium 窄视口。</p>
+<p>部署后证据：<a href="../../artifacts/theme-ui-repair-20261121/deployed/patterns/results.json">样板与模板部件</a>、<a href="../../artifacts/theme-ui-repair-20261121/deployed/templates/result.json">模板目录及预览</a>、<a href="../../artifacts/theme-ui-repair-20261121/deployed/navigation/verification.json">导航与菜单</a>、<a href="../../artifacts/theme-ui-repair-20261121/deployed/regions-all/regions.json">七个区域的返回路径</a>、<a href="../../artifacts/theme-ui-repair-20261121/deployed/toolbar/measure.json">顶栏命中区域</a>、<a href="../../artifacts/theme-ui-repair-20261121/deployment.log">部署与健康检查</a>。</p>
 </article></main>
 </body>
 </html>
