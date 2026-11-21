@@ -102,6 +102,23 @@
 <p>最终部署后，1440、390、320 px 逐一打开 70 项的目录卡片和详情，共 420 个预览状态。可见真实图片均正常加载，未发现空白预览或横向溢出。<a href="../../artifacts/theme-pattern-parity-20261121/live/assertions.json">三宽断言</a>、<a href="../../artifacts/theme-pattern-parity-20261121/live/screens/320/twentytwentyfive_template-query-loop-photo-blog.png">320 px 摄影样板</a>、<a href="../../artifacts/theme-pattern-parity-20261121/live/screens/320/twentytwentyfive_logos.png">320 px 品牌标志</a>、<a href="../../artifacts/theme-pattern-parity-20261121/deployment.log">部署与健康检查</a>。</p>
 <p>最终版本同时通过原台账 15 项的三宽复验。包含样板与参照站 48 项观察、模板 16 项观察、导航及菜单 27 项观察、五个入口的 15 次顶栏命中验证，以及 21 条区域返回路径。<a href="../../artifacts/theme-pattern-parity-20261121/recheck-15/patterns/results.json">样板与部件</a>、<a href="../../artifacts/theme-pattern-parity-20261121/recheck-15/templates/result.json">模板</a>、<a href="../../artifacts/theme-pattern-parity-20261121/recheck-15/navigation/verification.json">导航与菜单</a>、<a href="../../artifacts/theme-pattern-parity-20261121/recheck-15/toolbar/measure.json">顶栏</a>、<a href="../../artifacts/theme-pattern-parity-20261121/recheck-15/regions-all/regions.json">区域</a>。</p>
 <p>Debug、Release 构建零警告。两套全量回归各通过 961 项，各有 99 项按环境条件跳过。最后调整空图位样式和测试格式后，按配置各复跑 21 项受影响测试并全部通过，格式和 CLI 冒烟检查通过。<a href="../../artifacts/theme-pattern-parity-20261121/test-debug.log">Debug 全量日志</a>、<a href="../../artifacts/theme-pattern-parity-20261121/test-release.log">Release 全量日志</a>。</p>
+
+<h2 id="pattern-insertion-parity">样板插入、保存与前台复核</h2>
+<p>以 WordPress 7.1.3 / Twenty Twenty-Five 1.5 为参考，从编辑器插入器选取七个样板，经编辑、保存草稿、重开和发布，再用独立匿名会话访问。WordPress 完成八条流程，NetPress 的 SQLite 副本完成十条流程。两站在 1440、390、320 px 分别完成 24 和 30 次匿名前台访问。WordPress 的临时验收记录已回收。NetPress 的创建、上传和发布均在副本站完成。</p>
+<table>
+<thead><tr><th>样板</th><th>实际插入后的验收结果</th></tr></thead>
+<tbody>
+<tr id="npth-16"><td>NPTH-16 文章形式名称</td><td>修复标准文章的绑定块在重开后完全空白、无法点选。编辑画布缺少值时显示字段提示，正文仍保留原绑定。访客打开标准文章时段落为空，音频文章则显示真实形式值。</td></tr>
+<tr><td>摄影博客文章</td><td>分别保存继承查询和自定义查询。自定义设置重开有效，编辑器显示真实图片与无图占位，前台只为有特色图的实际记录输出图片。同一主题原图在三宽均解码成功。<a href="../../artifacts/theme-pattern-insertion-20261121/netpress/photo-real-visitor-320.png">320 px 匿名页截图</a></td></tr>
+<tr><td>品牌标志、播客首页</td><td>空图位仍可编辑。品牌标志实际上传替换一项，剩余四项保持空图位，访客加载替换后的真实图片。未替换的播客图位保持原版保存语义。</td></tr>
+<tr><td>视频网格</td><td>六个空区块均保留。给首项填写 MP4 地址后保存重开，访客读取到该视频资源，其余五项继续为空。两站实际替换并发布后默认关闭播放控件。NetPress 另实测打开「回放控制」、保存、重开及访客读取，320 px 前台控件正常显示。</td></tr>
+<tr id="npth-17"><td>NPTH-17 音频格式</td><td>修复合法的 <code>src="#"</code> 占位在正式保存时被标为「需要检查」。新内容直接通过，历史误报在重新正式保存时清除。另实测从替换菜单上传，保存重开后和匿名访客均能加载真实音频。</td></tr>
+<tr><td>三列定价</td><td>改动的标题及三个价格列在重开和前台都保留。桌面三列并排，手机堆叠，NetPress 在 781 / 782 px 的切换符合原版列规则。</td></tr>
+</tbody>
+</table>
+<p>主会话负责 NetPress 实测、合并与部署。参考组完成 WordPress 工作流，绑定组补齐编辑画布字段提示，保存组修复空音频误标。<a href="../../artifacts/theme-pattern-insertion-20261121/wordpress/report.md">WordPress 逐项截图与源码</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/netpress/assertions.json">NetPress 十条流程</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/netpress/media-and-breakpoint.json">媒体加载和列断点</a>。</p>
+<p>两处修复随 <code>1.0.0-preview.0.830</code> 部署到 5518，源码 <code>14d4ff3e9817</code>。数据库备份校验通过，在线首页返回 HTTP 200，健康检查通过。部署后的 1440 和 390 px 编辑器只读冒烟均可看到并定位到字段提示。<a href="../../artifacts/theme-pattern-insertion-20261121/5518-smoke.json">5518 冒烟</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/wordpress/video-url/report.md">WordPress MP4 替换</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/netpress/video-controls.json">NetPress 播放控件保存</a>。</p>
+<p>Debug 和 Release 构建零警告。两套全量测试各通过 961 项，各有 99 项按环境条件跳过。前端生产构建、类型检查、CSS 检查、格式和 CLI 冒烟通过。整套编辑器测试有间歇性计时和测试清理错误，单独复跑的 64 个相关用例及共享 UI 的 272 个用例通过。<a href="../../artifacts/theme-pattern-insertion-20261121/frontend-focused.log">前端复跑日志</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/test-release.log">Release 全量日志</a>、<a href="../../artifacts/theme-pattern-insertion-20261121/test-debug.log">Debug 全量日志</a>。</p>
 </article></main>
 </body>
 </html>
