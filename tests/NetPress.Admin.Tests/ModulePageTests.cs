@@ -42,6 +42,9 @@ public sealed partial class ModulePageTests
         Assert.Contains("/provider-b.js\"", both.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("/provider-a.js\"", both.Body, StringComparison.Ordinal);
         Assert.Single(CtxPattern().Matches(both.Body));
+        using var bothPage = new HtmlParser().ParseDocument(both.Body);
+        Assert.Single(bothPage.QuerySelectorAll(".pg-cache-connections ~ [role=tabpanel]:not([hidden]) .pg-module .pg-cache-connections__loading"));
+        Assert.Empty(bothPage.QuerySelectorAll("[role=tabpanel][hidden] .pg-cache-connections__loading"));
         Assert.DoesNotContain($"href=\"{root}/retired\"", both.Body, StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(root + "/retired", site.Admin, Ct)).StatusCode);
 
@@ -120,7 +123,7 @@ public sealed partial class ModulePageTests
         var panel = Assert.Single(page.QuerySelectorAll("[role=tabpanel]:not([hidden])"));
         Assert.Equal($"「{pluginName}」插件尚未启用，启用后即可在此配置。", panel.TextContent.Trim());
         Assert.Null(panel.QuerySelector("form, input, select, textarea, button, a, script"));
-        Assert.Null(page.QuerySelector("[data-np-mount=module], script[data-np-ctx]"));
+        Assert.Null(page.QuerySelector("[data-np-mount=module], script[data-np-ctx], .pg-cache-connections__loading"));
     }
 
     [Fact]

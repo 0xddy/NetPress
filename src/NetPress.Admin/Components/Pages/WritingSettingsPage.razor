@@ -46,17 +46,17 @@
       }
       @if (_editorSettings is { } editor)
       {
-        <NpSettingsRow Label="@T["ClassicEditor.DefaultEditorForAllUsers"].Value">
-          <fieldset class="np-fieldset" aria-label="@T["ClassicEditor.DefaultEditorForAllUsers"].Value">
-            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.DefaultField" value="classic" checked="@editor.DefaultToClassic" /> @T["ClassicEditor.ClassicEditor"].Value</label>
-            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.DefaultField" value="block" checked="@(!editor.DefaultToClassic)" /> @T["ClassicEditor.BlockEditor"].Value</label>
-          </fieldset>
+        <NpSettingsRow Label="@T["ClassicEditor.DefaultEditorForAllUsers"].Value" class="pg-writing__editor-row">
+          <NpRadioGroup Name="@ClassicEditorSelection.DefaultField" aria-label="@T["ClassicEditor.DefaultEditorForAllUsers"].Value"
+                        Options="@(new NpOption[] { new(ClassicEditorSelection.Classic, T["ClassicEditor.ClassicEditor"].Value),
+                                                   new(ClassicEditorSelection.Block, T["ClassicEditor.BlockEditor"].Value) })"
+                        Value="@(editor.DefaultToClassic ? ClassicEditorSelection.Classic : ClassicEditorSelection.Block)" Vertical="false" />
         </NpSettingsRow>
-        <NpSettingsRow Label="@T["ClassicEditor.AllowUsersToSwitchEditors"].Value">
-          <fieldset class="np-fieldset" aria-label="@T["ClassicEditor.AllowUsersToSwitchEditors"].Value">
-            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.SwitchField" value="false" checked="@(!editor.AllowSwitching)" /> @T["ClassicEditor.No"].Value</label>
-            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.SwitchField" value="true" checked="@editor.AllowSwitching" /> @T["ClassicEditor.Yes"].Value</label>
-          </fieldset>
+        <NpSettingsRow Label="@T["ClassicEditor.AllowUsersToSwitchEditors"].Value" class="pg-writing__editor-row">
+          <NpRadioGroup Name="@ClassicEditorSelection.SwitchField" aria-label="@T["ClassicEditor.AllowUsersToSwitchEditors"].Value"
+                        Options="@(new NpOption[] { new("false", T["ClassicEditor.No"].Value),
+                                                   new("true", T["ClassicEditor.Yes"].Value) })"
+                        Value="@(editor.AllowSwitching ? "true" : "false")" Vertical="false" />
         </NpSettingsRow>
       }
     </NpSettings>

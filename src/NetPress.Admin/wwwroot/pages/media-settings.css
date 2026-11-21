@@ -380,6 +380,13 @@ html.np-modal-open { overflow: hidden; }
   :is(.pg-reading .np-settings__control > .pg-reading__number, .pg-discussion .pg-discussion__number, .pg-media-options__number) { width: 70px; }
 }
 :is(.np-main, .np-wrap):has(> :is(.pg-reading, .pg-media-options, .pg-site, .pg-writing)) { row-gap: 0; }
+.pg-writing .np-choice-list--inline { max-width: 100%; gap: 8px 24px; }
+.pg-writing .np-choice-list--inline .np-check { align-items: center; gap: 8px; min-height: var(--npa-h-sm); margin: 0; }
+.pg-writing .np-choice-list--inline .np-check > input { margin: 0; }
+@media (min-width: 783px) {
+  .pg-writing__editor-row { align-items: center; }
+}
+
 /* 「一个静态页面」下面缩进的两个下拉（同 WordPress 的 #front-static-pages ul） */
 .pg-options__sub { display: flex; flex-direction: column; align-items: start; gap: 18px; margin: 17px 0 21px 18px; }
 .pg-reading .pg-options__line { gap: 1px; max-width: 100%; }

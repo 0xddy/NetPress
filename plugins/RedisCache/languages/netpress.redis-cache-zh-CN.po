@@ -6,11 +6,11 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:143
+#: plugins/RedisCache/wwwroot/admin/settings.js:141
 msgid "A password is saved. Leave the field blank to keep it."
 msgstr "已保存密码。留空可保留现有密码。"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:87
+#: plugins/RedisCache/wwwroot/admin/settings.js:86
 msgid "ACL username"
 msgstr "ACL 用户名"
 
@@ -22,11 +22,7 @@ msgstr "更改主机、端口、用户名或 TLS 时，请输入密码或清除�
 msgid "Clear saved password"
 msgstr "清除已保存的密码"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:84
-msgid "Connection"
-msgstr "连接"
-
-#: plugins/RedisCache/wwwroot/admin/settings.js:91
+#: plugins/RedisCache/wwwroot/admin/settings.js:90
 msgid "Enable Redis cache"
 msgstr "启用 Redis 缓存"
 
@@ -54,11 +50,11 @@ msgstr "请输入 Redis 主机名或 IP 地址，协议和端口无需填在此�
 msgid "Enter valid Redis connection settings."
 msgstr "请输入有效的 Redis 连接设置。"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:85
+#: plugins/RedisCache/wwwroot/admin/settings.js:84
 msgid "Hostname or IP address"
 msgstr "主机名或 IP 地址"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:166
+#: plugins/RedisCache/wwwroot/admin/settings.js:164
 msgid "Loading Redis settings…"
 msgstr "正在加载 Redis 设置…"
 
@@ -66,15 +62,15 @@ msgstr "正在加载 Redis 设置…"
 msgid "Manage Redis cache settings"
 msgstr "管理 Redis 缓存设置"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:144
+#: plugins/RedisCache/wwwroot/admin/settings.js:142
 msgid "No password is saved."
 msgstr "尚未保存密码。"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:88
+#: plugins/RedisCache/wwwroot/admin/settings.js:87
 msgid "Password"
 msgstr "密码"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:86
+#: plugins/RedisCache/wwwroot/admin/settings.js:85
 msgid "Port"
 msgstr "端口"
 
@@ -82,23 +78,23 @@ msgstr "端口"
 msgid "Redis"
 msgstr "Redis"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:190
+#: plugins/RedisCache/wwwroot/admin/settings.js:189
 msgid "Redis connection test failed. Check the address, credentials, TLS, and cache permissions."
 msgstr "Redis 连接测试失败。请检查地址、凭据、TLS 和缓存权限。"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:189
+#: plugins/RedisCache/wwwroot/admin/settings.js:188
 msgid "Redis connection test passed."
 msgstr "Redis 连接测试通过。"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:173
+#: plugins/RedisCache/wwwroot/admin/settings.js:171
 msgid "Redis settings could not be loaded."
 msgstr "无法加载 Redis 设置。"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:197
+#: plugins/RedisCache/wwwroot/admin/settings.js:196
 msgid "Redis settings could not be saved."
 msgstr "无法保存 Redis 设置。"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:193
+#: plugins/RedisCache/wwwroot/admin/settings.js:192
 msgid "Redis settings saved."
 msgstr "已保存 Redis 设置。"
 
@@ -106,26 +102,26 @@ msgstr "已保存 Redis 设置。"
 msgid "Retry"
 msgstr "重试"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:94
+#: plugins/RedisCache/wwwroot/admin/settings.js:93
 msgid "Save changes"
 msgstr "保存更改"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:184
+#: plugins/RedisCache/wwwroot/admin/settings.js:183
 msgid "Saving Redis settings…"
 msgstr "正在保存 Redis 设置…"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:95
+#: plugins/RedisCache/wwwroot/admin/settings.js:94
 msgid "Test connection"
 msgstr "测试连接"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:184
+#: plugins/RedisCache/wwwroot/admin/settings.js:183
 msgid "Testing the Redis connection…"
 msgstr "正在测试 Redis 连接…"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:197
+#: plugins/RedisCache/wwwroot/admin/settings.js:196
 msgid "The Redis connection test could not be completed."
 msgstr "无法完成 Redis 连接测试。"
 
-#: plugins/RedisCache/wwwroot/admin/settings.js:91
+#: plugins/RedisCache/wwwroot/admin/settings.js:90
 msgid "Use TLS"
 msgstr "使用 TLS"

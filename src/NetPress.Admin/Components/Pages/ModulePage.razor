@@ -21,7 +21,7 @@
 }
 @if (_selected is { } selected)
 {
-  <NpTabs Id="settings-group" Label="@_title" Value="@selected.Url">
+  <NpTabs Id="settings-group" Label="@_title" Value="@selected.Url" class="@(IsCacheConnections ? "pg-cache-connections" : null)">
     @foreach (var member in _members)
     {
       <NpTab Value="@member.Url" Label="@Admin.Localize(member.PluginId, member.Title)" Href="@member.Url">
@@ -55,6 +55,7 @@ else
     private string? _style;
     private string _ctx = "{}";
     private string _nonce = "";
+    private bool IsCacheConnections => _group?.Url == AdminSettingsGroups.CacheConnections.Url;
 
     private RenderFragment Mount => @<text>
       @if (_module is null)
@@ -65,6 +66,19 @@ else
       {
         <div class="pg-module" data-np-mount="module" data-np-module="@_module" data-np-style="@_style" data-enhance-nav="false">
           <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_ctx)</script>
+          @if (IsCacheConnections)
+          {
+            <div class="pg-cache-connections__loading np-settings">
+              <NpSpinner class="np-sr" />
+              @for (var row = 0; row < 2; row++)
+              {
+                <div class="np-settings__row" aria-hidden="true">
+                  <div class="np-settings__label"><NpSkeleton class="pg-cache-connections__loading-label" Box /></div>
+                  <div class="np-settings__control"><NpSkeleton class="pg-cache-connections__loading-input" Box /></div>
+                </div>
+              }
+            </div>
+          }
         </div>
       }
     </text>;

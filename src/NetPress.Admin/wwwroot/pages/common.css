@@ -9,3 +9,12 @@ body { margin: 0; }
 
 /* ── JS 应用页（ModulePage）：只给模块自己的样式表一个干净的挂载点 ── */
 .pg-module { display: flow-root; min-height: 1px; }
+
+/* 缓存连接：保持标签宽度及表单起点稳定，模块有内容后隐藏占位。 */
+.pg-cache-connections .np-tabs__item { min-inline-size: 110px; justify-content: center; }
+.pg-cache-connections ~ [role="tabpanel"] { padding-block-start: 12px; }
+.pg-cache-connections__loading { margin: 0; min-block-size: 184px; }
+.pg-module:has(> :not(script, .pg-cache-connections__loading)) > .pg-cache-connections__loading { display: none; }
+.pg-cache-connections__loading .np-skel { animation: none; background: var(--npa-surface-sunken); }
+.pg-cache-connections__loading .pg-cache-connections__loading-label { block-size: 18px; inline-size: 7em; }
+.pg-cache-connections__loading .pg-cache-connections__loading-input { block-size: var(--npa-h-md); inline-size: min(100%, 25em); }

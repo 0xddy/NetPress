@@ -6,10 +6,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:62
-msgid "Connection"
-msgstr "连接"
-
 #: plugins/MemcachedCache/wwwroot/admin/settings.js:58
 msgid "Enable Memcached cache"
 msgstr "启用 Memcached 缓存"
@@ -26,11 +22,11 @@ msgstr "请输入 1 到 65,535 之间的端口号。"
 msgid "Enter valid Memcached connection settings."
 msgstr "请输入有效的 Memcached 连接设置。"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:63
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:62
 msgid "Hostname or IP address"
 msgstr "主机名或 IP 地址"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:121
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:119
 msgid "Loading Memcached settings…"
 msgstr "正在加载 Memcached 设置…"
 
@@ -42,27 +38,27 @@ msgstr "管理 Memcached 缓存设置"
 msgid "Memcached"
 msgstr "Memcached"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:145
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:144
 msgid "Memcached connection test failed. Check the address and port."
 msgstr "Memcached 连接测试失败。请检查地址和端口。"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:144
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:143
 msgid "Memcached connection test passed."
 msgstr "Memcached 连接测试通过。"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:128
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:126
 msgid "Memcached settings could not be loaded."
 msgstr "无法加载 Memcached 设置。"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:152
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:151
 msgid "Memcached settings could not be saved."
 msgstr "无法保存 Memcached 设置。"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:148
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:147
 msgid "Memcached settings saved."
 msgstr "已保存 Memcached 设置。"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:64
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:63
 msgid "Port"
 msgstr "端口"
 
@@ -70,22 +66,22 @@ msgstr "端口"
 msgid "Retry"
 msgstr "重试"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:68
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:67
 msgid "Save changes"
 msgstr "保存更改"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:139
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:138
 msgid "Saving Memcached settings…"
 msgstr "正在保存 Memcached 设置…"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:70
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:69
 msgid "Test connection"
 msgstr "测试连接"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:139
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:138
 msgid "Testing the Memcached connection…"
 msgstr "正在测试 Memcached 连接…"
 
-#: plugins/MemcachedCache/wwwroot/admin/settings.js:152
+#: plugins/MemcachedCache/wwwroot/admin/settings.js:151
 msgid "The Memcached connection test could not be completed."
 msgstr "无法完成 Memcached 连接测试。"

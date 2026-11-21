@@ -81,7 +81,6 @@ export default function mount(element, context) {
 
   const fields = node("fieldset", "np-fieldset np-settings");
   fields.append(
-    node("legend", "", __("Connection")),
     row(__("Hostname or IP address"), host),
     row(__("Port"), port),
     row(__("ACL username"), username),
@@ -97,7 +96,6 @@ export default function mount(element, context) {
   actions.append(save, test);
   form.append(fields, actions);
   panel.append(status, retry, form);
-  element.append(panel);
 
   const inputs = { host, port, username, password };
   let pending = false;
@@ -173,6 +171,7 @@ export default function mount(element, context) {
       showError(error, __("Redis settings could not be loaded."));
       retry.hidden = false;
     }
+    if (!signal.aborted && !panel.isConnected) element.append(panel);
   }
 
   async function submit(isTest) {
