@@ -2588,6 +2588,7 @@ export const sourceMessages: Record<string, string> = {
   "SiteChanges.ReadyToSave": "\u51C6\u5907\u597D\u4FDD\u5B58\u4E86\u5417\uFF1F",
   "SiteChanges.Retry": "\u91CD\u8BD5",
   "SiteChanges.SeparatorBlocks": "\u5206\u9694\u7B26\u533A\u5757\u3002",
+  "SiteEditor.NoPages": "\u672A\u627E\u5230\u9875\u9762\u3002",
   "SiteEditor.ReviewCount": "\u590D\u6838 {0} \u9879\u66F4\u6539\u2026",
   "SiteEditor.ReviewOne": "\u590D\u6838 1 \u9879\u66F4\u6539\u2026",
   "SiteIcon.ChooseSquareImage": "\u8BF7\u9009\u62E9\u6709\u6548\u7684\u65B9\u5F62\u56FE\u7247\u4F5C\u4E3A\u7AD9\u70B9\u56FE\u6807\u3002",
