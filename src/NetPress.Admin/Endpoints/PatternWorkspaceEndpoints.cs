@@ -44,7 +44,13 @@ internal static partial class PatternWorkspaceEndpoints
 
         var clean = new SanitizeContext(await capabilities.HasAsync(http.User, Capabilities.HtmlUnfiltered, ct)) { AllowCustomCss = true };
         var tree = sanitizer.Sanitize(pattern.Content, clean);
-        var result = await renderer.RenderDocumentAsync(tree, new BlockRenderOptions { Preview = true, ProcessShortcodes = false }, ct);
+        var options = new BlockRenderOptions
+        {
+            Preview = true,
+            ProcessShortcodes = false,
+            Context = new Dictionary<string, object?> { [BlockContextKeys.PatternThumbnail] = true },
+        };
+        var result = await renderer.RenderDocumentAsync(tree, options, ct);
         var styles = string.Join('\n', result.Styles).Replace("</style", "<\\/style", StringComparison.OrdinalIgnoreCase);
         var lang = WebUtility.HtmlEncode(CultureInfo.CurrentUICulture.Name);
         var styleUrl = WebUtility.HtmlEncode(AdminImportMap.CanvasStyle);
@@ -83,9 +89,28 @@ internal static partial class PatternWorkspaceEndpoints
             padding-left: var(--np-pattern-left);
             padding-right: var(--np-pattern-right);
         }
+        [data-np-pattern-preview] :where(figure.np-video:empty, .np-image img[src=""]) {
+            background: linear-gradient(to top right, transparent 49.85%, #d3d3d3 50%, transparent 50.15%) #e5e5e5;
+        }
         :where([data-np-pattern-preview] figure.np-video:empty) {
             aspect-ratio: 5 / 2;
-            background: linear-gradient(to top right, transparent 49.85%, #d3d3d3 50%, transparent 50.15%) #e5e5e5;
+        }
+        :where([data-np-pattern-preview] .np-image img[src=""]) {
+            display: block;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+        }
+        [data-np-pattern-preview] .np-audio audio {
+            min-width: 0;
+            max-width: 100%;
+        }
+        @media (max-width: 781px) {
+            [data-np-pattern-preview] .np-columns:not(.is-not-stacked-on-mobile) {
+                flex-wrap: wrap;
+            }
+            [data-np-pattern-preview] .np-columns:not(.is-not-stacked-on-mobile) > .np-column {
+                flex-basis: 100% !important;
+            }
         }
         """;
 

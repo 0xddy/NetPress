@@ -46,6 +46,60 @@ public sealed class QueryLoopBindingTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 照片查询样板仅为缺少特色图的真实文章显示占位()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var contents = services.GetRequiredService<IContentStore>();
+        var image = Assert.IsType<MediaItem>((await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload
+        {
+            FileName = "sample.png", Content = new MemoryStream(ApiClient.Pixel), Alt = "有特色图的文章",
+        }, Ct)).Item);
+        var missing = Assert.IsType<Content>((await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "Photo pattern no image", Slug = "photo-pattern-no-image", Status = ContentStatus.Published,
+        }, Ct)).Content);
+        var present = Assert.IsType<Content>((await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "Photo pattern with image", Slug = "photo-pattern-with-image", Status = ContentStatus.Published,
+            FeaturedMediaId = image.Id,
+        }, Ct)).Content);
+        var tree = BlockTree.Parse("""
+            {"v":1,"blocks":[{"type":"core/query","attrs":{"search":"Photo pattern"},"children":[
+              {"type":"core/post-template","children":[{"type":"core/post-featured-image","attrs":{"aspectRatio":"1"}}]},
+              {"type":"core/query-no-results","children":[{"type":"core/paragraph","attrs":{"text":"No matching posts"}}]}
+            ]}]}
+            """);
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var parser = new HtmlParser();
+        var preview = new BlockRenderOptions
+        {
+            Preview = true,
+            Context = new Dictionary<string, object?> { [BlockContextKeys.PatternThumbnail] = true },
+        };
+
+        using var thumbnail = parser.ParseDocument((await renderer.RenderDocumentAsync(tree, preview, Ct)).Html.Value);
+        var placeholder = thumbnail.QuerySelector($".post-{missing.Id} .np-post-featured-image__placeholder");
+        Assert.NotNull(placeholder);
+        Assert.Equal("true", placeholder.GetAttribute("aria-hidden"));
+        Assert.Contains("aspect-ratio:1", placeholder.GetAttribute("style"), StringComparison.Ordinal);
+        Assert.Equal(image.Alt, thumbnail.QuerySelector($".post-{present.Id} .np-post-featured-image img")?.GetAttribute("alt"));
+        Assert.Null(thumbnail.QuerySelector(".np-query-no-results"));
+
+        using var editor = parser.ParseDocument((await renderer.RenderDocumentAsync(tree, new BlockRenderOptions { Preview = true }, Ct)).Html.Value);
+        Assert.NotNull(editor.QuerySelector($".post-{missing.Id} .np-post-featured-image:empty"));
+        using var visitor = parser.ParseDocument((await renderer.RenderDocumentAsync(tree, preview with { Preview = false }, Ct)).Html.Value);
+        Assert.Null(visitor.QuerySelector($".post-{missing.Id} .np-post-featured-image"));
+
+        tree.Blocks[0].Attrs = JsonSerializer.SerializeToElement(new { search = "NoMatchFixture" });
+        using var noMatches = parser.ParseDocument((await renderer.RenderDocumentAsync(tree, preview, Ct)).Html.Value);
+        Assert.Null(noMatches.QuerySelector(".np-post-template"));
+        Assert.Equal("No matching posts", noMatches.QuerySelector(".np-query-no-results p")?.TextContent);
+    }
+
+    [Fact]
     public async Task 查询绑定字段的编辑数据仅在有权编辑该行的预览中出现()
     {
         await using var factory = new SiteFactory();

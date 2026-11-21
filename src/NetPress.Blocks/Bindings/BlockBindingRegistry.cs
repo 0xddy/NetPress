@@ -207,30 +207,40 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
     /// <summary>当前内容本身（<c>args.key</c>：<c>title</c>、<c>excerpt</c>、<c>url</c>、<c>date</c>、<c>modified</c>）。</summary>
     private static async ValueTask<BlockBindingValue?> ContentAsync(BlockBindingContext binding)
     {
-        if (await PostData.CurrentAsync(binding.Context, binding.Services, binding.CancellationToken).ConfigureAwait(false) is not { } content)
+        var key = binding.Arg("key");
+        var content = await PostData.CurrentAsync(binding.Context, binding.Services, binding.CancellationToken).ConfigureAwait(false);
+        if (key == "format")
+        {
+            var format = await PostFormatAsync(binding, content).ConfigureAwait(false);
+            // 只读样板预览缺少文章形式时，沿用 WordPress 的绑定字段名称。
+            return format ?? (binding.Context.GetValueOrDefault(BlockContextKeys.PatternThumbnail) is true
+                ? BlockBindingValue.Text(PostData.Translator(binding.Services)["BlockBindingRegistry.PostFormatName"].Value)
+                : null);
+        }
+
+        if (content is null)
         {
             return null;
         }
 
-        if (binding.Block.Type == "core/post-date" && binding.Attribute == "datetime" && binding.Arg("key") is "date" or "modified")
-            return BlockBindingValue.Text(PostData.MachineDate(binding.Services, content, binding.Arg("key") == "modified"));
+        if (binding.Block.Type == "core/post-date" && binding.Attribute == "datetime" && key is "date" or "modified")
+            return BlockBindingValue.Text(PostData.MachineDate(binding.Services, content, key == "modified"));
 
-        return binding.Arg("key") switch
+        return key switch
         {
             "title" => BlockBindingValue.Text(content.Title),
             "excerpt" => BlockBindingValue.Text(PostData.Excerpt(content, PostData.DefaultExcerptLength, PostData.Translator(binding.Services))),
             "url" => PostData.Permalink(binding.Services, content) is { } url ? BlockBindingValue.Text(url) : null,
             "date" => BlockBindingValue.Text(await PostData.FormatDateAsync(binding.Services, content.PublishedAt ?? content.CreatedAt, binding.Arg("format"), binding.CancellationToken).ConfigureAwait(false)),
             "modified" => BlockBindingValue.Text(await PostData.FormatDateAsync(binding.Services, content.UpdatedAt, binding.Arg("format"), binding.CancellationToken).ConfigureAwait(false)),
-            "format" => await PostFormatAsync(binding, content).ConfigureAwait(false),
             "id" => new BlockBindingValue(JsonSerializer.SerializeToElement(content.Id.ToString(CultureInfo.InvariantCulture), BlockTreeJsonContext.Default.String)),
             _ => null,
         };
     }
 
-    private static async ValueTask<BlockBindingValue?> PostFormatAsync(BlockBindingContext binding, Content content)
+    private static async ValueTask<BlockBindingValue?> PostFormatAsync(BlockBindingContext binding, Content? content)
     {
-        if (content.Type != "post" || !content.Terms.TryGetValue(PostFormats.Taxonomy, out var ids) || ids.Count == 0
+        if (content is not { Type: "post" } || !content.Terms.TryGetValue(PostFormats.Taxonomy, out var ids) || ids.Count == 0
             || binding.Services.GetService<ITermStore>() is not { } terms
             || await terms.GetAsync(ids[0], binding.CancellationToken).ConfigureAwait(false) is not { Taxonomy: PostFormats.Taxonomy } term)
         {
