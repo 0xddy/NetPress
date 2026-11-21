@@ -60,16 +60,18 @@ internal static partial class PatternWorkspaceEndpoints
     // 全宽块铺到预览边缘，约束布局内的内容仍沿用主题留白。手机画布缩减的是根留白。
     private const string PreviewCss = """
         body {
-            --np-pattern-left: var(--np-layout-padding-left-offset, var(--np-layout-padding-left, 0px));
-            --np-pattern-right: var(--np-layout-padding-right-offset, var(--np-layout-padding-right, 0px));
+            --np-pattern-root-left: var(--np-layout-padding-left-offset, var(--np-layout-padding-left, var(--np-parent-padding-left, 0px)));
+            --np-pattern-root-right: var(--np-layout-padding-right-offset, var(--np-layout-padding-right, var(--np-parent-padding-right, 0px)));
+            --np-pattern-left: var(--np-pattern-root-left);
+            --np-pattern-right: var(--np-pattern-root-right);
             margin: 0;
             padding-left: var(--np-pattern-left);
             padding-right: var(--np-pattern-right);
         }
         @media (max-width: 380px) {
             body {
-                --np-pattern-left: min(5vw, var(--np-layout-padding-left-offset, var(--np-layout-padding-left, 0px)));
-                --np-pattern-right: min(5vw, var(--np-layout-padding-right-offset, var(--np-layout-padding-right, 0px)));
+                --np-pattern-left: min(5vw, var(--np-pattern-root-left));
+                --np-pattern-right: min(5vw, var(--np-pattern-root-right));
             }
         }
         :where([data-np-pattern-preview] > .alignfull) {
