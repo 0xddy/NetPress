@@ -232,7 +232,8 @@
                   <td>
                     @if (InSiteEditor)
                     {
-                      @AuthorLabel(SourceKey(entry))
+                      var author = AuthorLabel(SourceKey(entry));
+                      <span class="pg-template-workspace__author-value" title="@author">@author</span>
                     }
                     else
                     {
@@ -389,7 +390,7 @@
     private string? ResultStyle => InSiteEditor
         ? FormattableString.Invariant($"--np-template-preview-width:{_previewWidth}px;{_previewColors}") : null;
     private RenderFragment ListCanvas => @<SiteEditorDirectoryCanvas PreviewUrl="@_listPreviewUrl" EditUrl="@_listEditUrl"
-        CanvasStyle="@_previewColors"
+        CanvasStyle="@_previewColors" ShowLoading
         EmptyMessage="@(_listSelection is { } selected && _emptyTemplates.Contains(selected.File.Path) ? T["TemplateWorkspace.EmptyTemplate"].Value : null)" />;
 
     protected override async Task OnParametersSetAsync()
@@ -921,7 +922,7 @@
         var path = entry.File.Path;
       }
       <NpIconButton id="@trigger" Icon="more" Label="@T["PostSummary.Actions"].Value" Size="NpSize.Sm" popovertarget="@menu" aria-haspopup="menu" />
-      <NpDropdown Id="@menu" Anchor="@trigger" Label="@T["PostSummary.Actions"].Value" Align="end">
+      <NpDropdown Id="@menu" Anchor="@trigger" Label="@T["PostSummary.Actions"].Value" Align="end" data-np-menu-keys>
         @if (_editable.Contains(path))
         {
           <NpDropdownItem Href="@CanvasUrl(path)" data-enhance-nav="false" data-site-template-edit>@T["Common.Edit"].Value</NpDropdownItem>

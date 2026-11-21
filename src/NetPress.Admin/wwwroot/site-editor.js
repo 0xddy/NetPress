@@ -382,7 +382,7 @@ export default function mount(root) {
         cancel?.click();
       }, { signal });
       operation.dataset.sitePatternReady = '';
-    } else if (/^#np-(?:template-part-|pattern-(?:user-|category-actions))/.test(location.hash)) {
+    } else if (/^#np-(?:template-part-|pattern-(?:user-|category-actions|actions-))/.test(location.hash)) {
       const target = document.getElementById(location.hash.slice(1));
       const trigger = root.contains(target) ? target : root.querySelector('#np-pattern-search');
       trigger?.focus({ preventScroll: true });

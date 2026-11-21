@@ -22584,6 +22584,9 @@ msgstr "Edit Page List"
 msgid "PageList.Empty"
 msgstr "Page List: Cannot retrieve Pages."
 
+msgid "PageList.NoPublishedPages"
+msgstr "Page List: No published pages."
+
 msgid "PageList.NoChildren"
 msgstr "Page List: \"{0}\" page has no children."
 

@@ -16393,6 +16393,10 @@ msgstr ""
 msgid "PageList.NoChildren"
 msgstr ""
 
+#: client/editor/src/canvas/views/page-list.ts
+msgid "PageList.NoPublishedPages"
+msgstr ""
+
 #: client/editor/src/canvas/views/page-list.ts:77
 #: client/editor/src/inspector/PageListPanel.tsx:136
 #: client/editor/src/inspector/PageListPanel.tsx:268

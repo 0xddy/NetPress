@@ -1849,6 +1849,7 @@ export const sourceMessages: Record<string, string> = {
   "PageList.Empty": "\u9875\u9762\u5217\u8868\uFF1A\u65E0\u6CD5\u83B7\u53D6\u9875\u9762\u3002",
   "PageList.Loading": "\u6B63\u5728\u52A0\u8F7D\u9875\u9762\u2026",
   "PageList.NoChildren": "\u9875\u9762\u5217\u8868\uFF1A\u300C{0}\u300D\u9875\u9762\u6CA1\u6709\u5B50\u9875\u9762\u3002",
+  "PageList.NoPublishedPages": "\u9875\u9762\u5217\u8868\uFF1A\u6682\u65E0\u5DF2\u53D1\u5E03\u7684\u9875\u9762\u3002",
   "PageList.NoTitle": "\uFF08\u65E0\u6807\u9898\uFF09",
   "PageList.Parent": "\u7236\u7EA7",
   "PageList.ParentHelp": "\u9009\u62E9\u4E00\u4E2A\u9875\u9762\u4EE5\u4EC5\u663E\u793A\u5176\u5B50\u9875\u9762\u3002",

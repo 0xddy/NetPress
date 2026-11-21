@@ -60,12 +60,10 @@ export class PageListView implements NodeView {
       notice.className = "npe-page-list__notice";
       notice.setAttribute("role", status === "error" ? "alert" : "status");
       const parent = pages.find((page) => page.id === this.node.attrs.parentPageID);
-      notice.textContent =
-        status === "loading"
-          ? __("PageList.Loading")
-          : parent
-            ? sprintf(__("PageList.NoChildren"), parent.title)
-            : __("PageList.Empty");
+      if (status === "loading") notice.textContent = __("PageList.Loading");
+      else if (status === "error") notice.textContent = __("PageList.Empty");
+      else if (parent) notice.textContent = sprintf(__("PageList.NoChildren"), parent.title);
+      else notice.textContent = pages.length ? __("SiteEditor.NoPages") : __("PageList.NoPublishedPages");
       this.dom.append(notice);
       return;
     }

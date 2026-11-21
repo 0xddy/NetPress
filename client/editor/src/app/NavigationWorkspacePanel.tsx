@@ -25,7 +25,7 @@ type InsertPanel =
 /** 菜单目录的结构、预览与完整画布共用区块树、历史和保存服务。 */
 export function NavigationWorkspacePanel({ target, edit }: {
   readonly target: HTMLElement;
-  readonly edit: () => void;
+  readonly edit: (opener: HTMLElement) => void;
 }) {
   const app = useApp();
   const { record, saving } = usePost(app.post);
@@ -96,7 +96,7 @@ export function NavigationWorkspacePanel({ target, edit }: {
     <ListView store={app.store} announce={app.announce} />
     <div class="npe-navigation-workspace__controls">
       {!dynamicPageList && <Button size="compact" variant="primary" icon="plus" label={__("Navigation.AddLink")} onClick={(event) => setAnchor(event.currentTarget as HTMLButtonElement)} />}
-      <Button size="compact" variant="tertiary" class="npe-navigation-workspace__edit" onClick={edit}>{__("Common.Edit")}</Button>
+      <Button size="compact" variant="tertiary" class="npe-navigation-workspace__edit" onClick={(event) => edit(event.currentTarget)}>{__("Common.Edit")}</Button>
     </div>
     {!dynamicPageList && anchor?.isConnected && (panel.kind === "page"
       ? <NavigationPageCreator anchor={anchor} query={panel.request.query ?? ""} cancel={() => back("page")}

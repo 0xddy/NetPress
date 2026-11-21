@@ -194,7 +194,7 @@ public sealed record MenuEditorModel
     /// <summary>是否在「管理位置」页签（<c>?action=locations</c>）。</summary>
     public bool LocationsTab { get; init; }
 
-    /// <summary>是否显示「管理位置」页签：主题链声明了位置且至少有一个菜单（同 WordPress）。</summary>
+    /// <summary>主题声明了位置且已有菜单，或已经进入位置管理时，显示「管理位置」页签。</summary>
     public bool ShowLocationsTab { get; init; }
 
     /// <summary>「管理位置」的表格：主题链声明的位置（顺序同前台），各自挂着的菜单。没有声明的位置为空。</summary>
@@ -273,7 +273,7 @@ public sealed class MenuEditorService(
             Items = current is null || locationsTab ? [] : await RowsAsync(current, query, cancellationToken),
             Locations = current is null ? [] : Locations(all, current),
             LocationsTab = locationsTab,
-            ShowLocationsTab = declared.Count > 0 && all.Count > 0,
+            ShowLocationsTab = declared.Count > 0 && (locationsTab || all.Count > 0),
             Assignments = [.. declared.Select(d => new MenuAssignmentRow(d.Key, string.IsNullOrWhiteSpace(d.Value) ? d.Key : d.Value, assigned.TryGetValue(d.Key, out var owner) ? owner : null))],
             MenuOptions = [.. all.Select(static m => new NpOption(Str(m.Id), Excerpt(m.Name, 40)))],
             UseLocation = query.Text("use-location"),

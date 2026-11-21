@@ -13,6 +13,7 @@ export function mountDirectoryCanvas(root, signal) {
   }
   const canvas = preview.querySelector('[data-site-page-canvas]');
   const template = canvas.querySelector('[data-site-page-preview-template]');
+  const loading = canvas.querySelector('[data-site-page-preview-loading]');
   const handle = canvas.querySelector('[data-site-page-resize]');
   const desktop = matchMedia('(min-width: 783px)');
   const direction = getComputedStyle(preview).direction === 'rtl' ? -1 : 1;
@@ -51,6 +52,15 @@ export function mountDirectoryCanvas(root, signal) {
     updateSize();
   }
 
+  function watchFrame(frame) {
+    if (!loading) return;
+    const content = frame.contentDocument;
+    loading.hidden = content?.readyState === 'complete' && content.URL !== 'about:blank';
+    if (!loading.hidden) {
+      frame.addEventListener('load', () => { loading.hidden = true; }, { once: true, signal });
+    }
+  }
+
   function updateViewport() {
     const current = canvas.querySelector('iframe');
     if (desktop.matches) {
@@ -61,8 +71,11 @@ export function mountDirectoryCanvas(root, signal) {
         const frame = template.content.firstElementChild.cloneNode(true);
         frame.src = src;
         frame.dataset.sitePagePreviewSrc = src;
+        watchFrame(frame);
         current?.remove();
         canvas.prepend(frame);
+      } else {
+        watchFrame(current);
       }
       updateSize();
     } else {

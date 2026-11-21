@@ -5,6 +5,12 @@
     <template data-site-page-preview-template="@(PreviewUrl ?? "")">
       <iframe title="@T["ThemeDesign.SitePreview"].Value" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
     </template>
+    @if (PreviewUrl is not null && ShowLoading)
+    {
+      <div class="pg-site-editor__canvas-loading" data-site-page-preview-loading role="status">
+        <NpSpinner Decorative /> @T["Linkoptions.Loading"].Value
+      </div>
+    }
     @if (PreviewUrl is null)
     {
       <p class="pg-site-editor__canvas-empty">@(EmptyMessage ?? T["TemplateWorkspace.NoSample"].Value)</p>
@@ -24,4 +30,5 @@
     [Parameter] public string? EditLabel { get; set; }
     [Parameter] public string? EmptyMessage { get; set; }
     [Parameter] public string? CanvasStyle { get; set; }
+    [Parameter] public bool ShowLoading { get; set; }
 }

@@ -59,6 +59,17 @@ export interface AppProps {
   readonly navigationPanel?: HTMLElement | null;
 }
 
+function navigationBrowserUrl() {
+  const url = new URL(location.href);
+  ["canvas", "revision", "revisionPart", "revisionEntity"].forEach(key => url.searchParams.delete(key));
+  return url;
+}
+
+function navigationCanvasOpen() {
+  const query = new URL(location.href).searchParams;
+  return query.get("canvas") === "edit" || query.has("revision");
+}
+
 /** 外壳。 */
 export function App({ services, canvasHost, navigationPanel }: AppProps) {
   useRelatedDiscussions(services.store.canvas.relatedDiscussions);
@@ -76,28 +87,62 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
   const menus = useNavigationMenus(services);
   const rootUi = useUi(services.ui);
   const ui = useUi(editor.ui);
-  const [navigationEditing, setNavigationEditing] = useState(() => {
-    const query = new URL(location.href).searchParams;
-    return Boolean(navigationPanel && (query.get("canvas") === "edit" || query.has("revision")));
-  });
+  const [navigationEditing, setNavigationEditing] = useState(() => !!navigationPanel && navigationCanvasOpen());
   const navigationBrowsing = !!navigationPanel && !navigationEditing;
+  const navigationOpener = useRef<HTMLElement | null>(null);
+  const previousNavigationEditing = useRef(navigationEditing);
   useLayoutEffect(() => {
-    if (!navigationPanel) return;
-    const url = new URL(location.href);
-    if (navigationEditing) url.searchParams.set("canvas", "edit");
-    else url.searchParams.delete("canvas");
-    if (url.href !== location.href) history.replaceState(history.state, "", url);
-  }, [navigationPanel, navigationEditing]);
-  const editNavigation = useCallback(() => {
-    setNavigationEditing(true);
-    requestAnimationFrame(() => {
-      const view = services.store.canvas.view;
-      if (!view.isDestroyed) view.focus();
+    const previous = previousNavigationEditing.current;
+    previousNavigationEditing.current = navigationEditing;
+    if (!navigationPanel || previous === navigationEditing) return;
+    const frame = requestAnimationFrame(() => {
+      if (navigationEditing) {
+        const view = services.store.canvas.view;
+        if (!view.isDestroyed) view.focus();
+      } else {
+        const opener = navigationOpener.current;
+        const target = opener?.isConnected ? opener : navigationPanel.querySelector<HTMLButtonElement>(".npe-navigation-workspace__edit");
+        target?.focus({ preventScroll: true });
+      }
     });
-  }, [services.store]);
+    return () => cancelAnimationFrame(frame);
+  }, [navigationPanel, navigationEditing, services.store]);
+  useEffect(() => {
+    if (!navigationPanel) return;
+    const workspace = navigationBrowserUrl().href;
+    const url = new URL(location.href);
+    if (url.searchParams.has("revision") && !url.searchParams.has("canvas")) {
+      url.searchParams.set("canvas", "edit");
+      history.replaceState(history.state, "", url);
+    }
+    const sync = (event: Event) => {
+      const traversal = (event as CustomEvent<PopStateEvent>).detail;
+      if (!navigationPanel.isConnected || navigationBrowserUrl().href !== workspace ||
+          traversal.state?.npNavigationWorkspace !== workspace) return;
+      event.preventDefault();
+      setNavigationEditing(navigationCanvasOpen());
+    };
+    window.addEventListener("np:app-popstate", sync);
+    return () => window.removeEventListener("np:app-popstate", sync);
+  }, [navigationPanel]);
+  const editNavigation = useCallback((opener: HTMLElement | null) => {
+    if (navigationCanvasOpen()) return;
+    navigationOpener.current = opener;
+    const url = new URL(location.href);
+    const state = { ...history.state, npNavigationWorkspace: navigationBrowserUrl().href };
+    history.replaceState({ ...state, npNavigationCanvas: false }, "");
+    url.searchParams.set("canvas", "edit");
+    history.pushState({ ...state, npNavigationCanvas: true }, "", url);
+    setNavigationEditing(true);
+  }, []);
   const returnToNavigation = () => {
+    const url = navigationBrowserUrl();
+    if (history.state?.npNavigationCanvas && history.state.npNavigationWorkspace === url.href) {
+      history.back();
+      return;
+    }
+    history.replaceState({ ...history.state, npNavigationCanvas: false }, "", url);
     setNavigationEditing(false);
-    requestAnimationFrame(() => navigationPanel?.querySelector<HTMLButtonElement>(".npe-navigation-workspace__edit")?.focus());
   };
   useEffect(() => {
     const manager = navigationPanel?.closest<HTMLElement>("[data-np-navigation-manager]");
@@ -109,7 +154,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
       event.preventDefault();
       const menu = action.closest("details");
       if (menu) menu.open = false;
-      editNavigation();
+      editNavigation(menu?.querySelector("summary") ?? null);
     };
     manager.addEventListener("click", onEdit);
     return () => manager.removeEventListener("click", onEdit);
@@ -261,8 +306,8 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
                 pinned={rootUi.notesPinned} onPinnedChange={notesPinnedChange} onAvailabilityChange={notesAvailabilityChange} />
             </AppContext.Provider>
           </div>
-          {navigationBrowsing && !compact && ui.publishPanel === null && (
-            <button type="button" class="npe-navigation-workspace__edit-preview" aria-label={__("Common.Edit")} onClick={editNavigation} />
+          {navigationBrowsing && !navigationPanel?.closest("[data-nav-home-preview]") && !compact && ui.publishPanel === null && (
+            <button type="button" class="npe-navigation-workspace__edit-preview" aria-label={__("Common.Edit")} onClick={(event) => editNavigation(event.currentTarget)} />
           )}
           {!navigationBrowsing && ui.showBlockBreadcrumbs && ui.mode === "visual" && !ui.distractionFree && <div
             class="npe-app__footer"

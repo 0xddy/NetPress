@@ -469,7 +469,7 @@ public sealed partial class MenuEditorTests
     }
 
     [Fact]
-    public async Task 管理位置页签只在主题链声明了位置且有菜单时出现()
+    public async Task 管理位置页签区分无位置与无菜单并可创建和指派()
     {
         // 没有主题：没有位置，?action=locations 跳回编辑页签，也不出「管理位置」
         await using (var bare = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct))
@@ -485,10 +485,15 @@ public sealed partial class MenuEditorTests
         }
 
         using var themes = new MenuThemes();
-        // 只有父主题（一个位置）：一个菜单都没有时也不出页签；有了就出，页面说「支持一个菜单」
+        // 只有父主题（一个位置）：空菜单库直达位置页时，显示当前页签和可创建的入口。
         await using (var single = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes.Directory, MenuThemes.Parent, Ct))
         {
             Assert.DoesNotContain(">管理位置</a>", (await single.GetAsync(AdminPaths.Menus, single.Admin, Ct)).Body, StringComparison.Ordinal);
+            var empty = (await single.GetAsync(AdminPaths.Menus + "?action=locations", single.Admin, Ct)).Body;
+            Assert.Contains("aria-current=\"page\">管理位置</a>", empty, StringComparison.Ordinal);
+            Assert.Contains("<a href=\"/admin/menus?new=1\">在此创建您的第一个菜单。</a>", empty, StringComparison.Ordinal);
+            Assert.Contains("<a href=\"/admin/menus?new=1&amp;use-location=primary\">使用新菜单</a>", empty, StringComparison.Ordinal);
+            Assert.Contains(" disabled>保存更改</button>", empty, StringComparison.Ordinal);
             await SeedAsync(single, "主导航", "首页");
             Assert.Contains("<a class=\"np-navtabs__item\" href=\"/admin/menus?action=locations\">管理位置</a>", (await single.GetAsync(AdminPaths.Menus, single.Admin, Ct)).Body, StringComparison.Ordinal);
             var one = (await single.GetAsync(AdminPaths.Menus + "?action=locations", single.Admin, Ct)).Body;

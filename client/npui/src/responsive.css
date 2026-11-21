@@ -65,6 +65,12 @@
   .np-dialog { max-height: calc(100vh - 32px); }
 }
 
+@media screen and (max-width: 360px) {
+  /* 给头像单独留位，避免它覆盖插件按钮。 */
+  .np-ab--end { flex: none; }
+  .np-ab__link { padding-inline: 8px; }
+}
+
 @media screen and (max-width: 1080px) {
   .np-edit { grid-template-columns: minmax(0, 1fr); }
 }

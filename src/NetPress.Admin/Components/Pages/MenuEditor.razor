@@ -39,7 +39,7 @@
 }
 <NpPageHeader Title="@T["MenusPlugin.Menus"].Value" />
 
-@* 页签（nav-tab-wrapper）：「管理位置」只在主题链声明了位置且至少有一个菜单时出现（同 WordPress） *@
+@* 有菜单或当前正在管理位置时，显示「管理位置」页签。 *@
 <nav class="np-navtabs pg-menus__tabs" aria-label="@T["MenuEditor.SecondaryMenu"].Value">
   <a class="np-navtabs__item" href="@AdminPaths.Menus" aria-current="@(_model.LocationsTab ? null : "page")">@T["MenuEditor.EditMenus"].Value</a>
   @if (_model.ShowLocationsTab)
@@ -57,7 +57,17 @@
 {
   @* 「管理位置」（nav-menus.php?action=locations）：每个位置一个下拉，「保存更改」合并进已有的指派（没出现的位置不动，「— 选择菜单 —」摘下）。
      这一页没有「显示选项」。有脚本时下拉改了，「编辑」链接只在选回原来的菜单时显示（nav-menu.js） *@
-  <p class="pg-menus__locations-intro">@string.Format(System.Globalization.CultureInfo.CurrentCulture, T.TranslatePlural("MenuEditor.YourThemeSupportsOneMenuSelectWhichMenuYouWould", "MenuEditor.YourThemeSupportsOneMenuSelectWhichMenuYouWould", _model.Assignments.Count), _model.Assignments.Count)</p>
+  var noMenus = _model.MenuOptions.Count == 0;
+  <p class="pg-menus__locations-intro">
+    @if (noMenus)
+    {
+      <a href="@(AdminPaths.Menus + "?new=1")">@T["MenuEditor.CreateYourFirstMenuHere"].Value</a>
+    }
+    else
+    {
+      @string.Format(System.Globalization.CultureInfo.CurrentCulture, T.TranslatePlural("MenuEditor.YourThemeSupportsOneMenuSelectWhichMenuYouWould", "MenuEditor.YourThemeSupportsOneMenuSelectWhichMenuYouWould", _model.Assignments.Count), _model.Assignments.Count)
+    }
+  </p>
   <div class="pg-menus__locations" id="np-menu-locations-wrap">
     <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" data-np-menu-locations>
       <AntiforgeryToken />
@@ -78,7 +88,7 @@
             <tr>
               <td class="pg-menus__location-title"><label for="@selectId">@T[row.Label].Value</label></td>
               <td class="pg-menus__location-menus">
-                <select class="np-select" name="@("assign." + row.Key)" id="@selectId" data-np-menu-assign>
+                <select class="np-select" name="@("assign." + row.Key)" id="@selectId" disabled="@noMenus" data-np-menu-assign>
                   <option value="0">@T["MenuEditor.SelectAMenu"].Value</option>
                   @foreach (var option in _model.MenuOptions)
                   {
@@ -103,7 +113,7 @@
         </tbody>
       </table>
       <p class="pg-menus__locations-controls">
-        <button type="submit" class="np-btn np-btn--primary">@T["DiscussionSettingsPage.SaveChanges"].Value</button>
+        <button type="submit" class="np-btn np-btn--primary" disabled="@noMenus">@T["DiscussionSettingsPage.SaveChanges"].Value</button>
       </p>
     </form>
   </div>

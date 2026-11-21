@@ -52,10 +52,14 @@ async function write(action, title, dialog) {
 }
 document.addEventListener('click', event => {
   const page = root();
-  if (!page) return;
-  const cancel = event.target.closest('[data-nav-cancel]');
+  const target = event.target;
+  if (!page || !(target instanceof Element)) return;
+  for (const menu of page.querySelectorAll('[data-nav-actions][open]')) {
+    if (!menu.contains(target)) menu.open = false;
+  }
+  const cancel = target.closest('[data-nav-cancel]');
   if (cancel) { cancel.closest('dialog').close(); return; }
-  const button = event.target.closest('[data-nav-action]');
+  const button = target.closest('[data-nav-action]');
   if (!button) return;
   const row = button.closest('[data-nav-record]');
   active = { id: row.dataset.id, title: row.dataset.title, version: row.dataset.version };
@@ -80,10 +84,20 @@ document.addEventListener('submit', event => {
   void write(form.dataset.navForm, title, form.closest('dialog'));
 });
 document.addEventListener('keydown', event => {
-  const details = event.target.closest('[data-np-navigation-manager] details');
-  if (!details?.open) return;
-  if (event.key === 'Escape') { details.open = false; details.querySelector('summary').focus(); event.preventDefault(); }
-  const items = [...details.querySelectorAll('button,a')];
+  const details = event.target instanceof Element && event.target.closest('[data-np-navigation-manager] [data-nav-actions]');
+  if (!details) return;
+  if (!details.open) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    details.open = true;
+  }
+  if (event.key === 'Escape') {
+    details.open = false;
+    details.querySelector('summary').focus();
+    event.preventDefault();
+    return;
+  }
+  const items = [...details.querySelectorAll('button:enabled,a[href]')];
+  if (!items.length) return;
   const at = items.indexOf(document.activeElement);
   const next = event.key === 'ArrowDown' ? (at + 1) % items.length : event.key === 'ArrowUp' ? (at <= 0 ? items.length - 1 : at - 1) : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : null;
   if (next !== null) { event.preventDefault(); items[next].focus(); }

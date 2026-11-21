@@ -10,8 +10,9 @@ const GAP = 6;
 /** 离视口边的最小留白。 */
 const EDGE = 8;
 
+const PANEL = "[popover][data-np-anchor]";
+const MENU = ".np-dropdown[data-np-menu-keys]";
 const open = new Set<HTMLElement>();
-// 取色器切换颜色格式后可能改变弹层高度。
 const dynamicPanelSize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver((entries) => {
   for (const { target } of entries) {
     if (target instanceof HTMLElement && target.isConnected && target.matches(":popover-open")) {
@@ -23,35 +24,65 @@ let installed = false;
 
 /** 装上定位行为（幂等；只在 document / window 上挂一次）。 */
 export function init(): void {
-  if (installed) {
-    return;
+  if (!installed) {
+    installed = true;
+    document.addEventListener("beforetoggle", onBeforeToggle, true);
+    document.addEventListener("toggle", onToggle, true);
+    document.addEventListener("keydown", onMenuKey);
+    window.addEventListener("resize", repositionAll, { passive: true });
+    window.addEventListener("scroll", repositionAll, { passive: true, capture: true });
   }
 
-  installed = true;
-  // toggle 不冒泡，用捕获阶段在 document 上收
-  document.addEventListener("toggle", onToggle, true);
-  window.addEventListener("resize", repositionAll, { passive: true });
-  window.addEventListener("scroll", repositionAll, { passive: true, capture: true });
+  // 首次加载和增强导航结束时，也接管事件监听前已打开的浮层。
+  repositionAll();
+  for (const panel of document.querySelectorAll<HTMLElement>(`${PANEL}:popover-open`)) {
+    positionOpenPanel(panel);
+  }
+}
+
+function onBeforeToggle(event: Event): void {
+  const panel = event.target;
+  if (!(panel instanceof HTMLElement) || !panel.matches(PANEL)) return;
+  const state = (event as ToggleEvent).newState;
+  if (state === "open") {
+    // beforetoggle 时还没进顶层。下一帧在绘制前读取实际尺寸，不等异步 toggle 才定位。
+    requestAnimationFrame(() => {
+      if (panel.isConnected && panel.matches(":popover-open")) positionOpenPanel(panel);
+    });
+  } else if (state === "closed") {
+    forget(panel);
+  }
 }
 
 function onToggle(event: Event): void {
-  const panel = closestFrom(event.target, "[popover][data-np-anchor]");
-  if (panel === null) {
-    return;
-  }
+  const panel = event.target;
+  if (!(panel instanceof HTMLElement) || !panel.matches(PANEL)) return;
 
   const state = (event as Event & { newState?: unknown }).newState;
   if (state === "open") {
-    open.add(panel);
-    place(panel);
-    if (panel.hasAttribute("data-np-style-color-picker")) {
-      dynamicPanelSize?.observe(panel);
-    }
-    return;
+    positionOpenPanel(panel);
+  } else {
+    forget(panel);
   }
+}
 
+function positionOpenPanel(panel: HTMLElement, focusLast = false): void {
+  const opening = !open.has(panel);
+  if (opening) {
+    open.add(panel);
+    dynamicPanelSize?.observe(panel);
+  }
+  place(panel);
+  if (opening && panel.matches(MENU)) {
+    const items = menuItems(panel);
+    (focusLast ? items.at(-1) : items[0])?.focus({ preventScroll: true });
+  }
+}
+
+function forget(panel: HTMLElement): void {
   open.delete(panel);
   dynamicPanelSize?.unobserve(panel);
+  delete panel.dataset["placement"];
 }
 
 function repositionAll(): void {
@@ -61,9 +92,51 @@ function repositionAll(): void {
       continue;
     }
 
-    open.delete(panel);
-    dynamicPanelSize?.unobserve(panel);
+    forget(panel);
   }
+}
+
+function menuItems(panel: HTMLElement): HTMLElement[] {
+  return [...panel.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
+    .filter((item) => !item.matches(':disabled, [aria-disabled="true"]') && item.getClientRects().length > 0);
+}
+
+function onMenuKey(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  const down = event.key === "ArrowDown";
+  const up = event.key === "ArrowUp";
+  const trigger = closestFrom(event.target, "button[popovertarget]");
+  const panel = trigger
+    ? document.getElementById(trigger.getAttribute("popovertarget") ?? "")
+    : closestFrom(event.target, MENU);
+  if (!panel?.matches(MENU)) return;
+
+  if (!panel.matches(":popover-open")) {
+    if (!trigger || (!down && !up)) return;
+    event.preventDefault();
+    trigger.click();
+    if (panel.matches(":popover-open")) positionOpenPanel(panel, up);
+    return;
+  }
+
+  if (event.key === "Escape" || event.key === "Tab") {
+    panel.hidePopover();
+    findAnchor(panel)?.focus({ preventScroll: true });
+    if (event.key === "Escape") event.preventDefault();
+    return;
+  }
+
+  const items = menuItems(panel);
+  if (!items.length) return;
+  const current = items.findIndex((item) => item.contains(event.target as Node));
+  let index: number;
+  if (event.key === "Home") index = 0;
+  else if (event.key === "End") index = items.length - 1;
+  else if (down) index = (current + 1) % items.length;
+  else if (up) index = current <= 0 ? items.length - 1 : current - 1;
+  else return;
+  event.preventDefault();
+  items[index]?.focus({ preventScroll: true });
 }
 
 function place(panel: HTMLElement): void {

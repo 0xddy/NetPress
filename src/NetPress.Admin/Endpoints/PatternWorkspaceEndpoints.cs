@@ -51,11 +51,41 @@ internal static partial class PatternWorkspaceEndpoints
         var frameCss = http.Request.Query["thumbnail"] == "true" ? "html{overflow:hidden}" : "";
         var document = $$"""
             <!doctype html><html lang="{{lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>@import url("{{styleUrl}}") layer(np-pattern-theme);body{margin:0}{{frameCss}}{{styles}}</style></head>
+            <style>@import url("{{styleUrl}}") layer(np-pattern-theme);{{PreviewCss}}{{frameCss}}{{styles}}</style></head>
             <body class="npe-canvas"><main data-np-pattern-preview inert>{{result.Html.Value}}</main></body></html>
             """;
         return Results.Content(document, "text/html; charset=utf-8");
     }
+
+    // 全宽块铺到预览边缘，约束布局内的内容仍沿用主题留白。手机画布缩减的是根留白。
+    private const string PreviewCss = """
+        body {
+            --np-pattern-left: var(--np-layout-padding-left-offset, var(--np-layout-padding-left, 0px));
+            --np-pattern-right: var(--np-layout-padding-right-offset, var(--np-layout-padding-right, 0px));
+            margin: 0;
+            padding-left: var(--np-pattern-left);
+            padding-right: var(--np-pattern-right);
+        }
+        @media (max-width: 380px) {
+            body {
+                --np-pattern-left: min(5vw, var(--np-layout-padding-left-offset, var(--np-layout-padding-left, 0px)));
+                --np-pattern-right: min(5vw, var(--np-layout-padding-right-offset, var(--np-layout-padding-right, 0px)));
+            }
+        }
+        :where([data-np-pattern-preview] > .alignfull) {
+            width: auto;
+            margin-left: calc(-1 * var(--np-pattern-left));
+            margin-right: calc(-1 * var(--np-pattern-right));
+        }
+        :where([data-np-pattern-preview] > .alignfull.is-layout-constrained:not(.np-has-inline-padding)) {
+            padding-left: var(--np-pattern-left);
+            padding-right: var(--np-pattern-right);
+        }
+        :where([data-np-pattern-preview] figure.np-video:empty) {
+            aspect-ratio: 5 / 2;
+            background: linear-gradient(to top right, transparent 49.85%, #d3d3d3 50%, transparent 50.15%) #e5e5e5;
+        }
+        """;
 
     private static async ValueTask<bool> CanBrowseAsync(
         HttpContext http, PatternWorkspaceService workspace, ICapabilityChecker capabilities, CancellationToken ct)

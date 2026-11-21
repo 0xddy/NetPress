@@ -22584,6 +22584,9 @@ msgstr "编辑页面列表"
 msgid "PageList.Empty"
 msgstr "页面列表：无法获取页面。"
 
+msgid "PageList.NoPublishedPages"
+msgstr "页面列表：暂无已发布的页面。"
+
 msgid "PageList.NoChildren"
 msgstr "页面列表：「{0}」页面没有子页面。"
 
