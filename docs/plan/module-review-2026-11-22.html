@@ -8,56 +8,63 @@
 </head>
 <body><main class="main"><article class="page">
 <h1>NetPress 项目模块审查</h1>
-<p>2026-11-22，基线 <code>main</code> / <code>1c8f51a</code>。最先值得修的是 WXR 导出遗漏附件评论，以及 CLI 导出失败会清空既有备份。其次是文章明明保存成功，重新打开后密码、发布时间或父页却与编辑者所选值不符。</p>
+<p>2026-11-22，基线 <code>main</code> / <code>1c8f51a</code>。审查时优先级最高的两项是 WXR 导出遗漏附件评论，以及 CLI 导出失败会清空既有备份。其次是文章明明保存成功，重新打开后密码、发布时间或父页却与编辑者所选值不符。</p>
+<p><strong>5518 开发站验收通过，13/13 项已验证。</strong>　2026-11-22 使用测试数据逐项验收，实测版本为 <code>main</code> 的 <code>dce2687</code>。各条目记录了操作和结果。本机验收记录及截图保存在 <code>artifacts/review-13-gates/live-5518/</code>。</p>
 <p><a href="#findings">按影响查看问题</a> · <a href="#coverage">按模块查看检查范围</a> · <a href="#verification">审查验证</a> · <a href="#repairs">主线修复与验收</a></p>
-<h2 id="findings">问题与回归场景</h2>
-<p>前两项影响导出或迁移后的数据完整性。第 3 至 10 项有日常操作入口。最后三项有明确的数据规模或版本条件，可按站点实际使用情况排期。</p>
+<h2 id="findings">修复前的问题与回归场景</h2>
+<p>前两项影响导出或迁移后的数据完整性。第 3 至 10 项有日常操作入口。最后三项有明确的数据规模或版本条件。</p>
 <section id="r1">
 <h3>1. 全站 WXR 迁移遗漏附件留言和讨论开关</h3>
 <p><strong>P1 · Transfer / Comments</strong>　常规操作</p>
 <p>附件可以开放讨论。导出器强制输出 closed，并跳过附件普通评论。导入器也跳过 attachment，即便外部 WXR 已带评论，目标站也不会恢复这些记录。</p>
-<p><strong>本轮验证</strong>　在隔离 SQLite 站用真实 CLI 上传图片，给该附件预置一条已审核评论并开启讨论。正式导出得到一项附件，XML 中普通评论数为 0，讨论状态为 closed。导入端的同类遗漏已由源码核对。</p>
+<p><strong>修复前验证</strong>　在隔离 SQLite 站用真实 CLI 上传图片，给该附件预置一条已审核评论并开启讨论。正式导出得到一项附件，XML 中普通评论数为 0，讨论状态为 closed。导入端的同类遗漏已由源码核对。</p>
 <p><strong>回归场景</strong>　在有原件和两级留言的附件上验证全站导出、导入、重复导入，核对评论数、父子关系、审核状态和讨论开关。</p>
+<p><strong>5518 实站已验证</strong>　先将带两级留言的附件导入 5518，再导出，仅取该附件导入空白接收站。源站附件 ID 6，接收站 ID 1。父留言已审核、回复待审核，父子 ID 正确重映射。讨论关闭，两站重复导入后各两条。</p>
 <p><a href="../../src/NetPress.Transfer/Wxr/WxrExporter.cs"><code>WxrExporter.cs:481</code></a> · <a href="../../src/NetPress.Transfer/Wxr/WxrExporter.cs"><code>WxrExporter.cs:368</code></a> · <a href="../../src/NetPress.Transfer/Wxr/WxrImporter.cs"><code>WxrImporter.cs:1586</code></a> · <a href="../../src/NetPress.Content/Comments/CommentStore.cs"><code>CommentStore.cs:146</code></a></p>
 </section>
 <section id="r2">
 <h3>2. 导出失败会覆盖上一次成功的备份</h3>
 <p><strong>P1 · CLI / Transfer</strong>　常规操作</p>
 <p>给 export --output 指定已有备份文件时，FileInfo.Create 会先截断文件。随后导出器才校验内容类型。仅把类型名写错，就会返回失败并留下空文件；导出过程中断还可能留下半份 XML。</p>
-<p><strong>本轮验证</strong>　同一隔离站先成功导出 1,177 字节的合法 WXR，再指定未注册的内容类型写向同一文件。命令退出码为 1，原文件大小变为 0。</p>
+<p><strong>修复前验证</strong>　同一隔离站先成功导出 1,177 字节的合法 WXR，再指定未注册的内容类型写向同一文件。命令退出码为 1，原文件大小变为 0。</p>
 <p><strong>回归场景</strong>　在目标目录写临时文件，成功关闭后再替换原文件。验收时先留一份可解析的备份，以未注册类型重试，比较失败前后的文件哈希。</p>
+<p><strong>5518 实站已验证</strong>　对已有 3,846 字节备份以无效内容类型再次导出。退出码 1，SHA-256 前后一致，没有临时文件残留。</p>
 <p><a href="../../src/NetPress.Cli/Commands/TransferCommands.cs"><code>TransferCommands.cs:66</code></a> · <a href="../../src/NetPress.Transfer/Wxr/WxrExporter.cs"><code>WxrExporter.cs:95</code></a> · <a href="../../src/NetPress.Transfer/Wxr/WxrExporter.cs"><code>WxrExporter.cs:254</code></a></p>
 </section>
 <section id="r3">
 <h3>3. 经典编辑器会清空列表以外的当前父页</h3>
 <p><strong>P2 · Admin / Content</strong>　已有层级页面较多</p>
 <p>父页选择器只取按标题排序的前 200 条。已有父页落在下一页时，浏览器默认选中第一项「无父级」。编辑者只改标题并保存，也会把 ParentId 写成空。</p>
-<p><strong>本轮验证</strong>　Chromium 表单探针确认，当前父页没有对应选项时，父级字段正常提交空字符串。候选数上限与实际保存逻辑由后台源码核对。</p>
+<p><strong>修复前验证</strong>　Chromium 表单探针确认，当前父页没有对应选项时，父级字段正常提交空字符串。候选数上限与实际保存逻辑由后台源码核对。</p>
 <p><strong>回归场景</strong>　始终装入当前父页，或仅在用户明确修改时提交父级。用排序在 200 名之后的父页验证标题编辑后的页面层级。</p>
+<p><strong>5518 实站已验证</strong>　240 个候选项中正确选中末位父页。修改标题并保存后 ParentId 仍为 226，自身和后代不可选。</p>
 <p><a href="../../src/NetPress.Admin/Services/ContentEditService.cs"><code>ContentEditService.cs:1360</code></a> · <a href="../../src/NetPress.Admin/Components/Pages/ContentEdit.razor"><code>ContentEdit.razor:751</code></a> · <a href="../../src/NetPress.Admin/Services/ContentEditService.cs"><code>ContentEditService.cs:589</code></a></p>
 </section>
 <section id="r4">
 <h3>4. 取消密码保护后，文章依然要求原密码</h3>
 <p><strong>P2 · Editor / API</strong>　常规操作</p>
 <p>侧栏取消密码保护会发送 null。REST 更新把 null 解释为沿用已保存的密码，只有空字符串表示清除。保存可成功，重新打开编辑页仍显示密码保护。</p>
-<p><strong>本轮验证</strong>　在隔离站建好密码文章，按编辑器的清除请求提交更新并重新 GET，响应仍带原密码。</p>
+<p><strong>修复前验证</strong>　在隔离站建好密码文章，按编辑器的清除请求提交更新并重新 GET，响应仍带原密码。</p>
 <p><strong>回归场景</strong>　为显式清空编码单独的值。对已设密码的文章取消保护，保存后重新 GET，再验证访客可以看到正文。</p>
+<p><strong>5518 实站已验证</strong>　在受密码保护的真实测试文章取消密码、提交并重开，回读确认密码已清空。</p>
 <p><a href="../../client/editor/src/app/sidebar/post/rows.tsx"><code>rows.tsx:194</code></a> · <a href="../../client/editor/src/app/post.ts"><code>post.ts:334</code></a> · <a href="../../src/NetPress.Api/Endpoints/ContentEndpoints.cs"><code>ContentEndpoints.cs:649</code></a></p>
 </section>
 <section id="r5">
 <h3>5. 已保存的定时文章选择「现在」后仍沿用原计划</h3>
 <p><strong>P2 · Editor / API</strong>　常规操作</p>
 <p>侧栏将 publishedAt 置空，原文章的 scheduled 状态继续提交。常规更新以已存发布时间填补 null，于是本次修改没有取消定时。已有界面检查可看到标签切换，却看不到后端回读结果。</p>
-<p><strong>本轮验证</strong>　在隔离站创建计划在 2028-03-06 09:00 UTC 发布的文章。提交侧栏「现在」对应的请求后，服务端回读仍为 scheduled，时间仍是 2028-03-06 09:00 UTC。</p>
+<p><strong>修复前验证</strong>　在隔离站创建计划在 2028-03-06 09:00 UTC 发布的文章。提交侧栏「现在」对应的请求后，服务端回读仍为 scheduled，时间仍是 2028-03-06 09:00 UTC。</p>
 <p><strong>回归场景</strong>　在常规编辑保存中表达立即发布的意图。对已保存的未来文章选择「现在」，保存后核对状态、服务端时间和前台可见时间。</p>
+<p><strong>5518 实站已验证</strong>　在既有定时文章选择「现在」并保存，状态变为 published，发布时间与操作时间一致。</p>
 <p><a href="../../client/editor/src/app/sidebar/post/rows.tsx"><code>rows.tsx:245</code></a> · <a href="../../client/editor/src/app/post.ts"><code>post.ts:320</code></a> · <a href="../../src/NetPress.Api/Endpoints/ContentEndpoints.cs"><code>ContentEndpoints.cs:648</code></a></p>
 </section>
 <section id="r6">
 <h3>6. 标准小数字段会被浏览器的整数步长挡住</h3>
 <p><strong>P2 · Admin / UI</strong>　自定义小数字段</p>
 <p>SDK 的 Decimal 字段只配置最小值、最大值时，表单没有输出 step。原生 number 控件默认步长为 1。最小值为 0 的字段输入 1.5，后台支持的值却无法通过表单原生校验。</p>
-<p><strong>本轮验证</strong>　用 Chromium 检查该组件输出的原生表单属性。min=0、未设置 step 时，1.5 触发 stepMismatch，浏览器校验失败。</p>
+<p><strong>修复前验证</strong>　用 Chromium 检查该组件输出的原生表单属性。min=0、未设置 step 时，1.5 触发 stepMismatch，浏览器校验失败。</p>
 <p><strong>回归场景</strong>　允许未指定精度的小数输入，保留整数和显式步长行为。使用正常表单填写并提交 1.5。</p>
+<p><strong>5518 实站已验证</strong>　临时非活动主题的 number 设置渲染为 step=any，1.5 通过原生校验，提交后重新打开仍为 1.5。</p>
 <p><a href="../../src/NetPress.Admin/Components/Fields/NumberFieldEditor.razor"><code>NumberFieldEditor.razor:5</code></a> · <a href="../../src/NetPress.UI/Components/NpNumberInput.razor"><code>NpNumberInput.razor:9</code></a> · <a href="../../src/NetPress.Sdk/Content/Fields/FieldsBuilder.cs"><code>FieldsBuilder.cs:113</code></a></p>
 </section>
 <section id="r7">
@@ -65,6 +72,7 @@
 <p><strong>P2 · Routing</strong>　特定固定链接</p>
 <p>专用搜索入口占用根路径 /search，但模板匹配会拒绝任意位置捕获到的 search 别名。一篇别名为 search 的文章能生成带年月日的链接，这个地址反向匹配时返回 NotFound。</p>
 <p><strong>回归场景</strong>　只保留实际独占的路由。测试根搜索、日期结构的文章和插件多段结构三种情形。</p>
+<p><strong>5518 实站已验证</strong>　短暂使用日期结构，/2018/04/10/search/ 命中测试文章，根 /search 命中搜索页。恢复后原文章与根搜索返回 200，测试地址返回 404。</p>
 <p><a href="../../src/NetPress.Routing/PermalinkRouter.cs"><code>PermalinkRouter.cs:628</code></a> · <a href="../../src/NetPress.Routing/PermalinkRouter.cs"><code>PermalinkRouter.cs:134</code></a> · <a href="../../src/NetPress.Routing/PermalinkRouter.cs"><code>PermalinkRouter.cs:215</code></a></p>
 </section>
 <section id="r8">
@@ -72,6 +80,7 @@
 <p><strong>P2 · Feeds / Routing</strong>　日期订阅</p>
 <p>当归档使用分开的 year、monthnum、day 查询参数时，路由能读出月日，但订阅发现链接仅保留 year。读者从某日页面订阅后，收到整个年度的内容。</p>
 <p><strong>回归场景</strong>　从已解析路由保留月、日条件。分别检查分项参数、紧凑 m 参数和日期固定链接生成的订阅范围。</p>
+<p><strong>5518 实站已验证</strong>　月归档、日归档、紧凑日期和固定链接四种入口的发现链接、Feed 自地址及返回文章范围均与归档一致。</p>
 <p><a href="../../modules/NetPress.Modules.Feeds/FeedsPlugin.cs"><code>FeedsPlugin.cs:233</code></a> · <a href="../../src/NetPress.Routing/PermalinkRouter.cs"><code>PermalinkRouter.cs:517</code></a></p>
 </section>
 <section id="r9">
@@ -79,6 +88,7 @@
 <p><strong>P2 · REST / Data</strong>　API 条件读取</p>
 <p>内容响应可内嵌作者、分类和特色图。端点在读取 include 之前只按文章版本判断 304。改作者显示名后，以旧 ETag 重取同一个 include=author 地址，客户端会继续显示旧姓名。</p>
 <p><strong>回归场景</strong>　把依赖版本纳入读取验证，或对这类响应跳过仅凭文章版本的 304。保留写入 If-Match 语义，独立测试作者与媒体变化。</p>
+<p><strong>5518 实站已验证</strong>　更改内嵌作者和特色图后，用旧 ETag 得到 200 和最新值。单独改文章形式后，旧 ETag 读取 200，新 ETag 读取 304，过期 If-Match 写入 412。</p>
 <p><a href="../../src/NetPress.Api/Endpoints/ContentEndpoints.cs"><code>ContentEndpoints.cs:283</code></a> · <a href="../../src/NetPress.Api/Endpoints/ContentEndpoints.cs"><code>ContentEndpoints.cs:300</code></a> · <a href="../../src/NetPress.Api/Models/Mappers.cs"><code>Mappers.cs:332</code></a></p>
 </section>
 <section id="r10">
@@ -86,14 +96,16 @@
 <p><strong>P3 · NP/UI</strong>　数字输入控件</p>
 <p>按钮是 type=button，仅携带 data-np-step 与 aria-controls。前端行为初始化未注册对应处理；使用键盘能修改值，点击自绘箭头则没有作用。</p>
 <p><strong>回归场景</strong>　接入步进行为，并在真实 DOM 验证按钮点击、范围边界、只读状态与变更事件。</p>
+<p><strong>5518 实站已验证</strong>　在 /admin/ui 的真实控件点击 20→25→20，发出 input 和 change 事件，上下限和只读生效。</p>
 <p><a href="../../src/NetPress.UI/Components/NpNumberInput.razor"><code>NpNumberInput.razor:34</code></a> · <a href="../../client/npui/src/index.ts"><code>index.ts:91</code></a></p>
 </section>
 <section id="r11">
 <h3>11. 合法的长别名遇到重名时不能自动加后缀</h3>
 <p><strong>P2 · Content / Data</strong>　长别名</p>
 <p>查重前把基名截到 196 个字符，但查询只匹配截短基名或以该基名加连字符开头的值。两个相同的 200 字母别名不在查询集合中，第二次写入撞上唯一索引。术语、菜单、用户资料共用同形算法。</p>
-<p><strong>本轮验证</strong>　隔离站连续创建两篇显式使用同一 200 字母别名的草稿，第二次返回 HTTP 400。宿主日志记录 contents.type、contents.slug 唯一约束冲突。</p>
+<p><strong>修复前验证</strong>　隔离站连续创建两篇显式使用同一 200 字母别名的草稿，第二次返回 HTTP 400。宿主日志记录 contents.type、contents.slug 唯一约束冲突。</p>
 <p><strong>回归场景</strong>　将完整原别名纳入查重，同时按后缀的实际长度分配空间。分别用短别名、200 字母重复别名和已存在的编号后缀验收。</p>
+<p><strong>5518 实站已验证</strong>　文章、术语、菜单、用户各测短别名及 200 字符重名。在 -2 已占用时得到 -3，长度仍为 200。</p>
 <p><a href="../../src/NetPress.Content/ContentStore.cs"><code>ContentStore.cs:1856</code></a> · <a href="../../src/NetPress.Content/Taxonomies/TermStore.cs"><code>TermStore.cs:769</code></a> · <a href="../../src/NetPress.Content/Menus/MenuStore.cs"><code>MenuStore.cs:612</code></a> · <a href="../../src/NetPress.Identity/UserDirectory.cs"><code>UserDirectory.cs:634</code></a></p>
 </section>
 <section id="r12">
@@ -101,14 +113,16 @@
 <p><strong>P2 · Sitemaps</strong>　大型分类法</p>
 <p>索引为每个分类法发布一份子地图。生成器每页取 100 个术语，循环上限为 50 页，后续术语也没有下一份子地图承接。</p>
 <p><strong>回归场景</strong>　按实际总数拆分并登记子地图。用 5,001 个各有文章的标签验收，核对最后一个归档 URL。</p>
+<p><strong>5518 实站已验证</strong>　准备 5,001 个非空测试标签，从 5518 的公开 sitemap 索引逐页读取六个分片，5,001 个归档均出现且无重复，覆盖最后一个标签。</p>
 <p><a href="../../modules/NetPress.Modules.Sitemaps/SitemapsPlugin.cs"><code>SitemapsPlugin.cs:126</code></a> · <a href="../../modules/NetPress.Modules.Sitemaps/SitemapsPlugin.cs"><code>SitemapsPlugin.cs:179</code></a></p>
 </section>
 <section id="r13">
 <h3>13. 画布往返会丢失高版本已注册区块的复核标记</h3>
 <p><strong>P2 · Blocks / Editor</strong>　版本兼容</p>
 <p>区块名称已注册但版本高于本站定义时，服务端依赖传入的 needsReview。画布对已注册类型重建节点，没有保存这个顶层字段。正式保存会提交整个正文，再次打开时该区块的复核提示消失。</p>
-<p><strong>本轮验证</strong>　用本提交的编辑器源码构建编解码器，在 Chromium 内往返一个 v99 的 core/paragraph。文本、版本和额外属性保留，输入的 needsReview=true 在输出中消失。</p>
+<p><strong>修复前验证</strong>　用本提交的编辑器源码构建编解码器，在 Chromium 内往返一个 v99 的 core/paragraph。文本、版本和额外属性保留，输入的 needsReview=true 在输出中消失。</p>
 <p><strong>回归场景</strong>　用高版本且 needsReview=true 的已注册区块做画布往返，修改文章其他属性后回读 JSON，检查原标记和额外属性。</p>
+<p><strong>5518 实站已验证</strong>　在已有 v99 区块的真实文章保存并重开，版本仍为 99，needsReview 仍为 true。</p>
 <p><a href="../../client/editor/src/serialize/json.ts"><code>json.ts:137</code></a> · <a href="../../client/editor/src/serialize/json.ts"><code>json.ts:465</code></a> · <a href="../../client/editor/src/app/post.ts"><code>post.ts:319</code></a> · <a href="../../src/NetPress.Blocks/BlockSchema.cs"><code>BlockSchema.cs:134</code></a></p>
 </section>
 <h2 id="coverage">各模块的检查范围</h2>
