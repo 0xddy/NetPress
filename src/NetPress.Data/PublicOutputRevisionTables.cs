@@ -19,13 +19,14 @@ public static class PublicOutputRevisionTables
     public static IEnumerable<string> StrictContentColumns(IEnumerable<string> names) =>
         names.Where(static name => name is not ("title" or "body" or "excerpt" or "version" or "updated_at")).Order(StringComparer.Ordinal);
 
-    /// <summary>列出 EF 关系模型的业务表。任务、审计和数据库内部维护独立于公开输出版本。</summary>
+    /// <summary>列出模型中的表及其公开输出跟踪状态，以便升级时移除不再需要的触发器。</summary>
     /// <param name="database">正在迁移的核心或插件上下文。</param>
-    public static IEnumerable<ITable> Tracked(DbContext database)
+    public static IEnumerable<(ITable Table, bool Tracked)> Enumerate(DbContext database)
     {
         ArgumentNullException.ThrowIfNull(database);
         return database.Model.GetRelationalModel().Tables
-            .Where(static table => table.Name is not ("jobs" or "audit_log" or "__netpress_time_zone_intervals"
-                or "__netpress_cache_revision" or Name));
+            // 请求结束时写入的访问日志不会改变公开内容或重定向规则。
+            .Select(static table => (table, table.Name is not ("jobs" or "audit_log" or "netpress_redirection_logs"
+                or "__netpress_time_zone_intervals" or "__netpress_cache_revision" or Name)));
     }
 }

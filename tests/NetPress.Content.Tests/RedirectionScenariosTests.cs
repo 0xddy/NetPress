@@ -16,6 +16,7 @@ using NetPress.Modules.Posts;
 using NetPress.Plugins.Redirection;
 using NetPress.Plugins.Redirection.Contracts;
 using NetPress.Plugins.Redirection.Data;
+using NetPress.Plugins.TotalCache;
 using NetPress.Routing;
 using NetPress.Testing;
 using NetPress.Users;
@@ -186,6 +187,61 @@ public sealed partial class RedirectionScenariosTests
         Assert.Equal(404, (await site.SendAsync("/do-nothing-scene", Ct)).StatusCode);
         var notFound = await GetAsync<TablePage<RedirectLog>>(site, users.Admin, "/logs/404?search=do-nothing-scene");
         Assert.Empty(notFound.Items);
+    }
+
+    [Theory]
+    [InlineData("sqlite")]
+    [InlineData("mysql")]
+    [InlineData("postgres")]
+    public async Task 删除文章后记录404且保留已回填的首页和公开REST缓存(string database)
+    {
+        await using var databaseScope = await SceneDatabase.CreateAsync(database, Ct);
+        await using var factory = new SiteFactory(databaseScope.Provider, databaseScope.ConnectionString);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), Redirection, typeof(TotalCachePlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var settings = await GetAsync<RedirectionSettings>(site, users.Admin, "/settings");
+        settings.SetupComplete = true;
+        settings.NotFoundLogDays = 1;
+        _ = await WriteAsync<RedirectionSettings>(site, users.Admin, "PUT", "/settings", settings);
+
+        const string api = "/api/netpress.total-cache/v1";
+        Assert.Equal(200, (await ApiClient.SendAsync(site, "PUT", api + "/settings",
+            new { enabled = true, lifetimeSeconds = 600 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(200, (await ApiClient.SendAsync(site, "PUT", api + "/read-cache",
+            new { restEnabled = true, lifetimeSeconds = 600, storage = "memory", groups = Array.Empty<object>() },
+            users.Admin, cancellationToken: Ct)).StatusCode);
+
+        const string slug = "deleted-cache-article";
+        const string title = "Article to remove from cached views";
+        const string list = "/api/v1/content/post?pageSize=5";
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post",
+            new { slug, title, status = "published" }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(201, created.StatusCode);
+        var post = ApiClient.Json(created);
+        var path = post.GetProperty("url").GetString()!;
+        Assert.Contains(title, (await ReadCachedAsync("/", "NetPress; fwd=uri-miss")).Body, StringComparison.Ordinal);
+        await ReadCachedAsync("/", "NetPress; hit");
+        Assert.Contains(title, (await ReadCachedAsync(list, "NetPress-REST; fwd=uri-miss")).Body, StringComparison.Ordinal);
+        await ReadCachedAsync(list, "NetPress-REST; hit");
+
+        Assert.Equal(204, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{post.GetProperty("id").GetInt64()}",
+            user: users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.DoesNotContain(title, (await ReadCachedAsync("/", "NetPress; fwd=uri-miss")).Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(title, (await ReadCachedAsync(list, "NetPress-REST; fwd=uri-miss")).Body, StringComparison.Ordinal);
+
+        Assert.Equal(404, (await site.SendAsync(path, Ct)).StatusCode);
+        var logs = await GetAsync<TablePage<RedirectLog>>(site, users.Admin, $"/logs/404?search={slug}");
+        Assert.Equal(path, Assert.Single(logs.Items).Url);
+        await ReadCachedAsync("/", "NetPress; hit");
+        await ReadCachedAsync(list, "NetPress-REST; hit");
+
+        async Task<TestResponse> ReadCachedAsync(string url, string status)
+        {
+            var response = await site.SendAsync(url, Ct);
+            Assert.Equal(200, response.StatusCode);
+            Assert.Equal(status, response.Headers["Cache-Status"].ToString());
+            return response;
+        }
     }
 
     [Theory]

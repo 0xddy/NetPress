@@ -66,7 +66,7 @@ internal static class MySqlPublicOutputRevision
             var installed = false;
             var strict = $"UPDATE {revision} SET revision = revision + 1 WHERE id = 1 AND observing = 1;";
             var editorial = $"UPDATE {revision} SET {PublicOutputRevisionTables.EditorialAssignments} WHERE id = 1 AND observing = 1;";
-            foreach (var table in PublicOutputRevisionTables.Tracked(database))
+            foreach (var (table, tracked) in PublicOutputRevisionTables.Enumerate(database))
             {
                 var tableName = sql.DelimitIdentifier(table.Name);
                 var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(table.Name)))[..32];
@@ -81,16 +81,26 @@ internal static class MySqlPublicOutputRevision
                 foreach (var action in Actions)
                 {
                     var triggerName = $"np_public_{hash}_{action.ToLowerInvariant()}";
-                    var bump = action == "UPDATE" && editable is not null ? $"IF {editable} THEN {editorial} ELSE {strict} END IF;"
-                        : database is NetPressDbContext && table.Name == "content_revisions" ? editorial : strict;
-                    var present = existing.TryGetValue(triggerName, out var definition);
-                    var matches = present && (bump == strict || definition!.Contains(bump, StringComparison.Ordinal));
                     var guardName = triggerName + "_guard";
-                    var hasGuard = existing.ContainsKey(guardName);
-                    if (matches && !hasGuard)
-                        continue;
                     var trigger = sql.DelimitIdentifier(triggerName);
                     var guard = sql.DelimitIdentifier(guardName);
+                    var present = existing.TryGetValue(triggerName, out var definition);
+                    var hasGuard = existing.ContainsKey(guardName);
+                    if (!tracked)
+                    {
+                        if (present || hasGuard)
+                        {
+                            await ExecuteAsync($"DROP TRIGGER IF EXISTS {trigger}");
+                            await ExecuteAsync($"DROP TRIGGER IF EXISTS {guard}");
+                            installed = true;
+                        }
+                        continue;
+                    }
+                    var bump = action == "UPDATE" && editable is not null ? $"IF {editable} THEN {editorial} ELSE {strict} END IF;"
+                        : database is NetPressDbContext && table.Name == "content_revisions" ? editorial : strict;
+                    var matches = present && (bump == strict || definition!.Contains(bump, StringComparison.Ordinal));
+                    if (matches && !hasGuard)
+                        continue;
                     if (present || hasGuard)
                     {
                         // MySQL 的触发器 DDL 会隐式提交。写锁覆盖替换全程，临时严格触发器也覆盖迁移进程中断后的空档。

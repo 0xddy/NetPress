@@ -79,14 +79,26 @@ internal static class PostgreSqlPublicOutputRevision
 
         var changes = new List<string>();
         var needsEditorial = false;
-        foreach (var table in PublicOutputRevisionTables.Tracked(database))
+        foreach (var (table, tracked) in PublicOutputRevisionTables.Enumerate(database))
         {
             var tableSchema = table.Schema ?? schema;
             var name = sql.DelimitIdentifier(table.Name, tableSchema);
             existing.TryGetValue((tableSchema, table.Name, triggerName), out var function);
+            var hasEditorial = existing.ContainsKey((tableSchema, table.Name, triggerName + "_edit"));
+            if (!tracked)
+            {
+                if (function is not null || hasEditorial)
+                {
+                    changes.Add($"""
+                        DROP TRIGGER IF EXISTS {trigger} ON {name};
+                        DROP TRIGGER IF EXISTS {updateTrigger} ON {name};
+                        """);
+                }
+                continue;
+            }
             if (database is NetPressDbContext && table.Name == "contents")
             {
-                if (existing.ContainsKey((tableSchema, table.Name, triggerName + "_edit")) && function == strictName)
+                if (hasEditorial && function == strictName)
                     continue;
                 changes.Add($"""
                     DROP TRIGGER IF EXISTS {trigger} ON {name};

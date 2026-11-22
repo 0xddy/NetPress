@@ -56,7 +56,7 @@ internal static class SqlitePublicOutputRevision
         }
 
         var installed = false;
-        foreach (var table in PublicOutputRevisionTables.Tracked(database))
+        foreach (var (table, tracked) in PublicOutputRevisionTables.Enumerate(database))
         {
             var tableName = sql.DelimitIdentifier(table.Name);
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(table.Name)))[..32];
@@ -70,6 +70,16 @@ internal static class SqlitePublicOutputRevision
             foreach (var action in Actions)
             {
                 var triggerName = $"np_public_{hash}_{action.ToLowerInvariant()}";
+                var trigger = sql.DelimitIdentifier(triggerName);
+                if (!tracked)
+                {
+                    if (existing.ContainsKey(triggerName))
+                    {
+                        await ExecuteAsync($"DROP TRIGGER main.{trigger}");
+                        installed = true;
+                    }
+                    continue;
+                }
                 var assignments = "revision = revision + 1";
                 if (action == "UPDATE" && editable is not null)
                 {
@@ -84,7 +94,6 @@ internal static class SqlitePublicOutputRevision
                 }
                 if (existing.TryGetValue(triggerName, out var definition) && definition.Contains("SET " + assignments + " WHERE", StringComparison.Ordinal))
                     continue;
-                var trigger = sql.DelimitIdentifier(triggerName);
                 // SQLite 的触发器体内禁止限定目标表名，替换与一次严格版本推进在同一迁移事务提交。
                 await ExecuteAsync($"""
                     DROP TRIGGER IF EXISTS main.{trigger};
