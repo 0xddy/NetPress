@@ -141,6 +141,9 @@ export const NAME_ATTR = "npName";
 /** 发布可见性独立于区块自身属性，避免污染主题包装与插件属性。 */
 export const VISIBILITY_ATTR = "npVisibility";
 
+/** 服务端持久化的区块复核标记。 */
+export const NEEDS_REVIEW_ATTR = "npNeedsReview";
+
 /** 节点（与文档根）上放钩子忽略表（区块树的 `ignoredHookedBlocks`）的属性名。 */
 export const IGNORED_HOOKS_ATTR = "npIgnoredHooked";
 
@@ -1004,6 +1007,7 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
     v: { default: null },
     [NAME_ATTR]: { default: null },
     [VISIBILITY_ATTR]: { default: null },
+    [NEEDS_REVIEW_ATTR]: { default: false },
     // 属性绑定（服务端渲染时按数据源换值）：编辑器不改它，只原样带着走
     [BINDINGS_ATTR]: { default: null },
     // 区块钩子的忽略表（42 第 4 周）：钩子区块实体化后、或在「插件」面板关掉后记在锚点上

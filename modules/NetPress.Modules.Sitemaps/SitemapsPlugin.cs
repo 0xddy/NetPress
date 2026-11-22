@@ -14,7 +14,7 @@ namespace NetPress.Modules.Sitemaps;
 
 /// <summary>
 /// 站点地图与 robots.txt：<c>/sitemap.xml</c> 是索引，列出每种公开内容类型的 <c>/sitemap-{type}.xml</c>（每页 200 条，第 2 页起 <c>/sitemap-{type}-{n}.xml</c>）
-/// 与每个公开分类法的 <c>/sitemap-tax-{taxonomy}.xml</c>；<c>/robots.txt</c> 指向索引。在 <c>Request.Intercept</c> 里接管。
+/// 与每个公开分类法的 <c>/sitemap-tax-{taxonomy}.xml</c>（第 2 页起 <c>/sitemap-tax-{taxonomy}/{n}.xml</c>）；<c>/robots.txt</c> 指向索引。在 <c>Request.Intercept</c> 里接管。
 /// 「阅读」设置关掉对搜索引擎的可见性时，robots.txt 只出 <c>Disallow: /</c>，站点地图不再生成（WordPress 的 <c>wp_sitemaps_enabled</c> 跟着 <c>blog_public</c>）。
 /// </summary>
 public sealed class SitemapsPlugin : Plugin
@@ -75,7 +75,14 @@ internal static partial class SitemapHandler
 
         if (TaxonomyPattern().Match(path) is { Success: true } taxonomyMatch)
         {
-            var xml = await TaxonomyAsync(taxonomyMatch.Groups[1].Value, services, cancellationToken);
+            var page = 1;
+            if (taxonomyMatch.Groups[2] is { Success: true } number &&
+                (!int.TryParse(number.Value, NumberStyles.None, CultureInfo.InvariantCulture, out page) || page < 2))
+            {
+                return Takeover.Unhandled<IResult>();
+            }
+
+            var xml = await TaxonomyAsync(taxonomyMatch.Groups[1].Value, page, services, cancellationToken);
             return xml is null ? Takeover.Unhandled<IResult>() : Takeover.Handled(Sitemap(xml));
         }
 
@@ -114,19 +121,27 @@ internal static partial class SitemapHandler
         foreach (var type in PublicTypes(services))
         {
             var total = (await contents.QueryAsync(ContentQuery.For(type.Name).WithStatus(ContentStatus.Published).Paged(1, 1), cancellationToken)).Total;
-            var pages = Math.Max(1, (total + PageSize - 1) / PageSize);
-            for (var page = 1; page <= pages; page++)
-            {
-                xml.Append("  <sitemap><loc>").Append(Escape(site.Absolute(page == 1 ? $"/sitemap-{type.Name}.xml" : $"/sitemap-{type.Name}-{page}.xml"))).Append("</loc></sitemap>\n");
-            }
+            AppendPages($"/sitemap-{type.Name}", "-", total, PageSize);
         }
 
         foreach (var taxonomy in await PublicTaxonomiesAsync(services, cancellationToken))
         {
-            xml.Append("  <sitemap><loc>").Append(Escape(site.Absolute($"/sitemap-tax-{taxonomy.Name}.xml"))).Append("</loc></sitemap>\n");
+            var terms = services.GetRequiredService<ITermStore>();
+            var total = (await terms.QueryAsync(TaxonomyQuery(taxonomy.Name).Paged(1, 1), cancellationToken)).Total;
+            AppendPages($"/sitemap-tax-{taxonomy.Name}", "/", total, TermQuery.MaxPageSize);
         }
 
         return xml.Append("</sitemapindex>\n").ToString();
+
+        void AppendPages(string prefix, string separator, int total, int size)
+        {
+            var pages = total == 0 ? 1 : 1 + (total - 1) / size;
+            for (var page = 1; page <= pages; page++)
+            {
+                var suffix = page == 1 ? "" : separator + page.ToString(CultureInfo.InvariantCulture);
+                xml.Append("  <sitemap><loc>").Append(Escape(site.Absolute(prefix + suffix + ".xml"))).Append("</loc></sitemap>\n");
+            }
+        }
     }
 
     private static async Task<string?> ContentAsync(string typeName, int page, IServiceProvider services, CancellationToken cancellationToken)
@@ -164,7 +179,9 @@ internal static partial class SitemapHandler
         return xml.Append("</urlset>\n").ToString();
     }
 
-    private static async Task<string?> TaxonomyAsync(string taxonomyName, IServiceProvider services, CancellationToken cancellationToken)
+    private static TermQuery TaxonomyQuery(string name) => TermQuery.For(name) with { HideEmpty = true, Order = TermOrder.Id };
+
+    private static async Task<string?> TaxonomyAsync(string taxonomyName, int page, IServiceProvider services, CancellationToken cancellationToken)
     {
         var taxonomy = (await PublicTaxonomiesAsync(services, cancellationToken)).FirstOrDefault(t => t.Name == taxonomyName);
         if (taxonomy is null)
@@ -175,21 +192,16 @@ internal static partial class SitemapHandler
         var site = services.GetRequiredService<ISiteInfo>().Current;
         var router = services.GetRequiredService<IPermalinkRouter>();
         var terms = services.GetRequiredService<ITermStore>();
-        var xml = new StringBuilder(Declaration).Append("<urlset xmlns=\"").Append(Namespace).Append("\">\n");
-        for (var page = 1; page <= 50; page++)
-        {
-            var result = await terms.QueryAsync(TermQuery.For(taxonomy.Name) with { HideEmpty = true, Page = page, PageSize = 100 }, cancellationToken);
-            foreach (var term in result.Items)
-            {
-                if (router.TermArchiveFor(taxonomy.Name, term.Slug) is { } archive)
-                {
-                    Url(xml, site.Absolute(archive), null);
-                }
-            }
+        var result = await terms.QueryAsync(TaxonomyQuery(taxonomy.Name).Paged(page, TermQuery.MaxPageSize), cancellationToken);
+        if (page > 1 && result.Items.Count == 0)
+            return null;
 
-            if (result.Items.Count < 100 || page * 100 >= result.Total)
+        var xml = new StringBuilder(Declaration).Append("<urlset xmlns=\"").Append(Namespace).Append("\">\n");
+        foreach (var term in result.Items)
+        {
+            if (router.TermArchiveFor(taxonomy.Name, term.Slug) is { } archive)
             {
-                break;
+                Url(xml, site.Absolute(archive), null);
             }
         }
 
@@ -209,7 +221,7 @@ internal static partial class SitemapHandler
 
     private static string Escape(string value) => value.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal);
 
-    [GeneratedRegex("^/sitemap-tax-([a-z][a-z0-9_-]*)\\.xml$")]
+    [GeneratedRegex("^/sitemap-tax-([a-z][a-z0-9_-]*)(?:/([1-9][0-9]*))?\\.xml$")]
     private static partial Regex TaxonomyPattern();
 
     [GeneratedRegex("^/sitemap-([a-z][a-z0-9_-]*?)(?:-([1-9][0-9]*))?\\.xml$")]

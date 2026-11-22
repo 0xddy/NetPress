@@ -161,6 +161,26 @@ public sealed class ContentApiTests
     }
 
     [Fact]
+    public async Task 单独修改文章形式后旧版本读取新值并拒绝过期写入()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "引用", status = "published", format = "quote" }, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+        var path = created.Headers.Location.ToString();
+        var old = created.Headers.ETag.ToString();
+        var updated = await ApiClient.SendAsync(site, "PUT", path, new { format = "standard" }, users.Author, ApiClient.Headers(("If-Match", old)), Ct);
+        Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
+        Assert.NotEqual(old, updated.Headers.ETag.ToString());
+        var reread = await ApiClient.GetAsync(site, path, headers: ApiClient.Headers(("If-None-Match", old)), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, reread.StatusCode);
+        Assert.Equal("standard", ApiClient.Json(reread).GetProperty("format").GetString());
+        Assert.Equal(StatusCodes.Status304NotModified, (await ApiClient.GetAsync(site, path, headers: ApiClient.Headers(("If-None-Match", updated.Headers.ETag.ToString())), cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, (await ApiClient.SendAsync(site, "PUT", path, new { format = "quote" }, users.Author, ApiClient.Headers(("If-Match", old)), Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task 内容资源的增删改查条件请求过滤与能力矩阵()
     {
         await using var factory = new SiteFactory();
@@ -189,6 +209,10 @@ public sealed class ContentApiTests
         Assert.Equal(StatusCodes.Status200OK, read.StatusCode);
         var detail = ApiClient.Json(read);
         Assert.Equal("author", detail.GetProperty("author").GetProperty("userName").GetString());
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/me", new { displayName = "新署名" }, users.Author, cancellationToken: Ct)).StatusCode);
+        var reread = await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}?include=author,terms", headers: ApiClient.Headers(("If-None-Match", read.Headers.ETag.ToString())), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, reread.StatusCode);
+        Assert.Equal("新署名", ApiClient.Json(reread).GetProperty("author").GetProperty("displayName").GetString());
         Assert.False(detail.TryGetProperty("revisionCount", out _));
         var countPath = $"/api/v1/content/post/{postId}?revisionCount=1";
         var counted = await ApiClient.GetAsync(site, countPath, users.Author, ApiClient.Headers(("If-None-Match", "W/\"0\"")), Ct);
@@ -567,7 +591,15 @@ public sealed class ResourceApiTests
         Assert.StartsWith("/media/", media.GetProperty("url").GetString(), StringComparison.Ordinal);
         Assert.Equal(1, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?mime=image/", cancellationToken: Ct)).GetProperty("total").GetInt32());
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PATCH", $"/api/v1/media/{mediaId}", new { alt = "偷改" }, users.Contributor, cancellationToken: Ct)).StatusCode);
+        var illustrated = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "配图", status = "published", featuredMediaId = mediaId }, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, illustrated.StatusCode);
+        var illustratedPath = $"{illustrated.Headers.Location}?include=featured";
+        var withMedia = await ApiClient.GetAsync(site, illustratedPath, cancellationToken: Ct);
+        Assert.Equal(mediaId, ApiClient.Json(withMedia).GetProperty("featuredMedia").GetProperty("id").GetInt64());
         Assert.Equal("新说明", ApiClient.Json(await ApiClient.SendAsync(site, "PATCH", $"/api/v1/media/{mediaId}", new { caption = "新说明" }, users.Author, cancellationToken: Ct)).GetProperty("caption").GetString());
+        var updatedIllustration = await ApiClient.GetAsync(site, illustratedPath, headers: ApiClient.Headers(("If-None-Match", withMedia.Headers.ETag.ToString())), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, updatedIllustration.StatusCode);
+        Assert.Equal("新说明", ApiClient.Json(updatedIllustration).GetProperty("featuredMedia").GetProperty("caption").GetString());
         var descriptionPath = $"/api/v1/media/{mediaId}/description";
         var description = new { description = "详细描述\n第二段 & <原文>" };
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "PUT", descriptionPath, description, cancellationToken: Ct)).StatusCode);

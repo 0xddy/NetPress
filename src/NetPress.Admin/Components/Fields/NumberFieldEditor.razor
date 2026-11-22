@@ -2,7 +2,7 @@
 @using System.Globalization
 @using NetPress.Contents.Fields
 <FieldRow For="@Field.Id" Label="@Metadata[Field.Field.Label].Value" Required="@Field.Field.Required" Context="stacked">
-  <NpNumberInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@(Field.Field.Description is { } help ? Metadata[help].Value : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Min="@Setting("min")" Max="@Setting("max")" Step="@(Setting("step") ?? (Field.Field.Type == FieldTypes.Integer ? 1 : null))" Unit="@Unit" />
+  <NpNumberInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@(Field.Field.Description is { } help ? Metadata[help].Value : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Min="@Setting("min")" Max="@Setting("max")" Step="@(Setting("step") ?? (Field.Field.Type == FieldTypes.Integer ? 1 : null))" AllowAnyStep="@(Field.Field.Type == FieldTypes.Decimal)" Unit="@Unit" />
 </FieldRow>
 
 @code {

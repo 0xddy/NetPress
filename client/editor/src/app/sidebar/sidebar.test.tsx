@@ -228,6 +228,49 @@ it("同步样板原件可为区块命名、取消停用及单独撤销，其他�
 });
 
 describe("设置栏的「文章」标签", () => {
+  it("定时文章取消密码、选择现在后按常规保存，重开仍保留高版本区块的复核标记", async () => {
+    const future = new Date(Date.now() + 45 * 86400000).toISOString();
+    const body: PostRecord["body"] = { v: 1, blocks: [
+      { id: "review", type: "core/paragraph", v: 99, needsReview: true, attrs: { text: "待复核", extra: "保留" } },
+    ] };
+    const { app, ui } = await setup({ status: "scheduled", password: "旧密码", publishedAt: future, body });
+    const existing = app.post.current();
+    let stored = existing;
+    const request = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.method === "PUT") {
+        const patch = JSON.parse(String(init.body)) as Partial<PostRecord>;
+        stored = { ...stored, ...patch, publishedAt: patch.publishedAt ?? stored.publishedAt,
+          password: patch.password === "" ? null : patch.password ?? stored.password, version: existing.version + 1 };
+      }
+      return Response.json(stored);
+    });
+    vi.stubGlobal("fetch", request);
+    const status = ui.querySelector<HTMLButtonElement>('[aria-label^="更改状态："]')!;
+    status.click();
+    await flush();
+    document.querySelector<HTMLInputElement>(".npe-c-popover .npe-sb-checkbox__input")!.click();
+    status.click();
+    await flush();
+    ui.querySelector<HTMLButtonElement>('[aria-label^="更改日期："]')!.click();
+    await flush();
+    const now = [...document.querySelectorAll<HTMLButtonElement>(".npe-c-popover button")]
+      .find(button => button.textContent === "现在")!;
+    now.click();
+    expect(app.post.current()).toMatchObject({ publishedAt: null, status: "published", password: null });
+    // 改回未来日期仍能继续原来的计划。
+    app.post.edit({ publishedAt: future });
+    expect(app.post.current().status).toBe("scheduled");
+    app.post.edit({ publishedAt: null, title: "更新标题" });
+    const start = Date.now();
+    expect((await app.post.save("save")).ok).toBe(true);
+    const sent = request.mock.calls.find(([, init]) => init.method === "PUT");
+    const payload = JSON.parse(String(sent?.[1].body)) as PostRecord;
+    expect(payload).toMatchObject({ title: "更新标题", status: "published", password: "", body });
+    expect(Date.parse(payload.publishedAt!)).toBeGreaterThanOrEqual(start);
+    expect(Date.parse(payload.publishedAt!)).toBeLessThanOrEqual(Date.now());
+    const reopened = await loadPost(context, "posts", 7);
+    expect(reopened).toMatchObject({ status: "published", password: null, publishedAt: payload.publishedAt, body });
+  });
   it("正式修订随读取与保存更新，至少两版时按 WP 顺序显示真实对比链接", async () => {
     const revisionData = {
       ...data,

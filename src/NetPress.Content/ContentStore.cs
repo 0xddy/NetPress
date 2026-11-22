@@ -321,6 +321,11 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 _db.Entry(row).State = EntityState.Detached;
                 throw new ContentConflictException(ChangedRevision);
             }
+            if (before is not null && changeTerms)
+            {
+                // 术语关系也出现在内容响应中。即使正文没变，保存时也要更新文章的时间和版本。
+                _db.Entry(row).Property(static content => content.UpdatedAt).IsModified = true;
+            }
             await _db.SaveChangesAsync(cancellationToken);
             var contentId = row.Id;
             // 文案更新不覆盖未发生变化的关联行。真实索引变化仍可独立于原字段 JSON 被发现。
@@ -1848,28 +1853,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         _siteLocale ??= await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Locale).FirstOrDefaultAsync(cancellationToken) ?? DefaultLocale;
 
     /// <summary>同一类型内 slug 唯一：被占用就加 <c>-2</c>、<c>-3</c>……</summary>
-    private async Task<string> EnsureUniqueSlugAsync(string type, string slug, long? excludeId, CancellationToken cancellationToken)
+    private Task<string> EnsureUniqueSlugAsync(string type, string slug, long? excludeId, CancellationToken cancellationToken)
     {
-        var baseSlug = slug.Length > DefaultSlugGenerator.MaxLength - 4 ? slug[..(DefaultSlugGenerator.MaxLength - 4)] : slug;
-        var prefix = baseSlug + "-";
-        var taken = await _db.Contents.AsNoTracking()
-            .Where(c => c.Type == type && (c.Slug == baseSlug || c.Slug.StartsWith(prefix)) && (excludeId == null || c.Id != excludeId))
-            .Select(static c => c.Slug)
-            .ToListAsync(cancellationToken);
-        if (taken.Count == 0 || !taken.Contains(slug, StringComparer.Ordinal))
-        {
-            return slug;
-        }
-
-        var used = new HashSet<string>(taken, StringComparer.Ordinal);
-        for (var i = 2; ; i++)
-        {
-            var candidate = prefix + i.ToString(CultureInfo.InvariantCulture);
-            if (!used.Contains(candidate))
-            {
-                return candidate;
-            }
-        }
+        var slugs = _db.Contents.Where(c => c.Type == type && (excludeId == null || c.Id != excludeId)).Select(static c => c.Slug);
+        return UniqueSlug.FindAsync(slugs, slug, cancellationToken);
     }
 }
 

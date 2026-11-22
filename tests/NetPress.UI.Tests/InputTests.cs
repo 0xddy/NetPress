@@ -189,6 +189,11 @@ public sealed class InputTests : ComponentTest
     [Fact]
     public async Task 数字输入()
     {
+        var flexible = Render<NpNumberInput>(p => p.Add(x => x.AllowAnyStep, true).Add(x => x.Min, 0m));
+        Assert.Equal("any", flexible.Find("input").GetAttribute("step"));
+        var fixedStep = Render<NpNumberInput>(p => p.Add(x => x.AllowAnyStep, true).Add(x => x.Step, 0.25m));
+        Assert.Equal("0.25", fixedStep.Find("input").GetAttribute("step"));
+
         // —— 步骤：右侧步进 ——
         await Snapshot<NpNumberInput>(p => p
             .Add(x => x.Name, "per-page")

@@ -24,6 +24,14 @@ public sealed class TransferCliTests : IDisposable
         Assert.Contains("<wp:post_name><![CDATA[hello-world]]></wp:post_name>", xml, StringComparison.Ordinal);
         Assert.Contains("<category domain=\"category\" nicename=\"tech\"><![CDATA[技术]]></category>", xml, StringComparison.Ordinal);
 
+        var backup = await File.ReadAllBytesAsync(file, Ct);
+        Assert.Equal(1, (await _source.RunAsync("export", "--content", "unknown-type", "--output", file)).ExitCode);
+        Assert.Equal(backup, await File.ReadAllBytesAsync(file, Ct));
+        var missing = Path.Combine(_source.DataDirectory, "missing.xml");
+        Assert.Equal(1, (await _source.RunAsync("export", "--content", "unknown-type", "--output", missing)).ExitCode);
+        Assert.False(File.Exists(missing));
+        Assert.Empty(Directory.GetFiles(_source.DataDirectory, ".netpress-export-*.tmp"));
+
         // 只导文章、写到标准输出
         var posts = await _source.RunAsync("export", "--content", "post");
         Assert.Equal(0, posts.ExitCode);
@@ -39,6 +47,9 @@ public sealed class TransferCliTests : IDisposable
         var again = await _target.RunAsync("import", "wxr", file);
         Assert.Equal(0, again.ExitCode);
         Assert.Contains("跳过 2 条", again.Output, StringComparison.Ordinal);
+
+        Assert.Equal(0, (await _source.RunAsync("export", "--content", "post", "--output", file)).ExitCode);
+        Assert.DoesNotContain("<title>关于</title>", await File.ReadAllTextAsync(file, Ct), StringComparison.Ordinal);
 
         Assert.Equal(1, (await _target.RunAsync("import", "wxr", Path.Combine(_target.DataDirectory, "missing.xml"))).ExitCode);
         Assert.Equal(1, (await _target.RunAsync("import", "wxr", file, "--author", "admin=nobody")).ExitCode);

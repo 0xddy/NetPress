@@ -1316,6 +1316,75 @@ public sealed class ContentEditService(
         return result;
     }
 
+    private async Task<List<NpOption>> ParentOptionsAsync(string type, long? editingId, CancellationToken cancellationToken)
+    {
+        var query = new ContentQuery
+        {
+            Types = [type],
+            Statuses = [.. ContentStatus.All.Where(static status => status != ContentStatus.Trashed)],
+            Order = ContentOrder.TitleAscending,
+            PageSize = ContentQuery.MaxPageSize,
+        };
+        var pages = new List<ContentOutline>();
+        for (var page = 1; ; page++)
+        {
+            var request = query with { Page = page };
+            if (contents is IContentOutlineStore outlines)
+            {
+                var result = await outlines.QueryOutlineAsync(request, cancellationToken);
+                pages.AddRange(result.Items);
+                if (!result.HasNext)
+                    break;
+            }
+            else
+            {
+                var result = await contents.QueryAsync(request, cancellationToken);
+                pages.AddRange(result.Items.Select(static item => new ContentOutline(item.Id, item.ParentId, item.Type, item.Slug, item.Title)));
+                if (!result.HasNext)
+                    break;
+            }
+        }
+
+        var children = pages.ToLookup(static item => item.ParentId ?? 0);
+        var seen = new HashSet<long>();
+        // 先排除当前页面整条子树，包括祖先已被移入回收站而从根走不到的页面。
+        if (editingId is { } id)
+        {
+            var excluded = new Stack<long>();
+            excluded.Push(id);
+            while (excluded.TryPop(out var parent))
+            {
+                if (seen.Add(parent))
+                {
+                    foreach (var child in children[parent])
+                        excluded.Push(child.Id);
+                }
+            }
+        }
+
+        var options = new List<NpOption> { new("", translator["Rows.NoParent"].Value) };
+        var pending = new Stack<(ContentOutline Item, int Depth)>();
+        foreach (var root in children[0].Reverse())
+            pending.Push((root, 0));
+        while (pending.TryPop(out var entry))
+        {
+            if (!seen.Add(entry.Item.Id))
+                continue;
+            Add(entry.Item, entry.Depth);
+            foreach (var child in children[entry.Item.Id].Reverse())
+                pending.Push((child, entry.Depth + 1));
+        }
+        foreach (var orphan in pages.Where(item => seen.Add(item.Id)))
+            Add(orphan, 0);
+        return options;
+
+        void Add(ContentOutline item, int depth)
+        {
+            var title = string.IsNullOrEmpty(item.Title) ? translator["PublishPanel.NoTitle"].Value : item.Title;
+            options.Add(new NpOption(item.Id.ToString(CultureInfo.InvariantCulture), new string(' ', depth * 3) + title));
+        }
+    }
+
     private async Task<ContentEditModel> BuildAsync(
         ContentTypeDefinition type,
         Content? existing,
@@ -1352,59 +1421,7 @@ public sealed class ContentEditService(
             authors.AddRange(page.Items.Select(static u => new NpOption(u.Id.ToString(CultureInfo.InvariantCulture), u.DisplayName)));
         }
 
-        var parents = new List<NpOption>();
-        if (type.Supports.HasFlag(ContentFeature.Hierarchy))
-        {
-            // 照 WordPress 页面属性框的 wp_dropdown_pages：按树排、每层缩进三个空格；自己和自己的子孙不能当父级（exclude_tree）
-            parents.Add(new NpOption("", translator["Rows.NoParent"].Value));
-            var page = await contents.QueryAsync(new ContentQuery { Types = [type.Name], Statuses = [.. ContentStatus.All.Where(static s => s != ContentStatus.Trashed)], PageSize = 200, Order = ContentOrder.TitleAscending }, cancellationToken);
-            var byParent = page.Items.GroupBy(static c => c.ParentId ?? 0).ToDictionary(static g => g.Key, static g => g.ToList());
-            var seen = new HashSet<long>();
-            void Walk(long parent, int depth)
-            {
-                if (!byParent.TryGetValue(parent, out var children))
-                {
-                    return;
-                }
-
-                foreach (var child in children)
-                {
-                    if (child.Id == existing?.Id || !seen.Add(child.Id))
-                    {
-                        continue;
-                    }
-
-                    parents.Add(new NpOption(child.Id.ToString(CultureInfo.InvariantCulture), new string(' ', depth * 3) + (string.IsNullOrEmpty(child.Title) ? translator["PublishPanel.NoTitle"].Value : child.Title)));
-                    Walk(child.Id, depth + 1);
-                }
-            }
-
-            Walk(0, 0);
-            if (existing is not null)
-            {
-                seen.Add(existing.Id);
-            }
-
-            // 父级不在列表里的（分页截断）兜底排在最后；自己的子孙在 Walk 里已经跳过了
-            var descendants = new HashSet<long>();
-            void Mark(long id)
-            {
-                foreach (var child in byParent.GetValueOrDefault(id) ?? [])
-                {
-                    if (descendants.Add(child.Id))
-                    {
-                        Mark(child.Id);
-                    }
-                }
-            }
-
-            if (existing is not null)
-            {
-                Mark(existing.Id);
-            }
-
-            parents.AddRange(page.Items.Where(c => !seen.Contains(c.Id) && !descendants.Contains(c.Id)).Select(c => new NpOption(c.Id.ToString(CultureInfo.InvariantCulture), string.IsNullOrEmpty(c.Title) ? translator["PublishPanel.NoTitle"].Value : c.Title)));
-        }
+        var parents = type.Has(ContentFeature.Hierarchy) ? await ParentOptionsAsync(type.Name, existing?.Id, cancellationToken) : [];
 
         // 模板（照 WordPress 的 page_template_meta_box）：「默认模板」打头，再是主题给这个类型声明的；一个都没有就不出这一项。
         // 内容现在用的模板不在清单里（换过主题）也列出来（文字就用那个值），免得一保存就把它弄丢

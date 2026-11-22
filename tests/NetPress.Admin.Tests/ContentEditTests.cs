@@ -905,6 +905,46 @@ public sealed partial class ContentEditTests
         Assert.Equal("legacy-page", (await GetAsync(site, legacy)).Template);
     }
 
+    [Fact]
+    public async Task 经典页面跨页选择父级并在保存标题后保留层级()
+    {
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct);
+        long parentId;
+        long childId;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            db.Contents.AddRange(Enumerable.Range(0, ContentQuery.MaxPageSize).Select(index => new NetPress.Data.Entities.ContentRecord
+            {
+                Uid = Guid.CreateVersion7(),
+                Type = "page",
+                Title = $"page-{Id(index)}",
+                Slug = $"page-{Id(index)}",
+                Status = ContentStatus.Published,
+                Locale = "zh-CN",
+                Fields = "{}",
+                Body = BlockTree.Empty.ToJson(),
+            }));
+            await db.SaveChangesAsync(Ct);
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            parentId = (await contents.SaveAsync(new ContentDraft("page") { Title = "zz-parent" }, Ct)).Content!.Id;
+            childId = (await contents.SaveAsync(new ContentDraft("page") { Title = "zz-child", ParentId = parentId }, Ct)).Content!.Id;
+            Assert.False((await contents.SaveAsync(new ContentDraft("page") { Title = "zz-grandchild", ParentId = childId }, Ct)).Vetoed);
+        }
+
+        var path = $"/admin/content/page/{Id(childId)}?editor=classic";
+        var opened = await site.GetAsync(path, site.Admin, Ct);
+        Assert.Contains($"<option value=\"{Id(parentId)}\" selected>zz-parent</option>", opened.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("zz-child</option>", opened.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("zz-grandchild</option>", opened.Body, StringComparison.Ordinal);
+        var (fields, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("id", Id(childId)), ("title", "改过的标题"),
+            ("mode", "text"), ("text", ""), ("parentId", Id(parentId)));
+        Redirected(await site.FormAsync(path, fields, site.Admin, headers, Ct));
+        var updated = await GetAsync(site, childId);
+        Assert.Equal("改过的标题", updated.Title);
+        Assert.Equal(parentId, updated.ParentId);
+    }
+
     private static string Id(long id) => id.ToString(CultureInfo.InvariantCulture);
 
     private static async Task<long> SeedPostAsync(AdminSite site, string title, string status, System.Security.Claims.ClaimsPrincipal author, BlockTree? body = null)

@@ -365,7 +365,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
         await WpCData(writer, "post_date_gmt", Utc(published));
         await WpCData(writer, "post_modified", Local(content.UpdatedAt, zone));
         await WpCData(writer, "post_modified_gmt", Utc(content.UpdatedAt));
-        await WpCData(writer, "comment_status", content.CommentsOpen && !isMedia ? "open" : "closed");
+        await WpCData(writer, "comment_status", content.CommentsOpen ? "open" : "closed");
         await WpCData(writer, "ping_status", "closed");
         var overlay = content.Type == NavigationOverlayTemplate.Type;
         await WpCData(writer, "post_name", overlay && content.Fields.TryGetValue(NavigationOverlayTemplate.SlugField, out var partSlug) &&
@@ -478,7 +478,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
                 await MetaAsync(writer, key, WxrMetaValues.WriteString(value));
         }
 
-        if (_comments is not null && !isMedia)
+        if (_comments is not null)
         {
             for (var page = 1; ; page++)
             {

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -761,27 +760,9 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
     }
 
     /// <summary>同一分类法内 slug 唯一：被占用就加 <c>-2</c>、<c>-3</c>……</summary>
-    private async Task<string> EnsureUniqueSlugAsync(string taxonomy, string slug, long? excludeId, CancellationToken cancellationToken)
+    private Task<string> EnsureUniqueSlugAsync(string taxonomy, string slug, long? excludeId, CancellationToken cancellationToken)
     {
-        var baseSlug = slug.Length > DefaultSlugGenerator.MaxLength - 4 ? slug[..(DefaultSlugGenerator.MaxLength - 4)] : slug;
-        var prefix = baseSlug + "-";
-        var taken = await _db.Terms.AsNoTracking()
-            .Where(t => t.Taxonomy == taxonomy && (t.Slug == baseSlug || t.Slug.StartsWith(prefix)) && (excludeId == null || t.Id != excludeId))
-            .Select(static t => t.Slug)
-            .ToListAsync(cancellationToken);
-        if (taken.Count == 0 || !taken.Contains(slug, StringComparer.Ordinal))
-        {
-            return slug;
-        }
-
-        var used = new HashSet<string>(taken, StringComparer.Ordinal);
-        for (var i = 2; ; i++)
-        {
-            var candidate = prefix + i.ToString(CultureInfo.InvariantCulture);
-            if (!used.Contains(candidate))
-            {
-                return candidate;
-            }
-        }
+        var slugs = _db.Terms.Where(t => t.Taxonomy == taxonomy && (excludeId == null || t.Id != excludeId)).Select(static t => t.Slug);
+        return UniqueSlug.FindAsync(slugs, slug, cancellationToken);
     }
 }

@@ -626,27 +626,9 @@ public sealed class UserDirectory : IUserDirectory
     }
 
     /// <summary>slug 全站唯一：被占用就加 <c>-2</c>、<c>-3</c>……</summary>
-    private async Task<string> EnsureUniqueSlugAsync(string slug, long? excludeId, CancellationToken cancellationToken)
+    private Task<string> EnsureUniqueSlugAsync(string slug, long? excludeId, CancellationToken cancellationToken)
     {
-        var baseSlug = slug.Length > Slugs.MaxLength - 4 ? slug[..(Slugs.MaxLength - 4)] : slug;
-        var prefix = baseSlug + "-";
-        var taken = await _db.UserProfiles.AsNoTracking()
-            .Where(p => (p.Slug == baseSlug || p.Slug.StartsWith(prefix)) && (excludeId == null || p.UserId != excludeId))
-            .Select(static p => p.Slug)
-            .ToListAsync(cancellationToken);
-        if (taken.Count == 0 || !taken.Contains(slug, StringComparer.Ordinal))
-        {
-            return slug;
-        }
-
-        var used = new HashSet<string>(taken, StringComparer.Ordinal);
-        for (var i = 2; ; i++)
-        {
-            var candidate = prefix + i.ToString(CultureInfo.InvariantCulture);
-            if (!used.Contains(candidate))
-            {
-                return candidate;
-            }
-        }
+        var slugs = _db.UserProfiles.Where(p => excludeId == null || p.UserId != excludeId).Select(static p => p.Slug);
+        return UniqueSlug.FindAsync(slugs, slug, cancellationToken);
     }
 }

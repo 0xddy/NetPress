@@ -228,11 +228,17 @@ internal static class FeedHandler
         if (router.Match(route.Path).Kind == RouteKind.DateArchive)
             return router.DateArchiveFor(date);
 
-        // 根路径日期归档保留原生 m/year 和 w；固定链接日期不采用这些查询参数。
+        // 只保留路由实际采用的日期范围，忽略已回退的无效月份和日期。
         var encoded = requestQuery?["m"].ToString();
         var query = string.IsNullOrEmpty(encoded)
             ? QueryString.Create("year", date.Year.ToString("D4", CultureInfo.InvariantCulture))
             : QueryString.Create("m", encoded);
+        if (string.IsNullOrEmpty(encoded) && date.Month is { } month)
+        {
+            query = query.Add("monthnum", month.ToString(CultureInfo.InvariantCulture));
+            if (date.Day is { } day)
+                query = query.Add("day", day.ToString(CultureInfo.InvariantCulture));
+        }
         if (route.Week is { } week)
             query = query.Add("w", week.ToString(CultureInfo.InvariantCulture));
         return router.FrontPage() + query;

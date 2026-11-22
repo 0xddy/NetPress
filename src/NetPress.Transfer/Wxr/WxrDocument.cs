@@ -115,7 +115,7 @@ internal sealed record WxrItem
 
     public DateTimeOffset? Modified { get; init; }
 
-    public bool CommentsOpen { get; init; } = true;
+    public bool? CommentsOpen { get; init; }
 
     public string? Slug { get; init; }
 
@@ -227,7 +227,7 @@ internal sealed record WxrDocument
         foreach (var item in channel.Elements("item"))
         {
             var type = Text(item.Element(wp + "post_type")?.Value) ?? "post";
-            var commentStatus = Text(item.Element(wp + "comment_status")?.Value) ?? (type == "page" ? "closed" : "open");
+            var commentStatus = Text(item.Element(wp + "comment_status")?.Value);
             var comments = item.Elements(wp + "comment").Select(c => new WxrComment
             {
                 Id = Long(c.Element(wp + "comment_id")?.Value),
@@ -258,7 +258,9 @@ internal sealed record WxrDocument
                 Id = Long(item.Element(wp + "post_id")?.Value),
                 Date = Date(item.Element(wp + "post_date_gmt")?.Value, item.Element(wp + "post_date")?.Value, zone),
                 Modified = Date(item.Element(wp + "post_modified_gmt")?.Value, item.Element(wp + "post_modified")?.Value, zone),
-                CommentsOpen = !string.Equals(commentStatus, "closed", StringComparison.OrdinalIgnoreCase),
+                CommentsOpen = commentStatus is null
+                    ? type switch { "attachment" => null, "page" => false, _ => true }
+                    : !string.Equals(commentStatus, "closed", StringComparison.OrdinalIgnoreCase),
                 Slug = Text(item.Element(wp + "post_name")?.Value),
                 Status = Text(item.Element(wp + "status")?.Value) ?? "publish",
                 Parent = Long(item.Element(wp + "post_parent")?.Value),

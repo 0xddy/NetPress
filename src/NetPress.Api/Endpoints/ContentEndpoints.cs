@@ -275,8 +275,9 @@ public static class ContentEndpoints
             return Results.Ok(options);
         }
 
-        // 密码、修订权限和历史保留策略均可能改变同一内容版本的响应正文。
-        if (content.IsProtected || quickEdit || type == PatternContent.Type && editContext || http.Request.Query["revisionCount"] == "1")
+        var include = IncludeSet.Parse(Value(http.Request.Query["include"]));
+        // 关联数据、密码和修订权限可以在文章版本不变时改变响应。
+        if (include != IncludeSet.None || content.IsProtected || quickEdit || type == PatternContent.Type && editContext || http.Request.Query["revisionCount"] == "1")
         {
             http.Response.Headers.CacheControl = "private, no-store";
         }
@@ -291,13 +292,13 @@ public static class ContentEndpoints
 
         // 保留写入时 If-Match 所需的版本标签。
         Etags.Write(http, content.Version);
-        if (definition.IsPublic && !content.IsProtected && !quickEdit && !editContext && statuses.Find(content.Status)?.IsPublic == true
+        if (include == IncludeSet.None && definition.IsPublic && !content.IsProtected && !quickEdit && !editContext && statuses.Find(content.Status)?.IsPublic == true
             && await PublicRestResponseCache.ReadAsync(http, content.Version.ToString(CultureInfo.InvariantCulture)) is { } cached)
         {
             return cached;
         }
 
-        var response = await writer.WriteAsync(content, IncludeSet.Parse(Value(http.Request.Query["include"])), http, cancellationToken);
+        var response = await writer.WriteAsync(content, include, http, cancellationToken);
         if (HasEditorFields(response))
         {
             PublicRestResponseCache.Exclude(http);

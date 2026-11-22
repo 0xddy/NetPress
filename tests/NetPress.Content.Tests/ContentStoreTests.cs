@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Contents.Taxonomies;
+using NetPress.Menus;
 using NetPress.Modules.Posts;
 using NetPress.Users;
 
@@ -9,6 +11,32 @@ namespace NetPress.Contents.Tests;
 public sealed class ContentStoreTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 长别名在内容术语菜单与用户中各自去重()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var contents = services.GetRequiredService<IContentStore>();
+        var terms = services.GetRequiredService<ITermStore>();
+        var menus = services.GetRequiredService<IMenuStore>();
+        var users = services.GetRequiredService<IUserDirectory>();
+
+        var slug = new string('a', Slugs.MaxLength);
+        var second = slug[..^2] + "-2";
+        var third = slug[..^2] + "-3";
+        var index = 0;
+        foreach (var (requested, expected) in new[] { ("short", "short"), ("short", "short-2"), (second, second), (slug, slug), (slug, third) })
+        {
+            var name = $"item-{++index}";
+            Assert.Equal(expected, (await contents.SaveAsync(new ContentDraft("post") { Title = name, Slug = requested }, Ct)).Content!.Slug);
+            Assert.Equal(expected, (await terms.SaveAsync(new TermDraft("tag") { Name = name, Slug = requested }, Ct)).Term!.Slug);
+            Assert.Equal(expected, (await menus.SaveAsync(new MenuDraft { Name = name, Slug = requested }, Ct)).Menu!.Slug);
+            Assert.Equal(expected, (await users.SaveAsync(new UserDraft { UserName = name, Email = $"{name}@test.example", Slug = requested }, "secret-pass-1", Ct)).User!.Slug);
+        }
+    }
 
     [Fact]
     public async Task 新建发布删除与钩子()

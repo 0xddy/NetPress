@@ -285,7 +285,14 @@ export function createPostStore(options: PostStoreOptions): PostStore {
     state = { ...state, ...patch };
     for (const listener of listeners) listener();
   };
-  const current = (): PostRecord => ({ ...state.record, ...state.edits });
+  const current = (): PostRecord => {
+    const post = { ...state.record, ...state.edits };
+    // 「现在」取消原计划；重新选将来日期时仍能恢复计划。未保存的计划退回原状态。
+    if (state.edits.publishedAt === null && post.status === "scheduled") {
+      return { ...post, status: state.record.status === "scheduled" ? "published" : state.record.status };
+    }
+    return post;
+  };
   const base = `${context.apiBase}/content/${encodeURIComponent(data.type.name)}`;
 
   async function send(
@@ -330,8 +337,10 @@ export function createPostStore(options: PostStoreOptions): PostStore {
           terms: post.terms,
           featuredMediaId: post.featuredMediaId ?? (sentEdits.featuredMediaId === null ? 0 : null),
           template: post.template ?? (sentEdits.template === null ? "" : null),
-          publishedAt: post.publishedAt,
-          password: post.password,
+          // REST 中 null 沿用旧值。作者重置已有日期时取本次提交的时刻，清除密码用空串。
+          publishedAt: post.publishedAt ?? (sentEdits.publishedAt === null && state.record.publishedAt !== null
+            ? new Date().toISOString() : null),
+          password: post.password ?? (sentEdits.password === null ? "" : null),
           sortOrder: post.sortOrder,
         });
         if (post.slug) payload.slug = post.slug;
@@ -359,7 +368,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       if (sentBody) savedBody = sentBody;
       // 请求在途时作者还能继续编辑，包括把刚发送的形式改回原值。
       const latest = current();
-      const keys = Object.keys({ ...sentEdits, ...state.edits }) as (keyof PostEdits)[];
+      const keys = Object.keys({ ...sentEdits, ...state.edits, status: latest.status }) as (keyof PostEdits)[];
       if (sentFormValues && kind !== "trash") {
         savedFormValues = acceptSavedFields?.(record.fields) ?? sentFormValues;
         fieldsDirty = !sameFieldFormValues(readFormValues?.() ?? savedFormValues, savedFormValues);

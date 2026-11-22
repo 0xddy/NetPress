@@ -625,11 +625,6 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
 
                 if (match.Groups["slug"] is { Success: true } s)
                 {
-                    if (s.Value.Length == 0 || s.Value == SearchSegment)
-                    {
-                        return false;
-                    }
-
                     slug = s.Value;
                 }
 

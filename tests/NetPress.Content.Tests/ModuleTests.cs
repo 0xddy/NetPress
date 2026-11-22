@@ -128,6 +128,23 @@ public sealed class ModuleTests
         Assert.Contains("href=\"/category/tech/feed\">", archive, StringComparison.Ordinal);
         Assert.Equal(3, Count(archive, "type=\"application/rss+xml\""));
 
+        // 分项日期、紧凑日期和固定链接都要发现对应范围的订阅，并在订阅正文里保留同一地址。
+        foreach (var (archivePath, feedPath, count) in new[]
+        {
+            ("/?year=2025&monthnum=12", "/feed?year=2025&monthnum=12", 3),
+            ("/?year=2025&monthnum=12&day=31", "/feed?year=2025&monthnum=12&day=31", 1),
+            ("/?m=20251231", "/feed?m=20251231", 1),
+            ("/2025/12/31", "/2025/12/31/feed", 1),
+        })
+        {
+            var dated = await site.SendAsync(archivePath, Ct);
+            Assert.Contains($"href=\"{System.Net.WebUtility.HtmlEncode(feedPath)}\">", dated.Body, StringComparison.Ordinal);
+            var feed = XDocument.Parse((await site.SendAsync(feedPath, Ct)).Body);
+            XNamespace atomNs = "http://www.w3.org/2005/Atom";
+            Assert.Equal(BaseUrl + feedPath, (string?)feed.Descendants(atomNs + "link").Single().Attribute("href"));
+            Assert.Equal(count, feed.Descendants("item").Count());
+        }
+
         // —— 步骤：/feed 出 RSS 2.0、/feed/atom 出 Atom 1.0，只含已发布内容；术语归档加 /feed 出该列表的 feed；设置能改条数与全文 ——
         var rss = await site.SendAsync("/feed", Ct);
         Assert.Equal(200, rss.StatusCode);
@@ -240,11 +257,43 @@ public sealed class ModuleTests
             }
 
             _ = await db.SaveChangesAsync(Ct);
+            var postId = db.Contents.Local.First().Id;
+            var tags = Enumerable.Range(1, 5001).Select(i => new TermRecord
+            {
+                Uid = Guid.CreateVersion7(),
+                Taxonomy = PostsPlugin.TagTaxonomy,
+                Name = $"标签 {i}",
+                Slug = $"bulk-tag-{i}",
+                Fields = "{}",
+                Count = 1,
+            }).ToArray();
+            db.Terms.AddRange(tags);
+            _ = await db.SaveChangesAsync(Ct);
+            db.ContentTerms.AddRange(tags.Select(tag => new ContentTermRecord { ContentId = postId, TermId = tag.Id }));
+            _ = await db.SaveChangesAsync(Ct);
         }
 
-        Assert.Contains($"<loc>{BaseUrl}/sitemap-post-2.xml</loc>", (await bulk.SendAsync("/sitemap.xml", Ct)).Body, StringComparison.Ordinal);
+        var bulkIndex = (await bulk.SendAsync("/sitemap.xml", Ct)).Body;
+        Assert.Contains($"<loc>{BaseUrl}/sitemap-post-2.xml</loc>", bulkIndex, StringComparison.Ordinal);
         Assert.Equal(200, Count((await bulk.SendAsync("/sitemap-post.xml", Ct)).Body, "<loc>") - 1);
         Assert.Equal(2, Count((await bulk.SendAsync("/sitemap-post-2.xml", Ct)).Body, "<loc>"));
+
+        XNamespace sitemap = "http://www.sitemaps.org/schemas/sitemap/0.9";
+        var tagMaps = XDocument.Parse(bulkIndex).Descendants(sitemap + "loc").Select(loc => new Uri(loc.Value).AbsolutePath)
+            .Where(path => path.StartsWith("/sitemap-tax-tag", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(6, tagMaps.Length);
+        Assert.Equal("/sitemap-tax-tag.xml", tagMaps[0]);
+        var archives = new List<string>();
+        foreach (var map in tagMaps)
+        {
+            var response = await bulk.SendAsync(map, Ct);
+            Assert.Equal(200, response.StatusCode);
+            archives.AddRange(XDocument.Parse(response.Body).Descendants(sitemap + "loc").Select(static loc => loc.Value));
+        }
+        Assert.Equal(5001, archives.Count);
+        Assert.Equal(5001, archives.Distinct(StringComparer.Ordinal).Count());
+        Assert.Contains($"{BaseUrl}/tag/bulk-tag-5001", archives);
+        Assert.Equal(404, (await bulk.SendAsync("/sitemap-tax-tag/7.xml", Ct)).StatusCode);
 
         // —— 步骤：照 WordPress，blog_public = 0 时 robots.txt 只有 User-agent 与 Disallow: /（不带 Sitemap 行），整套站点地图不生成（404）；打开又回来 ——
         await SaveVisibilityAsync(site, false);

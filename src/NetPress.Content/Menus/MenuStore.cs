@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -604,27 +603,9 @@ public sealed class MenuStore : IMenuStore
             ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
-    private async Task<string> EnsureUniqueSlugAsync(string slug, long? excludeId, CancellationToken cancellationToken)
+    private Task<string> EnsureUniqueSlugAsync(string slug, long? excludeId, CancellationToken cancellationToken)
     {
-        var baseSlug = slug.Length > Slugs.MaxLength - 4 ? slug[..(Slugs.MaxLength - 4)] : slug;
-        var prefix = baseSlug + "-";
-        var taken = await _db.Menus.AsNoTracking()
-            .Where(m => (m.Slug == baseSlug || m.Slug.StartsWith(prefix)) && (excludeId == null || m.Id != excludeId))
-            .Select(static m => m.Slug)
-            .ToListAsync(cancellationToken);
-        if (taken.Count == 0 || !taken.Contains(slug, StringComparer.Ordinal))
-        {
-            return slug;
-        }
-
-        var used = new HashSet<string>(taken, StringComparer.Ordinal);
-        for (var i = 2; ; i++)
-        {
-            var candidate = prefix + i.ToString(CultureInfo.InvariantCulture);
-            if (!used.Contains(candidate))
-            {
-                return candidate;
-            }
-        }
+        var slugs = _db.Menus.Where(m => excludeId == null || m.Id != excludeId).Select(static m => m.Slug);
+        return UniqueSlug.FindAsync(slugs, slug, cancellationToken);
     }
 }

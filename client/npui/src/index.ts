@@ -34,6 +34,7 @@ import * as mediaPicker from "./behaviors/media-picker";
 import * as menus from "./behaviors/menus";
 import * as modulePage from "./behaviors/module";
 import * as permalinks from "./behaviors/permalinks";
+import * as numberInput from "./behaviors/number-input";
 import * as options from "./behaviors/options";
 import * as password from "./behaviors/password";
 import * as passwordField from "./behaviors/password-field";
@@ -135,6 +136,7 @@ function init(): void {
   dashboard.init();
   health.init();
   hint.init();
+  numberInput.init();
   options.init();
   classic.init();
   categories.init();

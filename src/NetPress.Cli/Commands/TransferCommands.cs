@@ -62,11 +62,7 @@ internal static class TransferCommands
             {
                 if (parse.GetValue(output) is { } file)
                 {
-                    int count;
-                    await using (var stream = file.Create())
-                    {
-                        count = await exporter.ExportAsync(stream, options, cancellationToken);
-                    }
+                    var count = await ExportFileAsync(file, exporter, options, cancellationToken);
 
                     await runtime.Output.WriteLineAsync($"已导出 {count} 条内容到 {file.FullName}");
                 }
@@ -88,6 +84,34 @@ internal static class TransferCommands
             return CliApp.Ok;
         });
         return command;
+    }
+
+    private static async Task<int> ExportFileAsync(FileInfo file, IWxrExporter exporter, WxrExportOptions options, CancellationToken cancellationToken)
+    {
+        var temporary = Path.Combine(file.DirectoryName!, $".netpress-export-{Guid.NewGuid():N}.tmp");
+        var open = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows() && file.Exists)
+        {
+            open.UnixCreateMode = File.GetUnixFileMode(file.FullName);
+        }
+
+        var stream = new FileStream(temporary, open);
+        try
+        {
+            int count;
+            await using (stream)
+            {
+                count = await exporter.ExportAsync(stream, options, cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporary, file.FullName, overwrite: true);
+            return count;
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     public static Command Import(CommandContext context)

@@ -547,8 +547,16 @@ public sealed partial class WxrImporter : IWxrImporter
                     }
                 }
             }
-            var draft = content.ToDraft() with { Fields = fields, CustomFields = CustomFieldsOf(item, type, state), FeaturedMediaId = featured, SortOrder = item.MenuOrder };
-            if (!draft.Equals(content.ToDraft()))
+            var draft = content.ToDraft() with
+            {
+                Fields = fields,
+                CustomFields = CustomFieldsOf(item, type, state),
+                FeaturedMediaId = featured,
+                SortOrder = item.MenuOrder,
+                CommentsOpen = item.CommentsOpen ?? content.CommentsOpen,
+            };
+            // 草稿的值比较不含讨论开关。即使附件其他资料相同，也要保存来源站点的显式选择。
+            if (draft.CommentsOpen != content.CommentsOpen || !draft.Equals(content.ToDraft()))
             {
                 var saved = await _contents.SaveAsync(draft, cancellationToken);
                 if (saved.Vetoed)
@@ -1576,24 +1584,22 @@ public sealed partial class WxrImporter : IWxrImporter
 
     private async Task ImportCommentsAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
     {
-        var total = document.Items.Where(static i => i.Type != "attachment").Sum(static i => i.Comments.Count);
+        var total = document.Items.Sum(static item => item.Comments.Count);
         if (total > 0 && _comments is null && _editorNotes is null)
         {
             state.Problem($"评论模块没有启用，跳过 {total} 条评论。");
         }
 
         var pingbacks = 0;
-        foreach (var item in document.Items.Where(static i => i.Comments.Count > 0 && i.Type != "attachment"))
+        // 只给本次新建的对象追加评论；附件直接使用上传结果，避免重复或缺失的来源 ID 串到其他附件。
+        var created = document.Items.Where(item => item.Type != "attachment" && item.Comments.Count > 0 &&
+                state.ContentIds.TryGetValue(item.Id, out var id) && state.CreatedContentIds.Contains(id) && !state.MediaIds.ContainsKey(item.Id))
+            .Select(item => (Item: item, Id: state.ContentIds[item.Id]))
+            .Concat(state.CreatedAttachments.Where(static entry => entry.Item.Comments.Count > 0));
+        foreach (var (item, contentId) in created)
         {
-            // 正文按重复导入规则跳过时，其普通评论也不应再次追加。
-            if (!state.ContentIds.TryGetValue(item.Id, out var contentId) || !state.CreatedContentIds.Contains(contentId)
-                || state.MediaIds.ContainsKey(item.Id))
-            {
-                continue;
-            }
-
             var ids = new Dictionary<long, long>();
-            foreach (var comment in item.Comments.OrderBy(static c => c.Id))
+            foreach (var comment in ParentsFirst(item.Comments))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (comment.Type == "note")
@@ -1685,6 +1691,27 @@ public sealed partial class WxrImporter : IWxrImporter
         if (pingbacks > 0)
         {
             state.Problem($"跳过 {pingbacks} 条 pingback / trackback（NetPress 没有这两种）。");
+        }
+    }
+
+    // 改挂过的评论可能比父评论更早创建。沿父链依次保存，使回复关系与来源 ID 的大小无关。
+    private static IEnumerable<WxrComment> ParentsFirst(IReadOnlyList<WxrComment> comments)
+    {
+        var byId = comments.ToLookup(static comment => comment.Id);
+        var visited = new HashSet<WxrComment>(ReferenceEqualityComparer.Instance);
+        var chain = new Stack<WxrComment>();
+        foreach (var comment in comments.OrderBy(static comment => comment.Id))
+        {
+            var current = comment;
+            while (visited.Add(current))
+            {
+                chain.Push(current);
+                if (current.Parent <= 0 || byId[current.Parent].FirstOrDefault() is not { } parent)
+                    break;
+                current = parent;
+            }
+            while (chain.TryPop(out var ancestor))
+                yield return ancestor;
         }
     }
 

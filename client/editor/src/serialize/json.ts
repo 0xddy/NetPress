@@ -31,6 +31,7 @@ import {
   EXTRA_ATTRS,
   IGNORED_HOOKS_ATTR,
   NAME_ATTR,
+  NEEDS_REVIEW_ATTR,
   VISIBILITY_ATTR,
   UNKNOWN,
   INLINE_IMAGE,
@@ -139,6 +140,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     v: typeof block.v === "number" ? block.v : null,
     [NAME_ATTR]: block.name ?? null,
     [VISIBILITY_ATTR]: block.visibility ?? null,
+    [NEEDS_REVIEW_ATTR]: block.needsReview === true,
     [BINDINGS_ATTR]: block.bindings && typeof block.bindings === "object" ? block.bindings : null,
     [IGNORED_HOOKS_ATTR]: stringList(block.ignoredHookedBlocks),
   };
@@ -456,6 +458,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     type: string;
     name?: string;
     visibility?: NonNullable<Block["visibility"]>;
+    needsReview?: boolean;
     v?: number;
     attrs?: Record<string, unknown>;
     children?: Block[];
@@ -466,6 +469,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
     type: definition.name,
   };
   if (typeof node.attrs.v === "number") block.v = node.attrs.v;
+  if (node.attrs[NEEDS_REVIEW_ATTR] === true) block.needsReview = true;
   if (typeof node.attrs[NAME_ATTR] === "string" && node.attrs[NAME_ATTR] !== "")
     block.name = node.attrs[NAME_ATTR];
   if (node.attrs[VISIBILITY_ATTR] !== null) block.visibility = node.attrs[VISIBILITY_ATTR];

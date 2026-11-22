@@ -4589,6 +4589,7 @@ public sealed class TransferTests
         string body;
         string mediaUrl;
         long sourceCoverId;
+        long importedCoverId;
         const string description = "封面描述 &amp; & <strong>原样保留</strong>\n第二行 ]]> 结束";
         DateTimeOffset replyAt;
         await using (var scope = source.CreateScope())
@@ -4638,6 +4639,12 @@ public sealed class TransferTests
             replyAt = new DateTimeOffset(2025, 10, 27, 8, 30, 0, TimeSpan.Zero);
             Assert.False((await comments.SaveAsync(reply.ToDraft() with { CreatedAt = replyAt }, Ct)).Vetoed);
             Assert.False((await comments.SaveAsync(new CommentDraft(post.Id) { AuthorName = "访客乙", AuthorEmail = "b@example.com", Body = "待审", Status = CommentStatus.Pending }, Ct)).Vetoed);
+            // 评论可以事后改挂到更新的父评论。关闭附件讨论后，这段历史仍属于附件。
+            var coverReply = (await comments.SaveAsync(new CommentDraft(cover.Id) { Imported = true, AuthorName = "读者乙", AuthorEmail = "reply@example.com", Body = "封面回复", Status = CommentStatus.Pending }, Ct)).Comment!;
+            var coverRoot = (await comments.SaveAsync(new CommentDraft(cover.Id) { Imported = true, AuthorName = "读者甲", AuthorEmail = "reader@example.com", Body = "封面留言", Status = CommentStatus.Approved }, Ct)).Comment!;
+            Assert.False((await comments.SaveAsync(coverReply.ToDraft() with { ParentId = coverRoot.Id }, Ct)).Vetoed);
+            var coverContent = (await contents.GetAsync(cover.Id, Ct))!;
+            Assert.False((await contents.SaveAsync(coverContent.ToDraft() with { CommentsOpen = false }, Ct)).Vetoed);
         }
 
         // —— 步骤：导出（服务与 REST） ——
@@ -4661,10 +4668,13 @@ public sealed class TransferTests
         Assert.Contains("<wp:post_password><![CDATA[open-sesame]]></wp:post_password>", wxr, StringComparison.Ordinal);
         Assert.Contains("<wp:is_sticky>1</wp:is_sticky>", wxr, StringComparison.Ordinal);
         Assert.Contains("<wp:comment_author_IP><![CDATA[203.0.113.9]]></wp:comment_author_IP>", wxr, StringComparison.Ordinal);
-        Assert.Equal(3, CountOf(wxr, "<wp:comment>"));
+        Assert.Equal(5, CountOf(wxr, "<wp:comment>"));
         XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
         XNamespace excerptNamespace = "http://wordpress.org/export/1.2/excerpt/";
         var exportedCover = XDocument.Parse(wxr).Descendants("item").Single(static item => item.Element("title")?.Value == "封面");
+        XNamespace wpNamespace = "http://wordpress.org/export/1.2/";
+        Assert.Equal("closed", exportedCover.Element(wpNamespace + "comment_status")!.Value);
+        Assert.Equal(2, exportedCover.Elements(wpNamespace + "comment").Count());
         Assert.Equal(description, exportedCover.Element(contentNamespace + "encoded")!.Value);
         Assert.Equal("一张封面", exportedCover.Element(excerptNamespace + "encoded")!.Value);
 
@@ -4689,13 +4699,13 @@ public sealed class TransferTests
             var importer = scope.ServiceProvider.GetRequiredService<IWxrImporter>();
             var inspection = await importer.InspectAsync(new MemoryStream(Encoding.UTF8.GetBytes(wxr)), Ct);
             Assert.Equal(["author"], inspection.Authors.Select(static a => a.Login));
-            Assert.Equal((1, 2, 1, 3, 4), (inspection.Posts, inspection.Pages, inspection.Attachments, inspection.Comments, inspection.Terms));   // 术语含站点自带的「未分类」
+            Assert.Equal((1, 2, 1, 5, 4), (inspection.Posts, inspection.Pages, inspection.Attachments, inspection.Comments, inspection.Terms));   // 术语含站点自带的「未分类」
 
             report = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(wxr)), new WxrImportOptions { FetchAttachments = true, FallbackAuthorId = targetUsers.Admin.GetUserId() }, Ct);
         }
 
         Assert.Empty(report.Problems);
-        Assert.Equal((3, 1, 3, 3, 0, 0), (report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped));   // author 在站点 B 已有同名用户，不另建
+        Assert.Equal((3, 1, 5, 3, 0, 0), (report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped));   // author 在站点 B 已有同名用户，不另建
         Assert.Equal([mediaUrl], fetcher.Requested);
 
         await using (var scope = target.CreateScope())
@@ -4709,6 +4719,15 @@ public sealed class TransferTests
             var media = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
             var cover = await media.GetAsync(post.FeaturedMediaId!.Value, Ct);
             Assert.NotNull(cover);
+            importedCoverId = cover.Id;
+            Assert.False(cover.CommentsOpen);
+            var coverComments = await scope.ServiceProvider.GetRequiredService<ICommentStore>().QueryAsync(new CommentQuery { ContentId = cover.Id }, Ct);
+            Assert.Equal(2, coverComments.Total);
+            var coverRoot = Assert.Single(coverComments.Items, static comment => comment.Body == "封面留言");
+            var coverReply = Assert.Single(coverComments.Items, static comment => comment.Body == "封面回复");
+            Assert.Equal(CommentStatus.Approved, coverRoot.Status);
+            Assert.Equal(CommentStatus.Pending, coverReply.Status);
+            Assert.Equal(coverRoot.Id, coverReply.ParentId);
             Assert.Equal(("封面", "封面图", "一张封面", post.Id), (cover.Title, cover.Alt, cover.Caption, cover.AttachedTo));
             Assert.Equal(description, cover.Description);
             Assert.True((await contents.GetAsync(cover.Id, Ct))!.Body.IsEmpty);
@@ -4744,8 +4763,16 @@ public sealed class TransferTests
         // —— 步骤：再导一次全部跳过 ——
         await using (var scope = target.CreateScope())
         {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var cover = (await contents.GetAsync(importedCoverId, Ct))!;
+            Assert.False((await contents.SaveAsync(cover.ToDraft() with { CommentsOpen = true }, Ct)).Vetoed);
             var again = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(wxr)), new WxrImportOptions { FetchAttachments = true }, Ct);
-            Assert.Equal((0, 0, 4), (again.Contents, again.Media, again.Skipped));
+            Assert.Equal((0, 0, 0, 4), (again.Contents, again.Media, again.Comments, again.Skipped));
+            using var output = new MemoryStream();
+            await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = MediaContentType.Name }, Ct);
+            var attachment = Assert.Single(XDocument.Parse(Encoding.UTF8.GetString(output.ToArray())).Descendants("item"));
+            Assert.Equal("open", attachment.Element(wpNamespace + "comment_status")!.Value);
+            Assert.Equal(2, attachment.Elements(wpNamespace + "comment").Count());
             Assert.Equal([mediaUrl], fetcher.Requested);   // 没再下载
         }
 

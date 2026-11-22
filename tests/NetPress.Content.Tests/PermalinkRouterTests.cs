@@ -70,6 +70,10 @@ public sealed class PermalinkRouterTests
         Assert.Equal(RouteKind.Singular, route.Kind);
         Assert.Equal("hello", route.Slug);
         Assert.Equal(["post"], route.Types);
+        var searchPost = post with { Slug = "search" };
+        Assert.Equal("/2026/10/25/search/", dated.PermalinkFor(searchPost));
+        var searchPostRoute = dated.Match(dated.PermalinkFor(searchPost)!);
+        Assert.Equal((RouteKind.Singular, "search", "post"), (searchPostRoute.Kind, searchPostRoute.Slug, searchPostRoute.Type));
         // 页面不受结构影响，仍是 /{slug}
         Assert.Equal("/about", dated.PermalinkFor("page", "about"));
         Assert.Equal(["page"], dated.Match("/about").Types);
@@ -154,6 +158,7 @@ public sealed class PermalinkRouterTests
     [InlineData("/events", RouteKind.Archive, "event", null, 1)]
     [InlineData("/events/page/2", RouteKind.Archive, "event", null, 2)]
     [InlineData("/events/meetup", RouteKind.Singular, "event", "meetup", 1)]
+    [InlineData("/events/search", RouteKind.Singular, "event", "search", 1)]
     [InlineData("/category/tech", RouteKind.TermArchive, "post", null, 1)]
     [InlineData("/category/tech/page/2", RouteKind.TermArchive, "post", null, 2)]
     [InlineData("/event-category/meetup", RouteKind.TermArchive, "event", null, 1)]

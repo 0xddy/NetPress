@@ -6,7 +6,7 @@
   @{
     RenderFragment control =
       @<input @attributes="AdditionalAttributes" class="@InputClass" type="number" id="@FieldId" name="@Name" value="@ValueText" placeholder="@Placeholder"
-              min="@Format(Min)" max="@Format(Max)" step="@Format(Step)"
+              min="@Format(Min)" max="@Format(Max)" step="@(Format(Step) ?? (AllowAnyStep ? "any" : null))"
               disabled="@Disabled" readonly="@ReadOnly" required="@Required" autofocus="@AutoFocus"
               aria-invalid="@(HasError ? "true" : null)" aria-describedby="@DescribedBy"
               @onchange="ChangeCallback" />;
@@ -21,9 +21,9 @@
   else if (Split)
   {
     <div class="np-number np-number--split">
-      <button type="button" class="np-number__btn np-number__btn--minus" aria-label="@Text.Get("decreaseBy", StepLabel)" data-np-step="@("-" + StepLabel)" aria-controls="@FieldId" disabled="@Disabled"><NpIcon Name="minus" Size="16" /></button>
+      <button type="button" class="np-number__btn np-number__btn--minus" aria-label="@Text.Get("decreaseBy", StepLabel)" data-np-step="@("-" + StepLabel)" aria-controls="@FieldId" disabled="@(Disabled || ReadOnly)"><NpIcon Name="minus" Size="16" /></button>
       @control
-      <button type="button" class="np-number__btn np-number__btn--plus" aria-label="@Text.Get("increaseBy", StepLabel)" data-np-step="@StepLabel" aria-controls="@FieldId" disabled="@Disabled"><NpIcon Name="plus" Size="16" /></button>
+      <button type="button" class="np-number__btn np-number__btn--plus" aria-label="@Text.Get("increaseBy", StepLabel)" data-np-step="@StepLabel" aria-controls="@FieldId" disabled="@(Disabled || ReadOnly)"><NpIcon Name="plus" Size="16" /></button>
     </div>
   }
   else
@@ -31,8 +31,8 @@
     <div class="np-number">
       @control
       <span class="np-number__steps">
-        <button type="button" class="np-number__step" aria-label="@Text.Get("increaseBy", StepLabel)" data-np-step="@StepLabel" aria-controls="@FieldId" disabled="@Disabled"><NpIcon Name="chevron-up" Size="12" /></button>
-        <button type="button" class="np-number__step" aria-label="@Text.Get("decreaseBy", StepLabel)" data-np-step="@("-" + StepLabel)" aria-controls="@FieldId" disabled="@Disabled"><NpIcon Name="chevron-down" Size="12" /></button>
+        <button type="button" class="np-number__step" aria-label="@Text.Get("increaseBy", StepLabel)" data-np-step="@StepLabel" aria-controls="@FieldId" disabled="@(Disabled || ReadOnly)"><NpIcon Name="chevron-up" Size="12" /></button>
+        <button type="button" class="np-number__step" aria-label="@Text.Get("decreaseBy", StepLabel)" data-np-step="@("-" + StepLabel)" aria-controls="@FieldId" disabled="@(Disabled || ReadOnly)"><NpIcon Name="chevron-down" Size="12" /></button>
       </span>
     </div>
   }
@@ -100,6 +100,10 @@
     /// <summary>步长（缺省 1）。</summary>
     [Parameter]
     public decimal? Step { get; set; }
+
+    /// <summary>没有指定步长时允许任意小数。</summary>
+    [Parameter]
+    public bool AllowAnyStep { get; set; }
 
     /// <summary>单位后缀（「篇 / 页」「px」）：出现后置 addon，不出步进按钮。</summary>
     [Parameter]
