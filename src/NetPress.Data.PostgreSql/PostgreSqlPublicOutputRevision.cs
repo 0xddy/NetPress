@@ -84,10 +84,10 @@ internal static class PostgreSqlPublicOutputRevision
             var tableSchema = table.Schema ?? schema;
             var name = sql.DelimitIdentifier(table.Name, tableSchema);
             existing.TryGetValue((tableSchema, table.Name, triggerName), out var function);
-            var hasEditorial = existing.ContainsKey((tableSchema, table.Name, triggerName + "_edit"));
+            existing.TryGetValue((tableSchema, table.Name, triggerName + "_edit"), out var updateFunction);
             if (!tracked)
             {
-                if (function is not null || hasEditorial)
+                if (function is not null || updateFunction is not null)
                 {
                     changes.Add($"""
                         DROP TRIGGER IF EXISTS {trigger} ON {name};
@@ -98,7 +98,7 @@ internal static class PostgreSqlPublicOutputRevision
             }
             if (database is NetPressDbContext && table.Name == "contents")
             {
-                if (hasEditorial && function == strictName)
+                if (updateFunction == editName && function == strictName)
                     continue;
                 changes.Add($"""
                     DROP TRIGGER IF EXISTS {trigger} ON {name};
@@ -110,6 +110,22 @@ internal static class PostgreSqlPublicOutputRevision
                         FOR EACH STATEMENT EXECUTE FUNCTION {editFunction}('contents');
                     """);
                 needsEditorial = true;
+            }
+            else if (table.Name == PublicOutputRevisionTables.RedirectRules)
+            {
+                if (function == strictName && updateFunction == strictName)
+                    continue;
+                var statistics = "ARRAY['" + string.Join("','", PublicOutputRevisionTables.RedirectStatistics) + "']";
+                changes.Add($"""
+                    DROP TRIGGER IF EXISTS {trigger} ON {name};
+                    DROP TRIGGER IF EXISTS {updateTrigger} ON {name};
+                    CREATE TRIGGER {trigger} AFTER INSERT OR DELETE OR TRUNCATE ON {name}
+                        FOR EACH STATEMENT EXECUTE FUNCTION {strictFunction}();
+                    CREATE TRIGGER {updateTrigger} AFTER UPDATE ON {name} FOR EACH ROW
+                        WHEN (((pg_catalog.to_jsonb(OLD) - {statistics})::text COLLATE "C")
+                            IS DISTINCT FROM ((pg_catalog.to_jsonb(NEW) - {statistics})::text COLLATE "C"))
+                        EXECUTE FUNCTION {strictFunction}();
+                    """);
             }
             else
             {

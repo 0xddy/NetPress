@@ -61,11 +61,18 @@ internal static class SqlitePublicOutputRevision
             var tableName = sql.DelimitIdentifier(table.Name);
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(table.Name)))[..32];
             string? editable = null;
+            string? ruleChanged = null;
             if (database is NetPressDbContext && table.Name == "contents")
             {
                 var compared = PublicOutputRevisionTables.StrictContentColumns(await ColumnsAsync(table.Name)).Select(sql.DelimitIdentifier);
                 editable = "OLD.status COLLATE BINARY = 'published' AND OLD.password IS NULL AND " +
                     string.Join(" AND ", compared.Select(column => $"OLD.{column} COLLATE BINARY IS NEW.{column}"));
+            }
+            else if (table.Name == PublicOutputRevisionTables.RedirectRules)
+            {
+                var compared = (await ColumnsAsync(table.Name)).Except(PublicOutputRevisionTables.RedirectStatistics, StringComparer.Ordinal)
+                    .Order(StringComparer.Ordinal).Select(sql.DelimitIdentifier);
+                ruleChanged = string.Join(" OR ", compared.Select(column => $"OLD.{column} COLLATE BINARY IS NOT NEW.{column}"));
             }
             foreach (var action in Actions)
             {
@@ -92,14 +99,16 @@ internal static class SqlitePublicOutputRevision
                 {
                     assignments = PublicOutputRevisionTables.EditorialAssignments;
                 }
-                if (existing.TryGetValue(triggerName, out var definition) && definition.Contains("SET " + assignments + " WHERE", StringComparison.Ordinal))
+                var condition = action == "UPDATE" && ruleChanged is not null ? $" AND ({ruleChanged})" : "";
+                var update = $"SET {assignments} WHERE id = 1 AND observing = 1{condition};";
+                if (existing.TryGetValue(triggerName, out var definition) && definition.Contains(update, StringComparison.Ordinal))
                     continue;
                 // SQLite 的触发器体内禁止限定目标表名，替换与一次严格版本推进在同一迁移事务提交。
                 await ExecuteAsync($"""
                     DROP TRIGGER IF EXISTS main.{trigger};
                     CREATE TRIGGER main.{trigger} AFTER {action} ON {tableName}
                     BEGIN
-                        UPDATE {revision} SET {assignments} WHERE id = 1 AND observing = 1;
+                        UPDATE {revision} {update}
                     END;
                     """);
                 installed = true;

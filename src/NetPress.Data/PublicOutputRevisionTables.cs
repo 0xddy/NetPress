@@ -9,6 +9,12 @@ public static class PublicOutputRevisionTables
     /// <summary>保存已提交公开输出版本的内部表。</summary>
     public const string Name = "__netpress_public_output_revision";
 
+    /// <summary>重定向规则表。规则内容影响公开输出，访问统计独立更新。</summary>
+    public const string RedirectRules = "netpress_redirection_rules";
+
+    /// <summary>规则表内不影响公开输出的访问统计列。</summary>
+    public static IReadOnlyList<string> RedirectStatistics { get; } = ["hits", "last_access"];
+
     /// <summary>一次普通编辑在同一条 UPDATE 中延长编辑版本区间。MySQL 的赋值从左到右求值。</summary>
     public const string EditorialAssignments = """
         editorial_base = CASE WHEN editorial_revision = revision THEN editorial_base ELSE revision END,

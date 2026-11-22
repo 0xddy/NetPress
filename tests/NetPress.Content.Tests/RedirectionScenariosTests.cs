@@ -193,7 +193,7 @@ public sealed partial class RedirectionScenariosTests
     [InlineData("sqlite")]
     [InlineData("mysql")]
     [InlineData("postgres")]
-    public async Task 删除文章后记录404且保留已回填的首页和公开REST缓存(string database)
+    public async Task 重定向访问日志与命中统计保留首页和公开REST缓存(string database)
     {
         await using var databaseScope = await SceneDatabase.CreateAsync(database, Ct);
         await using var factory = new SiteFactory(databaseScope.Provider, databaseScope.ConnectionString);
@@ -202,6 +202,7 @@ public sealed partial class RedirectionScenariosTests
         var settings = await GetAsync<RedirectionSettings>(site, users.Admin, "/settings");
         settings.SetupComplete = true;
         settings.NotFoundLogDays = 1;
+        settings.RedirectLogDays = 1;
         _ = await WriteAsync<RedirectionSettings>(site, users.Admin, "PUT", "/settings", settings);
 
         const string api = "/api/netpress.total-cache/v1";
@@ -232,6 +233,35 @@ public sealed partial class RedirectionScenariosTests
         Assert.Equal(404, (await site.SendAsync(path, Ct)).StatusCode);
         var logs = await GetAsync<TablePage<RedirectLog>>(site, users.Admin, $"/logs/404?search={slug}");
         Assert.Equal(path, Assert.Single(logs.Items).Url);
+        await ReadCachedAsync("/", "NetPress; hit");
+        await ReadCachedAsync(list, "NetPress-REST; hit");
+
+        var group = await GroupAsync(site, users.Admin, "缓存回归");
+        var permanent = await RuleAsync(site, users.Admin, group.Id, "/cache-301", "/", rule => rule.Code = 301);
+        var temporary = await RuleAsync(site, users.Admin, group.Id, "/cache-302", "/", rule => rule.Code = 302);
+        await ReadCachedAsync("/", "NetPress; fwd=uri-miss");
+        await ReadCachedAsync(list, "NetPress-REST; fwd=uri-miss");
+        foreach (var rule in new[] { permanent, temporary })
+        {
+            var redirect = await site.SendAsync(rule.Url, Ct);
+            Assert.Equal(rule.Code, redirect.StatusCode);
+            Assert.Equal(rule.Target, redirect.Headers.Location.ToString());
+            var statistics = await GetAsync<RedirectRule>(site, users.Admin, $"/rules/{rule.Id}");
+            Assert.Equal(1, statistics.Hits);
+            Assert.NotNull(statistics.LastAccess);
+            var redirectLogs = await GetAsync<TablePage<RedirectLog>>(site, users.Admin, $"/logs/redirect?ruleId={rule.Id}");
+            Assert.Equal(rule.Code, Assert.Single(redirectLogs.Items).Code);
+            await ReadCachedAsync("/", "NetPress; hit");
+            await ReadCachedAsync(list, "NetPress-REST; hit");
+        }
+
+        temporary.Target = "/?updated=1";
+        _ = await WriteAsync<RedirectRule>(site, users.Admin, "PUT", $"/rules/{temporary.Id}", temporary);
+        await ReadCachedAsync("/", "NetPress; fwd=uri-miss");
+        await ReadCachedAsync(list, "NetPress-REST; fwd=uri-miss");
+        var changed = await site.SendAsync(temporary.Url, Ct);
+        Assert.Equal(302, changed.StatusCode);
+        Assert.Equal(temporary.Target, changed.Headers.Location.ToString());
         await ReadCachedAsync("/", "NetPress; hit");
         await ReadCachedAsync(list, "NetPress-REST; hit");
 
