@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MySql.Data.MySqlClient;
 using NetPress.Data;
+using NetPress.Data.Entities;
 using NetPress.Data.MySql;
 using NetPress.Data.PostgreSql;
 using NetPress.Data.Sqlite;
@@ -278,6 +279,80 @@ public sealed partial class RedirectionScenariosTests
     [InlineData("sqlite")]
     [InlineData("mysql")]
     [InlineData("postgres")]
+    public async Task 后台状态写入保留公开缓存而普通插件文档仍使其失效(string provider)
+    {
+        await using var database = await SceneDatabase.CreateAsync(provider, Ct);
+        await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), Redirection, typeof(TotalCachePlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        const string cacheApi = "/api/netpress.total-cache/v1";
+        Assert.Equal(200, (await ApiClient.SendAsync(site, "PUT", cacheApi + "/settings",
+            new { enabled = true, lifetimeSeconds = 600 }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(200, (await ApiClient.SendAsync(site, "PUT", cacheApi + "/read-cache",
+            new { restEnabled = true, lifetimeSeconds = 600, storage = "memory", groups = Array.Empty<object>() },
+            users.Admin, cancellationToken: Ct)).StatusCode);
+        await AssertCacheAsync("fwd=uri-miss");
+        await AssertCacheAsync("hit");
+
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/me/tokens", new { name = "test-cache-token" }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(201, created.StatusCode);
+        await AssertCacheAsync("hit");
+        var secret = ApiClient.Json(created).GetProperty("secret").GetString()!;
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var tokenService = services.GetRequiredService<IAccessTokenService>();
+        var authenticated = Assert.IsType<AccessTokenAuthenticated>(await tokenService.AuthenticateAsync(secret, Ct));
+        Assert.NotNull(authenticated.Token.LastUsedAt);
+        await AssertCacheAsync("hit");
+        Assert.True(await tokenService.RevokeAsync(authenticated.Token.Id, cancellationToken: Ct));
+        await AssertCacheAsync("hit");
+
+        var db = services.GetRequiredService<NetPressDbContext>();
+        Assert.Equal(1, await db.Users.Where(row => row.Id == authenticated.User.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.AccessFailedCount, 1)
+                .SetProperty(row => row.ConcurrencyStamp, "new-stamp"), Ct));
+        await AssertCacheAsync("hit");
+        Assert.Equal(200, (await ApiClient.GetAsync(site, RedirectionIds.Api + "/rss-link", users.Admin, cancellationToken: Ct)).StatusCode);
+        await AssertCacheAsync("hit");
+
+        var redirects = services.GetRequiredService<RedirectionDbContext>();
+        redirects.ContentUrls.Add(new ContentUrlRow { ContentId = 1, Type = "post", Url = "/internal-snapshot", UpdatedAt = DateTime.UtcNow });
+        await redirects.SaveChangesAsync(Ct);
+        await AssertCacheAsync("hit");
+
+        var audit = new DocumentRecord { PluginId = "netpress.audit", Collection = "shell", Key = "last", Json = "{}" };
+        var visit = new DocumentRecord { PluginId = "netpress.classic-editor", Collection = "last-editor", Key = "1", Json = "{}" };
+        db.Documents.AddRange(audit, visit);
+        await db.SaveChangesAsync(Ct);
+        await AssertCacheAsync("hit");
+        audit.Json = """{"version":1}""";
+        db.Documents.Remove(visit);
+        await db.SaveChangesAsync(Ct);
+        await AssertCacheAsync("hit");
+
+        audit.Key = "Last";
+        await db.SaveChangesAsync(Ct);
+        await AssertCacheAsync("fwd=uri-miss");
+        await AssertCacheAsync("hit");
+        audit.Key = "last";
+        await db.SaveChangesAsync(Ct);
+        await AssertCacheAsync("fwd=uri-miss");
+
+        async Task AssertCacheAsync(string status)
+        {
+            var home = await site.SendAsync("/", Ct);
+            var list = await site.SendAsync("/api/v1/content/post?pageSize=5", Ct);
+            Assert.Equal(200, home.StatusCode);
+            Assert.Equal(200, list.StatusCode);
+            Assert.Equal($"NetPress; {status}", home.Headers["Cache-Status"].ToString());
+            Assert.Equal($"NetPress-REST; {status}", list.Headers["Cache-Status"].ToString());
+        }
+    }
+
+    [Theory]
+    [InlineData("sqlite")]
+    [InlineData("mysql")]
+    [InlineData("postgres")]
     public async Task 日志命中清理内容监测与分组删除跨数据库保持一致(string database)
     {
         await using var databaseScope = await SceneDatabase.CreateAsync(database, Ct);
@@ -433,6 +508,49 @@ public sealed partial class RedirectionScenariosTests
         Assert.Equal(404, (await site.SendAsync("/logging-is-disabled", Ct)).StatusCode);
         Assert.Equal(retained, (await GetAsync<TablePage<RedirectLog>>(site, users.Admin, "/logs/redirect")).Total);
         Assert.Equal(old404Total, (await GetAsync<TablePage<RedirectLog>>(site, users.Admin, "/logs/404")).Total);
+    }
+
+    [Fact]
+    public async Task 监测任务重放和回收站校准保留未变化的重定向规则版本()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), Redirection], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var settings = await GetAsync<RedirectionSettings>(site, users.Admin, "/settings");
+        settings.MonitorTrash = true;
+        _ = await WriteAsync<RedirectionSettings>(site, users.Admin, "PUT", "/settings", settings);
+
+        Content renamed;
+        await using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var original = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "Monitored retry",
+                Slug = "monitored-retry",
+                Status = ContentStatus.Published,
+            }, Ct)).Content!;
+            renamed = (await contents.SaveAsync(original.ToDraft() with { Slug = "monitored-current" }, Ct)).Content!;
+        }
+
+        var rule = Assert.Single((await GetAsync<TablePage<RedirectRule>>(site, users.Admin, "/rules?search=monitored-retry")).Items);
+        Assert.True(rule.Enabled);
+        Assert.Equal("/monitored-current", rule.Target);
+        var path = $"/rules/{rule.Id}";
+        var runner = site.Shell.Services.GetRequiredService<IJobRunner>();
+        Assert.True(await runner.RunPendingAsync(max: 100, cancellationToken: Ct) > 0);
+        Assert.Equal(rule.Version, (await GetAsync<RedirectRule>(site, users.Admin, path)).Version);
+
+        await using (var scope = site.CreateScope())
+            _ = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(renamed.ToDraft() with { Status = ContentStatus.Trashed }, Ct);
+
+        var disabled = await GetAsync<RedirectRule>(site, users.Admin, path);
+        Assert.False(disabled.Enabled);
+        Assert.Equal("/", disabled.Target);
+        Assert.True(disabled.Version > rule.Version);
+        _ = await WriteAsync<JsonElement>(site, users.Admin, "POST", "/maintenance", new { });
+        Assert.True(await runner.RunPendingAsync(max: 100, cancellationToken: Ct) > 0);
+        Assert.Equal(disabled.Version, (await GetAsync<RedirectRule>(site, users.Admin, path)).Version);
     }
 
     [Fact]

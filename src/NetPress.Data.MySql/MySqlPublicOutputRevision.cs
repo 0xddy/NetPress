@@ -71,7 +71,8 @@ internal static class MySqlPublicOutputRevision
                 var tableName = sql.DelimitIdentifier(table.Name);
                 var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(table.Name)))[..32];
                 string? editable = null;
-                string? ruleChanged = null;
+                string? publicColumnsChanged = null;
+                var operationalColumns = PublicOutputRevisionTables.OperationalColumns(table.Name);
                 if (database is NetPressDbContext && table.Name == "contents")
                 {
                     var compared = PublicOutputRevisionTables.StrictContentColumns(await ColumnsAsync(table.Name)).Select(sql.DelimitIdentifier);
@@ -79,11 +80,11 @@ internal static class MySqlPublicOutputRevision
                     editable = "CAST(OLD.status AS BINARY) = 'published' AND OLD.password IS NULL AND " +
                         string.Join(" AND ", compared.Select(column => $"CAST(OLD.{column} AS BINARY) <=> CAST(NEW.{column} AS BINARY)"));
                 }
-                else if (table.Name == PublicOutputRevisionTables.RedirectRules)
+                else if (operationalColumns.Count > 0)
                 {
-                    var compared = (await ColumnsAsync(table.Name)).Except(PublicOutputRevisionTables.RedirectStatistics, StringComparer.Ordinal)
+                    var compared = (await ColumnsAsync(table.Name)).Except(operationalColumns, StringComparer.Ordinal)
                         .Order(StringComparer.Ordinal).Select(sql.DelimitIdentifier);
-                    ruleChanged = string.Join(" OR ", compared.Select(column => $"NOT (CAST(OLD.{column} AS BINARY) <=> CAST(NEW.{column} AS BINARY))"));
+                    publicColumnsChanged = string.Join(" OR ", compared.Select(column => $"NOT (CAST(OLD.{column} AS BINARY) <=> CAST(NEW.{column} AS BINARY))"));
                 }
                 foreach (var action in Actions)
                 {
@@ -103,8 +104,11 @@ internal static class MySqlPublicOutputRevision
                         }
                         continue;
                     }
+                    var condition = database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Documents
+                        ? PublicOutputRevisionTables.DocumentChangeCondition(action, (row, column, value) => $"CAST({row}.{sql.DelimitIdentifier(column)} AS BINARY) = '{value}'")
+                        : action == "UPDATE" ? publicColumnsChanged : null;
                     var bump = action == "UPDATE" && editable is not null ? $"IF {editable} THEN {editorial} ELSE {strict} END IF;"
-                        : action == "UPDATE" && ruleChanged is not null ? $"IF {ruleChanged} THEN {strict} END IF;"
+                        : condition is not null ? $"IF {condition} THEN {strict} END IF;"
                         : database is NetPressDbContext && table.Name == "content_revisions" ? editorial : strict;
                     var matches = present && (bump == strict || definition!.Contains(bump, StringComparison.Ordinal));
                     if (matches && !hasGuard)

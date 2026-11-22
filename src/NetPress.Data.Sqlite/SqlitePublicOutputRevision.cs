@@ -61,18 +61,19 @@ internal static class SqlitePublicOutputRevision
             var tableName = sql.DelimitIdentifier(table.Name);
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(table.Name)))[..32];
             string? editable = null;
-            string? ruleChanged = null;
+            string? publicColumnsChanged = null;
+            var operationalColumns = PublicOutputRevisionTables.OperationalColumns(table.Name);
             if (database is NetPressDbContext && table.Name == "contents")
             {
                 var compared = PublicOutputRevisionTables.StrictContentColumns(await ColumnsAsync(table.Name)).Select(sql.DelimitIdentifier);
                 editable = "OLD.status COLLATE BINARY = 'published' AND OLD.password IS NULL AND " +
                     string.Join(" AND ", compared.Select(column => $"OLD.{column} COLLATE BINARY IS NEW.{column}"));
             }
-            else if (table.Name == PublicOutputRevisionTables.RedirectRules)
+            else if (operationalColumns.Count > 0)
             {
-                var compared = (await ColumnsAsync(table.Name)).Except(PublicOutputRevisionTables.RedirectStatistics, StringComparer.Ordinal)
+                var compared = (await ColumnsAsync(table.Name)).Except(operationalColumns, StringComparer.Ordinal)
                     .Order(StringComparer.Ordinal).Select(sql.DelimitIdentifier);
-                ruleChanged = string.Join(" OR ", compared.Select(column => $"OLD.{column} COLLATE BINARY IS NOT NEW.{column}"));
+                publicColumnsChanged = string.Join(" OR ", compared.Select(column => $"OLD.{column} COLLATE BINARY IS NOT NEW.{column}"));
             }
             foreach (var action in Actions)
             {
@@ -99,8 +100,11 @@ internal static class SqlitePublicOutputRevision
                 {
                     assignments = PublicOutputRevisionTables.EditorialAssignments;
                 }
-                var condition = action == "UPDATE" && ruleChanged is not null ? $" AND ({ruleChanged})" : "";
-                var update = $"SET {assignments} WHERE id = 1 AND observing = 1{condition};";
+                var condition = database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Documents
+                    ? PublicOutputRevisionTables.DocumentChangeCondition(action, (row, column, value) => $"{row}.{sql.DelimitIdentifier(column)} COLLATE BINARY = '{value}'")
+                    : action == "UPDATE" ? publicColumnsChanged : null;
+                var guard = condition is null ? "" : $" AND ({condition})";
+                var update = $"SET {assignments} WHERE id = 1 AND observing = 1{guard};";
                 if (existing.TryGetValue(triggerName, out var definition) && definition.Contains(update, StringComparison.Ordinal))
                     continue;
                 // SQLite 的触发器体内禁止限定目标表名，替换与一次严格版本推进在同一迁移事务提交。

@@ -110,9 +110,13 @@ internal sealed class UrlMonitor(RedirectionStore store, RedirectionDbContext db
                     continue;
                 }
                 var rule = RedirectionStore.ToRule(row);
-                rule.Target = target is null ? "/" : row.IsRegex ? target.TrimEnd('/') + "$1" : Append(target, row.ManagedSuffix);
+                var destination = target is null ? "/" : row.IsRegex ? target.TrimEnd('/') + "$1" : Append(target, row.ManagedSuffix);
+                var enabled = target is not null;
+                if (rule.Target == destination && rule.Action == "url" && rule.Enabled == enabled && rule.Code == 301)
+                    continue;
+                rule.Target = destination;
                 rule.Action = "url";
-                rule.Enabled = target is not null;
+                rule.Enabled = enabled;
                 rule.Code = 301;
                 await store.SaveRuleAsync(rule, row.Id, ct, change.ContentId, row.ManagedSuffix);
             }
@@ -132,7 +136,7 @@ internal sealed class UrlMonitor(RedirectionStore store, RedirectionDbContext db
                 }
             }
         }
-        if (target is not null)
+        if (target is not null && snapshot?.Url != target)
         {
             if (snapshot is null)
             {

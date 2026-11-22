@@ -9,11 +9,36 @@ public static class PublicOutputRevisionTables
     /// <summary>保存已提交公开输出版本的内部表。</summary>
     public const string Name = "__netpress_public_output_revision";
 
-    /// <summary>重定向规则表。规则内容影响公开输出，访问统计独立更新。</summary>
-    public const string RedirectRules = "netpress_redirection_rules";
+    /// <summary>同时存放公开数据与后台状态的文档表。</summary>
+    public const string Documents = "plugin_documents";
 
-    /// <summary>规则表内不影响公开输出的访问统计列。</summary>
-    public static IReadOnlyList<string> RedirectStatistics { get; } = ["hits", "last_access"];
+    /// <summary>混合用途表内只供统计、凭据和认证使用的列。其他列的变更继续跟踪。</summary>
+    public static IReadOnlyList<string> OperationalColumns(string table) => table switch
+    {
+        "netpress_redirection_rules" => ["hits", "last_access"],
+        "netpress_redirection_configuration" => ["rss_token"],
+        "users" => ["access_failed_count", "concurrency_stamp", "password_hash", "security_stamp"],
+        _ => [],
+    };
+
+    /// <summary>审计快照与编辑器访问记录不参与公开查询。文档移动到或移出这些集合时仍跟踪。</summary>
+    public static string DocumentChangeCondition(string action, Func<string, string, string, string> equals)
+    {
+        string Operational(string row)
+        {
+            string Match(string column, string value) => equals(row, column, value);
+            return $"(({Match("plugin_id", "netpress.audit")} AND {Match("collection", "shell")} AND {Match("key", "last")}) OR " +
+                $"({Match("plugin_id", "netpress.classic-editor")} AND {Match("collection", "last-editor")}))";
+        }
+
+        return action switch
+        {
+            "INSERT" => $"NOT {Operational("NEW")}",
+            "UPDATE" => $"NOT ({Operational("OLD")} AND {Operational("NEW")})",
+            "DELETE" => $"NOT {Operational("OLD")}",
+            _ => throw new ArgumentOutOfRangeException(nameof(action)),
+        };
+    }
 
     /// <summary>一次普通编辑在同一条 UPDATE 中延长编辑版本区间。MySQL 的赋值从左到右求值。</summary>
     public const string EditorialAssignments = """
@@ -31,8 +56,9 @@ public static class PublicOutputRevisionTables
     {
         ArgumentNullException.ThrowIfNull(database);
         return database.Model.GetRelationalModel().Tables
-            // 请求结束时写入的访问日志不会改变公开内容或重定向规则。
+            // 任务队列、访问日志、认证凭据及重定向校准快照不参与公开输出。
             .Select(static table => (table, table.Name is not ("jobs" or "audit_log" or "netpress_redirection_logs"
+                or "netpress_redirection_content_urls" or "access_tokens" or "oauth_authorizations" or "oauth_tokens" or "user_tokens"
                 or "__netpress_time_zone_intervals" or "__netpress_cache_revision" or Name)));
     }
 }

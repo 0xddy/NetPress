@@ -35,6 +35,8 @@ internal static class PostgreSqlPublicOutputRevision
         var triggerName = $"np_public_output_{hash}";
         var trigger = sql.DelimitIdentifier(triggerName);
         var updateTrigger = sql.DelimitIdentifier(triggerName + "_edit");
+        var insertTrigger = sql.DelimitIdentifier(triggerName + "_insert");
+        var deleteTrigger = sql.DelimitIdentifier(triggerName + "_delete");
 
         await ExecuteAsync("SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('netpress:public-output:' || pg_catalog.current_schema())::bigint)");
         await ExecuteAsync($"""
@@ -64,7 +66,7 @@ internal static class PostgreSqlPublicOutputRevision
             JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
             JOIN pg_catalog.pg_proc p ON p.oid = t.tgfoid
-            WHERE t.tgname IN (@name, @name || '_edit') AND NOT t.tgisinternal
+            WHERE t.tgname IN (@name, @name || '_edit', @name || '_insert', @name || '_delete') AND NOT t.tgisinternal
             """;
         var parameter = command.CreateParameter();
         parameter.ParameterName = "name";
@@ -85,6 +87,7 @@ internal static class PostgreSqlPublicOutputRevision
             var name = sql.DelimitIdentifier(table.Name, tableSchema);
             existing.TryGetValue((tableSchema, table.Name, triggerName), out var function);
             existing.TryGetValue((tableSchema, table.Name, triggerName + "_edit"), out var updateFunction);
+            var operationalColumns = PublicOutputRevisionTables.OperationalColumns(table.Name);
             if (!tracked)
             {
                 if (function is not null || updateFunction is not null)
@@ -111,19 +114,45 @@ internal static class PostgreSqlPublicOutputRevision
                     """);
                 needsEditorial = true;
             }
-            else if (table.Name == PublicOutputRevisionTables.RedirectRules)
+            else if (database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Documents)
+            {
+                if (function == strictName && updateFunction == strictName &&
+                    existing.GetValueOrDefault((tableSchema, table.Name, triggerName + "_insert")) == strictName &&
+                    existing.GetValueOrDefault((tableSchema, table.Name, triggerName + "_delete")) == strictName)
+                {
+                    continue;
+                }
+                changes.Add($"""
+                    DROP TRIGGER IF EXISTS {trigger} ON {name};
+                    DROP TRIGGER IF EXISTS {updateTrigger} ON {name};
+                    DROP TRIGGER IF EXISTS {insertTrigger} ON {name};
+                    DROP TRIGGER IF EXISTS {deleteTrigger} ON {name};
+                    CREATE TRIGGER {trigger} AFTER TRUNCATE ON {name} FOR EACH STATEMENT EXECUTE FUNCTION {strictFunction}();
+                    {DocumentTrigger(insertTrigger, "INSERT")}
+                    {DocumentTrigger(updateTrigger, "UPDATE")}
+                    {DocumentTrigger(deleteTrigger, "DELETE")}
+                    """);
+
+                string DocumentTrigger(string identifier, string action)
+                {
+                    var condition = PublicOutputRevisionTables.DocumentChangeCondition(action,
+                        (row, column, value) => $"{row}.{sql.DelimitIdentifier(column)} COLLATE \"C\" = '{value}'");
+                    return $"CREATE TRIGGER {identifier} AFTER {action} ON {name} FOR EACH ROW WHEN ({condition}) EXECUTE FUNCTION {strictFunction}();";
+                }
+            }
+            else if (operationalColumns.Count > 0)
             {
                 if (function == strictName && updateFunction == strictName)
                     continue;
-                var statistics = "ARRAY['" + string.Join("','", PublicOutputRevisionTables.RedirectStatistics) + "']";
+                var ignoredColumns = "ARRAY['" + string.Join("','", operationalColumns) + "']";
                 changes.Add($"""
                     DROP TRIGGER IF EXISTS {trigger} ON {name};
                     DROP TRIGGER IF EXISTS {updateTrigger} ON {name};
                     CREATE TRIGGER {trigger} AFTER INSERT OR DELETE OR TRUNCATE ON {name}
                         FOR EACH STATEMENT EXECUTE FUNCTION {strictFunction}();
                     CREATE TRIGGER {updateTrigger} AFTER UPDATE ON {name} FOR EACH ROW
-                        WHEN (((pg_catalog.to_jsonb(OLD) - {statistics})::text COLLATE "C")
-                            IS DISTINCT FROM ((pg_catalog.to_jsonb(NEW) - {statistics})::text COLLATE "C"))
+                        WHEN (((pg_catalog.to_jsonb(OLD) - {ignoredColumns})::text COLLATE "C")
+                            IS DISTINCT FROM ((pg_catalog.to_jsonb(NEW) - {ignoredColumns})::text COLLATE "C"))
                         EXECUTE FUNCTION {strictFunction}();
                     """);
             }
