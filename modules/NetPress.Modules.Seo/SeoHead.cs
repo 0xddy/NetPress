@@ -117,11 +117,11 @@ internal static partial class SeoHead
         if (request.IsSingular && request.Content is { } content)
         {
             var url = site.Absolute(router.PermalinkFor(content) ?? request.Route.Path);
-            var featured = content.FeaturedMediaId is { } mediaId && await services.GetRequiredService<IMediaLibrary>().GetAsync(mediaId, cancellationToken) is { } media ? site.Absolute(media.Url) : defaultImage;
+            var isLocked = content.IsProtected && (services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? true);
+            var featured = !isLocked && content.FeaturedMediaId is { } mediaId && await services.GetRequiredService<IMediaLibrary>().GetAsync(mediaId, cancellationToken) is { } media ? site.Absolute(media.Url) : defaultImage;
             var contentAuthor = content.AuthorId is { } authorId ? await services.GetRequiredService<IUserDirectory>().GetAsync(authorId, cancellationToken) : null;
             // 文章类：进首页列表或有摘要的类型（文章、活动……）；页面这类结构性内容是 WebPage
             var isArticle = services.GetRequiredService<IContentTypeRegistry>().Find(content.Type) is { } definition && (definition.ShowOnFrontPage || definition.Has(ContentFeature.Excerpt));
-            var isLocked = content.IsProtected && (services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? true);
             var description = isLocked ? null : Plain(content.Excerpt);
             return new PageFacts(content.Title, description, url, isArticle ? "article" : "website", featured, content.PublishedAt, content.UpdatedAt,
                 JsonLd(writer =>

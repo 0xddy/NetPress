@@ -667,7 +667,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
             }
 
             regex.Append(System.Text.RegularExpressions.Regex.Escape(text[position..])).Append('$');
-            Regex = new Regex(regex.ToString(), RegexOptions.CultureInvariant);
+            Regex = new Regex(regex.ToString(), RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200));
         }
 
         public string Text { get; }

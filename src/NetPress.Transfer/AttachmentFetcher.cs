@@ -107,7 +107,8 @@ public sealed class HttpAttachmentFetcher : IAttachmentFetcher, IDisposable
             }
 
             buffer.Position = 0;
-            var fileName = Uri.UnescapeDataString(url.Segments[^1].Trim('/'));
+            var finalUrl = response.RequestMessage?.RequestUri ?? url;
+            var fileName = Uri.UnescapeDataString(finalUrl.Segments[^1].Trim('/'));
             if (fileName.Length == 0)
             {
                 fileName = "attachment";

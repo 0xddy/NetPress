@@ -82,9 +82,14 @@ public static partial class PluginColumnTypes
     public static void AddIdentity(this MigrationBuilder migrationBuilder, string table, string column = "id")
     {
         ArgumentNullException.ThrowIfNull(migrationBuilder);
-        if (!Identifier().IsMatch(table) || !Identifier().IsMatch(column))
+        if (!Identifier().IsMatch(table))
         {
-            throw new ArgumentException("表名与列名只能是字母、数字、下划线", nameof(table));
+            throw new ArgumentException("表名只能是字母、数字、下划线", nameof(table));
+        }
+
+        if (!Identifier().IsMatch(column))
+        {
+            throw new ArgumentException("列名只能是字母、数字、下划线", nameof(column));
         }
 
         if (IsPostgreSql(migrationBuilder.ActiveProvider))
@@ -94,7 +99,8 @@ public static partial class PluginColumnTypes
         else if (migrationBuilder.ActiveProvider == MySqlProvider)
         {
             var definition = migrationBuilder.Operations.OfType<CreateTableOperation>()
-                .LastOrDefault(operation => operation.Name == table)?.Columns.FirstOrDefault(operation => operation.Name == column)
+                .LastOrDefault(operation => string.Equals(operation.Name, table, StringComparison.OrdinalIgnoreCase))
+                ?.Columns.FirstOrDefault(operation => string.Equals(operation.Name, column, StringComparison.OrdinalIgnoreCase))
                 ?? throw new InvalidOperationException("MySQL 自增列必须在当前迁移的 CreateTable 之后配置。");
             // MODIFY 必须重述列类型；保留原来的位宽与符号，避免破坏插件的整数外键。
             var columnType = definition.ColumnType ?? Type.GetTypeCode(definition.ClrType) switch
@@ -109,7 +115,8 @@ public static partial class PluginColumnTypes
                 TypeCode.UInt64 => "BIGINT UNSIGNED",
                 _ => throw new InvalidOperationException("MySQL 自增主键必须使用整数列。"),
             };
-            migrationBuilder.Sql($"ALTER TABLE `{table}` MODIFY COLUMN `{column}` {columnType} NOT NULL AUTO_INCREMENT;");
+            var notNull = columnType.Contains("NOT NULL", StringComparison.OrdinalIgnoreCase) ? "" : " NOT NULL";
+            migrationBuilder.Sql($"ALTER TABLE `{table}` MODIFY COLUMN `{column}` {columnType}{notNull} AUTO_INCREMENT;");
         }
     }
 

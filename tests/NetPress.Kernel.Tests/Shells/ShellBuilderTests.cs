@@ -132,6 +132,35 @@ public sealed class ShellBuilderTests
             r => Assert.False(r.Declared),
             r => Assert.True(r.Declared));
         Assert.Contains(site.Shell.Report.Warnings, static w => w.Contains("没有在清单的 replaces 里声明", StringComparison.Ordinal));
+
+        // —— 步骤：多注册文档变换接口即使核心先登记，多插件同时追加也不误报替换 ——
+        await using var transformFixture = new ShellFixture();
+        await using var transformSite = await transformFixture.CreateSiteAsync(
+            plugins: [typeof(DocumentTransformPluginA), typeof(DocumentTransformPluginB)],
+            configure: static k => k.AddShellServices(static (services, _) => services.AddSingleton<NetPress.Assets.IPublicDocumentTransform, DummyDocumentTransform>()),
+            cancellationToken: Ct);
+        Assert.Empty(transformSite.Shell.Report.ReplacedServices);
+        Assert.Empty(transformSite.Shell.Report.Warnings);
+        await using var transformScope = transformSite.CreateScope();
+        Assert.Equal(3, transformScope.ServiceProvider.GetServices<NetPress.Assets.IPublicDocumentTransform>().Count());
+    }
+
+    private sealed class DummyDocumentTransform : NetPress.Assets.IPublicDocumentTransform
+    {
+        public ValueTask<string?> TransformAsync(Microsoft.AspNetCore.Http.HttpContext http, string html, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<string?>(null);
+    }
+
+    private sealed class DocumentTransformPluginA : Plugin
+    {
+        public override void ConfigureServices(IServiceCollection services, PluginContext context) =>
+            services.AddScoped<NetPress.Assets.IPublicDocumentTransform, DummyDocumentTransform>();
+    }
+
+    private sealed class DocumentTransformPluginB : Plugin
+    {
+        public override void ConfigureServices(IServiceCollection services, PluginContext context) =>
+            services.AddScoped<NetPress.Assets.IPublicDocumentTransform, DummyDocumentTransform>();
     }
 
     [Fact]

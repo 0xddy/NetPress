@@ -13,7 +13,7 @@ using NetPress.Kernel.Networking;
 namespace NetPress.Blocks;
 
 /// <summary>发现未登记站点的 oEmbed 端点，缓存校验后的媒体资料并重新生成安全标记。</summary>
-internal sealed class DiscoveredEmbedResolver : IDisposable
+internal sealed class DiscoveredEmbedResolver
 {
     internal const string Provider = "oembed";
     private const int DiscoveryLimit = 150 * 1024;
@@ -23,17 +23,7 @@ internal sealed class DiscoveredEmbedResolver : IDisposable
     private readonly IObjectCache _cache;
     private readonly HttpClient _client;
 
-    public DiscoveredEmbedResolver(IObjectCache cache) : this(cache, new HttpClient(new SocketsHttpHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        UseProxy = false,
-        AutomaticDecompression = DecompressionMethods.All,
-        MaxResponseHeadersLength = 32,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-        ConnectCallback = DownloadConnection.ConnectPublicAsync,
-    })
-    { Timeout = Timeout.InfiniteTimeSpan })
+    public DiscoveredEmbedResolver(IObjectCache cache, BlocksHttpClient http) : this(cache, http.CreateClient())
     {
     }
 
@@ -263,8 +253,6 @@ internal sealed class DiscoveredEmbedResolver : IDisposable
 
     private static int Dimension(string? value) =>
         int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var dimension) && dimension is > 0 and <= 4096 ? dimension : 0;
-
-    public void Dispose() => _client.Dispose();
 
     private sealed record Response(HttpStatusCode Status, byte[] Bytes);
     private sealed record Media(string Kind, string Title, Uri? Address, int Width, int Height)

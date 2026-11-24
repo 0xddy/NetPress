@@ -168,19 +168,40 @@ internal static partial class SeoAssessmentRules
             {
                 if (block is null || block.NeedsReview || block.Visibility is { ValueKind: System.Text.Json.JsonValueKind.False })
                     continue;
-                var content = block.Type switch
+                if (block.Type is SeoStructuredBlocks.Faq or SeoStructuredBlocks.HowTo)
                 {
-                    "core/html" or "core/freeform" => block.GetString("content") ?? block.GetString("html"),
-                    "core/image" or "core/video" or "core/audio" => block.GetString("caption"),
-                    "core/heading" or "core/paragraph" or "core/list-item" or "core/preformatted" or "core/verse" => block.GetString("text") ?? block.GetString("content"),
-                    _ => null,
-                };
-                if (SeoText.Plain(content) is { } plain)
+                    if (block.Type == SeoStructuredBlocks.HowTo)
+                    {
+                        if (SeoText.Plain(block.GetString("heading")) is { } heading)
+                        {
+                            Paragraphs.Add(heading);
+                            Headings++;
+                        }
+                        if (SeoStructuredBlocks.Description(block) is { } description)
+                            Paragraphs.Add(description);
+                    }
+                    foreach (var item in SeoStructuredBlocks.Items(block))
+                    {
+                        Paragraphs.Add(item.Title);
+                        Paragraphs.Add(item.Text);
+                    }
+                }
+                else
                 {
-                    Paragraphs.Add(plain);
-                    if (block.Type == "core/heading")
-                        Headings++;
-                    Links += LinkMarkup().Count(content!);
+                    var content = block.Type switch
+                    {
+                        "core/html" or "core/freeform" => block.GetString("content") ?? block.GetString("html"),
+                        "core/image" or "core/video" or "core/audio" => block.GetString("caption"),
+                        "core/heading" or "core/paragraph" or "core/list-item" or "core/preformatted" or "core/verse" => block.GetString("text") ?? block.GetString("content"),
+                        _ => null,
+                    };
+                    if (SeoText.Plain(content) is { } plain)
+                    {
+                        Paragraphs.Add(plain);
+                        if (block.Type == "core/heading")
+                            Headings++;
+                        Links += LinkMarkup().Count(content!);
+                    }
                 }
                 Visit(block.Children ?? []);
             }

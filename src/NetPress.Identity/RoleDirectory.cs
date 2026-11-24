@@ -131,11 +131,17 @@ public sealed class RoleDirectory : IRoleDirectory
         }
 
         var roleId = row.Id;
+        await using var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
         await _db.UserRoles.Where(ur => ur.RoleId == roleId).ExecuteDeleteAsync(cancellationToken);
         var result = await _roles.DeleteAsync(row);
         if (!result.Succeeded)
         {
             throw new UserException($"删除角色 {name} 失败：{string.Join("；", result.Errors.Select(static e => e.Description))}");
+        }
+
+        if (tx is not null)
+        {
+            await tx.CommitAsync(cancellationToken);
         }
 
         return true;

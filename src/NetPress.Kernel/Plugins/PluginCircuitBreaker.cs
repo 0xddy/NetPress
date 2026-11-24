@@ -119,23 +119,28 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
         }
 
         await catalog.RefreshAsync(cancellationToken);
-        var descriptor = shells.Current.Descriptor;
-        if (descriptor.Plugins.Any(p => p.Id == pluginId))
-        {
-            await states.SaveAsync(state with { SuspendedAt = null, SuspendedReason = null }, cancellationToken);
-            return new PluginUpdateResult(true, "已经在站点描述里，只清掉了暂停标记", state.Version, state.Version, "resumed");
-        }
-
-        var installed = catalog.Find(pluginId);
-        var version = installed.FirstOrDefault(d => d.Version == state.Version)?.Version ?? (installed.Count > 0 ? installed[0].Version : null);
-        if (version is null)
-        {
-            return new PluginUpdateResult(false, $"插件 {pluginId} 没有安装，没法恢复", Code: "not-installed");
-        }
-
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            if (!shells.IsReady)
+            {
+                return new PluginUpdateResult(false, "站点还没就绪", Code: "not-ready");
+            }
+
+            var descriptor = shells.Current.Descriptor;
+            if (descriptor.Plugins.Any(p => p.Id == pluginId))
+            {
+                await states.SaveAsync(state with { SuspendedAt = null, SuspendedReason = null }, cancellationToken);
+                return new PluginUpdateResult(true, "已经在站点描述里，只清掉了暂停标记", state.Version, state.Version, "resumed");
+            }
+
+            var installed = catalog.Find(pluginId);
+            var version = installed.FirstOrDefault(d => d.Version == state.Version)?.Version ?? (installed.Count > 0 ? installed[0].Version : null);
+            if (version is null)
+            {
+                return new PluginUpdateResult(false, $"插件 {pluginId} 没有安装，没法恢复", Code: "not-installed");
+            }
+
             var next = descriptor with { Version = descriptor.Version + 1, Plugins = [.. descriptor.Plugins, new PluginRef(pluginId, version)] };
             var result = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);
             if (!result.Succeeded)

@@ -1,4 +1,5 @@
 #nullable enable
+const NetPress.Jobs.CoreJobs.Prune = "jobs.prune" -> string!
 NetPress.Diagnostics.DbCommandCompleted
 NetPress.Diagnostics.DbCommandCompleted.Id.get -> System.Guid
 NetPress.Diagnostics.DbCommandCompleted.CommandType.get -> System.Data.CommandType
@@ -4139,3 +4140,8 @@ NetPress.Transfer.WxrContentFieldsContext.Type.get -> NetPress.Contents.ContentT
 NetPress.Transfer.WxrContentFieldsContext.WxrContentFieldsContext(NetPress.Contents.ContentTypeDefinition! type, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>! metadata, System.Func<string!, long, long?>! mapAssignedTermId, System.Action<string!>! reportProblem) -> void
 NetPress.Transfer.WxrHooks
 static readonly NetPress.Transfer.WxrHooks.ContentFields -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!, NetPress.Transfer.WxrContentFieldsContext!>!
+
+NetPress.Hooks.KeyedActionHook<TArgs>.Resolve(string! key) -> NetPress.Hooks.ActionHook<TArgs>!
+NetPress.Hooks.KeyedAsyncFilterHook<TValue, TArgs>.Resolve(string! key) -> NetPress.Hooks.AsyncFilterHook<TValue, TArgs>!
+NetPress.Hooks.KeyedFilterHook<TValue, TArgs>.Resolve(string! key) -> NetPress.Hooks.FilterHook<TValue, TArgs>!
+NetPress.Hooks.KeyedTakeoverHook<TArgs, TResult>.Resolve(string! key) -> NetPress.Hooks.TakeoverHook<TArgs, TResult>!

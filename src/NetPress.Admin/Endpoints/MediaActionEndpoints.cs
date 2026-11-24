@@ -56,30 +56,12 @@ public static class MediaActionEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (await AdminFormGuard.ReadFormAsync(http, antiforgery, ListPath, cancellationToken, translator: translator) is not { } submission)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        if (!http.Request.HasFormContentType)
-        {
-            http.Response.StatusCode = StatusCodes.Status400BadRequest;
-            return;
-        }
-
-        var form = await http.Request.ReadFormAsync(cancellationToken);
-        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? ListPath;
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
-            http.Response.Redirect(returnUrl);
-            return;
-        }
+        var (form, returnUrl, _) = submission;
 
         // 列表页上批量下拉与行内按钮同名（都挂在一张表单上）：取最后一个非空的——行内按钮排在批量下拉之后
         var action = form["action"].LastOrDefault(static value => !string.IsNullOrEmpty(value)) ?? "";

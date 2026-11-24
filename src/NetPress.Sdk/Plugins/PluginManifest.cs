@@ -153,9 +153,14 @@ public sealed partial record PluginManifest
             errors.Add($"version「{Version}」不是合法的语义化版本。");
         }
 
-        if (string.IsNullOrWhiteSpace(Assembly) || !Assembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(Assembly)
+            || !Assembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+            || Path.IsPathRooted(Assembly)
+            || Assembly.Contains("..", StringComparison.Ordinal)
+            || Assembly.IndexOfAny(['/', '\\', ':']) >= 0
+            || Path.GetFileName(Assembly) != Assembly)
         {
-            errors.Add($"assembly「{Assembly}」应为主程序集文件名，以 .dll 结尾。");
+            errors.Add($"assembly「{Assembly}」应为插件目录内的主程序集文件名，以 .dll 结尾。");
         }
 
         if (SettingsTabs is null || SettingsTabs.Any(static tab => !SettingsTabUrl().IsMatch(tab.Key) || string.IsNullOrWhiteSpace(tab.Value)))
@@ -163,8 +168,25 @@ public sealed partial record PluginManifest
             errors.Add("settingsTabs 应将 /admin/ 下的分组成员地址映射到非空的标签名称。");
         }
 
-        foreach (var (name, map) in new[] { ("dependencies", Dependencies), ("optionalDependencies", OptionalDependencies), ("conflicts", Conflicts) })
+        var dependencies = Dependencies;
+        var optionalDependencies = OptionalDependencies;
+        var conflicts = Conflicts;
+        var requires = Requires;
+        var exports = Exports;
+        var replaces = Replaces;
+
+        if (dependencies is null || optionalDependencies is null || conflicts is null || requires is null || exports is null || replaces is null)
         {
+            errors.Add("dependencies、optionalDependencies、conflicts、requires、exports、replaces 不能为 null。");
+        }
+
+        foreach (var (name, map) in new[] { ("dependencies", dependencies), ("optionalDependencies", optionalDependencies), ("conflicts", conflicts) })
+        {
+            if (map is null)
+            {
+                continue;
+            }
+
             foreach (var (key, constraint) in map)
             {
                 if (!PluginId.IsValid(key))
@@ -179,42 +201,51 @@ public sealed partial record PluginManifest
             }
         }
 
-        foreach (var (key, constraint) in Requires)
+        if (requires is not null)
         {
-            if (!VersionConstraint.TryParse(constraint, out _))
+            foreach (var (key, constraint) in requires)
             {
-                errors.Add($"requires 里「{key}」的版本约束「{constraint}」不合法。");
+                if (!VersionConstraint.TryParse(constraint, out _))
+                {
+                    errors.Add($"requires 里「{key}」的版本约束「{constraint}」不合法。");
+                }
             }
         }
 
-        if (Dependencies.ContainsKey(Id) || OptionalDependencies.ContainsKey(Id) || Conflicts.ContainsKey(Id))
+        if ((dependencies?.ContainsKey(Id) == true) || (optionalDependencies?.ContainsKey(Id) == true) || (conflicts?.ContainsKey(Id) == true))
         {
             errors.Add("插件不能依赖或冲突于自己。");
         }
 
-        foreach (var export in Exports)
+        if (exports is not null)
         {
-            // 导出的是程序集简单名（Acme.Events.Contracts），不是文件名，也不能是宿主共享的程序集
-            if (string.IsNullOrWhiteSpace(export) || export.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || export.IndexOfAny(['/', '\\', ' ']) >= 0)
+            foreach (var export in exports)
             {
-                errors.Add($"exports 里的「{export}」应为程序集简单名（如 Acme.Events.Contracts），不带 .dll 与路径。");
+                // 导出的是程序集简单名（Acme.Events.Contracts），不是文件名，也不能是宿主共享的程序集
+                if (string.IsNullOrWhiteSpace(export) || export.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || export.IndexOfAny(['/', '\\', ' ']) >= 0)
+                {
+                    errors.Add($"exports 里的「{export}」应为程序集简单名（如 Acme.Events.Contracts），不带 .dll 与路径。");
+                }
+                else if (export.StartsWith("NetPress.Sdk", StringComparison.OrdinalIgnoreCase) || export.StartsWith("System.", StringComparison.OrdinalIgnoreCase) || export.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase))
+                {
+                    errors.Add($"exports 里的「{export}」是宿主的共享程序集，不能由插件导出。");
+                }
             }
-            else if (export.StartsWith("NetPress.Sdk", StringComparison.OrdinalIgnoreCase) || export.StartsWith("System.", StringComparison.OrdinalIgnoreCase) || export.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase))
+
+            if (exports.Count > 0 && exports.Contains(Path.GetFileNameWithoutExtension(Assembly), StringComparer.OrdinalIgnoreCase))
             {
-                errors.Add($"exports 里的「{export}」是宿主的共享程序集，不能由插件导出。");
+                errors.Add("主程序集不能导出：把契约放到单独的程序集里再导出。");
             }
         }
 
-        if (Exports.Count > 0 && Exports.Contains(Path.GetFileNameWithoutExtension(Assembly), StringComparer.OrdinalIgnoreCase))
+        if (replaces is not null)
         {
-            errors.Add("主程序集不能导出：把契约放到单独的程序集里再导出。");
-        }
-
-        foreach (var replaced in Replaces)
-        {
-            if (string.IsNullOrWhiteSpace(replaced) || !replaced.Contains('.', StringComparison.Ordinal))
+            foreach (var replaced in replaces)
             {
-                errors.Add($"replaces 里的「{replaced}」应为要替换的服务接口全名（如 NetPress.Contents.IContentStore）。");
+                if (string.IsNullOrWhiteSpace(replaced) || !replaced.Contains('.', StringComparison.Ordinal))
+                {
+                    errors.Add($"replaces 里的「{replaced}」应为要替换的服务接口全名（如 NetPress.Contents.IContentStore）。");
+                }
             }
         }
 

@@ -78,6 +78,7 @@ public sealed class ShellHost : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _reload = new(1, 1);
     private readonly List<RetiredShell> _retired = [];
+    private readonly List<Task> _retirements = [];
     private readonly IPluginStateStore _states;
     private readonly object _previewGate = new();
     private readonly Dictionary<PreviewKey, TaskCompletionSource<ShellContext>> _previews = new();
@@ -195,12 +196,13 @@ public sealed class ShellHost : IAsyncDisposable
     internal Task<ShellReloadResult> RefreshAsync(ShellDescriptor next, CancellationToken cancellationToken) =>
         ReloadCoreAsync(next, null, cancellationToken, onlyNewer: true);
 
-    /// <summary>停机：当前 Shell 下线并释放。</summary>
+    /// <summary>停机：当前 Shell 与正在排空的旧 Shell 全部下线并释放。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>完成任务。</returns>
     public async Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
         await _reload.WaitAsync(cancellationToken);
+        Task[] pending;
         try
         {
             var old = ExchangeCurrent(null, out var previews);
@@ -209,10 +211,21 @@ public sealed class ShellHost : IAsyncDisposable
             {
                 await RetireAsync(old);
             }
+
+            lock (_retired)
+            {
+                _retirements.RemoveAll(static t => t.IsCompleted);
+                pending = [.. _retirements];
+            }
         }
         finally
         {
             _reload.Release();
+        }
+
+        if (pending.Length > 0)
+        {
+            await Task.WhenAll(pending);
         }
     }
 
@@ -263,24 +276,10 @@ public sealed class ShellHost : IAsyncDisposable
 
         if (descriptor is not null)
         {
-            _ = BuildPreviewAsync(descriptor, themeId, entry);
+            _ = BuildPreviewAsync(key, descriptor, themeId, entry);
         }
 
-        try
-        {
-            return await entry.Task.WaitAsync(cancellationToken);
-        }
-        catch (ShellBuildException)
-        {
-            lock (_previewGate)
-            {
-                if (_previews.TryGetValue(key, out var cached) && ReferenceEquals(cached, entry))
-                {
-                    _previews.Remove(key);
-                }
-            }
-            throw;
-        }
+        return await entry.Task.WaitAsync(cancellationToken);
     }
 
     /// <summary>当前有几个预览 Shell（含正在构建的）。</summary>
@@ -327,18 +326,26 @@ public sealed class ShellHost : IAsyncDisposable
         return entries.Length;
     }
 
-    private async Task BuildPreviewAsync(ShellDescriptor descriptor, string themeId, TaskCompletionSource<ShellContext> completion)
+    private async Task BuildPreviewAsync(PreviewKey key, ShellDescriptor descriptor, string themeId, TaskCompletionSource<ShellContext> completion)
     {
         try
         {
             var started = Stopwatch.GetTimestamp();
-            var shell = await _builder.BuildAsync(descriptor, CancellationToken.None);
+            var shell = await _builder.BuildPreviewAsync(descriptor, CancellationToken.None);
             var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             ShellLog.PreviewBuilt(_logger, themeId, descriptor.Version, elapsed);
             completion.SetResult(shell);
         }
         catch (Exception ex)
         {
+            lock (_previewGate)
+            {
+                if (_previews.TryGetValue(key, out var cached) && ReferenceEquals(cached, completion))
+                {
+                    _previews.Remove(key);
+                }
+            }
+
             completion.SetException(ex);
         }
     }
@@ -481,7 +488,22 @@ public sealed class ShellHost : IAsyncDisposable
             }
 
             ShellLog.Switched(_logger, candidate.Descriptor.Version, candidate.Plugins.Count, build.TotalMilliseconds, candidate.IsSafeMode);
-            Changed?.Invoke(this, new ShellChangedEventArgs(candidate));
+            if (Changed is { } listeners)
+            {
+                var args = new ShellChangedEventArgs(candidate);
+                foreach (EventHandler<ShellChangedEventArgs> handler in listeners.GetInvocationList())
+                {
+                    try
+                    {
+                        handler(this, args);
+                    }
+                    catch (Exception ex)
+                    {
+                        ShellLog.LifecycleCallbackFailed(_logger, nameof(Changed), candidate.Descriptor.Theme ?? "-", ex);
+                    }
+                }
+            }
+
             return ShellReloadResult.Success(candidate, build, exchange, retirement);
         }
         finally
@@ -628,6 +650,12 @@ public sealed class ShellHost : IAsyncDisposable
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
+        lock (_retired)
+        {
+            _retirements.RemoveAll(static t => t.IsCompleted);
+            _retirements.Add(detached.Task);
+        }
+
         return detached.Task;
     }
 

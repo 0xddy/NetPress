@@ -102,7 +102,11 @@ public sealed partial class TemplateValidator : ITemplateValidator
     internal static Blocks.BlockTree ParseBlockTemplate(string content)
     {
         using var document = System.Text.Json.JsonDocument.Parse(content);
-        var root = document.RootElement;
+        return ParseBlockTemplate(document.RootElement);
+    }
+
+    internal static Blocks.BlockTree ParseBlockTemplate(System.Text.Json.JsonElement root)
+    {
         if (root.ValueKind != System.Text.Json.JsonValueKind.Object ||
             !root.TryGetProperty("v", out var version) || version.ValueKind != System.Text.Json.JsonValueKind.Number || !version.TryGetInt32(out var number) || number != 1 ||
             !root.TryGetProperty("blocks", out var blocks) || blocks.ValueKind != System.Text.Json.JsonValueKind.Array)
@@ -110,7 +114,7 @@ public sealed partial class TemplateValidator : ITemplateValidator
             throw new System.Text.Json.JsonException("Expected template v=1 and blocks array.");
         }
         ValidateBlocks(blocks);
-        return Blocks.BlockTree.Parse(content);
+        return System.Text.Json.JsonSerializer.Deserialize(root, Blocks.BlockTreeJsonContext.Default.BlockTree) ?? Blocks.BlockTree.Empty;
 
         static void ValidateBlocks(System.Text.Json.JsonElement blocks)
         {

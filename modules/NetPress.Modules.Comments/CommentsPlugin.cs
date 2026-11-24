@@ -28,6 +28,7 @@ public sealed class CommentsPlugin : Plugin
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(context);
         services.AddScoped<CommentModeration>();
+        services.AddSingleton<CommentThrottle>();
     }
 
     /// <inheritdoc />
@@ -50,7 +51,26 @@ public sealed class CommentsPlugin : Plugin
         // 嵌套层数（「讨论」设置的 ThreadDepth）：超了就不收。只管新评论——设置改小之后后台还能编辑旧的深回复
         shell.Hooks.On(CommentHooks.Saving, static async (saving, context) =>
         {
-            if (saving.Before is not null || saving.Draft.ParentId is null)
+            if (saving.Before is not null)
+            {
+                return;
+            }
+
+            if (!saving.Draft.Imported
+                && (saving.Draft.UserId is not null || !string.IsNullOrWhiteSpace(saving.Draft.IpAddress))
+                && !await context.Services.GetRequiredService<ICapabilityChecker>().HasAsync(
+                    context.Services.GetRequiredService<ICurrentUser>().Principal, Capabilities.CommentsModerate, context.CancellationToken))
+            {
+                var throttle = context.Services.GetRequiredService<CommentThrottle>();
+                if (!throttle.TryAcquire(saving.Draft.UserId, saving.Draft.IpAddress))
+                {
+                    var translator = context.Services.GetRequiredService<IStringLocalizer>();
+                    saving.Veto(translator[I18n.Mark("CommentsPlugin.TooManyComments")].Value);
+                    return;
+                }
+            }
+
+            if (saving.Draft.ParentId is null)
             {
                 return;
             }
@@ -83,5 +103,61 @@ public sealed class CommentsPlugin : Plugin
 
             return menu;
         }, id: "pending-badge");
+    }
+}
+
+internal sealed class CommentThrottle(TimeProvider clock)
+{
+    private const int Limit = 10;
+    private const long WindowSeconds = 60;
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, (long Window, int Count)> _buckets = new(StringComparer.Ordinal);
+
+    public bool TryAcquire(long? userId, string? ipAddress)
+    {
+        var key = userId is { } id
+            ? "u:" + id.ToString(global::System.Globalization.CultureInfo.InvariantCulture)
+            : "ip:" + NormalizeIp(ipAddress!);
+        var window = clock.GetUtcNow().ToUnixTimeSeconds() / WindowSeconds;
+        lock (_gate)
+        {
+            if (_buckets.Count > 4096)
+            {
+                foreach (var entry in _buckets.Where(entry => entry.Value.Window < window).Select(static entry => entry.Key).ToArray())
+                {
+                    _buckets.Remove(entry);
+                }
+            }
+
+            if (_buckets.TryGetValue(key, out var existing) && existing.Window == window)
+            {
+                if (existing.Count >= Limit)
+                {
+                    return false;
+                }
+
+                _buckets[key] = (window, existing.Count + 1);
+                return true;
+            }
+
+            _buckets[key] = (window, 1);
+            return true;
+        }
+    }
+
+    private static string NormalizeIp(string raw)
+    {
+        var trimmed = raw.Trim();
+        if (!global::System.Net.IPAddress.TryParse(trimmed, out var ip))
+        {
+            return trimmed;
+        }
+
+        if (ip.IsIPv4MappedToIPv6)
+        {
+            ip = ip.MapToIPv4();
+        }
+
+        return ip.ToString();
     }
 }

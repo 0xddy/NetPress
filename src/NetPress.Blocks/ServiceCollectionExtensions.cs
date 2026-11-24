@@ -24,6 +24,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<IBlockRenderer, CoreBlockRenderer>();
             shell.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
             shell.AddSingleton<IBlockSanitizer, BlockSanitizer>();
+            shell.AddSingleton<BlocksHttpClient>();
             shell.AddSingleton(EmbedResolver.DefaultProviders);
             shell.AddSingleton<EmbedResolver>();
             shell.AddSingleton<WordPressTvEmbedResolver>();

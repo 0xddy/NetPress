@@ -155,7 +155,6 @@ public static class AdminEndpoints
 
     private static async Task<IResult> SetAutoUpdateAsync(string id, PluginAutoUpdateRequest body, IPluginUpdater updater, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         return await updater.SetAutoUpdateAsync(id, body.Enabled, cancellationToken)
             ? Results.Ok(new PluginSwitchResponse(id, null, null, body.Enabled ? translator["Admin.AutoUpdatesEnabled"] : translator["Admin.AutoUpdatesDisabled"]))
             : Problems.NotFound("Admin.PluginHasNoActivationRecordThereIsNoneUntilIt", id);
@@ -163,7 +162,6 @@ public static class AdminEndpoints
 
     private static async Task<IResult> SuspendPluginAsync(string id, PluginSuspendRequest body, PluginCircuitBreaker breaker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         var reason = string.IsNullOrWhiteSpace(body.Reason) ? translator["Admin.ManuallyDeactivatedAndFlaggedByAnAdministrator"] : body.Reason;
         var result = await breaker.SuspendAsync(id, reason, cancellationToken);
         return Switched(id, result.Succeeded ? result with { Message = result.Message is null ? reason : translator["Admin.Label", reason, result.Message] } : result, I18n.Mark("Admin.CannotTripTheBreaker"), translator);
@@ -266,7 +264,6 @@ public static class AdminEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(file);
         var options = new PluginInstallOptions { ExpectedSha256 = sha256, Force = force ?? false, Audit = audit ?? true };
         PluginInstallResult result;
         await using (var stream = file.OpenReadStream())
@@ -292,7 +289,6 @@ public static class AdminEndpoints
         ShellChanges changes,
         IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         if (string.IsNullOrWhiteSpace(body.Id))
         {
             return Problems.BadRequest("Admin.ThePackageIDIsRequired");
@@ -318,7 +314,6 @@ public static class AdminEndpoints
         ShellChanges changes,
         IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         if (!Problems.TryPackageUrl(body.Url, out var url))
         {
             return Problems.InvalidPackageUrl("Admin.UrlMustBeAFullAddressStartingWithHttpOr");
@@ -336,6 +331,11 @@ public static class AdminEndpoints
 
     private static async Task<IResult> UninstallPackageAsync(HttpContext http, string id, IPluginInstaller installer, IStringLocalizer translator, CancellationToken cancellationToken)
     {
+        if (!NetPress.Plugins.PluginId.IsValid(id))
+        {
+            return Problems.Detail(StatusCodes.Status400BadRequest, "Admin.CannotUninstall", translator["Admin.FailedToUninstallPluginPackage", id].Value);
+        }
+
         SemanticVersion? version = null;
         if (ContentEndpoints.Value(http.Request.Query["version"]) is { } raw && !SemanticVersion.TryParse(raw, out version))
         {

@@ -47,24 +47,12 @@ public static class UserActionEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (await AdminFormGuard.ReadFormAsync(http, antiforgery, ListPath, cancellationToken, translator: translator) is not { } submission)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        var form = await http.Request.ReadFormAsync(cancellationToken);
-        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? ListPath;
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
-            http.Response.Redirect(returnUrl);
-            return;
-        }
+        var (form, returnUrl, _) = submission;
 
         var ids = Ids(form);
         if (form["changeit"].Count > 0)

@@ -26,7 +26,7 @@ internal sealed class MemcachedObjectCache(MemcachedBackend backend, TimeProvide
         if (storage is null)
             return null;
         var physical = Key(storage, key);
-        return Unpack(storage, physical, await storage.ReadAsync(physical, token), includeValue: true, token);
+        return await UnpackAsync(storage, physical, await storage.ReadAsync(physical, token), includeValue: true, token);
     }
 
     public void Set(string key, byte[] value, DistributedCacheEntryOptions options)
@@ -82,7 +82,7 @@ internal sealed class MemcachedObjectCache(MemcachedBackend backend, TimeProvide
     {
         using var storage = backend.Acquire();
         var physical = Key(storage, key);
-        Unpack(storage, physical, await storage.ReadAsync(physical, token), includeValue: false, token);
+        await UnpackAsync(storage, physical, await storage.ReadAsync(physical, token), includeValue: false, token);
     }
 
     public void Remove(string key)
@@ -99,24 +99,44 @@ internal sealed class MemcachedObjectCache(MemcachedBackend backend, TimeProvide
 
     private byte[]? Unpack(MemcachedStorage storage, string physical, IGetOperationResult<byte[]> result, bool includeValue, CancellationToken token)
     {
-        if (!result.Success || result.Value is not { Length: >= HeaderLength } entry)
-            return null;
+        if (TryPrepareRefresh(result, out var entry, out var next, out var lifetime) && entry is not null)
+            storage.Refresh(physical, entry, lifetime, result.Cas, token);
+        return includeValue && entry is not null ? entry[HeaderLength..] : null;
+    }
+
+    private async ValueTask<byte[]?> UnpackAsync(MemcachedStorage storage, string physical, IGetOperationResult<byte[]> result, bool includeValue, CancellationToken token)
+    {
+        if (TryPrepareRefresh(result, out var entry, out _, out var lifetime) && entry is not null)
+            await storage.RefreshAsync(physical, entry, lifetime, result.Cas, token);
+        return includeValue && entry is not null ? entry[HeaderLength..] : null;
+    }
+
+    private bool TryPrepareRefresh(IGetOperationResult<byte[]> result, out byte[]? entry, out long next, out TimeSpan lifetime)
+    {
+        entry = null;
+        next = 0;
+        lifetime = TimeSpan.Zero;
+        if (!result.Success || result.Value is not { Length: >= HeaderLength } buffer)
+            return false;
         var now = clock.GetUtcNow().UtcTicks;
-        var expires = BinaryPrimitives.ReadInt64LittleEndian(entry.AsSpan(16));
+        var expires = BinaryPrimitives.ReadInt64LittleEndian(buffer.AsSpan(16));
         if (expires != 0 && expires <= now)
-            return null;
-        var sliding = BinaryPrimitives.ReadInt64LittleEndian(entry.AsSpan(8));
-        if (sliding > 0)
-        {
-            var absolute = BinaryPrimitives.ReadInt64LittleEndian(entry);
-            var next = Earlier(absolute, Add(now, sliding));
-            if (next > expires)
-            {
-                BinaryPrimitives.WriteInt64LittleEndian(entry.AsSpan(16), next);
-                storage.Refresh(physical, entry, TimeSpan.FromTicks(next - now), result.Cas, token);
-            }
-        }
-        return includeValue ? entry[HeaderLength..] : null;
+            return false;
+        entry = buffer;
+        var sliding = BinaryPrimitives.ReadInt64LittleEndian(buffer.AsSpan(8));
+        if (sliding <= 0)
+            return false;
+        var absolute = BinaryPrimitives.ReadInt64LittleEndian(buffer);
+        next = Earlier(absolute, Add(now, sliding));
+        if (next <= expires)
+            return false;
+        // 避免每次读取都触发 CAS 写风暴：仅当剩余窗口推进超过阈限（滑动期 1/4 或接近过期）时刷新。
+        var threshold = sliding >= TimeSpan.FromSeconds(4).Ticks ? sliding / 4 : TimeSpan.FromSeconds(1).Ticks;
+        if (next - expires < threshold && expires - now > threshold)
+            return false;
+        BinaryPrimitives.WriteInt64LittleEndian(buffer.AsSpan(16), next);
+        lifetime = TimeSpan.FromTicks(next - now);
+        return true;
     }
 
     private static string Key(MemcachedStorage storage, string key)

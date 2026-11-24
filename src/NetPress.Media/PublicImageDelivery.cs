@@ -29,21 +29,44 @@ internal static class PublicImageDelivery
         if (selection.ContentType is not { } target || string.Equals(target, sourceType, StringComparison.OrdinalIgnoreCase))
             return false;
 
-        if (await ReadSourceAsync(file, token) is not { } source)
+        if (file.Length is <= 0 or > MaximumSourceBytes)
             return UseOriginal(http.Response);
 
-        var key = Key(source, sourceType, target, selection);
         var services = http.RequestServices;
+        var codec = services.GetRequiredService<PublicImageCodec>();
+        byte[]? source = null;
+        if (!codec.TryGetSourceHash(file, out var sourceHash))
+        {
+            source = await ReadSourceAsync(file, token);
+            if (source is null)
+                return UseOriginal(http.Response);
+            sourceHash = Convert.ToHexStringLower(SHA256.HashData(source));
+            codec.RememberSourceHash(file, sourceHash);
+        }
+
+        var key = Key(sourceHash, sourceType, target, selection);
         var store = selection.StoreKey is { } name ? services.GetKeyedService<IOutputCacheStore>(name) : services.GetService<IOutputCacheStore>();
         var encoded = await GetCachedAsync(store, key, token);
         var hit = encoded is not null;
         if (encoded is null)
         {
-            encoded = await services.GetRequiredService<PublicImageCodec>().EncodeAsync(source, sourceType, target, selection.Quality, token);
+            encoded = await codec.GetOrEncodeAsync(key, async encodeToken =>
+            {
+                var cached = await GetCachedAsync(store, key, encodeToken);
+                if (cached is not null)
+                    return cached;
+                var bytes = source ?? await ReadSourceAsync(file, encodeToken);
+                if (bytes is null)
+                    return null;
+                var result = await codec.EncodeAsync(bytes, sourceType, target, selection.Quality, encodeToken);
+                if (result is not { Length: > 0 })
+                    return null;
+                if (selection.Lifetime > TimeSpan.Zero)
+                    await CacheAsync(store, key, result, selection.Lifetime, encodeToken);
+                return result;
+            }, token);
             if (encoded is not { Length: > 0 })
                 return UseOriginal(http.Response);
-            if (selection.Lifetime > TimeSpan.Zero)
-                await CacheAsync(store, key, encoded, selection.Lifetime, token);
         }
 
         var response = http.Response;
@@ -110,9 +133,8 @@ internal static class PublicImageDelivery
         }
     }
 
-    private static string Key(byte[] source, string sourceType, string target, PublicImageVariant selection)
+    private static string Key(string sourceHash, string sourceType, string target, PublicImageVariant selection)
     {
-        var sourceHash = Convert.ToHexStringLower(SHA256.HashData(source));
         var identity = FormattableString.Invariant($"{PublicImageCodec.Revision}:{sourceType}:{target}:{selection.Quality}:{selection.Partition}:{sourceHash}");
         return CacheKeyVersion + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
     }

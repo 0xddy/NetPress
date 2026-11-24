@@ -549,6 +549,7 @@ public sealed partial class WxrImporter : IWxrImporter
             }
             var draft = content.ToDraft() with
             {
+                AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml,
                 Fields = fields,
                 CustomFields = CustomFieldsOf(item, type, state),
                 FeaturedMediaId = featured,
@@ -628,6 +629,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 Status = status,
                 Excerpt = item.Excerpt,
                 Body = body,
+                AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml,
                 AllowCustomCss = state.Options.AllowCustomCss,
                 Terms = terms,
                 FeaturedMediaId = long.TryParse(item.MetaValue(WxrNamespaces.ThumbnailMeta), NumberStyles.None, CultureInfo.InvariantCulture, out var thumbnail) && state.MediaIds.TryGetValue(thumbnail, out var featured) ? featured : null,
@@ -1360,7 +1362,7 @@ public sealed partial class WxrImporter : IWxrImporter
             {
                 try
                 {
-                    var saved = await _contents.SaveAsync(current.ToDraft() with { Fields = fields, AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
+                    var saved = await _contents.SaveAsync(current.ToDraft() with { Fields = fields, AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml, AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
                     if (saved.Vetoed)
                         state.Problem($"「{current.Title}」的关联字段回填失败：{string.Join("；", saved.Messages)}");
                 }
@@ -1387,7 +1389,7 @@ public sealed partial class WxrImporter : IWxrImporter
             }
             if (changed)
             {
-                var result = await _contents.SaveAsync(content.ToDraft() with { AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
+                var result = await _contents.SaveAsync(content.ToDraft() with { AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml, AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
                 if (result.Vetoed)
                     state.Problem($"「{content.Title}」导航引用回填失败：{string.Join("；", result.Messages)}");
             }
@@ -1446,7 +1448,7 @@ public sealed partial class WxrImporter : IWxrImporter
             }
             if (changed)
             {
-                var result = await _contents.SaveAsync(content.ToDraft() with { AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
+                var result = await _contents.SaveAsync(content.ToDraft() with { AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml, AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
                 if (result.Vetoed)
                     state.Problem($"「{content.Title}」查询引用回填失败：{string.Join("；", result.Messages)}");
             }
@@ -1461,7 +1463,7 @@ public sealed partial class WxrImporter : IWxrImporter
 
             try
             {
-                var result = await _contents.SaveAsync(content.ToDraft() with { ParentId = parentId }, cancellationToken);
+                var result = await _contents.SaveAsync(content.ToDraft() with { ParentId = parentId, AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml, AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
                 if (result.Vetoed)
                 {
                     state.Problem($"「{content.Title}」的父内容没能设置：{string.Join("；", result.Messages)}");
@@ -1554,7 +1556,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 continue;
             try
             {
-                var saved = await _contents.SaveAsync(current.ToDraft() with { AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
+                var saved = await _contents.SaveAsync(current.ToDraft() with { AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml, AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
                 if (saved.Vetoed)
                     state.Problem($"「{current.Title}」嵌入链接回填失败：{string.Join("；", saved.Messages)}");
             }
@@ -1928,20 +1930,86 @@ public sealed partial class WxrImporter : IWxrImporter
             return variant.Success && _urls.TryGetValue(variant.Groups["stem"].Value + variant.Groups["ext"].Value, out var original) ? original : url;
         }
 
-        /// <summary>整段文本（区块树 JSON）里的旧地址一并换掉。</summary>
+        /// <summary>整段文本（区块树 JSON 或 HTML）里的旧地址一并换掉。</summary>
         public string RewriteUrlsIn(string text)
         {
-            if (_urls.Count == 0)
+            if (_urls.Count == 0 || string.IsNullOrEmpty(text))
             {
                 return text;
             }
 
-            foreach (var (oldUrl, newUrl) in _urls.OrderByDescending(static u => u.Key.Length))
+            var ordered = _urls.OrderByDescending(static u => u.Key.Length).ToArray();
+            var trimmed = text.AsSpan().TrimStart();
+            if (trimmed.StartsWith('{') || trimmed.StartsWith('['))
             {
-                text = text.Replace(oldUrl, newUrl, StringComparison.Ordinal);
+                try
+                {
+                    if (JsonNode.Parse(text) is { } root)
+                    {
+                        RewriteJsonNode(root, ordered);
+                        return root.ToJsonString();
+                    }
+                }
+                catch (JsonException)
+                {
+                    // 非法 JSON 回退为纯文本替换。
+                }
             }
 
-            return text;
+            return ReplaceAll(text, ordered);
+        }
+
+        private static string ReplaceAll(string value, KeyValuePair<string, string>[] ordered)
+        {
+            foreach (var (oldUrl, newUrl) in ordered)
+            {
+                value = value.Replace(oldUrl, newUrl, StringComparison.Ordinal);
+            }
+
+            return value;
+        }
+
+        private static void RewriteJsonNode(JsonNode node, KeyValuePair<string, string>[] ordered)
+        {
+            switch (node)
+            {
+                case JsonObject obj:
+                    foreach (var prop in obj.ToList())
+                    {
+                        if (prop.Value is JsonValue scalar && scalar.TryGetValue<string>(out var s))
+                        {
+                            var replaced = ReplaceAll(s, ordered);
+                            if (!string.Equals(replaced, s, StringComparison.Ordinal))
+                            {
+                                obj[prop.Key] = replaced;
+                            }
+                        }
+                        else if (prop.Value is not null)
+                        {
+                            RewriteJsonNode(prop.Value, ordered);
+                        }
+                    }
+
+                    break;
+                case JsonArray arr:
+                    for (var i = 0; i < arr.Count; i++)
+                    {
+                        if (arr[i] is JsonValue scalar && scalar.TryGetValue<string>(out var s))
+                        {
+                            var replaced = ReplaceAll(s, ordered);
+                            if (!string.Equals(replaced, s, StringComparison.Ordinal))
+                            {
+                                arr[i] = replaced;
+                            }
+                        }
+                        else if (arr[i] is not null)
+                        {
+                            RewriteJsonNode(arr[i]!, ordered);
+                        }
+                    }
+
+                    break;
+            }
         }
     }
 

@@ -44,5 +44,14 @@ public sealed class KeyedActionHook<TArgs> : ActionHook<TArgs>
         return _slots.GetOrAdd(key, static (k, self) => new Slot(self, k), this);
     }
 
+    /// <summary>只读解析：若该键已建立槽位则返该槽位，否则直接返回整体钩子而不分配新序号。</summary>
+    /// <param name="key">键，如设置名或内容类型。</param>
+    /// <returns>已有槽位或整体钩子。</returns>
+    public ActionHook<TArgs> Resolve(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        return _slots.GetValueOrDefault(key) ?? this;
+    }
+
     private sealed class Slot(KeyedActionHook<TArgs> parent, string key) : ActionHook<TArgs>(parent.Name, parent, key);
 }

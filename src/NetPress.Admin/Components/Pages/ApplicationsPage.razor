@@ -46,6 +46,7 @@
   <div class="@(_model.CanManageApplications ? "pg-terms__right" : null)">
     @if (_model.CanManageApplications)
     {
+      <h2 class="pg-terms__title">@T["ApplicationsPage.ApplicationList"].Value</h2>
       <section class="np-dataview" aria-label="@T["ApplicationsPage.ApplicationList"].Value">
         <NpTable Caption="@T["ApplicationsPage.ApplicationList"].Value" class="np-table--fixed pg-list__table pg-applications__table">
           <Header>@ApplicationHeader</Header>

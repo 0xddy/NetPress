@@ -37,20 +37,27 @@ public sealed class SampleTests
         var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
 
         // —— 步骤：即将开始的活动接口与标签 ——
-        foreach (var (title, slug, startsAt) in new[] { ("远的活动", "far", "2026-03-01T10:00:00Z"), ("过去的活动", "past", "2025-12-01T10:00:00Z"), ("近的活动", "near", "2026-02-01T10:00:00Z") })
+        foreach (var (title, slug, startsAt, password) in new[]
+        {
+            ("远的活动", "far", "2026-03-01T10:00:00Z", (string?)null),
+            ("过去的活动", "past", "2025-12-01T10:00:00Z", (string?)null),
+            ("近的活动", "near", "2026-02-01T10:00:00Z", (string?)null),
+            ("加密活动", "secret-event", "2026-02-15T10:00:00Z", "event-secret"),
+        })
         {
             var result = await store.SaveAsync(
-                new ContentDraft(EventsSample.EventType) { Title = title, Slug = slug, Status = ContentStatus.Published, Fields = FieldTypeTests.Fields(("starts_at", $"\"{startsAt}\"")) },
+                new ContentDraft(EventsSample.EventType) { Title = title, Slug = slug, Status = ContentStatus.Published, Password = password, Fields = FieldTypeTests.Fields(("starts_at", $"\"{startsAt}\"")) },
                 Ct);
             Assert.False(result.Vetoed, string.Join("；", result.Messages));
         }
 
-        // 插件端点挂在 /api/{插件ID}/v1 下：只出未来的，按开始时间正序
+        // 插件端点挂在 /api/{插件ID}/v1 下：只出未来的公开活动，按开始时间正序
         var response = await ApiClient.GetAsync(site, "/api/netpress.samples.events/v1/upcoming", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var upcoming = ApiClient.Json(response);
         Assert.Equal(2, upcoming.GetArrayLength());
         Assert.Equal(["近的活动", "远的活动"], upcoming.EnumerateArray().Select(static e => e.GetProperty("title").GetString()));
+        Assert.DoesNotContain(upcoming.EnumerateArray(), static e => e.GetProperty("url").GetString() == "/events/secret-event");
         Assert.Equal("/events/near", upcoming[0].GetProperty("url").GetString());
         Assert.Equal(new DateTimeOffset(2026, 2, 1, 10, 0, 0, TimeSpan.Zero), upcoming[0].GetProperty("startsAt").GetDateTimeOffset());
         Assert.True(upcoming[0].GetProperty("id").GetInt64() > 0);
@@ -199,8 +206,11 @@ public sealed class SampleTests
         var again = await ApiClient.FormAsync(site, Register, Fields(("name", "张三（改）"), ("email", "a@example.com")), cancellationToken: Ct);
         Assert.Equal(1, ApiClient.Json(again).GetProperty("registrations").GetInt32());
 
-        // 缺字段：400，不写表
+        // 缺字段、超长标识或非法邮箱：400；不存在的活动：404，不写表
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.FormAsync(site, Register, Fields(("name", "李四")), cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.FormAsync(site, Register, Fields(("name", "李四"), ("email", "not-an-email")), cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.FormAsync(site, $"/api/netpress.samples.events/v1/events/{new string('a', 201)}/register", Fields(("name", "李四"), ("email", "c@example.com")), cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.FormAsync(site, "/api/netpress.samples.events/v1/events/no-such-event/register", Fields(("name", "李四"), ("email", "c@example.com")), cancellationToken: Ct)).StatusCode);
 
         // 4. 导出的契约上也有报名：换个邮箱 → 2；另一个活动各算各的
         var calendar = scope.ServiceProvider.GetRequiredService<IEventCalendar>();
@@ -260,6 +270,26 @@ public sealed class SampleTests
 
         // 首页不是单页：没有 meta
         Assert.DoesNotContain(ReadingTimePlugin.MetaName, (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        // 受密码保护的文章不泄漏阅读时长 meta 或接口字段
+        long secretId;
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var savedSecret = await store.SaveAsync(new ContentDraft("post")
+            {
+                Title = "加密长文",
+                Slug = "secret-read",
+                Status = ContentStatus.Published,
+                Password = "pass",
+                Body = BlockTree.FromText(new string('字', 700)),
+            }, Ct);
+            Assert.False(savedSecret.Vetoed, string.Join("；", savedSecret.Messages));
+            secretId = savedSecret.Content!.Id;
+        }
+        Assert.DoesNotContain(ReadingTimePlugin.MetaName, (await site.SendAsync("/secret-read", Ct)).Body, StringComparison.Ordinal);
+        var secretApi = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{secretId}", cancellationToken: Ct));
+        Assert.False(secretApi.TryGetProperty("readingMinutes", out _));
     }
 
     [Fact]

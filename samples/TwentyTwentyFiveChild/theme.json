@@ -5,5 +5,8 @@
   "author": "NetPress",
   "description": "继承 2025 默认主题，仅覆盖 Liquid 页脚片段的案例。",
   "parent": "twentytwentyfive",
-  "requires": { "netpress": ">=0.1.0" }
+  "requires": { "netpress": ">=0.1.0" },
+  "styles": {
+    "css": ".tt5-child-colophon{text-align:center}"
+  }
 }

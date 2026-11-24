@@ -131,7 +131,6 @@ public static class RoleEndpoints
 
     private static async Task<IResult> CreateAsync(RoleCreateRequest body, IRoleDirectory roles, ICapabilityRegistry capabilities, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         var name = body.Name?.Trim() ?? "";
         if (!RoleNames.IsValid(name))
         {
@@ -176,7 +175,6 @@ public static class RoleEndpoints
         ICapabilityRegistry capabilities,
         IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         if (await roles.FindAsync(name, cancellationToken) is not { } role)
         {
             return Problems.NotFound("Role.RoleDoesNotExist", name);

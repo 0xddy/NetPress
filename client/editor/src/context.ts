@@ -1,7 +1,7 @@
 /** 宿主给的上下文（与 SDK AdminModulePage 的说明一致）。 */
 export interface MountContext {
   readonly apiBase: string;
-  readonly csrf: { readonly header: string; readonly token: string };
+  readonly csrf: { header: string; token: string };
   readonly user: {
     readonly id: number;
     readonly name: string;
@@ -10,5 +10,5 @@ export interface MountContext {
   };
   readonly locale: string;
   readonly openverseMaxBytes?: number;
-  readonly page: { readonly url: string; readonly title: string; readonly pluginId: string };
+  readonly page: { url: string; title: string; pluginId: string };
 }

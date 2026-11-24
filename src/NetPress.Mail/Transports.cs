@@ -81,6 +81,7 @@ public sealed class SmtpMailTransport : IMailTransport
             MailSecurity.None => SecureSocketOptions.None,
             MailSecurity.StartTls => SecureSocketOptions.StartTls,
             MailSecurity.SslOnConnect => SecureSocketOptions.SslOnConnect,
+            _ when !string.IsNullOrEmpty(_options.UserName) => _options.ResolvedPort == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls,
             _ => SecureSocketOptions.Auto,
         };
         await client.ConnectAsync(host, _options.ResolvedPort, security, cancellationToken);

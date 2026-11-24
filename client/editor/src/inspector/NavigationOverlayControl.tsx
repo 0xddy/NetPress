@@ -28,7 +28,7 @@ function OverlayThumbnail({ app, theme, slug }: { readonly app: AppServices; rea
     {preview === undefined ? <span class="npe-navigation-template__preview-status" role="status" aria-label={__("ThemeDesign.PreviewLoading")}>
       <span class="np-spinner" aria-hidden="true" />
     </span> : preview === null ? <p class="npe-navigation-template__preview-status" role="status">{__("ThemeDesign.PreviewUnavailable")}</p> :
-      <PreviewFrame html={preview} viewport={400} width={248} minHeight={198} class="is-directory-preview" />}
+      <PreviewFrame html={preview} viewport={400} width={248} minHeight={198} class="is-directory-preview" wrapperClass="npe-navigation-template__preview" />}
   </div>;
 }
 

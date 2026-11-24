@@ -68,7 +68,8 @@ public static class ContentEndpoints
             query = query.OrderByFieldValue(parts[0], parts.Length > 1 && parts[1].Equals("desc", StringComparison.OrdinalIgnoreCase));
         }
 
-        if (definition.IsPublic && !query.NoCache && await PublicRestResponseCache.ReadAsync(http) is { } cached)
+        var anonFieldFilter = !RequestIdentity.IsAuthenticated(http.User) && query.FieldFilters.Count > 0;
+        if (definition.IsPublic && !query.NoCache && !anonFieldFilter && await PublicRestResponseCache.ReadAsync(http) is { } cached)
         {
             return cached;
         }
@@ -79,15 +80,24 @@ public static class ContentEndpoints
             query = query with { NoCache = true };
         }
         var result = await contents.QueryAsync(query, cancellationToken);
-        if (result.Items.Any(static item => item.IsProtected))
+        IReadOnlyList<Content> visibleItems = anonFieldFilter
+            ? [.. result.Items.Where(static item => !item.IsProtected)]
+            : result.Items;
+        var visibleTotal = anonFieldFilter
+            ? Math.Max(0, result.Total - (result.Items.Count - visibleItems.Count))
+            : result.Total;
+        if (anonFieldFilter || result.Items.Any(static item => item.IsProtected))
+        {
             http.Response.Headers.CacheControl = "private, no-store";
-        Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
-        var items = await writer.WriteAsync(result.Items, IncludeSet.Parse(Value(q["include"])), http, cancellationToken);
+            PublicRestResponseCache.Exclude(http);
+        }
+        Paging.WriteHeaders(http, result.Page, result.PageSize, visibleTotal);
+        var items = await writer.WriteAsync(visibleItems, IncludeSet.Parse(Value(q["include"])), http, cancellationToken);
         if (items.Any(HasEditorFields))
         {
             PublicRestResponseCache.Exclude(http);
         }
-        return Results.Ok(new PageResponse<System.Text.Json.Nodes.JsonObject>(items, result.Page, result.PageSize, result.Total));
+        return Results.Ok(new PageResponse<System.Text.Json.Nodes.JsonObject>(items, result.Page, result.PageSize, visibleTotal));
     }
 
     private static async Task<IResult> CustomFieldKeysAsync(HttpContext http, string type, long? id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
@@ -173,7 +183,9 @@ public static class ContentEndpoints
         if (definition.Name is NavigationOverlayTemplate.Type or TemplatePartContent.Type && !await checker.HasAsync(user, Capabilities.SiteThemes, cancellationToken))
             return (query, RequestIdentity.IsAuthenticated(user) ? CapabilityEndpointExtensions.Forbidden([Capabilities.SiteThemes]) : CapabilityEndpointExtensions.Unauthenticated());
 
-        var restricted = requested.Count == 0 || requested.Any(s => statuses.Find(s)?.IsPublic != true);
+        var restricted = (!definition.IsPublic && definition.Name != NavigationContent.Type)
+            || requested.Count == 0
+            || requested.Any(s => statuses.Find(s)?.IsPublic != true);
         if (definition.Name == NavigationContent.Type && (restricted || q["context"] == "edit"))
         {
             if (!await checker.HasAsync(user, Capabilities.SiteThemes, cancellationToken))
@@ -332,6 +344,11 @@ public static class ContentEndpoints
             return CapabilityEndpointExtensions.Forbidden(authorizer.RequiredCapabilities(user, ContentOperation.Create, definition.Name, null));
         }
 
+        if (!JsonFields.TryToTerms(body.Terms, out _))
+        {
+            return Results.BadRequest();
+        }
+
         var draft = Apply(new ContentDraft(definition.Name), body);
         if (NeedsPublish(draft.Status))
         {
@@ -398,6 +415,11 @@ public static class ContentEndpoints
         if (quickEdit && body.Version is null && (http.Request.Headers.IfMatch.Count == 0 || http.Request.Headers.IfMatch == "*"))
         {
             return Results.StatusCode(StatusCodes.Status428PreconditionRequired);
+        }
+
+        if (!JsonFields.TryToTerms(body.Terms, out _))
+        {
+            return Results.BadRequest();
         }
 
         var original = existing.ToDraft();
@@ -531,7 +553,7 @@ public static class ContentEndpoints
         return Results.Ok(new PageResponse<RevisionResponse>([.. revisions.Select(Mappers.ToResponse)], 1, Math.Max(revisions.Count, 1), revisions.Count));
     }
 
-    private static async Task<IResult> AutosaveAsync(HttpContext http, string type, long id, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> AutosaveAsync(HttpContext http, string type, long id, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
@@ -550,7 +572,10 @@ public static class ContentEndpoints
         }
 
         // 自动保存只覆盖编辑器里正在改的几项，其余沿用当前内容；不走保存路径，所以内容本身与版本号都不变
-        var draft = ApplyAutosave(existing.ToDraft(), body);
+        var draft = ApplyAutosave(existing.ToDraft(), body) with
+        {
+            AllowUnfilteredHtml = await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken),
+        };
         return Results.Ok(Mappers.ToResponse(await contents.AutosaveAsync(draft, cancellationToken)));
     }
 
@@ -656,7 +681,6 @@ public static class ContentEndpoints
     /// <summary>请求体 → 自动保存的草稿：只取编辑器会改的标题、摘要、正文与字段，其余（状态、slug、作者……）沿用当前内容。</summary>
     private static ContentDraft ApplyAutosave(ContentDraft draft, ContentWriteRequest body)
     {
-        ArgumentNullException.ThrowIfNull(body);
         return draft with
         {
             Title = body.Title ?? draft.Title,

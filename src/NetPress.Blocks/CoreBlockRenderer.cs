@@ -168,13 +168,28 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
         private readonly BlockRegistry? _assets;
         private readonly CancellationToken _cancellationToken;
         private readonly Dictionary<Type, BlockRenderer> _renderers = [];
+        private readonly Dictionary<Block, bool> _containsQuery = new(ReferenceEqualityComparer.Instance);
+        private readonly RenderBudget _budget;
         private bool _visibilityStyleQueued;
 
         public Run(CoreBlockRenderer owner, BlockRenderOptions options, CancellationToken cancellationToken)
         {
             _owner = owner;
             Options = options;
-            Context = new Dictionary<string, object?>(options.Context, StringComparer.Ordinal) { [PostTermsReadScope.Key] = new PostTermsReadScope([]), [PostAuthorReadScope.Key] = new PostAuthorReadScope([]), [PostReadingScope.Key] = new PostReadingScope(), [PostCommentsData.Key] = new PostCommentsData([]), [PostNavigationReadScope.Key] = new PostNavigationReadScope(), [AvatarReadScope.Key] = new AvatarReadScope() };
+            _budget = options.Context.GetValueOrDefault(RenderBudget.Key) as RenderBudget ?? new RenderBudget();
+            var startDepth = options.Context.GetValueOrDefault(RenderBudget.DepthKey) as int? ?? 0;
+            Context = new Dictionary<string, object?>(options.Context, StringComparer.Ordinal)
+            {
+                [RenderBudget.Key] = _budget,
+                [RenderBudget.DepthKey] = startDepth,
+                [PostTermsReadScope.Key] = new PostTermsReadScope([]),
+                [PostAuthorReadScope.Key] = new PostAuthorReadScope([]),
+                [MediaReadScope.Key] = new MediaReadScope([]),
+                [PostReadingScope.Key] = new PostReadingScope(),
+                [PostCommentsData.Key] = new PostCommentsData([]),
+                [PostNavigationReadScope.Key] = new PostNavigationReadScope(),
+                [AvatarReadScope.Key] = new AvatarReadScope(),
+            };
             if (options.HookAnchor == BlockHookAnchors.PostContent && PostData.ContentId(Context) is { } contentId)
                 ((Dictionary<string, object?>)Context)[PostContentBlock.RenderingKey] = new HashSet<long>(Context.GetValueOrDefault(PostContentBlock.RenderingKey) as IReadOnlySet<long> ?? new HashSet<long>()) { contentId };
             _cancellationToken = cancellationToken;
@@ -238,10 +253,17 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
 
         public async ValueTask<Html> RenderAsync(Block block, IReadOnlyDictionary<string, object?> context, int index = 0, HashSet<string>? parentStyles = null)
         {
+            var depth = context.GetValueOrDefault(RenderBudget.DepthKey) as int? ?? 0;
+            if (depth >= RenderBudget.MaxDepth || Interlocked.Increment(ref _budget.Count) > RenderBudget.MaxBlocks)
+            {
+                return Html.Empty;
+            }
+
             var path = context.TryGetValue(RenderPathKey, out var parentPath) ? parentPath + "." : "";
             var blockContext = new Dictionary<string, object?>(context, StringComparer.Ordinal)
             {
                 [RenderPathKey] = path + index.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                [RenderBudget.DepthKey] = depth + 1,
             };
             var inNavigationList = blockContext.Remove(NavigationBlock.ListItems);
             context = blockContext;
@@ -277,7 +299,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             }
 
             var args = new BlockHookArgs(migrated, definition, context, Options);
-            if (_hooks is not null)
+            if (_hooks is not null && _hooks.HasHandlers(BlockHooks.Attributes.Resolve(definition.Name)))
             {
                 var editable = JsonNode.Parse(attrs.GetRawText()) as JsonObject ?? [];
                 var filtered = await _hooks.ApplyAsync(BlockHooks.Attributes.For(definition.Name), editable, args, _cancellationToken).ConfigureAwait(false);
@@ -384,8 +406,19 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
         }
 
         // 查询依赖请求页码和实时结果；同步样板也可能含查询。父 HTML 缓存不能跳过这些子树，数据查询仍走自身缓存。
-        private static bool ContainsQuery(Block block)
-            => GalleryBlock.IsAttachedMedia(block) || block.Type is "core/accordion" or "core/tabs" or "core/embed" or "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-author-name" or "core/post-title" or "core/post-content" or "core/post-time-to-read" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/comments" or "core/comment-template" or "core/comments-title" or "core/comment-author-name" or "core/comment-date" or "core/comment-content" or "core/comment-edit-link" or "core/comment-reply-link" or "core/comments-pagination" or "core/comments-pagination-previous" or "core/comments-pagination-next" or "core/comments-pagination-numbers" or "core/latest-comments" or "core/rss" or "core/social-links" or "core/social-link" or "core/icon" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock or TemplatePartBlock.Name || block.Children.Any(static child => HasImageBinding(child) || ContainsQuery(child));
+        private bool ContainsQuery(Block block)
+        {
+            if (_containsQuery.TryGetValue(block, out var cached))
+            {
+                return cached;
+            }
+
+            var result = GalleryBlock.IsAttachedMedia(block)
+                || block.Type is "core/accordion" or "core/tabs" or "core/embed" or "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-author-name" or "core/post-title" or "core/post-content" or "core/post-time-to-read" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/comments" or "core/comment-template" or "core/comments-title" or "core/comment-author-name" or "core/comment-date" or "core/comment-content" or "core/comment-edit-link" or "core/comment-reply-link" or "core/comments-pagination" or "core/comments-pagination-previous" or "core/comments-pagination-next" or "core/comments-pagination-numbers" or "core/latest-comments" or "core/rss" or "core/social-links" or "core/social-link" or "core/icon" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock or TemplatePartBlock.Name
+                || block.Children.Any(child => HasImageBinding(child) || ContainsQuery(child));
+            _containsQuery[block] = result;
+            return result;
+        }
 
         // 自身绑定先于缓存键计算。父 HTML 缓存则会跳过子树，动态图片的值和依赖需要随请求解析。
         private static bool HasImageBinding(Block block) => block.Bindings is { Count: > 0 } bindings &&
@@ -524,7 +557,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             var children = new string[block.Children.Count];
             for (var i = 0; i < children.Length; i++)
                 children[i] = (await RenderAsync(block.Children[i], context, i, styles).ConfigureAwait(false)).Value;
-            return new Html(WordPressFallback.Compose(parts, children, _richText ?? new RichTextSanitizer()));
+            return new Html(WordPressFallback.Compose(parts, children, _richText ?? RichTextSanitizer.Default));
         }
 
         /// <summary>按需渲染子区块（<see cref="BlockDefinition.RendersChildren"/>）：在上下文之上另加 <paramref name="extra"/>。</summary>
@@ -840,5 +873,16 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
         public static EmptyServices Instance { get; } = new();
 
         public object? GetService(Type serviceType) => null;
+    }
+
+    /// <summary>单次渲染的深度与节点总数预算，贯穿嵌套区块、文章正文与样板渲染防止深层或指数级展开。</summary>
+    internal sealed class RenderBudget
+    {
+        internal const string Key = "netpress.renderBudget";
+        internal const string DepthKey = "netpress.renderDepth";
+        internal const int MaxDepth = 64;
+        internal const int MaxBlocks = 4096;
+
+        internal int Count;
     }
 }

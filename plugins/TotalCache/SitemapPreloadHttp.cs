@@ -80,7 +80,7 @@ internal sealed class SitemapPreloadHttp : IDisposable
         return false;
     }
 
-    public async Task RegenerateAsync(Uri uri, CancellationToken cancellationToken)
+    public async Task RegenerateAsync(Uri uri, TimeProvider time, CancellationToken cancellationToken)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(RequestTimeout);
@@ -93,7 +93,7 @@ internal sealed class SitemapPreloadHttp : IDisposable
         // 响应正文完成时，宿主可能正在提交缓存。确认队列完成前可见到新版命中。
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(100), budget.Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(100), time, budget.Token);
             if (await ProbePageAsync(uri, false, budget.Token) is PageProbe.Fresh or PageProbe.Skipped)
             {
                 return;

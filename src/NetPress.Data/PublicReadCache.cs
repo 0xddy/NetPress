@@ -157,7 +157,9 @@ public sealed class PublicReadCache(IServiceProvider services, IEnumerable<IPubl
     public static bool AllowsCookies(HttpRequest request, IReadOnlyList<string> names) =>
         !request.Headers.ContainsKey(HeaderNames.Cookie) || names.Count > 0 && request.Cookies.Count > 0
         && request.Cookies.Keys.All(name => names.Contains(name, StringComparer.Ordinal)
-            && !name.StartsWith("np_", StringComparison.OrdinalIgnoreCase) && !name.StartsWith(".AspNetCore", StringComparison.OrdinalIgnoreCase)
+            && !name.StartsWith("np_", StringComparison.OrdinalIgnoreCase)
+            && !name.StartsWith("np.", StringComparison.OrdinalIgnoreCase)
+            && !name.StartsWith(".AspNetCore", StringComparison.OrdinalIgnoreCase)
             && !name.StartsWith("netpress", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>检查公开读取的响应可见性。</summary>

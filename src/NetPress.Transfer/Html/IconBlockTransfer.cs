@@ -20,7 +20,7 @@ internal static class IconBlockTransfer
 
     internal static string Export(Block block)
     {
-        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var attrs = ContextualBlockTransfer.ExportObject(block);
         attrs.Remove("width");
         RemoveWidth(attrs);
         if (BlockCss.Length(block.GetString("width")) is { } width)

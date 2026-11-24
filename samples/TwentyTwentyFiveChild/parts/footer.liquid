@@ -1,2 +1,3 @@
 {% region 'footer' %}
-<p class="child-colophon" style="text-align:center">{{ site.name }} · NetPress 子主题示例</p>
+{% if site.privacy_policy_url %}<p class="privacy-policy"><a class="privacy-policy-link" href="{{ site.privacy_policy_url }}">{{ '隐私政策' | t }}</a></p>{% endif %}
+<p class="tt5-child-colophon">{{ site.name }} · {{ 'NetPress 子主题示例' | t }}</p>

@@ -5,6 +5,7 @@
 import { createContext } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { DEFAULT_VIEWPORT_BREAKPOINTS, type ViewportBreakpoints } from "../schema/viewport-styles";
+import { readStorage, writeStorage } from "./storage";
 import type { TemplatePartPickerRequest } from "./template-part-actions";
 import type { ContentTemplate } from "./data";
 
@@ -101,7 +102,7 @@ type Prefs = Partial<Pick<UiState, typeof PREFERENCE_KEYS[number]>>;
 
 function readPrefs(key: string): Prefs {
   try {
-    const raw = window.localStorage.getItem(key) ?? (key === PREFS_KEY ? null : window.localStorage.getItem(PREFS_KEY));
+    const raw = readStorage(key) ?? (key === PREFS_KEY ? null : readStorage(PREFS_KEY));
     const parsed: unknown = raw ? JSON.parse(raw) : {};
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     const result: Record<string, unknown> = {};
@@ -112,7 +113,7 @@ function readPrefs(key: string): Prefs {
       } else if (typeof value === "boolean") result[name] = value;
     }
     if (result.isPublishSidebarEnabled === undefined)
-      result.isPublishSidebarEnabled = window.localStorage.getItem("npe.prepublish") !== "off";
+      result.isPublishSidebarEnabled = readStorage("npe.prepublish") !== "off";
     return result as Prefs;
   } catch {
     return {};
@@ -120,11 +121,7 @@ function readPrefs(key: string): Prefs {
 }
 
 function writePrefs(key: string, prefs: Prefs): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(prefs));
-  } catch {
-    // 无痕模式之类：记不住就算了
-  }
+  writeStorage(key, JSON.stringify(prefs));
 }
 
 /** 紧凑视口的侧栏覆盖画布，进入编辑器时先让出写作空间。 */
@@ -137,12 +134,7 @@ export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: 
   const key = preferenceScope ? `${PREFS_KEY}:${preferenceScope}` : PREFS_KEY;
   const prefs = readPrefs(key);
   const templateKey = preferenceScope && templateScope ? `${key}:template:${templateScope}` : undefined;
-  let showContentTemplate = false;
-  try {
-    showContentTemplate = templateKey !== undefined && window.localStorage.getItem(templateKey) === "on";
-  } catch {
-    // 浏览器禁用存储时仍可在当前会话切换。
-  }
+  const showContentTemplate = templateKey !== undefined && readStorage(templateKey) === "on";
   let state: UiState = {
     secondary: !compactViewport() && prefs.showListViewByDefault && !prefs.distractionFree ? "listView" : null,
     insertAt: null,
@@ -202,11 +194,7 @@ export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: 
           sidebarOpen: compact ? (readPrefs(key).sidebarOpen ?? true) : next.sidebarOpen,
         });
       if (templateKey && "showContentTemplate" in patch) {
-        try {
-          window.localStorage.setItem(templateKey, next.showContentTemplate ? "on" : "off");
-        } catch {
-          // 浏览器禁用存储时仍保留当前会话的选择。
-        }
+        writeStorage(templateKey, next.showContentTemplate ? "on" : "off");
       }
       state = next;
       for (const listener of listeners) listener();

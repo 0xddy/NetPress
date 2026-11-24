@@ -285,6 +285,9 @@ public static class CoreJobs
 
     /// <summary>按需：回填某个内容类型的字段索引。负载 <see cref="ReindexFields"/>。</summary>
     public const string ReindexFields = "content.reindex-fields";
+
+    /// <summary>每天：分批清理已过期保留期的已完成和死信任务记录。</summary>
+    public const string Prune = "jobs.prune";
 }
 
 /// <summary><see cref="CoreJobs.ReindexFields"/> 的负载。</summary>

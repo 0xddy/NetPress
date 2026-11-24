@@ -25,9 +25,10 @@ internal static class NotificationMail
     public static MailMessage Moderation(SiteInfo site, Content content, Comment comment, string to, IStringLocalizer translator)
     {
         ArgumentNullException.ThrowIfNull(translator);
+        var title = SingleLine(content.Title);
         var body = new StringBuilder();
         body.Append(translator["NotificationMail.ANewCommentIsAwaitingModeration"].Value).Append("\n\n");
-        body.Append(translator["NotificationMail.Post", content.Title].Value).Append('\n');
+        body.Append(translator["NotificationMail.Post", title].Value).Append('\n');
         Who(body, comment, translator, withIp: true);
         // 同 wp_notify_moderator 的「批准：」「移至回收站：」「标记为垃圾评论：」：都指向后台的审核确认页（comment.php?action=…&c=ID），点开先确认再做
         var id = comment.Id.ToString(CultureInfo.InvariantCulture);
@@ -39,7 +40,7 @@ internal static class NotificationMail
         return new MailMessage
         {
             To = [new MailAddress(to)],
-            Subject = translator["NotificationMail.PleaseModerateNewCommentOn", site.Name, content.Title].Value,
+            Subject = translator["NotificationMail.PleaseModerateNewCommentOn", site.Name, title].Value,
             TextBody = body.ToString(),
             Kind = "comment-moderation",
         };
@@ -56,8 +57,9 @@ internal static class NotificationMail
     public static MailMessage ForAuthor(SiteInfo site, Content content, Comment comment, User author, string? link, IStringLocalizer translator)
     {
         ArgumentNullException.ThrowIfNull(translator);
+        var title = SingleLine(content.Title);
         var body = new StringBuilder();
-        body.Append(translator["NotificationMail.ThereIsANewCommentOn", content.Title].Value).Append("\n\n");
+        body.Append(translator["NotificationMail.ThereIsANewCommentOn", title].Value).Append("\n\n");
         Who(body, comment, translator);
         body.Append('\n');
         if (link is { Length: > 0 })
@@ -68,8 +70,8 @@ internal static class NotificationMail
         body.Append(translator["NotificationMail.AllComments"].Value).Append(site.Absolute("/admin/comments")).Append('\n');
         return new MailMessage
         {
-            To = [new MailAddress(author.Email, author.DisplayName)],
-            Subject = translator["NotificationMail.NewCommentOn", site.Name, content.Title].Value,
+            To = [new MailAddress(author.Email, SingleLine(author.DisplayName))],
+            Subject = translator["NotificationMail.NewCommentOn", site.Name, title].Value,
             TextBody = body.ToString(),
             Kind = "comment-author",
         };
@@ -84,23 +86,28 @@ internal static class NotificationMail
     /// </summary>
     private static void Who(StringBuilder body, Comment comment, IStringLocalizer translator, bool withIp = false)
     {
-        body.Append(translator["NotificationMail.Author", comment.AuthorName].Value);
+        body.Append(translator["NotificationMail.Author", SingleLine(comment.AuthorName)].Value);
         if (withIp && comment.AuthorIp is { Length: > 0 } ip)
         {
-            body.Append(translator["NotificationMail.IPAddress", ip].Value);
+            body.Append(translator["NotificationMail.IPAddress", SingleLine(ip)].Value);
         }
 
         body.Append('\n');
         if (comment.AuthorEmail is { Length: > 0 } email)
         {
-            body.Append(translator["NotificationMail.Email", email].Value).Append('\n');
+            body.Append(translator["NotificationMail.Email", SingleLine(email)].Value).Append('\n');
         }
 
-        if (comment.AuthorUrl is { Length: > 0 } url)
+        if (comment.AuthorUrl is { Length: > 0 } url
+            && Uri.TryCreate(SingleLine(url), UriKind.Absolute, out var parsed)
+            && (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps))
         {
-            body.Append(translator["NotificationMail.URL", url].Value).Append('\n');
+            body.Append(translator["NotificationMail.URL", parsed.AbsoluteUri].Value).Append('\n');
         }
 
         body.Append(translator["NotificationMail.Comment"].Value).Append('\n').Append(comment.Body).Append('\n');
     }
+
+    private static string SingleLine(string value) =>
+        value.Replace("\r", " ", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal).Trim();
 }

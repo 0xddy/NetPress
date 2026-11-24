@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.IO;
 using NetPress.Plugins;
 
 namespace NetPress.Kernel.Plugins;
@@ -205,6 +206,11 @@ public sealed class PluginLoader : IDisposable
             if (plugin.Context.IsCollectible)
             {
                 plugin.Context.Unload();
+                if (_unloaded.Count >= 256)
+                {
+                    _unloaded.RemoveAll(static u => !u.Context.IsAlive);
+                }
+
                 _unloaded.Add((plugin.Context.Name ?? plugin.Descriptor.Key, new WeakReference(plugin.Context), _time.GetUtcNow()));
                 PluginLog.Unloaded(_logger, plugin.Context.Name ?? plugin.Descriptor.Key, LeakGracePeriod);
             }
@@ -313,7 +319,7 @@ public sealed class PluginLoader : IDisposable
 
             context = new PluginLoadContext($"plugin:{descriptor.Key}", mainPath, resolveExport, collectible: true);
             var assembly = context.LoadFromAssemblyPath(mainPath);
-            CheckSdkVersion(descriptor, assembly);
+            CheckReferences(descriptor, assembly, exporters);
             var entry = ReadEntryType(descriptor, assembly);
             PluginLog.Loaded(_logger, descriptor.Key, context.Name ?? "", directory);
             return new LoadedPlugin(descriptor, assembly, entry, context, directory, cacheKey) { ShadowLease = lease };
@@ -334,20 +340,44 @@ public sealed class PluginLoader : IDisposable
         }
     }
 
-    private static void CheckSdkVersion(PluginDescriptor descriptor, Assembly assembly)
+    private static void CheckReferences(PluginDescriptor descriptor, Assembly assembly, LoadedPlugin[] exporters)
     {
+        HashSet<string>? allowedExports = null;
+        if (exporters.Length > 0 || descriptor.Manifest.Exports.Count > 0)
+        {
+            allowedExports = new HashSet<string>(descriptor.Manifest.Exports, StringComparer.OrdinalIgnoreCase);
+            foreach (var exporter in exporters)
+            {
+                allowedExports.UnionWith(exporter.Descriptor.Manifest.Exports);
+            }
+        }
+
         foreach (var reference in assembly.GetReferencedAssemblies())
         {
-            if (!string.Equals(reference.Name, HostSdk.Name, StringComparison.Ordinal) || reference.Version is null || HostSdk.Version is null)
+            if (reference.Name is not { } name)
             {
                 continue;
             }
 
-            if (reference.Version.Major != HostSdk.Version.Major || reference.Version > HostSdk.Version)
+            if (string.Equals(name, HostSdk.Name, StringComparison.Ordinal) && reference.Version is not null && HostSdk.Version is not null)
             {
-                throw new PluginLoadException($"插件 {descriptor.Key} 是用 NetPress.Sdk {reference.Version} 编译的，宿主的 SDK 是 {HostSdk.Version}：主版本必须相同且不高于宿主");
+                if (reference.Version.Major != HostSdk.Version.Major || reference.Version > HostSdk.Version)
+                {
+                    throw new PluginLoadException($"插件 {descriptor.Key} 是用 NetPress.Sdk {reference.Version} 编译的，宿主的 SDK 是 {HostSdkVersionString()}：主版本必须相同且不高于宿主");
+                }
+
+                continue;
+            }
+
+            if (name.StartsWith("NetPress.", StringComparison.Ordinal)
+                && !SharedAssemblies.IsShared(reference)
+                && !(allowedExports?.Contains(name) == true || name.EndsWith(".Contracts", StringComparison.Ordinal)))
+            {
+                throw new PluginLoadException($"插件 {descriptor.Key} 引用了未允许的 NetPress 内部程序集 {name}");
             }
         }
+
+        static Version HostSdkVersionString() => HostSdk.Version!;
     }
 
     private static string LoadFingerprint(string directory)
@@ -408,10 +438,9 @@ public sealed class PluginLoader : IDisposable
             {
                 using (lease)
                 {
-                    if (Directory.Exists(directory))
-                        Directory.Delete(directory, recursive: true);
+                    FileCleanup.TryDeleteDirectory(directory, _logger);
                 }
-                File.Delete(marker);
+                FileCleanup.TryDeleteFile(marker, _logger);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

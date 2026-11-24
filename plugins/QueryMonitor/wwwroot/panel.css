@@ -372,6 +372,8 @@
   .np-qm .qm-list ul { max-block-size: 10rem; margin-block-start: 0.35rem; }
 }
 @media (max-width: 40rem) {
+  .np-qm-front > .qm-button { font-size: 0.75rem; padding: 0.28rem 0.55rem; }
+  .np-qm-front > .qm-button .qm-trigger-summary { display: none; }
   .np-qm-front .qm-heading { gap: 0.35rem; }
   .np-qm-front .qm-heading h2 { font-size: 1rem; }
   .np-qm-front .qm-panel-actions { gap: 0.5rem; }

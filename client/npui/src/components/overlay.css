@@ -77,7 +77,9 @@ dialog.np-dialog::backdrop { background: var(--npa-scrim); }
 /* 命令面板（WordPress 7 的 Ctrl+K）：顶部居中，60 高的搜索框，选中项主题色底白字 */
 .np-cmdk { width: 640px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; background: var(--npa-surface); border-radius: var(--npa-r-lg); box-shadow: var(--npa-shadow-4); overflow: hidden; color: var(--npa-text); }
 .np-cmdk__input { display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 16px; border-bottom: 1px solid var(--npa-border-disabled); color: var(--npa-text); }
+.np-cmdk__input:focus-within { border-bottom-color: var(--npa-accent); box-shadow: var(--npa-focus-shadow-inset); }
 .np-cmdk__input > input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; font-size: var(--npa-fs-xl); color: var(--npa-text); }
+.np-cmdk__input > input:focus-visible { box-shadow: none; }
 .np-cmdk__input > input::placeholder { color: var(--npa-text-placeholder); }
 .np-cmdk__list { padding: 8px; display: flex; flex-direction: column; gap: 0; max-height: 368px; overflow: auto; }
 .np-cmdk__group { padding: 12px 8px 4px; color: var(--npa-text-subtle); font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); font-weight: var(--npa-fw-medium); text-transform: uppercase; }

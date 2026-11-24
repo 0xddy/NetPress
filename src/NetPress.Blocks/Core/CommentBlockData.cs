@@ -167,11 +167,11 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
         return context.Options.Preview || Example ? "#comment-preview-link" : CommentLink(comment, page);
     }
 
-    internal static string SafeLink(string? value) => value is { Length: > 0 } && (value.StartsWith('/') && !value.StartsWith("//", StringComparison.Ordinal) && !value.Contains('\\')
-        || value.StartsWith('#') || Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") ? value : "";
+    internal static string SafeLink(string? value) =>
+        value is { Length: > 0 } && NetPress.Kernel.Http.UrlSafety.TrySafeLink(value, allowRelative: value[0] is '/' or '#', allowMailtoTel: false) is { } safe ? safe : "";
 
     internal static string Inline(BlockRenderContext context, string value) =>
-        (context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer()).SanitizeBlockInline(value);
+        context.Sanitizer().SanitizeInline(value);
 
     internal static Block Block(string name, string id, object? attrs = null, params Block[] children) =>
         new() { Type = name, Id = id, Attrs = attrs is null ? null : JsonSerializer.SerializeToElement(attrs), Children = children };

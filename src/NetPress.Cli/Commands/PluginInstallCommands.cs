@@ -229,7 +229,11 @@ internal static class PluginInstallCommands
             await runtime.Output.WriteLineAsync($"插件源 {sources.Count} 个：");
             foreach (var configured in sources)
             {
-                await runtime.Output.WriteLineAsync($"  {configured.Name}  {configured.Url}");
+                var displayUrl = Uri.TryCreate(configured.Url, UriKind.Absolute, out var sourceUri)
+                    && (sourceUri.Scheme == Uri.UriSchemeHttp || sourceUri.Scheme == Uri.UriSchemeHttps || !string.IsNullOrEmpty(sourceUri.UserInfo))
+                    ? NetPress.Kernel.Packages.PackagePipeline.UrlSource(sourceUri)
+                    : configured.Url;
+                await runtime.Output.WriteLineAsync($"  {configured.Name}  {displayUrl}");
             }
 
             return CliApp.Ok;

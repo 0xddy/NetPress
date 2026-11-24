@@ -336,6 +336,7 @@ public sealed class PostTemplateBlock : BlockRenderer
         var comments = new PostCommentsData([.. items.Select(static item => item.Id).Distinct()]);
         var terms = new PostTermsReadScope([.. items.Select(static item => item.Id).Distinct()]);
         var authors = new PostAuthorReadScope([.. items.Where(static item => item.AuthorId.HasValue).Select(static item => item.AuthorId!.Value).Distinct()]);
+        var media = new MediaReadScope([.. items.Where(static item => item.FeaturedMediaId.HasValue).Select(static item => item.FeaturedMediaId!.Value).Distinct()]);
         var avatars = new AvatarReadScope();
         var fieldKey = PreviewFieldKey(context);
         foreach (var item in items)
@@ -345,6 +346,7 @@ public sealed class PostTemplateBlock : BlockRenderer
             itemContext[PostCommentsData.Key] = comments;
             itemContext[PostTermsReadScope.Key] = terms;
             itemContext[PostAuthorReadScope.Key] = authors;
+            itemContext[MediaReadScope.Key] = media;
             itemContext[AvatarReadScope.Key] = avatars;
             var inner = await context.RenderChildrenAsync(itemContext).ConfigureAwait(false);
             html.Append("<li class=\"np-post-template__item post-").Append(item.Id.ToString(CultureInfo.InvariantCulture)).Append(" type-").Append(Html.Escape(item.Type)).Append('"');
@@ -429,7 +431,8 @@ public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
         if (context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url)
         {
             var target = context.TypedAttrs.LinkTarget ?? "_self";
-            var rel = context.TypedAttrs.Rel is { Length: > 0 } relationship ? " rel=\"" + Html.Escape(relationship) + "\"" : "";
+            var relValue = target == "_blank" ? BlockSchema.BlankTargetRel(context.TypedAttrs.Rel) : context.TypedAttrs.Rel;
+            var rel = relValue is { Length: > 0 } relationship ? " rel=\"" + Html.Escape(relationship) + "\"" : "";
             title = $"<a href=\"{Html.Escape(url)}\" target=\"{Html.Escape(target)}\"{rel}>{title}</a>";
         }
 
@@ -543,7 +546,7 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
         {
             if (onlyWhenTruncated)
                 url = context.Services.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()?.HttpContext?.Request.PathBase.Value + url;
-            var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+            var sanitizer = context.Sanitizer();
             var href = canvas ? "" : " href=\"" + Html.Escape(url) + "\"";
             more = "<a class=\"np-post-excerpt__more-link\"" + href + ">" + QuoteBlock.SanitizeCitation(label, sanitizer) + "</a>";
         }
@@ -724,8 +727,16 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
     private static async ValueTask<ImageSource?> FromMediaAsync(BlockRenderContext context, long id, string size)
     {
         context.AddCacheTag("media:" + id.ToString(CultureInfo.InvariantCulture));
-        if (context.Services.GetService<IMediaLibrary>() is not { } library ||
-            await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { } item)
+        if (context.Services.GetService<IMediaLibrary>() is not { } library)
+        {
+            return null;
+        }
+
+        var scope = context.Context.GetValueOrDefault(MediaReadScope.Key) as MediaReadScope;
+        var item = scope is not null
+            ? await scope.ReadAsync(context, id).ConfigureAwait(false)
+            : await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false);
+        if (item is null)
         {
             return null;
         }
@@ -905,10 +916,11 @@ public sealed class PostAuthorBlock : BlockRenderer<PostAuthorAttrs>
         if (author is not null && context.TypedAttrs?.IsLink == true && context.Services.GetService<IPermalinkRouter>() is { } router)
         {
             var link = context.Options.Preview ? "#author-pseudo-link" : Html.Escape(router.AuthorArchiveFor(author.Slug));
-            var target = context.Options.Preview ? "" : " target=\"" + Html.Escape(context.TypedAttrs.LinkTarget ?? "_self") + "\"";
+            var linkTarget = context.TypedAttrs.LinkTarget ?? "_self";
+            var target = context.Options.Preview ? "" : " target=\"" + Html.Escape(linkTarget) + "\"" + (linkTarget == "_blank" ? " rel=\"noopener noreferrer\"" : "");
             name = "<a href=\"" + link + "\"" + target + ">" + name + "</a>";
         }
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         var attrs = context.TypedAttrs;
         var classes = "np-post-author" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
         var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append('>');
@@ -1137,4 +1149,36 @@ internal static partial class PostData
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Spaces();
+}
+
+/// <summary>单次 Query 循环内按 ID 批量预加载封面/特色媒体，避免子块逐条往返读取。</summary>
+internal sealed class MediaReadScope(IReadOnlyList<long> ids)
+{
+    internal const string Key = "netpress.mediaReadScope";
+
+    private readonly HashSet<long> _pageIds = [.. ids];
+    private readonly Dictionary<long, Task<MediaItem?>> _single = [];
+    private Task<IReadOnlyDictionary<long, MediaItem>>? _page;
+
+    internal async Task<MediaItem?> ReadAsync(BlockRenderContext context, long id)
+    {
+        if (id <= 0 || context.Services.GetService<IMediaLibrary>() is not { } library)
+        {
+            return null;
+        }
+
+        if (_pageIds.Contains(id))
+        {
+            _page ??= library.ForIdsAsync(ids, context.CancellationToken);
+            var page = await _page.ConfigureAwait(false);
+            return page.GetValueOrDefault(id);
+        }
+
+        if (!_single.TryGetValue(id, out var result))
+        {
+            _single[id] = result = library.GetAsync(id, context.CancellationToken);
+        }
+
+        return await result.ConfigureAwait(false);
+    }
 }

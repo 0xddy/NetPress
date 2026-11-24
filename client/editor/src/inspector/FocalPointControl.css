@@ -25,11 +25,11 @@
   position: absolute;
   width: 40px;
   height: 40px;
-  border: 1px solid rgb(255 255 255 / 40%);
+  border: 1px solid var(--npa-wp-on-accent-disabled);
   border-radius: var(--npa-wp-r-full);
-  background: rgb(255 255 255 / 40%);
+  background: var(--npa-wp-on-accent-disabled);
   backdrop-filter: blur(16px) saturate(180%);
-  box-shadow: 0 0 8px rgb(0 0 0 / 10%);
+  box-shadow: var(--npa-wp-focal-shadow);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -58,13 +58,13 @@
 .npe-focal-point__grid::before {
   content: "";
   inset: 33.333% 0;
-  border-block: 1px solid rgb(255 255 255 / 65%);
+  border-block: 1px solid var(--npa-wp-focal-grid);
 }
 
 .npe-focal-point__grid::after {
   content: "";
   inset: 0 33.333%;
-  border-inline: 1px solid rgb(255 255 255 / 65%);
+  border-inline: 1px solid var(--npa-wp-focal-grid);
 }
 
 .npe-focal-point:focus-visible {

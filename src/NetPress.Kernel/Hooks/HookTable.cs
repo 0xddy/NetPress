@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
@@ -20,6 +21,7 @@ public sealed class HookTable
     private static int _syncDepth;
 
     private readonly object?[] _slots;
+    private readonly FrozenDictionary<HookKey, object>? _overflowSlots;
     private readonly Dictionary<HookKey, HookHandlerInfo[]> _order;
     private readonly HookHandlerInfo[] _handlers;
     private readonly HookEntry[] _entries;
@@ -31,6 +33,7 @@ public sealed class HookTable
 
     internal HookTable(
         object?[] slots,
+        FrozenDictionary<HookKey, object>? overflowSlots,
         Dictionary<HookKey, HookHandlerInfo[]> order,
         HookHandlerInfo[] handlers,
         HookEntry[] entries,
@@ -40,6 +43,7 @@ public sealed class HookTable
         ILogger logger)
     {
         _slots = slots;
+        _overflowSlots = overflowSlots;
         _order = order;
         _handlers = handlers;
         _entries = entries;
@@ -162,28 +166,27 @@ public sealed class HookTable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private object? GetSlot(HookKey hook)
     {
-        var slots = _slots;
-        var ordinal = hook.Ordinal;
-        if ((uint)ordinal < (uint)slots.Length)
+        var direct = ReadSlot(hook);
+        if (direct is not null)
         {
-            var slot = slots[ordinal];
-            if (slot is not null)
-            {
-                return slot;
-            }
+            return direct;
         }
 
         // 键不存在（或冻结后才出现的键）：退化为整体订阅者
-        if (hook.Parent is { } parent)
+        return hook.Parent is { } parent ? ReadSlot(parent) : null;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private object? ReadSlot(HookKey key)
+    {
+        if (_overflowSlots is not null)
         {
-            ordinal = parent.Ordinal;
-            if ((uint)ordinal < (uint)slots.Length)
-            {
-                return slots[ordinal];
-            }
+            return _overflowSlots.GetValueOrDefault(key);
         }
 
-        return null;
+        var slots = _slots;
+        var ordinal = key.Ordinal;
+        return (uint)ordinal < (uint)slots.Length ? slots[ordinal] : null;
     }
 
     private TValue ApplyCore<TValue, TArgs>(HookKey hook, FilterEntry<TValue, TArgs>[] entries, TValue value, TArgs args)
@@ -204,7 +207,7 @@ public sealed class HookTable
                 {
                     value = entry.Handler(value, args);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException and not HookRecursionException)
                 {
                     // 丢弃这个处理器的结果，把它收到的值原样传给下一个
                     activity?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
@@ -239,7 +242,7 @@ public sealed class HookTable
             {
                 await entry.Handler(args, context);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException and not HookRecursionException)
             {
                 activity?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
                 if (!HandleFailure(hook, entry, ex))
@@ -266,7 +269,7 @@ public sealed class HookTable
             {
                 value = await entry.Handler(value, args, context);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException and not HookRecursionException)
             {
                 activity?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
                 if (!HandleFailure(hook, entry, ex))
@@ -299,7 +302,7 @@ public sealed class HookTable
                     return result;
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException and not HookRecursionException)
             {
                 // 视为「未处理」，交给下一个处理器或核心默认实现
                 activity?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);

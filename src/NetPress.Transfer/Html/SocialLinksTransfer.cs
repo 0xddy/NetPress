@@ -13,7 +13,7 @@ internal static class SocialLinksTransfer
 
     internal static (string Attributes, string Html) Export(Block block, string children)
     {
-        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var attrs = ContextualBlockTransfer.ExportObject(block);
         if (block.Type == "core/social-link")
             return (attrs.ToJsonString(), "");
         var common = TextBlockTransfer.Export(new Block { Type = "core/group", Attrs = block.Attrs }, groupContent: children);

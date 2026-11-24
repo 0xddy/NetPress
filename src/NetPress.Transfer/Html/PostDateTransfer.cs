@@ -26,7 +26,7 @@ internal static class PostDateTransfer
     /// <returns>原生属性 JSON；无属性时返回空以保留默认自闭合形式。</returns>
     internal static string? Export(Block block)
     {
-        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var attrs = ContextualBlockTransfer.ExportObject(block);
         attrs.Remove("wpDateFormat");
         attrs.Remove("format");
         if (ExportFormat(block) is { } format)

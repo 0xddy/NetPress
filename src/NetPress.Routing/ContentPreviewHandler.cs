@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Rendering;
 using NetPress.Settings;
@@ -20,6 +21,7 @@ internal sealed class ContentPreviewHandler
     private readonly IPermalinkRouter _router;
     private readonly RequestContext _request;
     private readonly IPageRenderer _renderer;
+    private readonly IBlockSanitizer? _sanitizer;
 
     /// <summary>创建预览处理器。</summary>
     /// <param name="contents">内容存储。</param>
@@ -27,7 +29,8 @@ internal sealed class ContentPreviewHandler
     /// <param name="router">固定链接路由器。</param>
     /// <param name="request">请求上下文。</param>
     /// <param name="renderer">页面渲染器。</param>
-    public ContentPreviewHandler(IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, RequestContext request, IPageRenderer renderer)
+    /// <param name="sanitizer">可选区块清洗器。</param>
+    public ContentPreviewHandler(IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, RequestContext request, IPageRenderer renderer, IBlockSanitizer? sanitizer = null)
     {
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(authorizer);
@@ -39,6 +42,7 @@ internal sealed class ContentPreviewHandler
         _router = router;
         _request = request;
         _renderer = renderer;
+        _sanitizer = sanitizer;
     }
 
     /// <summary>路径是不是预览地址。</summary>
@@ -88,7 +92,11 @@ internal sealed class ContentPreviewHandler
 
         if (IsOn(http.Request.Query["autosave"]) && await AutosaveAsync(http, content.Id, cancellationToken) is { } autosave)
         {
-            content = content with { Title = autosave.Title, Excerpt = autosave.Excerpt, Body = autosave.Body, Fields = autosave.Fields };
+            var viewerId = http.User.GetUserId();
+            var previewBody = _sanitizer is not null && autosave.AuthorId != viewerId
+                ? _sanitizer.Sanitize(autosave.Body, new SanitizeContext(false) { DropUnsafeUrls = true })
+                : autosave.Body;
+            content = content with { Title = autosave.Title, Excerpt = autosave.Excerpt, Body = previewBody, Fields = autosave.Fields };
         }
 
         var staticFrontPage = false;

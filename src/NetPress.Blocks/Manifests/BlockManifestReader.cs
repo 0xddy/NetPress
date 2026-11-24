@@ -227,7 +227,22 @@ public static class BlockManifestReader
 
         if (manifest.Render is { Length: > 0 } template)
         {
-            builder.RenderLiquid(directory is { Length: > 0 } ? System.IO.Path.Combine(directory, template) : template);
+            if (directory is { Length: > 0 })
+            {
+                var root = System.IO.Path.GetFullPath(directory);
+                var combined = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, template));
+                var prefix = root.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar;
+                if (System.IO.Path.IsPathRooted(template) || !combined.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new BlockManifestException($"区块「{name}」的渲染模板路径「{template}」越出区块目录", path); // i18n: ignore — 开发者诊断。
+                }
+
+                builder.RenderLiquid(System.IO.Path.Combine(directory, template));
+            }
+            else
+            {
+                builder.RenderLiquid(template);
+            }
         }
 
         if (manifest.Editor is { Length: > 0 } editor)

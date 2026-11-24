@@ -24,6 +24,7 @@ public sealed class UserDirectory : IUserDirectory
     private const string FallbackSlug = "user";
     private const string RecoveryProvider = "NetPress.Recovery";
     private const string RecoveryTokenName = "PasswordReset";
+    private static readonly string DummyPasswordHash = new PasswordHasher<UserRecord>().HashPassword(new UserRecord(), "netpress-dummy-timing-guard");
 
     private readonly NetPressDbContext _db;
     private readonly UserManager<UserRecord> _users;
@@ -156,52 +157,64 @@ public sealed class UserDirectory : IUserDirectory
         }
 
         draft = saving.Draft;
-        if (account is null)
+        await using (var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null)
         {
-            account = new UserRecord { UserName = draft.UserName, Email = draft.Email };
-            var created = await _users.CreateAsync(account, password!);
-            if (!created.Succeeded)
+            if (account is null)
             {
-                return UserSaveResult.Rejected([.. created.Errors.Select(static e => e.Description)]);
-            }
-
-            profile = new UserProfileRecord { UserId = account.Id, DisplayName = draft.DisplayName!, Slug = draft.Slug!, Fields = SerializeFields(draft.Fields) };
-            _db.UserProfiles.Add(profile);
-        }
-        else
-        {
-            if (!string.Equals(account.UserName, draft.UserName, StringComparison.Ordinal) || !string.Equals(account.Email, draft.Email, StringComparison.Ordinal))
-            {
-                account.UserName = draft.UserName;
-                account.Email = draft.Email;
-                var updated = await _users.UpdateAsync(account);
-                if (!updated.Succeeded)
+                account = new UserRecord { UserName = draft.UserName, Email = draft.Email };
+                var created = await _users.CreateAsync(account, password!);
+                if (!created.Succeeded)
                 {
-                    return UserSaveResult.Rejected([.. updated.Errors.Select(static e => e.Description)]);
+                    _db.ChangeTracker.Clear();
+                    return UserSaveResult.Rejected([.. created.Errors.Select(static e => e.Description)]);
                 }
+
+                profile = new UserProfileRecord { UserId = account.Id, DisplayName = draft.DisplayName!, Slug = draft.Slug!, Fields = SerializeFields(draft.Fields) };
+                _db.UserProfiles.Add(profile);
+            }
+            else
+            {
+                if (!string.Equals(account.UserName, draft.UserName, StringComparison.Ordinal) || !string.Equals(account.Email, draft.Email, StringComparison.Ordinal))
+                {
+                    account.UserName = draft.UserName;
+                    account.Email = draft.Email;
+                    var updated = await _users.UpdateAsync(account);
+                    if (!updated.Succeeded)
+                    {
+                        _db.ChangeTracker.Clear();
+                        return UserSaveResult.Rejected([.. updated.Errors.Select(static e => e.Description)]);
+                    }
+                }
+
+                profile!.DisplayName = draft.DisplayName!;
+                profile.Slug = draft.Slug!;
+                profile.Fields = SerializeFields(draft.Fields);
             }
 
-            profile!.DisplayName = draft.DisplayName!;
-            profile.Slug = draft.Slug!;
-            profile.Fields = SerializeFields(draft.Fields);
-        }
+            profile.Bio = draft.Bio;
+            profile.Website = draft.Website;
+            profile.AvatarMediaId = draft.AvatarMediaId;
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                _db.ChangeTracker.Clear();
+                throw new UserConflictException($"用户 {account.Id} 的资料已被别人修改，请重新读取后再改", ex);
+            }
 
-        profile.Bio = draft.Bio;
-        profile.Website = draft.Website;
-        profile.AvatarMediaId = draft.AvatarMediaId;
-        try
-        {
-            await _db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            throw new UserConflictException($"用户 {account.Id} 的资料已被别人修改，请重新读取后再改", ex);
-        }
+            var roleErrors = await ApplyRolesAsync(account, before?.Roles ?? [], draft.Roles!, cancellationToken);
+            if (roleErrors.Count > 0)
+            {
+                _db.ChangeTracker.Clear();
+                return UserSaveResult.Rejected(roleErrors);
+            }
 
-        var roleErrors = await ApplyRolesAsync(account, before?.Roles ?? [], draft.Roles!, cancellationToken);
-        if (roleErrors.Count > 0)
-        {
-            return UserSaveResult.Rejected(roleErrors);
+            if (tx is not null)
+            {
+                await tx.CommitAsync(cancellationToken);
+            }
         }
 
         var user = await MapAsync(account, profile, cancellationToken);
@@ -301,25 +314,23 @@ public sealed class UserDirectory : IUserDirectory
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(x => EF.Functions.Like(x.Account.UserName!, pattern, DatabaseDialect.LikeEscape) || EF.Functions.Like(x.Profile.DisplayName, pattern, DatabaseDialect.LikeEscape) || EF.Functions.Like(x.Account.Email!, pattern, DatabaseDialect.LikeEscape));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim().ToLowerInvariant()) + "%";
+            source = source.Where(x => EF.Functions.Like(ContentSearchFunctions.Fold(x.Account.UserName)!, pattern, DatabaseDialect.LikeEscape)
+                || EF.Functions.Like(ContentSearchFunctions.Fold(x.Profile.DisplayName)!, pattern, DatabaseDialect.LikeEscape)
+                || EF.Functions.Like(ContentSearchFunctions.Fold(x.Account.Email)!, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (!string.IsNullOrWhiteSpace(query.DisplayNameSearch))
         {
             var pattern = "%" + DatabaseDialect.EscapeLike(query.DisplayNameSearch.Trim().ToLowerInvariant()) + "%";
-#pragma warning disable CA1304, CA1311 // 此表达式翻译为数据库 LOWER，带区域性参数或 Invariant 重载不能翻译成 SQL。
-            source = source.Where(x => EF.Functions.Like(x.Profile.DisplayName.ToLower(), pattern, DatabaseDialect.LikeEscape));
-#pragma warning restore CA1304, CA1311
+            source = source.Where(x => EF.Functions.Like(ContentSearchFunctions.Fold(x.Profile.DisplayName)!, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (!string.IsNullOrWhiteSpace(query.PublicNameSearch))
         {
             var pattern = "%" + DatabaseDialect.EscapeLike(query.PublicNameSearch.Trim().ToLowerInvariant()) + "%";
-#pragma warning disable CA1304, CA1311 // 翻译为数据库 LOWER，不能使用带区域性参数的重载。
-            source = source.Where(x => EF.Functions.Like(x.Profile.DisplayName.ToLower(), pattern, DatabaseDialect.LikeEscape)
-                || EF.Functions.Like(x.Profile.Slug.ToLower(), pattern, DatabaseDialect.LikeEscape));
-#pragma warning restore CA1304, CA1311
+            source = source.Where(x => EF.Functions.Like(ContentSearchFunctions.Fold(x.Profile.DisplayName)!, pattern, DatabaseDialect.LikeEscape)
+                || EF.Functions.Like(ContentSearchFunctions.Fold(x.Profile.Slug)!, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (query.Roles.Count > 0)
@@ -412,6 +423,7 @@ public sealed class UserDirectory : IUserDirectory
             return UserSaveResult.Rejected([.. updated.Errors.Select(static e => e.Description)]);
         }
 
+        await RevokeAccessTokensAsync(id, cancellationToken);
         var user = (await GetAsync(id, cancellationToken))!;
         await _hooks.DoAsync(UserHooks.PasswordChanged, new UserPasswordChanged(user, ByReset: false), cancellationToken);
         return UserSaveResult.Saved(user);
@@ -462,6 +474,7 @@ public sealed class UserDirectory : IUserDirectory
             return UserSaveResult.Rejected(messages);
         }
 
+        await RevokeAccessTokensAsync(id, cancellationToken);
         var user = (await GetAsync(id, cancellationToken))!;
         await _hooks.DoAsync(UserHooks.PasswordChanged, new UserPasswordChanged(user, ByReset: true), cancellationToken);
         return UserSaveResult.Saved(user);
@@ -484,13 +497,23 @@ public sealed class UserDirectory : IUserDirectory
         var account = await _users.FindByNameAsync(userNameOrEmail.Trim()) ?? (userNameOrEmail.Contains('@', StringComparison.Ordinal) ? await _users.FindByEmailAsync(userNameOrEmail.Trim()) : null);
         if (account is null || await _users.IsLockedOutAsync(account))
         {
+            _ = _users.PasswordHasher.VerifyHashedPassword(account ?? new UserRecord(), DummyPasswordHash, password);
             return null;
         }
 
-        if (!await _users.CheckPasswordAsync(account, password))
+        var verified = string.IsNullOrEmpty(account.PasswordHash)
+            ? (_users.PasswordHasher.VerifyHashedPassword(account, DummyPasswordHash, password) == PasswordVerificationResult.Success ? PasswordVerificationResult.Failed : PasswordVerificationResult.Failed)
+            : _users.PasswordHasher.VerifyHashedPassword(account, account.PasswordHash, password);
+        if (verified == PasswordVerificationResult.Failed)
         {
             await _users.AccessFailedAsync(account);
             return null;
+        }
+
+        if (verified == PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            account.PasswordHash = _users.PasswordHasher.HashPassword(account, password);
+            await _users.UpdateAsync(account);
         }
 
         await _users.ResetAccessFailedCountAsync(account);
@@ -512,18 +535,34 @@ public sealed class UserDirectory : IUserDirectory
         }
 
         var before = (await GetAsync(id, cancellationToken))!;
-        await _db.Contents.Where(c => c.AuthorId == id).ExecuteUpdateAsync(s => s.SetProperty(static c => c.AuthorId, reassignTo), cancellationToken);
-        await _db.ContentRevisions.Where(r => r.AuthorId == id).ExecuteUpdateAsync(s => s.SetProperty(static r => r.AuthorId, reassignTo), cancellationToken);
-        var result = await _users.DeleteAsync(account);
-        if (!result.Succeeded)
+        await using (var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null)
         {
-            throw new UserException($"删除用户 {id} 失败：{string.Join("；", result.Errors.Select(static e => e.Description))}");
+            await _db.Contents.Where(c => c.AuthorId == id).ExecuteUpdateAsync(s => s.SetProperty(static c => c.AuthorId, reassignTo), cancellationToken);
+            await _db.ContentRevisions.Where(r => r.AuthorId == id).ExecuteUpdateAsync(s => s.SetProperty(static r => r.AuthorId, reassignTo), cancellationToken);
+            var result = await _users.DeleteAsync(account);
+            if (!result.Succeeded)
+            {
+                throw new UserException($"删除用户 {id} 失败：{string.Join("；", result.Errors.Select(static e => e.Description))}");
+            }
+
+            if (tx is not null)
+            {
+                await tx.CommitAsync(cancellationToken);
+            }
         }
 
         var targetText = reassignTo?.ToString(CultureInfo.InvariantCulture) ?? "（无）";
         IdentityLog.UserDeleted(_logger, id, before.UserName, targetText);
         await _hooks.DoAsync(UserHooks.Deleted, new UserDeleted(before, reassignTo), cancellationToken);
         return true;
+    }
+
+    private Task<int> RevokeAccessTokensAsync(long userId, CancellationToken cancellationToken)
+    {
+        var revokedAt = _time.GetUtcNow().UtcDateTime;
+        return _db.AccessTokens
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(static t => t.RevokedAt, revokedAt), cancellationToken);
     }
 
     /// <inheritdoc />

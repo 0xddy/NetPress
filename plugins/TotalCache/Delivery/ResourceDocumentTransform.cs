@@ -67,9 +67,7 @@ internal sealed class ResourceDocumentTransform(ResourceDeliverySettingsStore se
 
         if (backgrounds && backgroundScript is not null)
         {
-            var end = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
-            if (end < 0)
-                end = html.Length;
+            var end = FindClosingBodyTag(html);
             var nonce = WebUtility.HtmlEncode(queue.Nonce);
             var script = WebUtility.HtmlEncode(backgroundScript.Url);
             edits.Add(new MarkupEdit(end, end,
@@ -170,11 +168,105 @@ internal sealed class ResourceDocumentTransform(ResourceDeliverySettingsStore se
 
     private static bool IsSpace(char value) => value is ' ' or '\t' or '\r' or '\n' or '\f';
 
+    private static int FindClosingBodyTag(string html)
+    {
+        var lastBody = -1;
+        var pos = 0;
+        while (pos < html.Length)
+        {
+            var lt = html.IndexOf('<', pos);
+            if (lt < 0)
+                break;
+
+            var remaining = html.AsSpan(lt);
+            if (remaining.StartsWith("<!--", StringComparison.Ordinal))
+            {
+                var close = html.IndexOf("-->", lt + 4, StringComparison.Ordinal);
+                if (close < 0)
+                    break;
+                pos = close + 3;
+                continue;
+            }
+
+            if (StartsWithTagName(remaining, "/body") is { } bodyLen &&
+                TrySkipClosingTagEnd(html, lt + bodyLen, out var afterBody))
+            {
+                lastBody = lt;
+                pos = afterBody;
+                continue;
+            }
+
+            if (MatchRawTextTag(remaining) is { } rawTag)
+            {
+                var openEnd = TagEnd(html, lt);
+                if (openEnd is null)
+                    break;
+                var endMarker = "</" + rawTag;
+                var closePos = openEnd.Value;
+                while (true)
+                {
+                    var close = html.IndexOf(endMarker, closePos, StringComparison.OrdinalIgnoreCase);
+                    if (close < 0)
+                    {
+                        closePos = html.Length;
+                        break;
+                    }
+                    if (TrySkipClosingTagEnd(html, close + endMarker.Length, out var afterClose))
+                    {
+                        closePos = afterClose;
+                        break;
+                    }
+                    closePos = close + endMarker.Length;
+                }
+                pos = closePos;
+                continue;
+            }
+
+            pos = TagEnd(html, lt) ?? (lt + 1);
+        }
+        return lastBody >= 0 ? lastBody : html.Length;
+    }
+
+    private static string? MatchRawTextTag(ReadOnlySpan<char> span)
+    {
+        foreach (var tag in RawTextTags)
+        {
+            if (StartsWithTagName(span, tag) is not null)
+                return tag;
+        }
+        return null;
+    }
+
+    private static readonly string[] RawTextTags = ["script", "style", "textarea", "title", "xmp"];
+
+    private static int? StartsWithTagName(ReadOnlySpan<char> span, string tag)
+    {
+        var expected = tag.Length + 1;
+        if (span.Length <= expected || span[0] != '<' || !span.Slice(1, tag.Length).Equals(tag, StringComparison.OrdinalIgnoreCase))
+            return null;
+        var next = span[expected];
+        return next is '>' or '/' || IsSpace(next) ? expected : null;
+    }
+
+    private static bool TrySkipClosingTagEnd(string html, int pos, out int end)
+    {
+        while (pos < html.Length && IsSpace(html[pos]))
+            pos++;
+        if (pos < html.Length && html[pos] == '>')
+        {
+            end = pos + 1;
+            return true;
+        }
+        end = pos;
+        return false;
+    }
+
     private static int? TagEnd(string html, int start)
     {
         if (start < 0 || start >= html.Length || html[start] != '<')
             return null;
         var quote = '\0';
+        var afterEquals = false;
         for (var pos = start + 1; pos < html.Length; pos++)
         {
             var ch = html[pos];
@@ -183,13 +275,26 @@ internal sealed class ResourceDocumentTransform(ResourceDeliverySettingsStore se
                 if (quote == ch)
                     quote = '\0';
             }
-            else if (ch is '\'' or '"')
-            {
-                quote = ch;
-            }
             else if (ch == '>')
             {
                 return pos + 1;
+            }
+            else if (ch is '\'' or '"')
+            {
+                // HTML 属性仅在 '=' 及可选空白之后才开启引号分隔的属性值。
+                if (afterEquals)
+                {
+                    quote = ch;
+                    afterEquals = false;
+                }
+            }
+            else if (ch == '=')
+            {
+                afterEquals = true;
+            }
+            else if (!IsSpace(ch))
+            {
+                afterEquals = false;
             }
         }
         return null;

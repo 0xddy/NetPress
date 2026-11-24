@@ -23,29 +23,29 @@ internal sealed class HookStatisticsCounter
 }
 
 /// <summary>冻结后的处理器条目：登记信息 + 强类型委托 + 可选计数。</summary>
-internal abstract class HookEntry(HookHandlerInfo info, bool collectStatistics)
+internal abstract class HookEntry(HookHandlerInfo info, HookStatisticsCounter? statistics)
 {
     public HookHandlerInfo Info { get; } = info;
 
-    public HookStatisticsCounter? Statistics { get; } = collectStatistics ? new HookStatisticsCounter() : null;
+    public HookStatisticsCounter? Statistics { get; } = statistics;
 }
 
-internal sealed class ActionEntry<TArgs>(HookHandlerInfo info, ActionHandler<TArgs> handler, bool collectStatistics) : HookEntry(info, collectStatistics)
+internal sealed class ActionEntry<TArgs>(HookHandlerInfo info, ActionHandler<TArgs> handler, HookStatisticsCounter? statistics) : HookEntry(info, statistics)
 {
     public ActionHandler<TArgs> Handler { get; } = handler;
 }
 
-internal sealed class FilterEntry<TValue, TArgs>(HookHandlerInfo info, FilterHandler<TValue, TArgs> handler, bool collectStatistics) : HookEntry(info, collectStatistics)
+internal sealed class FilterEntry<TValue, TArgs>(HookHandlerInfo info, FilterHandler<TValue, TArgs> handler, HookStatisticsCounter? statistics) : HookEntry(info, statistics)
 {
     public FilterHandler<TValue, TArgs> Handler { get; } = handler;
 }
 
-internal sealed class AsyncFilterEntry<TValue, TArgs>(HookHandlerInfo info, AsyncFilterHandler<TValue, TArgs> handler, bool collectStatistics) : HookEntry(info, collectStatistics)
+internal sealed class AsyncFilterEntry<TValue, TArgs>(HookHandlerInfo info, AsyncFilterHandler<TValue, TArgs> handler, HookStatisticsCounter? statistics) : HookEntry(info, statistics)
 {
     public AsyncFilterHandler<TValue, TArgs> Handler { get; } = handler;
 }
 
-internal sealed class TakeoverEntry<TArgs, TResult>(HookHandlerInfo info, TakeoverHandler<TArgs, TResult> handler, bool collectStatistics) : HookEntry(info, collectStatistics)
+internal sealed class TakeoverEntry<TArgs, TResult>(HookHandlerInfo info, TakeoverHandler<TArgs, TResult> handler, HookStatisticsCounter? statistics) : HookEntry(info, statistics)
 {
     public TakeoverHandler<TArgs, TResult> Handler { get; } = handler;
 }
@@ -54,6 +54,11 @@ internal sealed class TakeoverEntry<TArgs, TResult>(HookHandlerInfo info, Takeov
 internal abstract class HookRegistration(HookHandlerInfo info)
 {
     public HookHandlerInfo Info { get; set; } = info;
+
+    public HookStatisticsCounter? Statistics { get; private set; }
+
+    internal HookStatisticsCounter? EnsureStatistics(bool collectStatistics) =>
+        collectStatistics ? (Statistics ??= new HookStatisticsCounter()) : null;
 
     /// <summary>把同一槽位上排好序的登记变成强类型的条目数组。所有登记与本登记同属一个钩子，泛型参数必然一致。</summary>
     public abstract HookEntry[] BuildEntries(List<HookRegistration> ordered, bool collectStatistics);
@@ -69,7 +74,7 @@ internal sealed class ActionRegistration<TArgs>(HookHandlerInfo info, ActionHand
         for (var i = 0; i < entries.Length; i++)
         {
             var registration = (ActionRegistration<TArgs>)ordered[i];
-            entries[i] = new ActionEntry<TArgs>(registration.Info, registration.Handler, collectStatistics);
+            entries[i] = new ActionEntry<TArgs>(registration.Info, registration.Handler, registration.EnsureStatistics(collectStatistics));
         }
 
         return entries;
@@ -86,7 +91,7 @@ internal sealed class FilterRegistration<TValue, TArgs>(HookHandlerInfo info, Fi
         for (var i = 0; i < entries.Length; i++)
         {
             var registration = (FilterRegistration<TValue, TArgs>)ordered[i];
-            entries[i] = new FilterEntry<TValue, TArgs>(registration.Info, registration.Handler, collectStatistics);
+            entries[i] = new FilterEntry<TValue, TArgs>(registration.Info, registration.Handler, registration.EnsureStatistics(collectStatistics));
         }
 
         return entries;
@@ -103,7 +108,7 @@ internal sealed class AsyncFilterRegistration<TValue, TArgs>(HookHandlerInfo inf
         for (var i = 0; i < entries.Length; i++)
         {
             var registration = (AsyncFilterRegistration<TValue, TArgs>)ordered[i];
-            entries[i] = new AsyncFilterEntry<TValue, TArgs>(registration.Info, registration.Handler, collectStatistics);
+            entries[i] = new AsyncFilterEntry<TValue, TArgs>(registration.Info, registration.Handler, registration.EnsureStatistics(collectStatistics));
         }
 
         return entries;
@@ -120,7 +125,7 @@ internal sealed class TakeoverRegistration<TArgs, TResult>(HookHandlerInfo info,
         for (var i = 0; i < entries.Length; i++)
         {
             var registration = (TakeoverRegistration<TArgs, TResult>)ordered[i];
-            entries[i] = new TakeoverEntry<TArgs, TResult>(registration.Info, registration.Handler, collectStatistics);
+            entries[i] = new TakeoverEntry<TArgs, TResult>(registration.Info, registration.Handler, registration.EnsureStatistics(collectStatistics));
         }
 
         return entries;

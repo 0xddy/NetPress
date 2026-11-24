@@ -44,7 +44,7 @@ public sealed class PostTermsBlock : BlockRenderer
         var links = items.Select(term => router.TermArchiveFor(term.Taxonomy, term.Slug)).ToArray();
         if (links.Any(static link => link is null))
             return Html.Empty;
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append('>');
         AppendAffix("prefix");
         if (items.Length == 0)
@@ -90,18 +90,21 @@ internal sealed class PostTermsReadScope(IReadOnlyList<long> pageIds)
     private readonly Dictionary<long, Task<IReadOnlyDictionary<string, IReadOnlyList<Term>>>> _single = [];
     private Task<IReadOnlyDictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>>? _page;
 
-    internal async Task<IReadOnlyDictionary<string, IReadOnlyList<Term>>> ReadAsync(BlockRenderContext context, long id)
+    internal Task<IReadOnlyDictionary<string, IReadOnlyList<Term>>> ReadAsync(BlockRenderContext context, long id) =>
+        ReadAsync(context.Services, id, context.CancellationToken);
+
+    internal async Task<IReadOnlyDictionary<string, IReadOnlyList<Term>>> ReadAsync(IServiceProvider services, long id, CancellationToken cancellationToken)
     {
-        if (context.Services.GetService<ITermStore>() is not { } store)
+        if (services.GetService<ITermStore>() is not { } store)
             return new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal);
         if (_pageIds.Contains(id))
         {
-            _page ??= store.ForContentsAsync(pageIds, context.CancellationToken);
+            _page ??= store.ForContentsAsync(pageIds, cancellationToken);
             var page = await _page.ConfigureAwait(false);
             return page.GetValueOrDefault(id) ?? new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal);
         }
         if (!_single.TryGetValue(id, out var result))
-            _single[id] = result = store.ForContentAsync(id, context.CancellationToken);
+            _single[id] = result = store.ForContentAsync(id, cancellationToken);
         return await result.ConfigureAwait(false);
     }
 }

@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
@@ -40,9 +41,10 @@ internal static class SeoDiscovery
         var llms = path == "/llms.txt";
         var index = path is IndexPath or IndexAlias;
         var schema = SeoSchemaIndex.Handles(path);
+        var builtInChild = path.StartsWith("/sitemap-", StringComparison.Ordinal) && path.EndsWith(".xml", StringComparison.Ordinal);
         var maybeChild = path.EndsWith(".xml", StringComparison.Ordinal)
-            && (path.StartsWith("/sitemap-", StringComparison.Ordinal) || path.Contains("-sitemap", StringComparison.Ordinal))
-            && !path.AsSpan(1).Contains('/');
+            && (builtInChild && path.AsSpan(1).Count('/') <= 1
+                || path.Contains("-sitemap", StringComparison.Ordinal) && !path.AsSpan(1).Contains('/'));
         var feedPrefix = FeedPrefix(path);
         if (!robots && !llms && !index && !schema && !maybeChild && feedPrefix is null)
             return Takeover.Unhandled<IResult>();
@@ -63,6 +65,8 @@ internal static class SeoDiscovery
 
         var reading = services.GetService<ISiteOptions>() is { } options ? await options.ReadingAsync(token) : new ReadingSettings();
         var site = services.GetRequiredService<ISiteInfo>().Current;
+        var cache = services.GetService<IObjectCache>();
+        var cachePrefix = FormattableString.Invariant($"seo:discovery:v1:{site.Url}|{settings.Version}|{reading.SearchEngineVisible}|{reading.FrontPage}|{reading.FrontPageId}|");
         if (schema)
         {
             if (!reading.SearchEngineVisible || !SchemaEnabled(settings))
@@ -70,9 +74,13 @@ internal static class SeoDiscovery
 
             var schemaIndex = new SeoSchemaIndex(services, site, router, settings, reading, token);
             if (path == SeoSchemaIndex.IndexPath)
-                return Text(await schemaIndex.IndexAsync(), "application/xml", "noindex, follow");
+            {
+                var body = await CachedAsync(cache, cachePrefix + path, async _ => await schemaIndex.IndexAsync(), token);
+                return Text(body ?? "", "application/xml", "noindex, follow");
+            }
 
-            return await schemaIndex.DataAsync(path) is { } data ? Text(data, "application/json", "noindex") : NotFound();
+            return await CachedAsync(cache, cachePrefix + path, async _ => await schemaIndex.DataAsync(path), token) is { } data
+                ? Text(data, "application/json", "noindex") : NotFound();
         }
 
         if (robots)
@@ -86,18 +94,36 @@ internal static class SeoDiscovery
                 return Takeover.Unhandled<IResult>();
 
             var discovery = new DiscoverySite(services, site, router, settings, reading, token);
-            return Text(await discovery.LlmsAsync(), "text/plain", "noindex");
+            var body = await CachedAsync(cache, cachePrefix + path, async _ => await discovery.LlmsAsync(), token);
+            return Text(body ?? "", "text/plain", "noindex");
         }
 
         var maps = new DiscoverySite(services, site, router, settings, reading, token);
         var route = maybeChild ? maps.MatchMap(path) : null;
         if (!index && route is null)
+        {
+            if (builtInChild && (!reading.SearchEngineVisible || !settings.Features.Sitemap))
+                return NotFound();
             return Takeover.Unhandled<IResult>();
+        }
         if (!reading.SearchEngineVisible || !settings.Features.Sitemap)
             return NotFound();
 
-        var xml = index ? await maps.IndexAsync() : await maps.MapAsync(route!);
+        var xml = index
+            ? await CachedAsync(cache, cachePrefix + IndexPath, async _ => await maps.IndexAsync(), token)
+            : await CachedAsync(cache, cachePrefix + path, async _ => await maps.MapAsync(route!), token);
         return xml is null ? NotFound() : Text(xml, "application/xml", "noindex");
+    }
+
+    private sealed record CachedDiscovery(string? Body);
+
+    private static async Task<string?> CachedAsync(IObjectCache? cache, string key, Func<CancellationToken, ValueTask<string?>> build, CancellationToken token)
+    {
+        if (cache is null)
+            return await build(token);
+        var entry = await cache.GetOrCreateAsync(key, async ct => new CachedDiscovery(await build(ct)),
+            [CacheTags.AnyType, CacheTags.Contents, CacheTags.Terms, SeoToolsPlugin.Id], TimeSpan.FromMinutes(5), token);
+        return entry.Body;
     }
 
     /// <summary>根据站点可见性与已保存规则返回 robots.txt。</summary>
@@ -237,7 +263,7 @@ internal static class SeoDiscovery
             foreach (var group in groups)
             {
                 if (TryPage(path, $"/{group.Slug}-sitemap", out var page)
-                    || group.LegacyStem is { } legacy && TryPage(path, legacy + "-", out page))
+                    || group.LegacyStem is { } legacy && (TryPage(path, legacy + "-", out page) || TryPage(path, legacy + "/", out page)))
                 {
                     return new MapRoute(group, page);
                 }
@@ -285,8 +311,9 @@ internal static class SeoDiscovery
             }
 
             var entries = new List<MapEntry>(EntriesPerMap);
-            var remaining = (route.Page - 1) * EntriesPerMap;
-            await foreach (var entry in EntriesAsync(route.Group))
+            var skip = (long)(route.Page - 1) * EntriesPerMap;
+            var remaining = skip;
+            await foreach (var entry in EntriesAsync(route.Group, skip))
             {
                 if (remaining > 0)
                 {
@@ -404,32 +431,38 @@ internal static class SeoDiscovery
         private ValueTask<bool> IncludeTaxonomiesAsync()
             => _services.GetRequiredService<IHooks>().ApplyAsync(SitemapHooks.IncludeTaxonomies, true, _site, _token);
 
-        private IAsyncEnumerable<MapEntry> EntriesAsync(MapGroup group) => group.Kind switch
+        private IAsyncEnumerable<MapEntry> EntriesAsync(MapGroup group, long skip = 0) => group.Kind switch
         {
-            MapKind.Content => ContentEntriesAsync(group.Name),
-            MapKind.Taxonomy => TermEntriesAsync(group.Taxonomy!),
+            MapKind.Content => ContentEntriesAsync(group.Name, skip),
+            MapKind.Taxonomy => TermEntriesAsync(group.Taxonomy!, skip),
             _ => AuthorEntriesAsync(),
         };
 
-        private async IAsyncEnumerable<MapEntry> ContentEntriesAsync(string type)
+        private async IAsyncEnumerable<MapEntry> ContentEntriesAsync(string type, long skip = 0)
         {
             var firstType = _types.FirstOrDefault(static type => type.ShowOnFrontPage) ?? _types.FirstOrDefault();
+            var leading = 0L;
             if ((_reading.FrontPage != FrontPageMode.Page || _reading.FrontPageId is null) && _settings.Home.Index
                 && firstType?.Name == type && SeoText.Url(_site, _router.FrontPage()) is { } home)
             {
+                leading++;
                 yield return new MapEntry(home);
             }
             if (_settings.ForType(type).Index && SeoText.Url(_site, _router.ArchiveFor(type), canonical: true) is { } archive)
+            {
+                leading++;
                 yield return new MapEntry(archive);
+            }
 
-            await foreach (var content in ReadContentAsync(ContentQuery.For(type).OrderBy(ContentOrder.PublishedAscending)))
+            var minContentCount = skip > leading ? skip - leading + 1 : 0;
+            await foreach (var content in ReadContentAsync(ContentQuery.For(type).OrderBy(ContentOrder.PublishedAscending), minTotal: minContentCount))
             {
                 if (content.Type == type && ContentUrl(content) is { } url)
                     yield return new MapEntry(url, content.UpdatedAt, content.FeaturedMediaId, content.Fields.GetText(SeoFields.OpenGraphImage), content.Body);
             }
         }
 
-        private async IAsyncEnumerable<MapEntry> TermEntriesAsync(TaxonomyDefinition taxonomy)
+        private async IAsyncEnumerable<MapEntry> TermEntriesAsync(TaxonomyDefinition taxonomy, long skip = 0)
         {
             if (taxonomy.Name == PostFormats.Taxonomy && !_settings.FormatArchive)
                 yield break;
@@ -448,6 +481,8 @@ internal static class SeoDiscovery
             for (var page = 1; ; page++)
             {
                 var result = await store.QueryAsync(query.Paged(page), _token);
+                if (page == 1 && result.Total <= skip)
+                    yield break;
                 foreach (var term in result.Items)
                 {
                     if (SeoFields.Indexable(term.Fields, rule)
@@ -519,13 +554,15 @@ internal static class SeoDiscovery
             return false;
         }
 
-        private async IAsyncEnumerable<Content> ReadContentAsync(ContentQuery query, int maxBatches = int.MaxValue)
+        private async IAsyncEnumerable<Content> ReadContentAsync(ContentQuery query, int maxBatches = int.MaxValue, long minTotal = 0)
         {
             var store = _services.GetRequiredService<IContentStore>();
             var published = query.WithStatus(ContentStatus.Published) with { NoCache = true };
             for (var page = 1; page <= maxBatches; page++)
             {
                 var result = await store.QueryAsync(published.Paged(page, ContentQuery.MaxPageSize), _token);
+                if (page == 1 && minTotal > 0 && result.Total < minTotal)
+                    yield break;
                 foreach (var content in result.Items)
                     yield return content;
 

@@ -6,7 +6,7 @@ using NetPress.Users;
 namespace NetPress.Api.Abilities;
 
 /// <summary>REST 与 MCP 共用的权限检查、schema 校验和执行入口。</summary>
-internal sealed class AbilityService(AbilityRegistry registry, ICurrentUser user, ICapabilityChecker checker, IServiceProvider services, IStringLocalizer translator) : IAbilityService
+internal sealed class AbilityService(AbilityRegistry registry, ICurrentUser user, ICapabilityChecker checker, IServiceProvider services, IStringLocalizer translator, IStringLocalizerFactory localizers) : IAbilityService
 {
     public async ValueTask<IReadOnlyList<AbilityDefinition>> ListAsync(CancellationToken cancellationToken = default)
     {
@@ -20,7 +20,8 @@ internal sealed class AbilityService(AbilityRegistry registry, ICurrentUser user
         {
             if (await checker.HasAllAsync(user.Principal, definition.RequiredCapabilities, cancellationToken))
             {
-                visible.Add(definition with { Title = translator[definition.Title], Description = translator[definition.Description] });
+                var localizer = string.IsNullOrEmpty(definition.PluginId) ? translator : localizers.Create(definition.PluginId, string.Empty);
+                visible.Add(definition with { Title = localizer[definition.Title], Description = localizer[definition.Description] });
             }
         }
 

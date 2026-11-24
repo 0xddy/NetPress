@@ -122,7 +122,7 @@
       </div>
     }
 
-    <NpTable Caption="@T["CommentList.CommentsList"].Value" class="np-table--fixed pg-comments__table">
+    <NpTable Caption="@T["CommentList.CommentsList"].Value" class="np-table--fixed pg-list__table pg-comments__table">
       <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>
         @if (_model.Rows.Count == 0)
@@ -236,10 +236,10 @@
     {
         <tr>
           <td class="np-col-check"><label class="np-sr" for="@checkId">@T["CommentList.SelectAll"].Value</label><input type="checkbox" id="@checkId" data-np-check-all="np-actions" /></td>
-          <th scope="col" class="pg-comments__col-author">@T["Rows.Author"].Value</th>
-          <th scope="col" class="pg-comments__col-comment">@T["Rows.Comment"].Value</th>
-          <th scope="col" class="pg-comments__col-response">@T["Comments.ReplyToLabel"].Value</th>
-          <NpSortHeader Label="@T["CommentList.SubmittedOn"].Value" Url="@_model!.DateSortUrl" Sorted="@_model.DateSorted" class="pg-comments__col-date" />
+          <th scope="col" class="pg-comments__col-author" data-np-col="author">@T["Rows.Author"].Value</th>
+          <th scope="col" class="pg-list__col-title pg-comments__col-comment">@T["Rows.Comment"].Value</th>
+          <th scope="col" class="pg-comments__col-response" data-np-col="response">@T["Comments.ReplyToLabel"].Value</th>
+          <NpSortHeader Label="@T["CommentList.SubmittedOn"].Value" Url="@_model!.DateSortUrl" Sorted="@_model.DateSorted" class="pg-comments__col-date" data-np-col="date" />
         </tr>
     };
 }

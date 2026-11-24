@@ -123,7 +123,7 @@ public sealed class PageListBlock : BlockRenderer
     private static async Task<List<Item>> ReadTreeAsync(IContentStore store, IPermalinkRouter router, long? parentId, long? currentPage, CancellationToken cancellationToken)
     {
         var pages = new List<PageListEntry>();
-        for (var page = 1; ; page++)
+        for (var page = 1; page <= 20; page++)
         {
             var batch = await store.ReadPublishedPageLinksAsync(router, page, ContentQuery.MaxPageSize, cancellationToken);
             pages.AddRange(batch.Items);

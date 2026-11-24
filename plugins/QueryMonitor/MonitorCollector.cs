@@ -136,9 +136,8 @@ internal sealed class MonitorCollector : IDisposable
             var method = frame.GetMethod();
             var type = method?.DeclaringType;
             var assembly = type?.Assembly.GetName().Name;
-            if (type is null || assembly is null || !assembly.StartsWith("NetPress.", StringComparison.Ordinal) ||
-                assembly == "NetPress.Plugins.QueryMonitor" || type == typeof(DbCommandDiagnostics) ||
-                type.DeclaringType == typeof(DbCommandDiagnostics))
+            if (type is null || IsFrameworkAssembly(assembly) ||
+                type == typeof(DbCommandDiagnostics) || type.DeclaringType == typeof(DbCommandDiagnostics))
             {
                 continue;
             }
@@ -146,13 +145,36 @@ internal sealed class MonitorCollector : IDisposable
             if (method!.Name == "MoveNext" && type.DeclaringType is { } parent && type.Name.StartsWith('<') &&
                 type.Name.IndexOf('>') is > 1 and var end)
             {
-                return (assembly, parent.FullName + "." + type.Name[1..end]);
+                return (assembly!, parent.FullName + "." + type.Name[1..end]);
             }
 
-            return (assembly, type.FullName + "." + method.Name);
+            return (assembly!, type.FullName + "." + method.Name);
         }
         return null;
     }
+
+    private static bool IsFrameworkAssembly(string? assembly) =>
+        string.IsNullOrEmpty(assembly) ||
+        assembly is "mscorlib" or "netstandard" ||
+        assembly.StartsWith("System.", StringComparison.Ordinal) ||
+        assembly.StartsWith("Microsoft.", StringComparison.Ordinal) ||
+        assembly.StartsWith("NetPress.Plugins.QueryMonitor", StringComparison.Ordinal) ||
+        assembly.StartsWith("Npgsql", StringComparison.Ordinal) ||
+        assembly.StartsWith("MySqlConnector", StringComparison.Ordinal) ||
+        assembly.StartsWith("MySql.", StringComparison.Ordinal) ||
+        assembly.StartsWith("Enyim", StringComparison.Ordinal) ||
+        assembly.StartsWith("StackExchange", StringComparison.Ordinal) ||
+        assembly.StartsWith("FluentValidation", StringComparison.Ordinal) ||
+        assembly.StartsWith("Polly", StringComparison.Ordinal) ||
+        assembly.StartsWith("Fluid", StringComparison.Ordinal) ||
+        assembly.StartsWith("AngleSharp", StringComparison.Ordinal) ||
+        assembly.StartsWith("SkiaSharp", StringComparison.Ordinal) ||
+        assembly.StartsWith("SixLabors", StringComparison.Ordinal) ||
+        assembly.StartsWith("AWSSDK", StringComparison.Ordinal) ||
+        assembly.StartsWith("Azure.", StringComparison.Ordinal) ||
+        assembly.StartsWith("Google.", StringComparison.Ordinal) ||
+        assembly.StartsWith("xunit", StringComparison.OrdinalIgnoreCase) ||
+        assembly.StartsWith("testhost", StringComparison.OrdinalIgnoreCase);
 
     private static void RecordEfSql(RequestTrace trace, CommandEventData data, TimeSpan duration, bool failed)
     {

@@ -174,7 +174,15 @@ public interface IThemeInstaller : IPackageSynchronizer
     /// <param name="pendingId">暂存 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果；暂存已过期或不存在时失败（码 <c>pending-expired</c>）。</returns>
-    Task<ThemeInstallResult> ReplaceAsync(string pendingId, CancellationToken cancellationToken = default);
+    Task<ThemeInstallResult> ReplaceAsync(string pendingId, CancellationToken cancellationToken = default) =>
+        ReplaceAsync(pendingId, allowAssembly: false, cancellationToken);
+
+    /// <summary>用暂存的包替换已装的同 ID 主题，按当前调用者权限校验是否允许携带程序集。</summary>
+    /// <param name="pendingId">暂存 ID。</param>
+    /// <param name="allowAssembly">是否允许携带程序集。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果；暂存已过期或不存在时失败（码 <c>pending-expired</c>）。</returns>
+    Task<ThemeInstallResult> ReplaceAsync(string pendingId, bool allowAssembly, CancellationToken cancellationToken = default);
 
     /// <summary>丢掉暂存的包（「取消并返回」）。</summary>
     /// <param name="pendingId">暂存 ID。</param>

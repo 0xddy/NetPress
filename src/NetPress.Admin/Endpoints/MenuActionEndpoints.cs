@@ -58,24 +58,12 @@ public static class MenuActionEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (await AdminFormGuard.ReadFormAsync(http, antiforgery, AdminPaths.Menus, cancellationToken, translator: translator) is not { } submission)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        var form = await http.Request.ReadFormAsync(cancellationToken);
-        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? AdminPaths.Menus;
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
-            http.Response.Redirect(returnUrl);
-            return;
-        }
+        var (form, returnUrl, _) = submission;
 
         if (!await checker.HasAsync(http.User, Capabilities.SiteSettings, cancellationToken))
         {

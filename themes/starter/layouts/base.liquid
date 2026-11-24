@@ -6,8 +6,10 @@
   {% head %}
 </head>
 <body class="{{ request.body_class }}">
-  <header><a href="/">{{ site.name }}</a> {% menu 'primary' %}</header>
-  <main>{% renderbody %}</main>
+  <a class="skip-link" href="#main">{{ '跳到主内容' | t }}</a>
+  <header class="site-header"><a href="/">{{ site.name }}</a>{% if site.tagline %}<span class="site-tagline">{{ site.tagline }}</span>{% endif %} {% menu 'primary' %}</header>
+  <main id="main">{% renderbody %}</main>
+  <footer class="site-footer"><p>{{ site.name }}</p></footer>
   {% footer %}
 </body>
 </html>

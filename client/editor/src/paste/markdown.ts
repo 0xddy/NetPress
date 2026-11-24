@@ -4,6 +4,7 @@
  * 只认常用写法：标题、列表（含嵌套）、引用、围栏代码、分隔线、独占一行的图片，其余都是段落。
  */
 import type { Block } from "@netpress/editor-sdk";
+import { safeAddress } from "../canvas/figure-html";
 import { newId } from "../serialize/ids";
 
 /** 可变的区块（构造时用，返回时就是只读的 Block）。 */
@@ -326,12 +327,8 @@ function emphasis(text: string): string {
   );
 }
 
-/** 只认 http(s) / mailto 与相对地址（已经是转义过的字符串）。 */
+/** 只认 http(s) / mailto / tel 与相对地址（已经是转义过的字符串）。 */
 function safeUrl(href: string): string | null {
   const url = href.trim();
-  if (url === "") return null;
-  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(url);
-  if (!scheme) return url;
-  const name = scheme[1]!.toLowerCase();
-  return name === "http" || name === "https" || name === "mailto" ? url : null;
+  return safeAddress(url, true) ? url : null;
 }

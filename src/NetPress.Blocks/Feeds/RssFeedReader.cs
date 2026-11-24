@@ -6,7 +6,6 @@ using System.Xml;
 using System.Xml.Linq;
 using AngleSharp.Html.Parser;
 using NetPress.Caching;
-using NetPress.Kernel.Networking;
 
 namespace NetPress.Blocks;
 
@@ -24,7 +23,7 @@ internal sealed class RssFeedException(string message, Exception? inner = null, 
 }
 
 /// <summary>按站点缓存 RSS/Atom；公开地址检查绑定实际连接，并限制重定向、时长、解压后大小和 XML 深度。</summary>
-internal sealed class RssFeedReader : IDisposable
+internal sealed class RssFeedReader
 {
     internal const int MaxBytes = 2 * 1024 * 1024;
     internal static readonly TimeSpan CacheDuration = TimeSpan.FromHours(12);
@@ -32,17 +31,7 @@ internal sealed class RssFeedReader : IDisposable
     private readonly IObjectCache _cache;
     private readonly HttpClient _http;
 
-    public RssFeedReader(IObjectCache cache) : this(cache, new HttpClient(new SocketsHttpHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        UseProxy = false,
-        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
-        ConnectCallback = DownloadConnection.ConnectPublicAsync,
-        MaxResponseHeadersLength = 32,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-    })
-    { Timeout = Timeout.InfiniteTimeSpan })
+    public RssFeedReader(IObjectCache cache, BlocksHttpClient http) : this(cache, http.CreateClient())
     {
     }
 
@@ -274,6 +263,4 @@ internal sealed class RssFeedReader : IDisposable
         }
         return Encoding.UTF8.GetString(bytes);
     }
-
-    public void Dispose() => _http.Dispose();
 }

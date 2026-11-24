@@ -46,7 +46,7 @@ internal sealed class VisualTemplateStore(
     {
         ArgumentNullException.ThrowIfNull(document);
         if (runtime.Theme?.Id is not { } theme || !TemplateOverrideStore.IsVisualPath(path) ||
-            document.Frame is not null && (document.Frame != VisualTemplateFormat.TwentyTwentyFiveFrame || document.Frame != theme) ||
+            document.Frame is not null && (document.Frame != VisualTemplateFormat.TwentyTwentyFiveFrame || !runtime.UsesTwentyTwentyFiveFrame) ||
             document.Title is { Length: > 200 } || document.Description is { Length: > 1000 } || document.ContentTypes.Count > 2 ||
             document.ContentTypes.Any(static type => type is not ("post" or "page")) ||
             document.ContentTypes.Count > 0 && string.IsNullOrWhiteSpace(document.Title))

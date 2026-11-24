@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace NetPress.Data.Sqlite;
 
@@ -9,7 +10,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
 
     /// <inheritdoc />
     public bool IsUniqueViolation(DbUpdateException exception) =>
-        exception.InnerException is Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 2067 };
+        exception.InnerException is Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 2067 or 1555 };
 
     /// <inheritdoc />
     public async Task<long[]> ReserveContentIdsAsync(NetPressDbContext database, int count, CancellationToken cancellationToken)
@@ -67,6 +68,9 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
 
     /// <inheritdoc />
     public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => null;   // SQLite 只有单实例：进程内锁就够
+
+    /// <inheritdoc />
+    public IServiceProvider CreatePluginServiceProvider() => new ServiceCollection().AddEntityFrameworkSqlite().BuildServiceProvider();
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>

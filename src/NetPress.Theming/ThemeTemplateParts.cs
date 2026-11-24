@@ -54,11 +54,32 @@ internal sealed class ThemeTemplateParts(ThemeRuntime runtime, RegionStore regio
         {
             tree = draft.Value;
         }
-        var html = tree is null ? Html.Empty : await context.RenderContentAsync(tree, new Dictionary<string, object?>(StringComparer.Ordinal)
+        Dictionary<string, object?>? nestedContext = null;
+        if (tree is not null)
         {
-            [ChainKey] = (string[])[.. chain, name],
-            [BlockContextKeys.TemplatePartPreview] = context.Options.Preview,
-        }).ConfigureAwait(false);
+            HashSet<string>? childNames = names is not null ? new HashSet<string>(names, StringComparer.Ordinal) : null;
+            if (childNames is not null)
+            {
+                foreach (var block in tree.Flatten())
+                {
+                    if (block.Type == "core/template-part" && block.GetString("slug") is { } childSlug)
+                    {
+                        childNames.Add(childSlug);
+                    }
+                }
+            }
+
+            nestedContext = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                [ChainKey] = (string[])[.. chain, name],
+                [BlockContextKeys.TemplatePartPreview] = context.Options.Preview,
+            };
+            if (childNames is not null)
+            {
+                nestedContext[TemplateNamesKey] = childNames;
+            }
+        }
+        var html = tree is null ? Html.Empty : await context.RenderContentAsync(tree, nestedContext!).ConfigureAwait(false);
         if (context.Options.Page is PageContext { Request: { } request })
             html = hooks.Apply(RenderHooks.Region.For(name), html, new RegionArgs(name, request));
 

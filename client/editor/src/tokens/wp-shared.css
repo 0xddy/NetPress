@@ -109,6 +109,8 @@
   --npa-wp-shadow-right-edge: -1px 0 0 0 rgb(0 0 0 / 13.3%);
   --npa-wp-shadow-frame: 0 0 0 1px rgb(0 0 0 / 10%);
   --npa-wp-shadow-divider: 0 1px #ddd;
+  --npa-wp-focal-grid: rgb(255 255 255 / 65%);
+  --npa-wp-focal-shadow: 0 0 8px rgb(0 0 0 / 10%);
   --npa-wp-drop-shadow-top: drop-shadow(0 -1px rgb(0 0 0 / 13.3%));
 
   /* 层级 */

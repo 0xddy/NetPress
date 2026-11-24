@@ -18,6 +18,7 @@ public sealed class TemplateResolver(IFileProvider files)
 {
     private ConcurrentDictionary<(string Candidates, bool PreferTheme), string?> _cache = new();
 
+    internal bool CacheTemplates { get; init; } = true;
     internal bool UseTwentyTwentyFiveHierarchy { get; init; }
     internal IReadOnlySet<string> AssignedPageTemplates { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
@@ -154,38 +155,45 @@ public sealed class TemplateResolver(IFileProvider files)
     {
         ArgumentNullException.ThrowIfNull(candidates);
         var key = (string.Join('|', candidates), preferTheme);
-        return Volatile.Read(ref _cache).GetOrAdd(key, static (lookup, state) =>
+        if (!CacheTemplates)
         {
-            string? coreFallback = null;
-            foreach (var name in state.candidates)
-            {
-                var liquid = $"templates/{name}.liquid";
-                var blocks = $"templates/{name}.json";
-                // 先比较候选，再比较来源层，避免父主题 JSON 遮住子主题的同名 Liquid。
-                if (state.files is LayeredFileProvider layered)
-                {
-                    var jsonLayer = layered.LayerOf(blocks);
-                    var liquidLayer = layered.LayerOf(liquid);
-                    var useBlocks = jsonLayer >= 0 && (liquidLayer < 0 || jsonLayer <= liquidLayer);
-                    var layer = useBlocks ? jsonLayer : liquidLayer;
-                    if (layer < 0)
-                        continue;
-                    var path = useBlocks ? blocks : liquid;
-                    if (!lookup.PreferTheme || layer < layered.LayerCount - 1)
-                        return path;
-                    coreFallback ??= path;
-                }
-                else
-                {
-                    if (state.files.GetFileInfo(blocks).Exists)
-                        return blocks;
-                    if (state.files.GetFileInfo(liquid).Exists)
-                        return liquid;
-                }
-            }
+            return LookupCandidate(key, (candidates, files));
+        }
 
-            return coreFallback;
-        }, (candidates, files));
+        return Volatile.Read(ref _cache).GetOrAdd(key, LookupCandidate, (candidates, files));
+    }
+
+    private static string? LookupCandidate((string Candidates, bool PreferTheme) lookup, (IReadOnlyList<string> candidates, IFileProvider files) state)
+    {
+        string? coreFallback = null;
+        foreach (var name in state.candidates)
+        {
+            var liquid = $"templates/{name}.liquid";
+            var blocks = $"templates/{name}.json";
+            // 先比较候选，再比较来源层，避免父主题 JSON 遮住子主题的同名 Liquid。
+            if (state.files is LayeredFileProvider layered)
+            {
+                var jsonLayer = layered.LayerOf(blocks);
+                var liquidLayer = layered.LayerOf(liquid);
+                var useBlocks = jsonLayer >= 0 && (liquidLayer < 0 || jsonLayer <= liquidLayer);
+                var layer = useBlocks ? jsonLayer : liquidLayer;
+                if (layer < 0)
+                    continue;
+                var path = useBlocks ? blocks : liquid;
+                if (!lookup.PreferTheme || layer < layered.LayerCount - 1)
+                    return path;
+                coreFallback ??= path;
+            }
+            else
+            {
+                if (state.files.GetFileInfo(blocks).Exists)
+                    return blocks;
+                if (state.files.GetFileInfo(liquid).Exists)
+                    return liquid;
+            }
+        }
+
+        return coreFallback;
     }
 
     /// <summary>替换缓存快照，失效前开始的选路计算不进入新缓存。</summary>

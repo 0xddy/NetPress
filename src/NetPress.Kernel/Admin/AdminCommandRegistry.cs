@@ -1,4 +1,5 @@
 using NetPress.Admin;
+using NetPress.Kernel.Http;
 using NetPress.Kernel.Shells;
 
 namespace NetPress.Kernel.Admin;
@@ -63,7 +64,7 @@ public sealed class AdminCommandRegistry : IAdminCommandRegistry, IFreezableRegi
             throw new ArgumentException($"命令「{command.Id}」没有显示名", nameof(command));
         }
 
-        if (!IsLocalUrl(command.Url))
+        if (!UrlSafety.IsLocal(command.Url))
         {
             throw new ArgumentException($"命令「{command.Id}」的地址「{command.Url}」不是站内路径", nameof(command));
         }
@@ -75,10 +76,6 @@ public sealed class AdminCommandRegistry : IAdminCommandRegistry, IFreezableRegi
 
         _commands.Add(command with { PluginId = pluginId });
     }
-
-    /// <summary>只接受站内路径（防开放跳转）。</summary>
-    private static bool IsLocalUrl(string? value) =>
-        !string.IsNullOrWhiteSpace(value) && value.StartsWith('/') && !value.StartsWith("//", StringComparison.Ordinal) && !value.StartsWith("/\\", StringComparison.Ordinal);
 
     private void EnsureWritable()
     {

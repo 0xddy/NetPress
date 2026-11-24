@@ -88,6 +88,11 @@ internal static class TransferCommands
 
     private static async Task<int> ExportFileAsync(FileInfo file, IWxrExporter exporter, WxrExportOptions options, CancellationToken cancellationToken)
     {
+        if (!string.IsNullOrWhiteSpace(file.DirectoryName))
+        {
+            Directory.CreateDirectory(file.DirectoryName);
+        }
+
         var temporary = Path.Combine(file.DirectoryName!, $".netpress-export-{Guid.NewGuid():N}.tmp");
         var open = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
         if (!OperatingSystem.IsWindows() && file.Exists)

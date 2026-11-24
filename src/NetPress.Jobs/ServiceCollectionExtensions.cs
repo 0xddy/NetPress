@@ -43,6 +43,7 @@ public static class ServiceCollectionExtensions
             var registry = new JobRegistry();
             registry.AddRecurring<PublishScheduledJob>(CoreJobs.PublishScheduled, "* * * * *");
             registry.AddRecurring<CleanupTrashJob>(CoreJobs.CleanupTrash, "0 3 * * *");
+            registry.AddRecurring<PruneJobsJob>(CoreJobs.Prune, "15 3 * * *");
             registry.Add<ReindexFieldsHandler, ReindexFields>(CoreJobs.ReindexFields, maxAttempts: 3);
             registries.Add(typeof(IJobRegistry), registry, RegistrySet.CorePluginId);
         }

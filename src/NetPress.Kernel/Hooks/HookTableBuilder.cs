@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Hooks;
@@ -91,23 +92,27 @@ public sealed class HookTableBuilder
             }
         }
 
-        var slots = new object?[maxOrdinal + 1];
+        var useArray = maxOrdinal < 2048;
+        var slots = useArray ? new object?[maxOrdinal + 1] : [];
+        var overflowSlots = useArray ? null : new Dictionary<HookKey, object>(ReferenceEqualityComparer.Instance);
         var order = new Dictionary<HookKey, HookHandlerInfo[]>();
         var entries = new List<HookEntry>();
+        var seenHandlers = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (hook, list) in whole)
         {
-            Freeze(hook, list, slots, order, entries);
+            Freeze(hook, list, slots, overflowSlots, order, entries, seenHandlers);
         }
 
         foreach (var (slot, list) in keyed)
         {
             // 带键槽位的调度集合 = 整体订阅者 ∪ 该键的订阅者，冻结时预先合并排序
             var merged = whole.TryGetValue(slot.Parent!, out var wholeList) ? [.. wholeList, .. list] : list;
-            Freeze(slot, merged, slots, order, entries);
+            Freeze(slot, merged, slots, overflowSlots, order, entries, seenHandlers);
         }
 
         var faults = new PluginFaultTracker(_options.FaultThreshold, _options.FaultWindow, _time);
-        return new HookTable(slots, order, [.. _registrations.Select(static r => r.Info)], [.. entries], [.. _warnings], _options, faults, _logger);
+        var frozenOverflow = overflowSlots is { Count: > 0 } ? overflowSlots.ToFrozenDictionary(ReferenceEqualityComparer.Instance) : null;
+        return new HookTable(slots, frozenOverflow, order, [.. _registrations.Select(static r => r.Info)], [.. entries], [.. _warnings], _options, faults, _logger);
     }
 
     internal int NextRegistrationOrder() => _registrationCount++;
@@ -130,13 +135,27 @@ public sealed class HookTableBuilder
         _removals.Add((handlerId, removedBy));
     }
 
-    private void Freeze(HookKey hook, List<HookRegistration> list, object?[] slots, Dictionary<HookKey, HookHandlerInfo[]> order, List<HookEntry> entries)
+    private void Freeze(HookKey hook, List<HookRegistration> list, object?[] slots, Dictionary<HookKey, object>? overflowSlots, Dictionary<HookKey, HookHandlerInfo[]> order, List<HookEntry> entries, HashSet<string> seenHandlers)
     {
         var sorted = HookOrdering.Sort(hook, list, _warnings);
         var built = sorted[0].BuildEntries(sorted, _options.CollectStatistics);
-        slots[hook.Ordinal] = built;
+        if (overflowSlots is not null)
+        {
+            overflowSlots[hook] = built;
+        }
+        else
+        {
+            slots[hook.Ordinal] = built;
+        }
+
         order[hook] = [.. sorted.Select(static r => r.Info)];
-        entries.AddRange(built);
+        foreach (var entry in built)
+        {
+            if (seenHandlers.Add(entry.Info.Id))
+            {
+                entries.Add(entry);
+            }
+        }
     }
 
     private void Warn(string message)

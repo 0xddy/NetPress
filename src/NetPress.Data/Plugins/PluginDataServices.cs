@@ -85,11 +85,16 @@ public sealed class PluginStateStore(IServiceScopeFactory scopes) : IPluginState
     }
 }
 
-/// <summary>按站点的数据库提供者配置插件的 <see cref="PluginDbContext"/>。</summary>
+/// <summary>按站点的数据库提供者配置插件的 <see cref="PluginDbContext"/>，并在当前 Shell 生命周期内缓存 EF 内部服务容器。</summary>
 /// <param name="provider">提供者。</param>
 /// <param name="connectionString">连接串。</param>
-public sealed class PluginDatabase(IDatabaseProvider provider, string connectionString) : IPluginDatabase
+public sealed class PluginDatabase(IDatabaseProvider provider, string connectionString) : IPluginDatabase, IDisposable
 {
+    private readonly Lock _gate = new();
+    private IServiceProvider? _internalServices;
+    private bool _servicesInitialized;
+    private bool _disposed;
+
     /// <inheritdoc />
     public Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default) => provider.MigrateAsync(database, cancellationToken);
 
@@ -100,8 +105,50 @@ public sealed class PluginDatabase(IDatabaseProvider provider, string connection
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         ArgumentNullException.ThrowIfNull(migrationsAssembly);
         provider.Configure(options, connectionString, PluginDbContext.MigrationsHistoryTableOf(pluginId), migrationsAssembly);
-        options.EnableServiceProviderCaching(false);   // 插件程序集要能被回收：EF 的内部容器不进静态缓存
+        if (GetOrCreateInternalServices() is { } internalServices)
+        {
+            options.UseInternalServiceProvider(internalServices);
+        }
+        else
+        {
+            options.EnableServiceProviderCaching(false);   // 插件程序集要能被回收：退回禁用 EF 静态缓存
+        }
+
         options.ConfigureWarnings(static warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning));   // 一套迁移跑多种库：列类型随提供者变，快照对不上另一种是正常的
+    }
+
+    private IServiceProvider? GetOrCreateInternalServices()
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (!_servicesInitialized)
+            {
+                _internalServices = provider.CreatePluginServiceProvider();
+                _servicesInitialized = true;
+            }
+
+            return _internalServices;
+        }
+    }
+
+    /// <summary>释放随本 Shell 缓存的 EF 内部服务容器。</summary>
+    public void Dispose()
+    {
+        IServiceProvider? services;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            services = _internalServices;
+            _internalServices = null;
+        }
+
+        (services as IDisposable)?.Dispose();
     }
 }
 

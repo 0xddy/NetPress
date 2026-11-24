@@ -19,7 +19,7 @@ public sealed class FootnotesBlock : BlockRenderer<FootnotesAttrs>
         ArgumentNullException.ThrowIfNull(context);
         if (context.TypedAttrs?.Notes is not { } raw)
             return ValueTask.FromResult(Html.Empty);
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         var notes = BlockFootnotes.Notes(raw, sanitizer.SanitizeBlockInline);
         if (notes.Count == 0)
             return ValueTask.FromResult(Html.Empty);

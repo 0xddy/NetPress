@@ -10,12 +10,14 @@ namespace NetPress.Localization;
 /// </summary>
 internal sealed class TranslationCatalogs
 {
+    private const int MaxCacheEntries = 128;
     private static readonly TimeSpan RecheckInterval = TimeSpan.FromSeconds(5);
     private readonly LocalizationOptions _options;
     private readonly IReadOnlyDictionary<string, string> _pluginDirectories;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
     private readonly ConcurrentDictionary<(string Domain, string Locale, bool IncludeParents), Entry> _cache = new();
+    private readonly object _reloadSync = new();
     private int _version;
 
     /// <summary>创建。</summary>
@@ -59,10 +61,33 @@ internal sealed class TranslationCatalogs
             }
         }
 
-        var fresh = Load(domain, locale, includeParentCultures, now);
-        _cache[key] = fresh;
-        Interlocked.Increment(ref _version);
-        return fresh.Layers;
+        lock (_reloadSync)
+        {
+            now = _time.GetTimestamp();
+            if (_cache.TryGetValue(key, out entry))
+            {
+                if (_time.GetElapsedTime(entry.CheckedAt, now) < RecheckInterval)
+                {
+                    return entry.Layers;
+                }
+
+                if (!entry.IsStale())
+                {
+                    entry.CheckedAt = now;
+                    return entry.Layers;
+                }
+            }
+
+            var fresh = Load(domain, locale, includeParentCultures, now);
+            if (_cache.Count >= MaxCacheEntries && !_cache.ContainsKey(key))
+            {
+                _cache.Clear();
+            }
+
+            _cache[key] = fresh;
+            Interlocked.Increment(ref _version);
+            return fresh.Layers;
+        }
     }
 
     private Entry Load(string domain, string locale, bool includeParentCultures, long now)
@@ -160,9 +185,15 @@ internal sealed class TranslationCatalogs
 
     private sealed class Entry(IReadOnlyList<PoCatalog> layers, IReadOnlyList<(string Path, DateTime Stamp)> files, long checkedAt)
     {
+        private long _checkedAt = checkedAt;
+
         public IReadOnlyList<PoCatalog> Layers { get; } = layers;
 
-        public long CheckedAt { get; set; } = checkedAt;
+        public long CheckedAt
+        {
+            get => Volatile.Read(ref _checkedAt);
+            set => Volatile.Write(ref _checkedAt, value);
+        }
 
         /// <summary>磁盘上的文件变过（新增、删除、改写）。</summary>
         public bool IsStale()

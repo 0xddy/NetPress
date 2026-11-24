@@ -66,6 +66,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     private readonly ITermStore? _terms;
     private readonly ILogger<ContentStore> _logger;
     private readonly IContentCommitParticipant[] _commitParticipants;
+    private readonly IDatabaseProvider? _provider;
     private string? _siteLocale;
 
     /// <summary>创建存储。</summary>
@@ -90,6 +91,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     /// <param name="passwords">前台搜索使用当前请求的内容密码授权。</param>
     /// <param name="commitParticipants">与内容共用事务的写入参与者。</param>
     /// <param name="publicReads">供匿名只读查询使用的可选共享缓存。</param>
+    /// <param name="provider">数据库提供者（可选，用于检测唯一约束冲突并重试 slug）。</param>
     public ContentStore(
         NetPressDbContext db,
         IContentTypeRegistry types,
@@ -111,7 +113,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         ICapabilityChecker? capabilities = null,
         IContentPasswordGate? passwords = null,
         IEnumerable<IContentCommitParticipant>? commitParticipants = null,
-        PublicReadCache? publicReads = null)
+        PublicReadCache? publicReads = null,
+        IDatabaseProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
@@ -143,6 +146,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         _passwords = passwords;
         _commitParticipants = commitParticipants?.ToArray() ?? [];
         _publicReads = publicReads;
+        _provider = provider;
         _terms = terms;
         _logger = logger;
     }
@@ -152,7 +156,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         SaveCoreAsync(draft, null, cancellationToken);
 
     private async Task<ContentSaveResult> SaveCoreAsync(ContentDraft draft, long? reservedId, CancellationToken cancellationToken,
-        (long Id, DateTime CreatedAt)? restoreSnapshot = null)
+        (long Id, DateTime CreatedAt)? restoreSnapshot = null, bool slugRetried = false)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var importKey = draft.Id is null ? draft.ImportKey : null;
@@ -240,6 +244,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
 
         terms = await WithDefaultTermsAsync(type, terms, cancellationToken);
+        var uniqueSlug = await EnsureUniqueSlugAsync(type.Name, draft.Slug!, draft.Id, cancellationToken);
         draft = draft with
         {
             Fields = validation.Fields,
@@ -247,8 +252,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             Terms = terms,
             Body = draft.BodyUpdate == ContentBodyUpdate.KeepExisting && before is not null && before.Body.Equals(draft.Body)
                 ? before.Body
-                : _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml) { AllowCustomCss = draft.AllowCustomCss }),
-            Slug = await EnsureUniqueSlugAsync(type.Name, draft.Slug!, draft.Id, cancellationToken),
+                : _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml) { AllowCustomCss = draft.AllowCustomCss, DropUnsafeUrls = true }),
+            Slug = uniqueSlug,
         };
 
         var saving = new ContentSaving(draft, before);
@@ -259,6 +264,12 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
 
         draft = saving.Draft;
+        if (!string.Equals(draft.Slug, uniqueSlug, StringComparison.Ordinal))
+        {
+            if (!DefaultSlugGenerator.IsValid(draft.Slug))
+                throw new ContentException($"slug「{draft.Slug}」不合法：不能为空，不能含空白、斜杠、?、#、%");
+            draft = draft with { Slug = await EnsureUniqueSlugAsync(type.Name, draft.Slug!, draft.Id, cancellationToken) };
+        }
         var now = _time.GetUtcNow();
         var publishedAt = draft.PublishedAt ?? (draft.Status == ContentStatus.Published ? before?.PublishedAt ?? now : null);
 
@@ -436,6 +447,18 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         {
             _db.ChangeTracker.Clear();
             throw new ContentConflictException($"内容 {row.Id} 已被别人修改，请重新读取后再改", ex);
+        }
+        catch (DbUpdateException ex) when (!slugRetried && before is null && reservedId is null && _db.Database.CurrentTransaction is null && _provider?.IsUniqueViolation(ex) == true)
+        {
+            var collidedSlug = row.Slug;
+            _db.ChangeTracker.Clear();
+            if (!await _db.Contents.AsNoTracking().AnyAsync(c => c.Type == type.Name && c.Slug == collidedSlug, cancellationToken))
+            {
+                throw new ContentException($"保存内容失败：{ex.GetBaseException().Message}", ex);
+            }
+
+            // 并发插入撞到唯一 slug：重算不重复 slug 后重试一次。
+            return await SaveCoreAsync(draft with { Slug = await EnsureUniqueSlugAsync(type.Name, collidedSlug, null, cancellationToken) }, null, cancellationToken, restoreSnapshot, slugRetried: true);
         }
         catch (DbUpdateException ex)
         {
@@ -758,8 +781,9 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
         else if (!query.SearchBody && !string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
-            rows = rows.Where(c => EF.Functions.Like(c.Title, pattern, DatabaseDialect.LikeEscape) || (c.Excerpt != null && EF.Functions.Like(c.Excerpt, pattern, DatabaseDialect.LikeEscape)));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim().ToLowerInvariant()) + "%";
+            rows = rows.Where(c => EF.Functions.Like(ContentSearchFunctions.Fold(c.Title)!, pattern, DatabaseDialect.LikeEscape)
+                || (c.Excerpt != null && EF.Functions.Like(ContentSearchFunctions.Fold(c.Excerpt)!, pattern, DatabaseDialect.LikeEscape)));
         }
 
         if (query.PublishedBefore is { } publishedBefore)
@@ -1229,6 +1253,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             throw new ContentConflictException(ChangedRevision);
         }
 
+        var allowUnfiltered = _capabilities is not null && _currentUser is not null
+            && await _capabilities.HasAsync(_currentUser.Principal, Capabilities.HtmlUnfiltered, cancellationToken);
         var draft = content.ToDraft() with
         {
             Version = version,
@@ -1236,6 +1262,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             Excerpt = revision.Excerpt,
             Body = revision.Body,
             BodyUpdate = revision.Body.Equals(content.Body) ? ContentBodyUpdate.KeepExisting : ContentBodyUpdate.ReplaceWithRevision,
+            AllowUnfilteredHtml = allowUnfiltered,
             Fields = revision.Fields,
             CustomFields = revision.CustomFields,
         };
@@ -1258,6 +1285,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         {
             throw new ContentException($"内容类型 {type.Name} 不支持修订，不能自动保存");
         }
+
+        var validation = _fields.Validate(type, draft.Fields);
+        if (validation.Errors.Count > 0)
+            throw new ContentException(string.Join("；", validation.Errors));
 
         var (customFields, errors) = NormalizeCustomFields(type, draft.CustomFields);
         if (errors.Count > 0)
@@ -1282,6 +1313,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             }
         }
 
+        var sanitizedBody = draft.BodyUpdate == ContentBodyUpdate.KeepExisting
+            ? draft.Body
+            : _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml) { AllowCustomCss = draft.AllowCustomCss, DropUnsafeUrls = true });
+
         var autosave = RevisionKindName(RevisionKind.Autosave);
         var authorId = _currentUser?.Id ?? draft.AuthorId;
         // 历史版本可能已产生多条。更新最近的一条，让旧快照的链接仍可读取。
@@ -1295,8 +1330,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
         row.Title = draft.Title.Trim();
         row.Excerpt = string.IsNullOrWhiteSpace(draft.Excerpt) ? null : draft.Excerpt.Trim();
-        row.Body = draft.Body.ToJson();
-        row.Fields = SerializeFields(draft.Fields);
+        row.Body = sanitizedBody.ToJson();
+        row.Fields = SerializeFields(validation.Fields);
         row.CustomFields = SerializeCustomFields(customFields);
         var now = _time.GetUtcNow().UtcDateTime;
         // 同一条自动保存会被覆盖，数据库截断时间精度后仍需有可区分的快照。

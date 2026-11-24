@@ -41,6 +41,11 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     private readonly List<IDisposable> _disposables = [];
     private readonly IReadOnlyList<IFileProvider> _layers;
     private ThemeStyleSet _styles;
+    private readonly Lock _styleHistoryGate = new();
+    private readonly Queue<string> _styleOrder = new();
+    private readonly Dictionary<string, string> _styleHistory = new(StringComparer.Ordinal);
+    private readonly bool _cacheTemplates;
+    private int _revision;
     private readonly SemaphoreSlim _refreshSettings = new(1, 1);
     internal SemaphoreSlim TemplateRefresh { get; } = new(1, 1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
@@ -54,6 +59,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         _logger = logger;
         _http = http;
         _translator = translator;
+        _cacheTemplates = options.CacheTemplates;
         _patternDirectories = patternDirectories ?? [];
         Chain = chain;
         Theme = chain.Count > 0 ? chain[0] : null;
@@ -133,6 +139,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         Renderer = new FluidViewRenderer(Options);
         Resolver = new TemplateResolver(Files)
         {
+            CacheTemplates = options.CacheTemplates,
             UseTwentyTwentyFiveHierarchy = chain.Any(static item => item.Manifest.Id == VisualTemplateFormat.TwentyTwentyFiveFrame),
             AssignedPageTemplates = chain.SelectMany(static item => item.Manifest.Templates.Custom)
                 .Select(static template => template.Name).Where(static name => name.StartsWith("page-", StringComparison.Ordinal))
@@ -142,10 +149,20 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         Variations = LoadVariations(chain);
         Declarations = MergeDeclarations(chain);
         _styles = Compute(ThemeSettings.Empty);
+        RecordStyleHistory(_styles);
     }
 
     /// <summary>可选的风格变体（子主题覆盖父主题同名的）。</summary>
     public IReadOnlyList<StyleVariation> Variations { get; }
+
+    /// <summary>主题链是否包含 Twenty Twenty-Five 框架。</summary>
+    internal bool UsesTwentyTwentyFiveFrame => Resolver.UseTwentyTwentyFiveHierarchy;
+
+    /// <summary>是否启用模板源码与区块模板缓存。</summary>
+    internal bool CacheTemplates => _cacheTemplates;
+
+    /// <summary>每次调用 <see cref="Invalidate"/> 时递增的缓存代号。</summary>
+    internal int Revision => Volatile.Read(ref _revision);
 
     /// <summary>清单声明的选项（子主题覆盖父主题同名的）。</summary>
     public IReadOnlyList<ThemeOptionDeclaration> Declarations { get; }
@@ -212,7 +229,46 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     public void ApplySettings(ThemeSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        Volatile.Write(ref _styles, Compute(settings));
+        var next = Compute(settings);
+        Volatile.Write(ref _styles, next);
+        RecordStyleHistory(next);
+    }
+
+    internal bool TryGetStylesCss(string hash, out string? css)
+    {
+        var current = Volatile.Read(ref _styles);
+        if (current.StylesHash == hash && current.StylesCss is { } activeCss)
+        {
+            css = activeCss;
+            return true;
+        }
+
+        lock (_styleHistoryGate)
+        {
+            return _styleHistory.TryGetValue(hash, out css);
+        }
+    }
+
+    private void RecordStyleHistory(ThemeStyleSet set)
+    {
+        if (set.StylesHash is not { Length: > 0 } hash || set.StylesCss is not { } css)
+        {
+            return;
+        }
+
+        lock (_styleHistoryGate)
+        {
+            if (!_styleHistory.ContainsKey(hash))
+            {
+                _styleOrder.Enqueue(hash);
+                while (_styleOrder.Count > 8)
+                {
+                    _styleHistory.Remove(_styleOrder.Dequeue());
+                }
+            }
+
+            _styleHistory[hash] = css;
+        }
     }
 
     // 并发写请求可能按相反顺序完成通知，串行重读已提交值才不会让前台回到较早版本。
@@ -332,11 +388,22 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     private JsonElement? MergeStyles(StyleVariation? variation, JsonElement? userStyles) =>
         StyleMerge.Merge([ParseConstant(CoreTheme.StylesJson), .. Chain.Reverse().Select(static theme => theme.Manifest.Styles), variation?.Styles, userStyles]);
 
-    private StyleVariation? SelectedVariation(ThemeSettings stored)
+    private StyleVariation? SelectedVariation(ThemeSettings stored) => ResolveStylesSelection(stored).Variation;
+
+    private (StyleVariation? Variation, string? InheritedCss) ResolveStylesSelection(ThemeSettings stored)
     {
         var full = Variations.FirstOrDefault(variation => variation.Id == stored.Variation);
+        var cssLayers = new List<string?>(Chain.Count + 3);
+        foreach (var theme in Chain.Reverse())
+        {
+            cssLayers.Add(ReadCss(theme.Manifest.Styles));
+        }
+
+        cssLayers.Add(ReadCss(full?.Styles));
         if (StyleMerge.Get(stored.Styles, "presetVariations") is not { ValueKind: JsonValueKind.Object } choices)
-            return full;
+        {
+            return (full, JoinCss(cssLayers));
+        }
 
         var settings = full?.Settings;
         var styles = full?.Styles;
@@ -350,13 +417,14 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
                 continue;
             settings = ThemePresetLayers.Replace(settings, preset?.Settings, group, settings: true);
             styles = ThemePresetLayers.Replace(styles, preset?.Styles, group, settings: false);
+            cssLayers.Add(ReadCss(preset?.Styles));
         }
-        return new StyleVariation(full?.Id ?? "", full?.Title ?? "", settings, styles);
+        return (new StyleVariation(full?.Id ?? "", full?.Title ?? "", settings, styles), JoinCss(cssLayers));
     }
 
     private ThemeStyleSet Compute(ThemeSettings stored)
     {
-        var variation = SelectedVariation(stored);
+        var (variation, inheritedCss) = ResolveStylesSelection(stored);
         var userSettings = StyleMerge.Get(stored.Styles, "settings");
         var userStyles = StyleMerge.Get(stored.Styles, "styles");
         var settings = FluidFontSizes.Resolve(MergeSettings(variation, userSettings));
@@ -370,12 +438,8 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         // 核心区块的基础布局在最前、三级规则居中、预设与对齐的类规则在后：主题的 theme.json 压得住基础布局
         //（见 BlockBaseCss），编辑器里选的颜色与间距又压得住主题默认（见 StyleCss.Presets）。
         // 基础样式总是有内容，所以 StylesCss / StylesHash 从此一定非空。
-        var hasUserCss = StyleMerge.Get(userStyles, "css") is not null;
-        var inheritedCss = hasUserCss
-            ? StyleMerge.Get(variation?.Styles, "css") ?? Chain.Select(static theme => StyleMerge.Get(theme.Manifest.Styles, "css")).FirstOrDefault(static css => css is not null)
-            : null;
-        var editorStyles = StyleCss.Compile(styles, settings, customCssLast: hasUserCss, userStyles,
-            inheritedCss is { ValueKind: JsonValueKind.String } themeCss ? themeCss.GetString() : null);
+        var hasUserCss = ReadCss(userStyles) is not null;
+        var editorStyles = StyleCss.Compile(styles, settings, customCssLast: hasUserCss, userStyles, inheritedCss);
         var css = Join(Join(BlockBaseCss.Css, editorStyles), StyleCss.Presets(settings));
 
         var options = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -413,6 +477,16 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         _ => first + second,
     };
 
+    private static string? ReadCss(JsonElement? styles) =>
+        StyleMerge.Get(styles, "css") is { ValueKind: JsonValueKind.String } raw &&
+        raw.GetString()?.Trim() is { Length: > 0 } css ? css : null;
+
+    private static string? JoinCss(IEnumerable<string?> layers)
+    {
+        var nonEmpty = layers.Where(static layer => !string.IsNullOrWhiteSpace(layer)).ToArray();
+        return nonEmpty.Length == 0 ? null : string.Join('\n', nonEmpty);
+    }
+
     private static JsonElement ParseConstant(string json)
     {
         using var document = JsonDocument.Parse(json);
@@ -439,7 +513,10 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
 
     /// <summary>某个语言的主题翻译表（<c>locales/{语言}.json</c> 逐层合并），按语言缓存。</summary>
     /// <param name="culture">区域性。</param>
-    private IReadOnlyDictionary<string, string> TranslationsFor(CultureInfo culture) => _translationTables.GetOrAdd(culture.Name, _ => LoadTranslations(_layers, culture));
+    private IReadOnlyDictionary<string, string> TranslationsFor(CultureInfo culture) =>
+        _cacheTemplates
+            ? _translationTables.GetOrAdd(culture.Name, _ => LoadTranslations(_layers, culture))
+            : LoadTranslations(_layers, culture);
 
     /// <summary>核心兜底模板。</summary>
     public EmbeddedTemplateProvider Core { get; }
@@ -486,9 +563,19 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     public string? FindAssetUrl(string relativePath)
     {
         var normalized = LayeredFileProvider.Normalize(relativePath);
+        if (!LayeredFileProvider.IsSafeRelativePath(normalized))
+        {
+            return null;
+        }
+
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var relativeOs = normalized.Replace('/', Path.DirectorySeparatorChar);
         foreach (var theme in Chain)
         {
-            if (File.Exists(Path.Combine(theme.Directory, "assets", normalized.Replace('/', Path.DirectorySeparatorChar))))
+            var assetsRoot = Path.GetFullPath(theme.Path("assets"));
+            var rootWithSep = Path.TrimEndingDirectorySeparator(assetsRoot) + Path.DirectorySeparatorChar;
+            var candidate = Path.GetFullPath(Path.Combine(assetsRoot, relativeOs));
+            if (candidate.StartsWith(rootWithSep, comparison) && File.Exists(candidate))
             {
                 return AssetUrl(theme, normalized);
             }
@@ -500,6 +587,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     /// <summary>主题文件变化时清空查找与模板缓存。</summary>
     public void Invalidate()
     {
+        Interlocked.Increment(ref _revision);
         Files.Invalidate();
         Resolver.Invalidate();
         _patterns.Clear();
@@ -546,7 +634,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     /// <returns>样板。</returns>
     public IReadOnlyList<Blocks.BlockPattern> InserterPatterns()
     {
-        if (_inserterPatterns is { } cached)
+        if (_cacheTemplates && _inserterPatterns is { } cached)
         {
             return cached;
         }
@@ -590,7 +678,10 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
             }
         }
 
-        _inserterPatterns = result;
+        if (_cacheTemplates)
+        {
+            _inserterPatterns = result;
+        }
         return result;
     }
 
@@ -661,10 +752,31 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
             normalized = normalized[..^".json".Length];
         }
 
-        return _patterns.GetOrAdd(normalized, key =>
+        if (!LayeredFileProvider.IsSafeRelativePath(normalized))
+        {
+            return null;
+        }
+
+        return _cacheTemplates ? _patterns.GetOrAdd(normalized, LoadPattern) : LoadPattern(normalized);
+
+        Blocks.BlockTree? LoadPattern(string key)
         {
             string json;
-            var extra = _patternDirectories.Select(d => Path.Combine(d, key.Replace('/', Path.DirectorySeparatorChar) + ".json")).FirstOrDefault(File.Exists);
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var relativeJson = key.Replace('/', Path.DirectorySeparatorChar) + ".json";
+            string? extra = null;
+            foreach (var dir in _patternDirectories)
+            {
+                var dirRoot = Path.GetFullPath(dir);
+                var dirWithSep = Path.TrimEndingDirectorySeparator(dirRoot) + Path.DirectorySeparatorChar;
+                var candidate = Path.GetFullPath(Path.Combine(dirRoot, relativeJson));
+                if (candidate.StartsWith(dirWithSep, comparison) && File.Exists(candidate))
+                {
+                    extra = candidate;
+                    break;
+                }
+            }
+
             if (extra is not null)
             {
                 json = File.ReadAllText(extra);   // 主题程序集登记的样板目录先于主题的 patterns/
@@ -691,7 +803,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
                 ThemingLog.TagFailed(_logger, "blocks", $"样板 {key} 不是合法的区块树：{ex.Message}");
                 return null;
             }
-        });
+        }
     }
 
     private static Dictionary<string, string> LoadTranslations(IReadOnlyList<IFileProvider> layers, CultureInfo culture)
@@ -829,17 +941,10 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         }
     }
 
-    private static TimeZoneInfo ResolveTimeZone(string id)
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(id);
-        }
-        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-        {
-            return TimeZoneInfo.Utc;
-        }
-    }
+    private static TimeZoneInfo ResolveTimeZone(string id) =>
+        !string.IsNullOrWhiteSpace(id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone)
+            ? zone
+            : TimeZoneInfo.Utc;
 
     /// <summary>插件包里的 <c>templates/</c>：对外路径仍是 <c>templates/x.liquid</c>，映射到插件目录的 <c>templates/x.liquid</c>。</summary>
     private sealed class PluginTemplateLayer(string directory) : IFileProvider, IDisposable
@@ -865,7 +970,28 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     {
         public static void Register(FilterCollection filters, ThemeRuntime runtime)
         {
-            filters.AddFilter("t", (input, _, _) => new ValueTask<FluidValue>(StringValue.Create(runtime.Translate(input.ToStringValue()))));
+            filters.AddFilter("t", (input, arguments, _) =>
+            {
+                var translated = runtime.Translate(input.ToStringValue());
+                if (arguments.Count > 0)
+                {
+                    var args = new object?[arguments.Count];
+                    for (var i = 0; i < arguments.Count; i++)
+                    {
+                        args[i] = arguments.At(i).ToObjectValue() ?? arguments.At(i).ToStringValue();
+                    }
+
+                    try
+                    {
+                        translated = string.Format(CultureInfo.CurrentCulture, translated, args);
+                    }
+                    catch (FormatException)
+                    {
+                    }
+                }
+
+                return new ValueTask<FluidValue>(StringValue.Create(translated));
+            });
             filters.AddFilter("slugify", Slugify);
             filters.AddFilter("word_count", static (input, _, _) => new ValueTask<FluidValue>(NumberValue.Create(CountWords(input.ToObjectValue() is Html html ? StripTags(html.Value) : input.ToStringValue()))));
             filters.AddFilter("reading_time", ReadingTime);
@@ -1062,7 +1188,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
             parser.RegisterEmptyTag("head", Head);
             parser.RegisterEmptyTag("footer", Footer);
             parser.RegisterExpressionTag("asset", Asset);
-            parser.RegisterEmptyTag("paginate", Paginate);
+            parser.RegisterEmptyTag("paginate", (writer, encoder, context) => Paginate(runtime, writer, encoder, context));
             parser.RegisterExpressionTag("menu", (expression, writer, encoder, context) => Menu(runtime, expression, writer, encoder, context));
             parser.RegisterExpressionTag("region", (expression, writer, encoder, context) => Region(runtime, expression, writer, encoder, context));
             parser.RegisterExpressionTag("blocks", (expression, writer, encoder, context) => BlocksTag(runtime, expression, writer, encoder, context));
@@ -1229,71 +1355,68 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
             var query = new Contents.ContentQuery { Statuses = [Contents.ContentStatus.Published] };
             var excluded = new HashSet<long>();
             var limit = Contents.ContentQuery.DefaultPageSize;
-            foreach (var (argumentName, text) in arguments)
-            {
-                var value = await EvaluateArgumentAsync(text, context);
-                switch (argumentName)
-                {
-                    case "type" or "types":
-                        query = query with { Types = [.. Strings(value)] };
-                        break;
-                    case "status":
-                        query = query with { Statuses = [.. Strings(value)] };
-                        break;
-                    case "search":
-                        query = query with { Search = value.ToStringValue() };
-                        break;
-                    case "author":
-                        query = query with { AuthorId = (long)value.ToNumberValue() };
-                        break;
-                    case "parent":
-                        query = query with { ParentId = (long)value.ToNumberValue() };
-                        break;
-                    case "term" or "terms":
-                        foreach (var term in Strings(value))
-                        {
-                            var colon = term.IndexOf(':', StringComparison.Ordinal);
-                            if (colon > 0)
-                            {
-                                query = query.InTerms(term[..colon], term[(colon + 1)..].Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-                            }
-                        }
-
-                        break;
-                    case "where":
-                        query = ApplyWhere(query, value.ToStringValue(), services);
-                        break;
-                    case "order":
-                        query = ApplyOrder(query, value.ToStringValue());
-                        break;
-                    case "limit":
-                        limit = Math.Clamp((int)value.ToNumberValue(), 1, 50);
-                        break;
-                    case "page":
-                        query = query with { Page = Math.Max(1, (int)value.ToNumberValue()) };
-                        break;
-                    case "exclude":
-                        foreach (var item in value.Type == FluidValues.Array ? value.Enumerate(context) : [value])
-                        {
-                            if (item.Type == FluidValues.Number)
-                            {
-                                excluded.Add((long)item.ToNumberValue());
-                            }
-                            else if (item.ToObjectValue() is ContentView view)
-                            {
-                                excluded.Add(view.Id);
-                            }
-                        }
-
-                        break;
-                    default:
-                        break;
-                }
-            }
-
-            query = query with { PageSize = excluded.Count == 0 ? limit : Math.Min(limit + excluded.Count, Contents.ContentQuery.MaxPageSize) };
             try
             {
+                foreach (var (argumentName, text) in arguments)
+                {
+                    var value = await EvaluateArgumentAsync(text, context);
+                    switch (argumentName)
+                    {
+                        case "type" or "types":
+                            query = query with { Types = [.. Strings(value)] };
+                            break;
+                        case "search":
+                            query = query with { Search = value.ToStringValue() };
+                            break;
+                        case "author":
+                            query = query with { AuthorId = (long)value.ToNumberValue() };
+                            break;
+                        case "parent":
+                            query = query with { ParentId = (long)value.ToNumberValue() };
+                            break;
+                        case "term" or "terms":
+                            foreach (var term in Strings(value))
+                            {
+                                var colon = term.IndexOf(':', StringComparison.Ordinal);
+                                if (colon > 0)
+                                {
+                                    query = query.InTerms(term[..colon], term[(colon + 1)..].Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                                }
+                            }
+
+                            break;
+                        case "where":
+                            query = ApplyWhere(query, value.ToStringValue(), services);
+                            break;
+                        case "order":
+                            query = ApplyOrder(query, value.ToStringValue());
+                            break;
+                        case "limit":
+                            limit = Math.Clamp((int)value.ToNumberValue(), 1, 50);
+                            break;
+                        case "page":
+                            query = query with { Page = Math.Max(1, (int)value.ToNumberValue()) };
+                            break;
+                        case "exclude":
+                            foreach (var item in value.Type == FluidValues.Array ? value.Enumerate(context) : [value])
+                            {
+                                if (item.Type == FluidValues.Number)
+                                {
+                                    excluded.Add((long)item.ToNumberValue());
+                                }
+                                else if (item.ToObjectValue() is ContentView view)
+                                {
+                                    excluded.Add(view.Id);
+                                }
+                            }
+
+                            break;
+                        default:
+                            break;
+                    }
+                }
+
+                query = query with { PageSize = excluded.Count == 0 ? limit : Math.Min(limit + excluded.Count, Contents.ContentQuery.MaxPageSize) };
                 var result = await contents.QueryAsync(query, page.CancellationToken);
                 var items = result.Items.Where(c => !excluded.Contains(c.Id)).Take(limit).ToList();
                 context.SetValue(variable, await views.CreateAsync(items, page.CancellationToken));
@@ -1533,31 +1656,39 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         }
 
         /// <summary><c>{% paginate %}</c>：列表页的上一页 / 下一页。</summary>
-        private static ValueTask<Completion> Paginate(TextWriter writer, TextEncoder encoder, TemplateContext context)
+        private static ValueTask<Completion> Paginate(ThemeRuntime runtime, TextWriter writer, TextEncoder encoder, TemplateContext context)
         {
             if (Page(context)?.Pagination is not { TotalPages: > 1 } pagination)
             {
                 return new ValueTask<Completion>(Completion.Normal);
             }
 
-            writer.Write("<nav class=\"pagination\" aria-label=\"分页\">");
+            writer.Write("<nav class=\"pagination\" aria-label=\"");
+            writer.Write(encoder.Encode(runtime.Translate("Querypagination.Pagination")));
+            writer.Write("\">");
             if (pagination.PrevUrl is { } prev)
             {
                 writer.Write("<a class=\"prev\" rel=\"prev\" href=\"");
                 writer.Write(encoder.Encode(prev));
-                writer.Write("\">上一页</a> ");
+                writer.Write("\">");
+                writer.Write(encoder.Encode(runtime.Translate("Querypagination.PreviousPage")));
+                writer.Write("</a> ");
             }
 
-            writer.Write("<span class=\"current\">第 ");
-            writer.Write(pagination.Page.ToString(CultureInfo.InvariantCulture));
-            writer.Write(" / ");
-            writer.Write(pagination.TotalPages.ToString(CultureInfo.InvariantCulture));
-            writer.Write(" 页</span>");
+            writer.Write("<span class=\"current\">");
+            writer.Write(encoder.Encode(string.Format(
+                CultureInfo.InvariantCulture,
+                runtime.Translate("Theming.PageFraction"),
+                pagination.Page,
+                pagination.TotalPages)));
+            writer.Write("</span>");
             if (pagination.NextUrl is { } next)
             {
                 writer.Write(" <a class=\"next\" rel=\"next\" href=\"");
                 writer.Write(encoder.Encode(next));
-                writer.Write("\">下一页</a>");
+                writer.Write("\">");
+                writer.Write(encoder.Encode(runtime.Translate("Querypagination.NextPage")));
+                writer.Write("</a>");
             }
 
             writer.Write("</nav>");

@@ -1,48 +1,48 @@
 /* EditorStylesPipeline scopes every rule to .npe-canvas. */
-@font-face{font-family:"Fira Code";font-style:normal;font-weight:300 700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-code/FiraCode-VariableFont_wght.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:italic;font-weight:100;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ThinItalic.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:italic;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraLightItalic.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:italic;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-LightItalic.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:italic;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Italic.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:italic;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-MediumItalic.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:italic;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-SemiBoldItalic.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:italic;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-BoldItalic.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:italic;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraBoldItalic.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:italic;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-BlackItalic.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:normal;font-weight:100;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Thin.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:normal;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraLight.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:normal;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Light.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:normal;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Regular.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:normal;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Medium.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:normal;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-SemiBold.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:normal;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Bold.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:normal;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraBold.woff2") format("woff2")}
-@font-face{font-family:"Fira Sans";font-style:normal;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Black.woff2") format("woff2")}
-@font-face{font-family:"Roboto Slab";font-style:normal;font-weight:100 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/roboto-slab/RobotoSlab-VariableFont_wght.woff2") format("woff2")}
-@font-face{font-family:"Ysabeau Office";font-style:italic;font-weight:100 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/ysabeau-office/YsabeauOffice-Italic-VariableFont_wght.woff2") format("woff2")}
-@font-face{font-family:"Ysabeau Office";font-style:normal;font-weight:100 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/ysabeau-office/YsabeauOffice-VariableFont_wght.woff2") format("woff2")}
-@font-face{font-family:Beiruti;font-style:normal;font-weight:200 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/beiruti/Beiruti-VariableFont_wght.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:italic;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraLightItalic.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:italic;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-LightItalic.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:italic;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-RegularItalic.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:italic;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-MediumItalic.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:italic;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-SemiBoldItalic.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:italic;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-BoldItalic.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:italic;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraBoldItalic.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:italic;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-BlackItalic.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:normal;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraLight.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:normal;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Light.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:normal;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Regular.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:normal;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Medium.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:normal;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-SemiBold.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:normal;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Bold.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:normal;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraBold.woff2") format("woff2")}
-@font-face{font-family:Literata;font-style:normal;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Black.woff2") format("woff2")}
-@font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/manrope/Manrope-VariableFont_wght.woff2") format("woff2")}
-@font-face{font-family:Platypi;font-style:italic;font-weight:300 800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/platypi/Platypi-Italic-VariableFont_wght.woff2") format("woff2")}
-@font-face{font-family:Platypi;font-style:normal;font-weight:300 800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/platypi/Platypi-VariableFont_wght.woff2") format("woff2")}
-@font-face{font-family:Vollkorn;font-style:italic;font-weight:400 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/vollkorn/Vollkorn-Italic-VariableFont_wght.woff2") format("woff2")}
-@font-face{font-family:Vollkorn;font-style:normal;font-weight:400 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/vollkorn/Vollkorn-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:"Fira Code";font-style:normal;font-weight:300 700;font-display:swap;src:url("fonts/fira-code/FiraCode-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:100;font-display:swap;src:url("fonts/fira-sans/FiraSans-ThinItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:200;font-display:swap;src:url("fonts/fira-sans/FiraSans-ExtraLightItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:300;font-display:swap;src:url("fonts/fira-sans/FiraSans-LightItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:400;font-display:swap;src:url("fonts/fira-sans/FiraSans-Italic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:500;font-display:swap;src:url("fonts/fira-sans/FiraSans-MediumItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:600;font-display:swap;src:url("fonts/fira-sans/FiraSans-SemiBoldItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:700;font-display:swap;src:url("fonts/fira-sans/FiraSans-BoldItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:800;font-display:swap;src:url("fonts/fira-sans/FiraSans-ExtraBoldItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:900;font-display:swap;src:url("fonts/fira-sans/FiraSans-BlackItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:100;font-display:swap;src:url("fonts/fira-sans/FiraSans-Thin.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:200;font-display:swap;src:url("fonts/fira-sans/FiraSans-ExtraLight.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:300;font-display:swap;src:url("fonts/fira-sans/FiraSans-Light.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/fira-sans/FiraSans-Regular.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:500;font-display:swap;src:url("fonts/fira-sans/FiraSans-Medium.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:600;font-display:swap;src:url("fonts/fira-sans/FiraSans-SemiBold.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/fira-sans/FiraSans-Bold.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:800;font-display:swap;src:url("fonts/fira-sans/FiraSans-ExtraBold.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/fira-sans/FiraSans-Black.woff2") format("woff2")}
+@font-face{font-family:"Roboto Slab";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/roboto-slab/RobotoSlab-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:"Ysabeau Office";font-style:italic;font-weight:100 900;font-display:swap;src:url("fonts/ysabeau-office/YsabeauOffice-Italic-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:"Ysabeau Office";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/ysabeau-office/YsabeauOffice-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Beiruti;font-style:normal;font-weight:200 900;font-display:swap;src:url("fonts/beiruti/Beiruti-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:200;font-display:swap;src:url("fonts/literata/Literata72pt-ExtraLightItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:300;font-display:swap;src:url("fonts/literata/Literata72pt-LightItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:400;font-display:swap;src:url("fonts/literata/Literata72pt-RegularItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:500;font-display:swap;src:url("fonts/literata/Literata72pt-MediumItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:600;font-display:swap;src:url("fonts/literata/Literata72pt-SemiBoldItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:700;font-display:swap;src:url("fonts/literata/Literata72pt-BoldItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:800;font-display:swap;src:url("fonts/literata/Literata72pt-ExtraBoldItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:900;font-display:swap;src:url("fonts/literata/Literata72pt-BlackItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:200;font-display:swap;src:url("fonts/literata/Literata72pt-ExtraLight.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:300;font-display:swap;src:url("fonts/literata/Literata72pt-Light.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:400;font-display:swap;src:url("fonts/literata/Literata72pt-Regular.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:500;font-display:swap;src:url("fonts/literata/Literata72pt-Medium.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:600;font-display:swap;src:url("fonts/literata/Literata72pt-SemiBold.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:700;font-display:swap;src:url("fonts/literata/Literata72pt-Bold.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:800;font-display:swap;src:url("fonts/literata/Literata72pt-ExtraBold.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:900;font-display:swap;src:url("fonts/literata/Literata72pt-Black.woff2") format("woff2")}
+@font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url("fonts/manrope/Manrope-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Platypi;font-style:italic;font-weight:300 800;font-display:swap;src:url("fonts/platypi/Platypi-Italic-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Platypi;font-style:normal;font-weight:300 800;font-display:swap;src:url("fonts/platypi/Platypi-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Vollkorn;font-style:italic;font-weight:400 900;font-display:swap;src:url("fonts/vollkorn/Vollkorn-Italic-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Vollkorn;font-style:normal;font-weight:400 900;font-display:swap;src:url("fonts/vollkorn/Vollkorn-VariableFont_wght.woff2") format("woff2")}
 /* 布局和可访问性基线；设计值由可切换的 theme styles 提供。 */
 body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 *,*::before,*::after{box-sizing:inherit}
@@ -114,8 +114,6 @@ h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
 .np-site-title.is-tt5-large-site-title,.is-tt5-large-site-title>.np-site-title{font-size:clamp(50.171px,3.136rem + ((var(--npe-preview-viewport-unit,1vw) - 3.2px) * 4.885),100px)}
 .is-tt5-fluid-product-title{font-size:clamp(4.371rem,4.371rem + ((var(--npe-preview-viewport-unit,1vw) - 0.2rem) * 8.202),9.6rem)}
 .is-tt5-fluid-bio-title{font-size:clamp(8.042rem,8.042rem + ((var(--npe-preview-viewport-unit,1vw) - 0.2rem) * 21.895),22rem)}
-a{text-decoration-thickness: 1px !important;
-	text-underline-offset: .1em;}
 @property --npe-tt5-root-padding-left{syntax:"<length-percentage>";inherits:true;initial-value:0px}
 @property --npe-tt5-root-padding-right{syntax:"<length-percentage>";inherits:true;initial-value:0px}
 body{

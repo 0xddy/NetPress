@@ -1,7 +1,7 @@
 @* 下拉菜单的一项：链接或按钮；可带图标、右侧提示文字、危险色。 *@
 @if (Href is not null)
 {
-  <a @attributes="AdditionalAttributes" class="@Class" role="menuitem" href="@Href" aria-disabled="@(Disabled ? "true" : null)">@Inner</a>
+  <a @attributes="AdditionalAttributes" class="@Class" role="menuitem" href="@(Disabled ? null : Href)" tabindex="@(Disabled ? "-1" : null)" aria-disabled="@(Disabled ? "true" : null)">@Inner</a>
 }
 else
 {

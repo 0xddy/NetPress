@@ -58,10 +58,12 @@
   <Target Name="NetPressRemoveSharedAssemblies" AfterTargets="ResolveAssemblyReferences" Outputs="%(NetPressSharedAssemblyPrefix.Identity)">
     <PropertyGroup>
       <_NetPressSharedPrefix>%(NetPressSharedAssemblyPrefix.Identity)</_NetPressSharedPrefix>
+      <_NetPressSharedStartsWith Condition="$(_NetPressSharedPrefix.EndsWith('.'))">$(_NetPressSharedPrefix)</_NetPressSharedStartsWith>
+      <_NetPressSharedStartsWith Condition="!$(_NetPressSharedPrefix.EndsWith('.'))">$(_NetPressSharedPrefix).</_NetPressSharedStartsWith>
     </PropertyGroup>
     <ItemGroup>
       <_NetPressSharedCopyLocal Remove="@(_NetPressSharedCopyLocal)" />
-      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('$(_NetPressSharedPrefix)'))" />
+      <_NetPressSharedCopyLocal Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Filename)' == '$(_NetPressSharedPrefix)' Or $([System.String]::new('%(ReferenceCopyLocalPaths.Filename)').StartsWith('$(_NetPressSharedStartsWith)'))" />
       <ReferenceCopyLocalPaths Remove="@(_NetPressSharedCopyLocal)" />
     </ItemGroup>
   </Target>
@@ -86,22 +88,60 @@
     <Task>
       <Using Namespace="System" />
       <Using Namespace="System.IO" />
+      <Using Namespace="System.Runtime.Serialization.Json" />
+      <Using Namespace="System.Text" />
       <Using Namespace="System.Text.RegularExpressions" />
+      <Using Namespace="System.Xml" />
+      <Using Namespace="System.Xml.Linq" />
       <Code Type="Fragment" Language="cs"><![CDATA[
-var json = File.ReadAllText(ManifestPath);
-var id = Regex.Match(json, "\"id\"\\s*:\\s*\"([^\"]*)\"");
-if (!id.Success || !Regex.IsMatch(id.Groups[1].Value, "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"))
+var source = File.ReadAllText(ManifestPath);
+XElement root;
+try
+{
+    using var reader = JsonReaderWriterFactory.CreateJsonReader(Encoding.UTF8.GetBytes(source), XmlDictionaryReaderQuotas.Max);
+    root = XElement.Load(reader);
+}
+catch (Exception ex)
+{
+    Log.LogError(null, "NP1002", null, ManifestPath, 0, 0, 0, 0, "插件清单不是合法的 JSON：" + ex.Message);
+    return false;
+}
+var id = root.Element("id")?.Value;
+if (string.IsNullOrEmpty(id) || !Regex.IsMatch(id, "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"))
 {
     Log.LogError(null, "NP1002", null, ManifestPath, 0, 0, 0, 0, "插件清单的 id 缺失或不合法：应为反向域名风格的小写标识，如 acme.events。");
     return false;
 }
-PluginId = id.Groups[1].Value;
-json = Regex.IsMatch(json, "\"version\"\\s*:")
-    ? Regex.Replace(json, "\"version\"\\s*:\\s*\"[^\"]*\"", "\"version\": \"" + Version + "\"")
-    : Regex.Replace(json, "^\\s*\\{", "{\n  \"version\": \"" + Version + "\",");
-json = Regex.IsMatch(json, "\"assembly\"\\s*:")
-    ? Regex.Replace(json, "\"assembly\"\\s*:\\s*\"[^\"]*\"", "\"assembly\": \"" + AssemblyFileName + "\"")
-    : Regex.Replace(json, "^\\s*\\{", "{\n  \"assembly\": \"" + AssemblyFileName + "\",");
+PluginId = id;
+var versionEl = root.Element("version");
+if (versionEl != null)
+{
+    versionEl.SetAttributeValue("type", "string");
+    versionEl.Value = Version;
+}
+else
+{
+    root.AddFirst(new XElement("version", new XAttribute("type", "string"), Version));
+}
+var assemblyEl = root.Element("assembly");
+if (assemblyEl != null)
+{
+    assemblyEl.SetAttributeValue("type", "string");
+    assemblyEl.Value = AssemblyFileName;
+}
+else
+{
+    root.Add(new XElement("assembly", new XAttribute("type", "string"), AssemblyFileName));
+}
+string json;
+using (var output = new MemoryStream())
+{
+    using (var writer = JsonReaderWriterFactory.CreateJsonWriter(output, Encoding.UTF8, false, true, "  "))
+    {
+        root.Save(writer);
+    }
+    json = Encoding.UTF8.GetString(output.ToArray()) + Environment.NewLine;
+}
 Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
 if (!File.Exists(OutputPath) || File.ReadAllText(OutputPath) != json)
 {
@@ -150,19 +190,26 @@ if (!File.Exists(OutputPath) || File.ReadAllText(OutputPath) != json)
       <Using Namespace="System.Collections.Generic" />
       <Using Namespace="System.IO" />
       <Using Namespace="System.Linq" />
-      <Using Namespace="System.Text.RegularExpressions" />
+      <Using Namespace="System.Runtime.Serialization.Json" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="System.Xml" />
+      <Using Namespace="System.Xml.Linq" />
       <Code Type="Fragment" Language="cs"><![CDATA[
 var remove = new List<Microsoft.Build.Framework.ITaskItem>();
-var manifest = File.Exists(ManifestPath) ? File.ReadAllText(ManifestPath) : "";
 var declared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-foreach (var section in new[] { "dependencies", "optionalDependencies" })
+if (File.Exists(ManifestPath))
 {
-    var block = Regex.Match(manifest, "\"" + section + "\"\\s*:\\s*\\{([^}]*)\\}");
-    if (block.Success)
+    using var reader = JsonReaderWriterFactory.CreateJsonReader(Encoding.UTF8.GetBytes(File.ReadAllText(ManifestPath)), XmlDictionaryReaderQuotas.Max);
+    var root = XElement.Load(reader);
+    foreach (var section in new[] { "dependencies", "optionalDependencies" })
     {
-        foreach (Match key in Regex.Matches(block.Groups[1].Value, "\"([^\"]+)\"\\s*:"))
+        var map = root.Element(section);
+        if (map != null)
         {
-            declared.Add(key.Groups[1].Value);
+            foreach (var entry in map.Elements())
+            {
+                declared.Add(entry.Attribute("item")?.Value ?? entry.Name.LocalName);
+            }
         }
     }
 }
@@ -179,7 +226,23 @@ foreach (var pluginReference in PluginReferences)
         continue;
     }
     var version = items[0].GetMetadata("NuGetPackageVersion");
-    var manifestInPackage = Path.Combine(PackageRoot, id.ToLowerInvariant(), version.ToLowerInvariant(), "plugin.json");
+    string manifestInPackage = null;
+    for (var dir = Path.GetDirectoryName(items[0].ItemSpec); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+    {
+        var candidate = Path.Combine(dir, "plugin.json");
+        if (File.Exists(candidate))
+        {
+            manifestInPackage = candidate;
+            break;
+        }
+        var dirName = Path.GetFileName(dir);
+        var parentName = Path.GetFileName(Path.GetDirectoryName(dir) ?? "");
+        if (string.Equals(dirName, version, StringComparison.OrdinalIgnoreCase) && string.Equals(parentName, id, StringComparison.OrdinalIgnoreCase))
+        {
+            break;
+        }
+    }
+    manifestInPackage ??= Path.Combine(PackageRoot, id.ToLowerInvariant(), version.ToLowerInvariant(), "plugin.json");
     if (!File.Exists(manifestInPackage))
     {
         Log.LogError(null, "NP1003", null, null, 0, 0, 0, 0, "PluginReference " + id + " " + version + " 不是插件包：包里没有 plugin.json。");
@@ -187,12 +250,19 @@ foreach (var pluginReference in PluginReferences)
         continue;
     }
     var exports = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    var array = Regex.Match(File.ReadAllText(manifestInPackage), "\"exports\"\\s*:\\s*\\[([^\\]]*)\\]");
-    if (array.Success)
+    using (var depReader = JsonReaderWriterFactory.CreateJsonReader(Encoding.UTF8.GetBytes(File.ReadAllText(manifestInPackage)), XmlDictionaryReaderQuotas.Max))
     {
-        foreach (Match name in Regex.Matches(array.Groups[1].Value, "\"([^\"]+)\""))
+        var depRoot = XElement.Load(depReader);
+        var array = depRoot.Element("exports");
+        if (array != null)
         {
-            exports.Add(name.Groups[1].Value);
+            foreach (var itemNode in array.Elements())
+            {
+                if (!string.IsNullOrWhiteSpace(itemNode.Value))
+                {
+                    exports.Add(itemNode.Value);
+                }
+            }
         }
     }
     if (exports.Count == 0)
@@ -238,7 +308,7 @@ Remove = remove.ToArray();
     <ItemGroup>
       <TfmSpecificPackageFile Include="$(_NetPressSyncedManifest)" PackagePath="/" />
       <TfmSpecificPackageFile Include="$(TargetDir)$(AssemblyName).deps.json" Condition="Exists('$(TargetDir)$(AssemblyName).deps.json')" PackagePath="lib/$(TargetFramework)/" />
-      <TfmSpecificPackageFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll'" PackagePath="lib/$(TargetFramework)/%(ReferenceCopyLocalPaths.DestinationSubDirectory)%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)" />
+      <TfmSpecificPackageFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' Or '%(ReferenceCopyLocalPaths.Extension)' == '.so' Or '%(ReferenceCopyLocalPaths.Extension)' == '.dylib' Or $([System.String]::new('%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)').Contains('.so.'))" PackagePath="lib/$(TargetFramework)/%(ReferenceCopyLocalPaths.DestinationSubDirectory)%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)" />
     </ItemGroup>
   </Target>
 

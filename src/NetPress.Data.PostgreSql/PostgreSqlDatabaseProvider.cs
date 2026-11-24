@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace NetPress.Data.PostgreSql;
 
@@ -57,6 +58,9 @@ public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCac
 
     /// <inheritdoc />
     public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => new PostgresAdvisoryLock(connectionString);
+
+    /// <inheritdoc />
+    public IServiceProvider CreatePluginServiceProvider() => new ServiceCollection().AddEntityFrameworkNpgsql().BuildServiceProvider();
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>

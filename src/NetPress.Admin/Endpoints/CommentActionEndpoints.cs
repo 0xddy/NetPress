@@ -54,31 +54,27 @@ public static class CommentActionEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (await AdminFormGuard.ReadFormAsync(
+                http,
+                antiforgery,
+                ListPath,
+                cancellationToken,
+                onExpired: async submission =>
+                {
+                    if (submission.Ajax)
+                    {
+                        await JsonAsync(http, StatusCodes.Status400BadRequest, Fail(translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value), cancellationToken);
+                        return;
+                    }
+
+                    AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
+                    http.Response.Redirect(submission.ReturnUrl);
+                }) is not { } submission)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        var form = await http.Request.ReadFormAsync(cancellationToken);
-        var ajax = form["ajax"].ToString() == "1";
-        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? ListPath;
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            if (ajax)
-            {
-                await JsonAsync(http, StatusCodes.Status400BadRequest, Fail(translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value), cancellationToken);
-                return;
-            }
-
-            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
-            http.Response.Redirect(returnUrl);
-            return;
-        }
+        var (form, returnUrl, ajax) = submission;
 
         if (!await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken))
         {

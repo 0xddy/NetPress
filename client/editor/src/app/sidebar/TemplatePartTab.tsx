@@ -79,7 +79,7 @@ export function TemplateDesign({ pattern, canvas, onSelect, region = false }: { 
     return () => { current = false; };
   }, [pattern, canvas]);
   return <button type="button" class={`npe-template-design${region ? " is-region-design" : ""}`} onClick={onSelect} aria-label={pattern.title} title={pattern.description ?? undefined}>
-    <PreviewFrame html={html} viewport={region ? 1200 : 600} width={248} minHeight={region ? 0 : 124} />
+    <PreviewFrame html={html} viewport={region ? 1200 : 600} width={248} minHeight={region ? 0 : 124} wrapperClass={region ? "npe-template-design is-region-design" : "npe-template-design"} />
     <span>{pattern.title}</span>
   </button>;
 }

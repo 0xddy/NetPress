@@ -76,8 +76,27 @@ public sealed class MailOptions
             return (uri.Host, uri.Port > 0 ? uri.Port : Port);
         }
 
+        if (raw.StartsWith('['))
+        {
+            var close = raw.IndexOf(']');
+            if (close > 1)
+            {
+                var host = raw[..(close + 1)];
+                if (close == raw.Length - 1)
+                {
+                    return (host, Port);
+                }
+
+                if (raw[close + 1] == ':' && int.TryParse(raw[(close + 2)..], NumberStyles.None, CultureInfo.InvariantCulture, out var bracketPort))
+                {
+                    return (host, bracketPort);
+                }
+            }
+        }
+
+        var firstColon = raw.IndexOf(':');
         var colon = raw.LastIndexOf(':');
-        if (colon > 0 && colon < raw.Length - 1 && int.TryParse(raw[(colon + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var port) && !raw.Contains(']', StringComparison.Ordinal))
+        if (colon > 0 && colon == firstColon && colon < raw.Length - 1 && int.TryParse(raw[(colon + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var port))
         {
             return (raw[..colon], port);
         }

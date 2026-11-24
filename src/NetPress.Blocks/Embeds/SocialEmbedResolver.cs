@@ -7,19 +7,12 @@ using NetPress.Caching;
 namespace NetPress.Blocks;
 
 /// <summary>从固定公开端点读取帖子标识，在独立的提供者 iframe 中展示卡片。</summary>
-internal sealed partial class SocialEmbedResolver : IDisposable
+internal sealed partial class SocialEmbedResolver
 {
     private readonly IObjectCache _cache;
     private readonly HttpClient _client;
 
-    public SocialEmbedResolver(IObjectCache cache) : this(cache, new HttpClient(new SocketsHttpHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        AutomaticDecompression = DecompressionMethods.All,
-        MaxResponseHeadersLength = 16,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-    }))
+    public SocialEmbedResolver(IObjectCache cache, BlocksHttpClient http) : this(cache, http.CreateClient())
     {
     }
 
@@ -160,8 +153,6 @@ internal sealed partial class SocialEmbedResolver : IDisposable
             return new Source("tumblr", "Tumblr", "https://www.tumblr.com/oembed/1.0", "https://" + address.Host + path, tumblr.Groups["id"].Value);
         return null;
     }
-
-    public void Dispose() => _client.Dispose();
 
     private sealed record Source(string Provider, string Name, string Endpoint, string Url, string Resource);
 

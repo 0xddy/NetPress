@@ -45,7 +45,7 @@ internal static partial class ColumnsTransfer
         appearance.Remove("tagName");
         var group = new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(appearance) };
         var saved = TextBlockTransfer.Export(group, groupContent: "", preserveGroupTypography: true);
-        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var attrs = ContextualBlockTransfer.ExportObject(block);
         attrs.Remove("verticalAlign");
         var align = block.GetString("verticalAlign");
         if (align is "top" or "center" or "bottom" or "stretch")

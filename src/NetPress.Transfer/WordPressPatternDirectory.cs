@@ -82,7 +82,16 @@ internal sealed partial class WordPressPatternDirectory : IBlockPatternDirectory
 
     private Task<IReadOnlyList<BlockPattern>> ReadFeed(string locale, BlockPatternSource source)
     {
-        var feed = _feeds.GetOrAdd((locale, source), static _ => new Feed());
+        var key = (locale, source);
+        if (!_feeds.TryGetValue(key, out var feed))
+        {
+            if (_feeds.Count >= 32)
+            {
+                _feeds.Clear();
+            }
+
+            feed = _feeds.GetOrAdd(key, static _ => new Feed());
+        }
         lock (feed.Sync)
         {
             if (feed.Pending is null || feed.Pending.IsCompleted &&

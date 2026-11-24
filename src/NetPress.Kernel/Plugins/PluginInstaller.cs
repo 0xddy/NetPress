@@ -250,6 +250,11 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
     public async Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version, bool deleteData, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        if (!PluginId.IsValid(pluginId))
+        {
+            return new PluginUninstallResult(false, $"插件 ID「{pluginId}」不合法", "invalid-id");
+        }
+
         if (!options.Value.AllowRuntimeInstall)
         {
             return new PluginUninstallResult(false, "不可变部署模式（Plugins:AllowRuntimeInstall=false）：不能删除预置的插件包", "immutable");
@@ -261,11 +266,24 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
         }
 
         await using var mutation = await packageLock.AcquireAsync(LockPrefix + pluginId, cancellationToken);
-        var pluginDirectory = Path.Combine(root, pluginId);
-        var target = version is null ? pluginDirectory : Path.Combine(pluginDirectory, version.ToNormalizedString());
+        var fullRoot = Path.GetFullPath(root);
+        var rootWithSeparator = Path.TrimEndingDirectorySeparator(fullRoot) + Path.DirectorySeparatorChar;
+        var pluginDirectory = Path.GetFullPath(Path.Combine(fullRoot, pluginId));
+        var target = version is null ? pluginDirectory : Path.GetFullPath(Path.Combine(pluginDirectory, version.ToNormalizedString()));
+        var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!target.StartsWith(rootWithSeparator, pathComparison))
+        {
+            return new PluginUninstallResult(false, $"非法的卸载目录：{pluginId}", "invalid-id");
+        }
+
         if (!Directory.Exists(target))
         {
             return new PluginUninstallResult(false, version is null ? $"没有安装 {pluginId}" : $"没有安装 {pluginId} {version}", "not-installed");
+        }
+
+        if ((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
+        {
+            return new PluginUninstallResult(false, $"拒绝删除符号链接目录：{target}", "invalid-id");
         }
 
         // PluginRef 是结构体：FirstOrDefault 找不到会给 default，所以这里按字段判断而不是 is { }
@@ -370,7 +388,7 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
         foreach (var info in stored)
         {
             // 主题包与插件包共用一张表：主题 ID 不带点，插件 ID 至少两段，按 ID 形状分开
-            if (!PluginId.IsValid(info.Id))
+            if (!PluginId.IsValid(info.Id) || !SemanticVersion.TryParse(info.Version, out var parsedVersion))
             {
                 continue;
             }
@@ -378,7 +396,7 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             try
             {
                 await using var mutation = await packageLock.AcquireAsync(LockPrefix + info.Id, cancellationToken);
-                var directory = Path.Combine(root, info.Id, info.Version);
+                var directory = Path.Combine(root, info.Id, parsedVersion.ToNormalizedString());
                 if (string.Equals(pipeline.ReadMetadata(directory)?.Sha256, info.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
@@ -492,7 +510,18 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             }
 
             libPrefix = prefix;   // lib/net10.0/
-            libEntries = [.. entries.Where(e => e.StartsWith(libPrefix, StringComparison.OrdinalIgnoreCase))];
+            libEntries = [.. entries.Where(e =>
+                !PackagePipeline.IsSkipped(e)
+                && (e.StartsWith(libPrefix, StringComparison.OrdinalIgnoreCase)
+                    || (!e.StartsWith("lib/", StringComparison.OrdinalIgnoreCase) && e.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))))];
+            var strayedDlls = libEntries.Where(e =>
+                !e.StartsWith(libPrefix, StringComparison.OrdinalIgnoreCase)
+                && !e.StartsWith("runtimes/", StringComparison.OrdinalIgnoreCase)
+                && e.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (strayedDlls.Count > 0)
+            {
+                return Failed("layout", $"插件包不能在 {libPrefix} 与 runtimes/ 之外放置程序集：{strayedDlls[0]}", manifest.Id, SemanticVersion.Parse(manifest.Version), sha256);
+            }
         }
         catch (InvalidDataException ex)
         {

@@ -29,24 +29,12 @@ public static class ScreenOptionsEndpoints
 
     private static async Task SaveAsync(HttpContext http, IAntiforgery antiforgery, IStringLocalizer translator, PostListMode postMode, IContentTypeRegistry types, CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (await AdminFormGuard.ReadFormAsync(http, antiforgery, AdminPaths.Root, cancellationToken, translator: translator) is not { } submission)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        var form = await http.Request.ReadFormAsync(cancellationToken);
-        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? AdminPaths.Root;
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
-            http.Response.Redirect(returnUrl);
-            return;
-        }
+        var (form, returnUrl, _) = submission;
 
         var list = form["list"].ToString();
         if (!AdminScreenOptions.IsValidKey(list))

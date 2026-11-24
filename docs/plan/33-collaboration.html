@@ -12,7 +12,7 @@
 
 <p class="eyebrow">三、实施 · 33</p>
 <h1>协作范式：主管与执行者</h1>
-<p class="lead">NetPress 按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进。高能力模型担任主管，判断难度、耦合、风险和验收成本。主管负责决策、核心实施与最终验收，独立探查与施工由合适的子代理完成。执行规则以仓库根目录的 <code>agent.md</code> 为准。</p>
+<p class="lead">NetPress 按 <a href="30-roadmap.html">30 · 分步路线图</a> 推进。高能力模型担任主管，判断难度、耦合、风险和验收成本。主管负责决策、核心实施与最终验收，独立探查与施工由合适的子代理完成。执行规则以仓库根目录的 <code>AGENTS.md</code> 为准。</p>
 
 <h2>角色与任务等级</h2>
 <div class="tbl-wrap"><table>
@@ -38,7 +38,7 @@
   <tr><td>目标</td><td>一句话说清交付物是什么</td></tr>
   <tr><td>分配</td><td>独立派发的依据、难度、依赖，以及实际选用或继承的模型与推理档位</td></tr>
   <tr><td>文件</td><td>要读的文件（指向路径与行号区间，不粘源码）、要写的文件（新增 / 修改各列清）</td></tr>
-  <tr><td>契约</td><td>接口签名、DTO 形状、命名、路由与能力；仓库约定：中文 XML 注释、<code>TreatWarningsAsErrors</code>（CA / IDE 规则见 <a href="../design/12-foundation.html">12</a>）、<code>RS0030</code> 禁 <code>DateTimeOffset.UtcNow</code>（用 <code>TimeProvider</code>）、子系统只经 SDK 交流、内置模块只引用 SDK、源生成 JSON 的 DTO 用 <code>set</code></td></tr>
+  <tr><td>契约</td><td>接口签名、DTO 形状、命名、路由与能力；仓库约定：中文 XML 注释、<code>TreatWarningsAsErrors</code>（CA / IDE 规则见 <a href="../design/12-foundation.html">12</a>）、禁用 API 清单 <code>eng/BannedSymbols.txt</code>（<code>RS0030</code>，如用 <code>TimeProvider</code>、禁止同步阻塞）、子系统只经 SDK 交流、内置模块与插件只引用 SDK 与 <code>.Contracts</code>、改公开 API 同步对应 <code>PublicAPI.Unshipped.txt</code>、源生成 JSON 的 DTO 用 <code>set</code>、多语言文案不写死中文，以及「一个站点一条场景」测试克制原则</td></tr>
   <tr><td>边界</td><td>不得改的文件、不得加的引用、不做设计决定、不提交；拿不准就停下来回报而不是猜</td></tr>
   <tr><td>验收</td><td>要跑的构建 / 测试命令及预期（如 <code>dotnet build -c Release</code> 零警告、某个测试类全绿）</td></tr>
   <tr><td>回报</td><td>改了哪些文件、构建与测试结果、未解决事项与疑问，不超过 300 字</td></tr>
@@ -49,7 +49,7 @@
   <li>核对依赖与共享资源。较大批次先说明主管和子代理的分工，再按问题清单集中探查。</li>
   <li>主管冻结范围和契约，完成核心改动并编译通过。每张施工卡包含可复用的证据、文件范围和验收方式。</li>
   <li>主管审查并接线，集中完成预验收和返修。原施工代理最多返修两轮，随后主管接手。</li>
-  <li>冻结源码及打包输入，再对同一版本执行 Release 零警告、Debug 与 Release 全部测试、<code>dotnet format</code>、命令行与宿主冒烟。</li>
+  <li>冻结源码及打包输入，再对同一版本执行前端检查（<code>lint</code> → <code>build</code> → <code>typecheck</code>）、<code>dotnet format</code>、Release 零警告构建、通过 <code>eng/dev/reuse.sh db-exec</code> 复用共享数据库的后端测试（重大交付另验 Debug 与按需 Chromium E2E）、命令行与宿主冒烟。</li>
   <li>主管将实际分工、接手原因和最终结果记入对应台账或 <a href="context-handoff.md">接续记录</a>。路线图批次更新 <a href="32-progress.html">32 · 实施进度</a>。插件任务依照<a href="../design/15-plugins.html#plugin-development-standard">插件开发标准</a>在当前共享工作区提交。</li>
   <li>公共 SDK、内核和宿主的改动及时合入 NetPress 主线，在主线依赖组合上验证。交付记录注明主线提交和实站版本。</li>
 </ol>
@@ -63,7 +63,7 @@
 </ul>
 
 <h2>适用范围</h2>
-<p>本页为仓库协作指引。按任务涉及的模块、风险和验收方式调整粒度，执行约束见 <code>agent.md</code>。</p>
+<p>本页为仓库协作指引。按任务涉及的模块、风险和验收方式调整粒度，执行约束见 <code>AGENTS.md</code>。</p>
 
 </article></main>
 </body>

@@ -118,7 +118,6 @@ internal static class ThemePackageEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(file);
         var options = new ThemeInstallOptions
         {
             ExpectedSha256 = sha256,
@@ -146,7 +145,6 @@ internal static class ThemePackageEndpoints
     /// <returns>安装结果。</returns>
     private static async Task<IResult> InstallFromSourceAsync(HttpContext http, ThemeSourceInstallRequest body, IThemeInstaller installer, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         if (string.IsNullOrWhiteSpace(body.Id))
         {
             return Problems.BadRequest("ThemePackage.ThePackageIDTheThemeIDIsRequired");
@@ -180,7 +178,6 @@ internal static class ThemePackageEndpoints
     /// <returns>安装结果。</returns>
     private static async Task<IResult> InstallFromUrlAsync(HttpContext http, ThemeUrlInstallRequest body, IThemeInstaller installer, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         if (!Problems.TryPackageUrl(body.Url, out var url))
         {
             return Problems.InvalidPackageUrl("Admin.UrlMustBeAFullAddressStartingWithHttpOr");
@@ -203,8 +200,11 @@ internal static class ThemePackageEndpoints
         return await CompleteAsync(http, installer, result, InstallFailedMessage, translator);
     }
 
-    private static async Task<IResult> ReplaceAsync(HttpContext http, string pending, IThemeInstaller installer, IStringLocalizer translator, CancellationToken cancellationToken) =>
-        await CompleteAsync(http, installer, await installer.ReplaceAsync(pending, cancellationToken), InstallFailedMessage, translator);
+    private static async Task<IResult> ReplaceAsync(HttpContext http, string pending, IThemeInstaller installer, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
+    {
+        var allowAssembly = await checker.HasAsync(http.User, Capabilities.SitePlugins, cancellationToken);
+        return await CompleteAsync(http, installer, await installer.ReplaceAsync(pending, allowAssembly, cancellationToken), InstallFailedMessage, translator);
+    }
 
     private static async Task<IResult> DiscardAsync(string pending, IThemeInstaller installer, IStringLocalizer translator, CancellationToken cancellationToken) =>
         await installer.DiscardAsync(pending, cancellationToken) ? Results.NoContent() : Problems.NotFound("ThemeInstallPage.TheOriginalUploadedFileHasExpiredPleaseGoBackAnd");

@@ -67,11 +67,28 @@ public sealed class TotalCacheScenarioTests
         var rendered = RenderCount(factory);
         var signedIn = await PageAsync(Article, cookie);
         var withCookie = await PageAsync(Article, ApiClient.Headers(("Cookie", "scenario=1")));
-        Assert.Equal(rendered + 2, RenderCount(factory));
+        var qmBypass = await PageAsync(Article, ApiClient.Headers(("Cookie", "np.query-monitor=1")));
+        Assert.Equal(rendered + 3, RenderCount(factory));
         Assert.NotEqual(RenderMarker(article), RenderMarker(signedIn));
         Assert.NotEqual(RenderMarker(article), RenderMarker(withCookie));
+        Assert.NotEqual(RenderMarker(article), RenderMarker(qmBypass));
         Assert.Equal(RenderMarker(article), RenderMarker(await PageAsync(Article)));
-        Assert.Equal(rendered + 2, RenderCount(factory));
+        Assert.Equal(rendered + 3, RenderCount(factory));
+
+        // 同一 Cookie 组下不同取值必须隔离分区，防止串读不同响应。
+        const string ReadCacheEndpoint = "/api/netpress.total-cache/v1/read-cache";
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", ReadCacheEndpoint, new
+        {
+            lifetimeSeconds = 180,
+            storage = "memory",
+            groups = new[] { new { name = "currency", source = "cookie", patterns = new[] { "currency=(usd|eur)" }, enabled = true, cache = true } },
+        }, headers: admin, cancellationToken: Ct)).StatusCode);
+        var usd = await PageAsync(Article, ApiClient.Headers(("Cookie", "currency=usd")));
+        var eur = await PageAsync(Article, ApiClient.Headers(("Cookie", "currency=eur")));
+        Assert.NotEqual(RenderMarker(usd), RenderMarker(eur));
+        Assert.Equal(RenderMarker(usd), RenderMarker(await PageAsync(Article, ApiClient.Headers(("Cookie", "currency=usd")))));
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", ReadCacheEndpoint,
+            new { lifetimeSeconds = 180, storage = "memory", groups = Array.Empty<object>() }, headers: admin, cancellationToken: Ct)).StatusCode);
 
         var edited = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{post.Id}", new { title = "缓存新文" }, headers: admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, edited.StatusCode);
@@ -125,6 +142,17 @@ public sealed class TotalCacheScenarioTests
         Assert.Equal(rendered + 1, RenderCount(factory));
         Assert.Equal(RenderMarker(control.WarmedResponse), RenderMarker(await PageAsync(Article)));
         Assert.Equal(rendered + 1, RenderCount(factory));
+
+        // 延迟背景先注入后再执行 HTML/内联压缩，一次解析即可压缩完整文档。
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/netpress.total-cache/v1/assets",
+            new { minifyEnabled = true, minifyHtml = true, minifyInlineCss = true, minifyInlineJavaScript = true }, headers: admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/netpress.total-cache/v1/delivery",
+            new { lazyBackgrounds = true }, headers: admin, cancellationToken: Ct)).StatusCode);
+        var minifiedWithLazy = await PageAsync(Article);
+        Assert.Contains("data-np-deferred-background", minifiedWithLazy.Body, StringComparison.Ordinal);
+        Assert.Contains("lazy-background.js", minifiedWithLazy.Body, StringComparison.Ordinal);
+        Assert.Contains("<span>lazy</span>", minifiedWithLazy.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("<span>  lazy  </span>", minifiedWithLazy.Body, StringComparison.Ordinal);
 
         AssertSettings(await ApiClient.SendAsync(site, "PUT", Settings, new { enabled = false, lifetimeSeconds = 90 }, headers: admin, cancellationToken: Ct), enabled: false, lifetimeSeconds: 90);
         Assert.NotEqual(RenderMarker(await PageAsync(Article)), RenderMarker(await PageAsync(Article)));
@@ -243,8 +271,23 @@ public sealed class TotalCacheScenarioTests
         await SetRulesAsync([Article + "/*"]);
         var excluded = RenderMarker(await second.SendAsync(Article, Ct));
         Assert.NotEqual(excluded, RenderMarker(await second.SendAsync(Article, Ct)));
+        await SetRulesAsync([Article]);
+        Assert.NotEqual(RenderMarker(await second.SendAsync(Article + "/", Ct)), RenderMarker(await second.SendAsync(Article + "/", Ct)));
         var home = RenderMarker(await second.SendAsync("/", Ct));
         Assert.Equal(home, RenderMarker(await first.SendAsync("/", Ct)));
+
+        // 磁盘输出缓存支持超过 512 KB 的媒体与资源派生表示，并可跨 Shell 命中与按标签驱逐。
+        var largePayload = new byte[600 * 1024];
+        largePayload[0] = 42;
+        largePayload[^1] = 99;
+        var secondDisk = second.Shell.Services.GetRequiredKeyedService<IOutputCacheStore>("disk");
+        var firstDisk = first.Shell.Services.GetRequiredKeyedService<IOutputCacheStore>("disk");
+        await secondDisk.SetAsync("large-asset-entry", largePayload, ["large-tag"], TimeSpan.FromMinutes(5), Ct);
+        var cachedLarge = await firstDisk.GetAsync("large-asset-entry", Ct);
+        Assert.NotNull(cachedLarge);
+        Assert.Equal(largePayload, cachedLarge);
+        await firstDisk.EvictByTagAsync("large-tag", Ct);
+        Assert.Null(await secondDisk.GetAsync("large-asset-entry", Ct));
 
         async Task SetRulesAsync(string[] excludedPaths)
         {
@@ -308,6 +351,8 @@ public sealed class TotalCacheScenarioTests
 
                 return html;
             }, id: "pause-render");
+            shell.Hooks.FilterAsync(RenderHooks.Footer, static (html, _, _) =>
+                ValueTask.FromResult(new Html(html.Value + "<div style=\"background-image:url('/bg.jpg')\">   <span>  lazy  </span>   </div>")), id: "lazy-sample");
             shell.Jobs.AddRecurring<WarmPageJob>(WarmJob, "*/5 * * * *");
         }
     }

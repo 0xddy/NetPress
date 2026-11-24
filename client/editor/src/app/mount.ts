@@ -377,9 +377,10 @@ export function startApp(
   const root = document.createElement("np-editor-app");
   root.className = "npe-app-root";
   root.style.display = "block";
+  let appDestroyed = false;
   let stopPreferences: (() => void) | undefined;
   const unsubscribePart = sharedTemplatePart?.subscribe(transaction => store?.notify(transaction));
-  void loadPalette(context.apiBase).then((palette) => store?.setPalette(palette));
+  void loadPalette(context.apiBase).then((palette) => { if (!appDestroyed) store?.setPalette(palette); });
   if (record.id === null && data.type.supports.includes("title")) {
     queueMicrotask(() => element.querySelector<HTMLElement>(".npe-post-title")?.focus());
   }
@@ -408,6 +409,7 @@ export function startApp(
       announcementHost.remove();
     },
     destroy() {
+      appDestroyed = true;
       app.detach();
       navigationOverlays(services).destroy();
       if (!workspace) relatedDiscussions.dispose();
@@ -434,7 +436,35 @@ interface WorkspaceEditor {
   destroy(): void;
 }
 
+const MAX_RETAINED_EDITORS = 4;
 const retainedEditors = new Map<string, WorkspaceEditor>();
+let retainedUnloadBound = false;
+
+function clearRetainedEditors(event: PageTransitionEvent): void {
+  if (event.persisted) return;
+  for (const entry of retainedEditors.values()) entry.destroy();
+  retainedEditors.clear();
+}
+
+function retainWorkspaceEditor(key: string, entry: WorkspaceEditor): void {
+  for (const [existingKey, existing] of retainedEditors) {
+    if (existingKey === key || !existing.pending()) {
+      retainedEditors.delete(existingKey);
+      if (existing !== entry) existing.destroy();
+    }
+  }
+  while (retainedEditors.size >= MAX_RETAINED_EDITORS) {
+    const oldest = retainedEditors.entries().next().value;
+    if (!oldest) break;
+    retainedEditors.delete(oldest[0]);
+    oldest[1].destroy();
+  }
+  retainedEditors.set(key, entry);
+  if (!retainedUnloadBound) {
+    retainedUnloadBound = true;
+    window.addEventListener("pagehide", clearRetainedEditors);
+  }
+}
 
 function editorKey(context: MountContext, data: EditorPageData, id = data.contentId): string {
   return entityKey(context, data.region?.apiPath ?? data.type.name, data.region ? null : id);
@@ -561,6 +591,8 @@ export function mountApp(
     workspace = retained;
     app = retained.app;
     Object.assign(app.services.data.urls, data.urls);
+    Object.assign(app.services.context.csrf, context.csrf);
+    Object.assign(app.services.context.page, context.page);
     app.attach(element);
     if (data.region?.partHistory && app.services.sharedTemplatePart?.canRefresh)
       void loadWorkspaceTemplatePart(context, data.region).catch(() => {});
@@ -599,7 +631,7 @@ export function mountApp(
     if (workspace) {
       if (key !== null && workspace.pending()) {
         workspace.app.detach();
-        retainedEditors.set(editorKey(context, data, workspace.app.services.post.current().id), workspace);
+        retainWorkspaceEditor(editorKey(context, data, workspace.app.services.post.current().id), workspace);
       } else {
         workspace.destroy();
       }

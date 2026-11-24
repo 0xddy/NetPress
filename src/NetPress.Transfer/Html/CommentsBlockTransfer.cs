@@ -43,7 +43,7 @@ internal static class CommentsBlockTransfer
 
     internal static (string Attributes, string Html) Export(Block block, string children)
     {
-        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var attrs = ContextualBlockTransfer.ExportObject(block);
         if (block.Type == "core/comment-date")
         {
             attrs.Remove("wpDateFormat");

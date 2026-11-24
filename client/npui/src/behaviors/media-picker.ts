@@ -13,6 +13,7 @@
 // 媒体库页（upload.php / media-new.php）的增强在 media-library.ts，上传与 MediaItem 的读法共用这里导出的几个函数。
 
 import { __, sprintf, currentLocale } from "@netpress/i18n";
+import { readString, writeString } from "./util";
 
 import {
   ApiError,
@@ -1567,19 +1568,11 @@ function toDefaults(payload: unknown): MediaDefaults | null {
 
 /** 记一条用户选择；隐私模式下 localStorage 会抛，忽略。 */
 function remember(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // 存不了就只在这一次有效
-  }
+  writeString(key, value);
 }
 
 function recalled(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
+  return readString(key);
 }
 
 /** 打开窗口时的缺省：记过的用记的，没记过用站点缺省。 */

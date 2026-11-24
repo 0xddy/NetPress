@@ -6,10 +6,23 @@ Console.OutputEncoding = Encoding.UTF8;
 Console.InputEncoding = Encoding.UTF8;
 
 using var shutdown = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) =>
+ConsoleCancelEventHandler handler = (_, e) =>
 {
     e.Cancel = true;
-    shutdown.Cancel();
+    try
+    {
+        shutdown.Cancel();
+    }
+    catch (ObjectDisposedException)
+    {
+    }
 };
-
-return await CliApp.RunAsync(args, Console.Out, Console.Error, cancellationToken: shutdown.Token);
+Console.CancelKeyPress += handler;
+try
+{
+    return await CliApp.RunAsync(args, Console.Out, Console.Error, cancellationToken: shutdown.Token);
+}
+finally
+{
+    Console.CancelKeyPress -= handler;
+}

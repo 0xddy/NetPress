@@ -21,7 +21,10 @@ public sealed partial class ThemeRuntime
         cancellationToken.ThrowIfCancellationRequested();
         if (!path.StartsWith("templates/", StringComparison.Ordinal) || !TemplateValidator.IsAllowedPath(path))
             throw new FileNotFoundException("Invalid block template path.", path);
-        var document = Volatile.Read(ref _blockTemplates).GetOrAdd(path, key =>
+        var document = _cacheTemplates
+            ? Volatile.Read(ref _blockTemplates).GetOrAdd(path, ReadBlockTemplate)
+            : ReadBlockTemplate(path);
+        VisualTemplateDocument ReadBlockTemplate(string key)
         {
             var file = Files.GetFileInfo(key);
             if (!file.Exists)
@@ -29,14 +32,14 @@ public sealed partial class ThemeRuntime
             using var stream = file.CreateReadStream();
             using var reader = new StreamReader(stream);
             return VisualTemplateFormat.Read(reader.ReadToEnd());
-        });
+        }
         var tree = document.Body;
         var page = Tags.Page(context);
         if (page?.Services?.GetService(typeof(IBlockRenderer)) is not IBlockRenderer renderer)
             throw new InvalidOperationException("Block templates require the block renderer.");
         var content = page.Request?.Content;
         var options = BlockContexts.For(content?.Ref, page, model: content);
-        var tt5Theme = Theme?.Id == VisualTemplateFormat.TwentyTwentyFiveFrame;
+        var tt5Theme = UsesTwentyTwentyFiveFrame;
         var tt5Frame = tt5Theme && document.Frame == VisualTemplateFormat.TwentyTwentyFiveFrame;
         var names = tree.Flatten().Where(static block => block.Type == "core/template-part")
             .Select(static block => block.GetString("slug")).OfType<string>().ToHashSet(StringComparer.Ordinal);

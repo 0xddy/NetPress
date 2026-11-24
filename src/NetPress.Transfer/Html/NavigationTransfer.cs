@@ -54,7 +54,7 @@ internal static class NavigationTransfer
             return home.Count > 0 ? home.ToJsonString() : null;
         }
         var parent = block.Type == "core/navigation";
-        var result = parent ? JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject() : Copy(source);
+        var result = parent ? ContextualBlockTransfer.ExportObject(block) : Copy(source);
         if (!parent)
         {
             result[block.Type == "core/navigation-submenu" ? "isTopLevelItem" : "isTopLevelLink"] = topLevel;

@@ -3,8 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Assets;
 using NetPress.Comments;
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Media;
 using NetPress.Routing;
+using NetPress.Settings;
 
 namespace NetPress.Plugins.TotalCache;
 
@@ -58,15 +60,22 @@ internal static class ResourceDeliveryFeature
             return ValueTask.CompletedTask;
         }, id: "cdn-edge-route");
         shell.Hooks.On(ContentHooks.Saved, static (saved, context) => saved.Content.Status == ContentStatus.Published || saved.Before?.Status == ContentStatus.Published
-            ? context.Services.GetRequiredService<CdnFullSiteDelivery>().InvalidateAsync(context.CancellationToken)
+            ? context.Services.GetRequiredService<CdnFullSiteDelivery>().EnqueueInvalidationAsync(context.CancellationToken)
             : ValueTask.CompletedTask, id: "cdn-content-changed");
         shell.Hooks.On(ContentHooks.Deleted, static (_, context) =>
-            context.Services.GetRequiredService<CdnFullSiteDelivery>().InvalidateAsync(context.CancellationToken), id: "cdn-content-deleted");
+            context.Services.GetRequiredService<CdnFullSiteDelivery>().EnqueueInvalidationAsync(context.CancellationToken), id: "cdn-content-deleted");
         shell.Hooks.On(CommentHooks.Saved, static (saved, context) => saved.Comment.Status == CommentStatus.Approved || saved.Before?.Status == CommentStatus.Approved
-            ? context.Services.GetRequiredService<CdnFullSiteDelivery>().InvalidateAsync(context.CancellationToken)
+            ? context.Services.GetRequiredService<CdnFullSiteDelivery>().EnqueueInvalidationAsync(context.CancellationToken)
             : ValueTask.CompletedTask, id: "cdn-comments-changed");
         shell.Hooks.On(CommentHooks.Deleted, static (_, context) =>
-            context.Services.GetRequiredService<CdnFullSiteDelivery>().InvalidateAsync(context.CancellationToken), id: "cdn-comments-deleted");
+            context.Services.GetRequiredService<CdnFullSiteDelivery>().EnqueueInvalidationAsync(context.CancellationToken), id: "cdn-comments-deleted");
+        shell.Hooks.On(TermHooks.Saved, static (_, context) =>
+            context.Services.GetRequiredService<CdnFullSiteDelivery>().EnqueueInvalidationAsync(context.CancellationToken), id: "cdn-terms-changed");
+        shell.Hooks.On(TermHooks.Deleted, static (_, context) =>
+            context.Services.GetRequiredService<CdnFullSiteDelivery>().EnqueueInvalidationAsync(context.CancellationToken), id: "cdn-terms-deleted");
+        shell.Hooks.On(SettingsHooks.Changed, static (changed, context) => changed.Key.StartsWith(TotalCachePlugin.Id + ".", StringComparison.Ordinal)
+            ? ValueTask.CompletedTask
+            : context.Services.GetRequiredService<CdnFullSiteDelivery>().EnqueueInvalidationAsync(context.CancellationToken), id: "cdn-settings-changed");
     }
 
     private static bool FilesChanged(MediaItem before, MediaItem after) =>

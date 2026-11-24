@@ -1,18 +1,20 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using AngleSharp.Html.Parser;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace NetPress.Blocks.Shortcodes;
 
 /// <summary>原生标签与属性语法；先处理 HTML 属性，再执行正文一次，不隐式递归处理器的输出。</summary>
 public sealed partial class ShortcodeRuntime(IShortcodeRegistry registry) : IShortcodeRuntime
 {
+    internal static readonly ShortcodeRuntime Default = new(BuiltinShortcodes.Default);
+
+    private static readonly ConcurrentDictionary<string, (Regex Pattern, Regex Unautop)> PatternCache = new(StringComparer.Ordinal);
     private static readonly AsyncLocal<int> Depth = new();
     private static readonly int[] ValueGroups = [2, 4, 6, 7, 8, 9];
-    private string? _patternKey;
     private Regex? _pattern;
     private Regex? _unautop;
 
@@ -25,13 +27,22 @@ public sealed partial class ShortcodeRuntime(IShortcodeRegistry registry) : ISho
             return new Html(html);
         context.CancellationToken.ThrowIfCancellationRequested();
         var key = string.Join('\0', registry.All.Select(static value => value.Tag));
-        if (_patternKey != key)
+        if (!PatternCache.TryGetValue(key, out var compiled))
         {
-            _patternKey = key;
             var tags = string.Join('|', registry.All.Select(static value => Regex.Escape(value.Tag)));
-            _pattern = new Regex(@"\[(\[?)(" + tags + @")(?![\w-])([^\]\/]*(?:\/(?!\])[^\]\/]*)*?)(?:(\/)\]|\](?:((?>[^\[]*)(?:\[(?!\/\2\])(?>[^\[]*))*)\[\/\2\])?)(\]?)", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
-            _unautop = new Regex(@"<p>\s*(?:" + _pattern + @")\s*</p>", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
+            var pattern = new Regex(@"\[(\[?)(" + tags + @")(?![\w-])([^\]\/]*(?:\/(?!\])[^\]\/]*)*?)(?:(\/)\]|\](?:((?>[^\[]*)(?:\[(?!\/\2\])(?>[^\[]*))*)\[\/\2\])?)(\]?)", RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromMilliseconds(250));
+            var unautop = new Regex(@"<p>\s*(?:" + pattern + @")\s*</p>", RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromMilliseconds(250));
+            compiled = (pattern, unautop);
+            if (PatternCache.Count >= 32)
+            {
+                PatternCache.Clear();
+            }
+
+            PatternCache[key] = compiled;
         }
+
+        _pattern = compiled.Pattern;
+        _unautop = compiled.Unautop;
         Depth.Value++;
         try
         {
@@ -108,15 +119,19 @@ public sealed partial class ShortcodeRuntime(IShortcodeRegistry registry) : ISho
             var quoted = attribute.Groups["quote"].Value;
             var raw = attribute.Groups["value"].Value;
             var replaced = await ReplaceAsync(raw, context).ConfigureAwait(false);
-            if (quoted.Length > 0 && replaced != raw)
+            if (replaced != raw)
             {
                 replaced = Html.Escape(WebUtility.HtmlDecode(replaced));
                 var name = attribute.Groups["front"].Value.Trim().TrimEnd('=').TrimEnd();
                 var tagName = TagName().Match(tag).Value.TrimStart('<', '/');
-                var cleaner = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+                var cleaner = context.Sanitizer();
                 using var checkedTag = new HtmlParser().ParseDocument(cleaner.SanitizeBlock("<" + tagName + " " + name + "=\"" + replaced + "\"></" + tagName + ">"));
                 var cleaned = checkedTag.QuerySelector(tagName)?.GetAttribute(name);
                 replaced = cleaned is not null ? Html.Escape(cleaned) : raw;
+                if (quoted.Length == 0)
+                {
+                    quoted = "\"";
+                }
             }
             result.Append(attribute.Groups["front"].Value).Append(quoted).Append(replaced).Append(quoted);
             offset = attribute.Index + attribute.Length;

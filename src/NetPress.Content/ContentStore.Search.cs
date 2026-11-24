@@ -25,11 +25,13 @@ public sealed partial class ContentStore
             return null;
 
         var sentence = query.Search.ReplaceLineEndings("").Trim();
+        if (sentence.Length > 512)
+            sentence = sentence[..512];
         var tokens = SearchTokens().Matches(sentence);
         var words = tokens.Select(static token => token.Value.StartsWith('"') && token.Value.EndsWith('"')
                 ? token.Value.Trim('"', '\'')
                 : token.Value.Trim('"', '\'', ' '))
-            .Where(static word => word.Length > 0 && word != "0" && (word.Length != 1 || !char.IsAsciiLetter(word[0]) && word[0] != '-'))
+            .Where(static word => word.Length > 0 && word != "0" && !(word.Length == 1 && (char.IsAsciiLetter(word[0]) || word[0] == '-')) && word.Any(static ch => ch != '-'))
             .Where(static word => !SearchStopWords.Contains(word))
             .Take(10)
             .ToArray();
@@ -37,8 +39,12 @@ public sealed partial class ContentStore
             words = [sentence];
 
         var terms = words.Select(static word => word.StartsWith('-')
-            ? new SearchTerm(SearchPattern(word[1..]), true)
-            : new SearchTerm(SearchPattern(word), false)).ToArray();
+            ? new SearchTerm(SearchPattern(word.TrimStart('-')), true)
+            : new SearchTerm(SearchPattern(word), false))
+            .Where(static term => term.Pattern.Length > 2)
+            .ToArray();
+        if (terms.Length == 0)
+            terms = [new SearchTerm(SearchPattern(sentence), false)];
         return new SearchTerms(terms, tokens.Count > 1, terms.Any(static term => term.Excluded) ? null : SearchPattern(sentence));
     }
 

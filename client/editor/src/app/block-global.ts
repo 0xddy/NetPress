@@ -806,10 +806,25 @@ class BlockGlobals {
       const overlay = this.overlay;
       this.overlay = null;
       const link = document.querySelector<HTMLLinkElement>("link[data-npe-canvas]");
-      if (link) {
+      if (link && overlay) {
         const url = new URL(link.href);
         url.searchParams.set("version", String(this.baseline!.version));
-        link.addEventListener("load", () => overlay?.remove(), { once: true });
+        const cleanup = () => {
+          overlay.remove();
+          window.clearTimeout(timer);
+          this.pendingStyleCleanup = undefined;
+        };
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => {
+          controller.abort();
+          cleanup();
+        }, 5000);
+        this.pendingStyleCleanup = () => {
+          controller.abort();
+          cleanup();
+        };
+        link.addEventListener("load", () => { controller.abort(); cleanup(); }, { once: true, signal: controller.signal });
+        link.addEventListener("error", () => { controller.abort(); cleanup(); }, { once: true, signal: controller.signal });
         link.href = url.href;
       } else overlay?.remove();
     } finally {
@@ -818,8 +833,11 @@ class BlockGlobals {
     }
   }
 
+  private pendingStyleCleanup: (() => void) | undefined;
+
   destroy() {
     this.reviewRequest++;
+    this.pendingStyleCleanup?.();
     this.overlay?.remove();
     this.listeners.clear();
     this.onApply = undefined;

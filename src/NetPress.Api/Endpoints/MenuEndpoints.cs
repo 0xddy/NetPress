@@ -35,10 +35,25 @@ public static class MenuEndpoints
         group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteMenu").RequireCapability(Capabilities.SiteSettings);
     }
 
-    private static async Task<IResult> ListAsync(IMenuStore menus, CancellationToken cancellationToken) =>
-        Results.Ok((await menus.AllAsync(cancellationToken)).Select(Mappers.ToResponse).ToArray());
+    private static async Task<IResult> ListAsync(HttpContext http, IMenuStore menus, IContentStore contents, ICapabilityChecker checker, CancellationToken cancellationToken)
+    {
+        var all = await menus.AllAsync(cancellationToken);
+        if (await checker.HasAsync(http.User, Capabilities.SiteSettings, cancellationToken))
+        {
+            return Results.Ok(all.Select(Mappers.ToResponse).ToArray());
+        }
 
-    private static async Task<IResult> GetAsync(HttpContext http, long id, IMenuStore menus, IStringLocalizer translator, CancellationToken cancellationToken)
+        var visibility = new Dictionary<long, bool>();
+        var filtered = new MenuResponse[all.Count];
+        for (var i = 0; i < all.Count; i++)
+        {
+            filtered[i] = Mappers.ToResponse(await FilterVisibleItemsAsync(all[i], contents, visibility, cancellationToken));
+        }
+
+        return Results.Ok(filtered);
+    }
+
+    private static async Task<IResult> GetAsync(HttpContext http, long id, IMenuStore menus, IContentStore contents, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var menu = await menus.GetAsync(id, cancellationToken);
         if (menu is null)
@@ -46,8 +61,69 @@ public static class MenuEndpoints
             return Problems.NotFound("Menu.MenuDoesNotExist", id);
         }
 
+        if (!await checker.HasAsync(http.User, Capabilities.SiteSettings, cancellationToken))
+        {
+            menu = await FilterVisibleItemsAsync(menu, contents, new Dictionary<long, bool>(), cancellationToken);
+        }
+
         Etags.Write(http, menu.Version);
         return Results.Ok(Mappers.ToResponse(menu));
+    }
+
+    private static async Task<Menu> FilterVisibleItemsAsync(Menu menu, IContentStore contents, Dictionary<long, bool> visibility, CancellationToken cancellationToken)
+    {
+        if (menu.Items.Count == 0)
+        {
+            return menu;
+        }
+
+        var removed = new HashSet<long>();
+        foreach (var item in menu.Items)
+        {
+            if (item.Kind != MenuItemKinds.Content)
+            {
+                continue;
+            }
+
+            if (item.TargetId is not { } targetId)
+            {
+                removed.Add(item.Id);
+                continue;
+            }
+
+            if (!visibility.TryGetValue(targetId, out var isPublished))
+            {
+                var content = await contents.GetAsync(targetId, cancellationToken);
+                isPublished = content is not null && content.Status == ContentStatus.Published;
+                visibility[targetId] = isPublished;
+            }
+
+            if (!isPublished)
+            {
+                removed.Add(item.Id);
+            }
+        }
+
+        if (removed.Count == 0)
+        {
+            return menu;
+        }
+
+        // 子项若挂在已隐藏内容下面，也一并递归隐藏
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var item in menu.Items)
+            {
+                if (item.ParentId is { } parentId && removed.Contains(parentId) && removed.Add(item.Id))
+                {
+                    changed = true;
+                }
+            }
+        }
+
+        return menu with { Items = [.. menu.Items.Where(item => !removed.Contains(item.Id))] };
     }
 
     private static async Task<IResult> LocationAsync(string location, IMenuStore menus, CancellationToken cancellationToken) =>

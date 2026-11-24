@@ -183,7 +183,7 @@ public sealed partial class TemplateOverrideStore : ITemplateOverrideStore
             runtime.Overrides.Reload(Order(rows, ids));
             runtime.Invalidate();
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Data.Common.DbException)
+        catch (System.Data.Common.DbException)
         {
             // 还没迁移（没有表）：没有覆盖
         }

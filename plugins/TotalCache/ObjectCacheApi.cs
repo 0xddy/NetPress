@@ -15,10 +15,10 @@ internal static class ObjectCacheApi
             ViewAsync(http, settings, capabilities)).RequireCapability();
         api.MapPut("/object-cache", SaveAsync).RequireCapability(TotalCachePlugin.Manage);
         api.MapPost("/purge/object", static (ObjectCacheSettingsStore objects, CancellationToken cancellationToken) =>
-            PurgeAsync(objects, null, null, null, cancellationToken)).RequireCapability(TotalCachePlugin.Purge);
+            PurgeAsync(objects, null, null, null, null, null, cancellationToken)).RequireCapability(TotalCachePlugin.Purge);
         api.MapPost("/purge/all", static (ObjectCacheSettingsStore objects, PageCacheSettingsStore pages, ReadCacheSettingsStore reads,
-            AssetDeliverySettingsStore assets, CancellationToken cancellationToken) =>
-            PurgeAsync(objects, pages, reads, assets, cancellationToken)).RequireCapability(TotalCachePlugin.Purge);
+            AssetDeliverySettingsStore assets, ResourceDeliverySettingsStore delivery, CdnFullSiteDelivery fullSite, CancellationToken cancellationToken) =>
+            PurgeAsync(objects, pages, reads, assets, delivery, fullSite, cancellationToken)).RequireCapability(TotalCachePlugin.Purge);
     }
 
     private static async Task<IResult> SaveAsync(HttpContext http, ObjectCacheSettingsStore settings, ICapabilityChecker capabilities)
@@ -70,12 +70,17 @@ internal static class ObjectCacheApi
     }
 
     private static async Task<IResult> PurgeAsync(ObjectCacheSettingsStore objects, PageCacheSettingsStore? pages, ReadCacheSettingsStore? reads,
-        AssetDeliverySettingsStore? assets, CancellationToken cancellationToken)
+        AssetDeliverySettingsStore? assets, ResourceDeliverySettingsStore? delivery, CdnFullSiteDelivery? fullSite, CancellationToken cancellationToken)
     {
+        var objectFailed = false;
         if ((await objects.ReadAsync(cancellationToken)).Enabled)
         {
             if (objects.Provider is null || !await objects.PurgeAsync(cancellationToken))
-                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            {
+                if (pages is null)
+                    return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+                objectFailed = true;
+            }
         }
         else if (pages is null)
         {
@@ -86,9 +91,11 @@ internal static class ObjectCacheApi
         if (reads is not null)
             await reads.SaveAsync(null, cancellationToken);
         if (assets is not null)
-        {
             await assets.PurgeAsync(cancellationToken);
-        }
-        return Results.NoContent();
+        if (delivery is not null)
+            await delivery.PurgeImagesAsync(cancellationToken);
+        if (fullSite is not null)
+            await fullSite.EnqueueInvalidationAsync(cancellationToken);
+        return objectFailed ? Results.StatusCode(StatusCodes.Status503ServiceUnavailable) : Results.NoContent();
     }
 }

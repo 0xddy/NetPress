@@ -20,7 +20,7 @@
 }
 <tr id="@("comment-" + id)" class="@(pending ? "is-warn is-unapproved" : null)" data-np-comment="@id" data-np-post="@post" data-np-status="@comment.Status">
   <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@comment.Id" form="np-actions" aria-label="@T["CommentRow.SelectTheCommentBy", name].Value" /></th>
-  <td class="pg-comments__col-author">
+  <td class="pg-comments__col-author" data-np-col="author" data-np-column-label="@T["Rows.Author"].Value">
     <NpAvatar Name="@Row.AuthorName" class="np-avatar--square pg-comments__avatar" />
     <strong class="pg-comments__name">@name</strong><br />
     @if (Row.AuthorUrl is { } url)
@@ -36,7 +36,7 @@
       <a href="@Row.AuthorIpUrl">@ip</a>
     }
   </td>
-  <td class="pg-comments__col-comment">
+  <td class="pg-list__col-title pg-comments__col-comment" data-np-col-primary>
     @if (replyTo is not null)
     {
       <div class="pg-comments__to">@((MarkupString)T["CommentModerate.InReplyTo", replyTo].Value)</div>
@@ -62,8 +62,9 @@
         @Action(action)
       }
     </div>
+    <AdminListRowToggle Name="@name" />
   </td>
-  <td class="pg-comments__col-response">
+  <td class="pg-comments__col-response" data-np-col="response" data-np-column-label="@T["Comments.ReplyToLabel"].Value">
     @if (Row.ContentTitle is null)
     {
       <span aria-hidden="true">—</span>
@@ -90,7 +91,7 @@
       </div>
     }
   </td>
-  <td class="pg-comments__col-date">
+  <td class="pg-comments__col-date" data-np-col="date" data-np-column-label="@T["CommentList.SubmittedOn"].Value">
     @if (Row.CommentUrl is not null)
     {
       <a href="@Row.CommentUrl" target="_blank" rel="noopener" data-enhance-nav="false"><time datetime="@comment.CreatedAt.ToString("O")" title="@Clock.Full(comment.CreatedAt)">@Clock.Listed(comment.CreatedAt)</time></a>

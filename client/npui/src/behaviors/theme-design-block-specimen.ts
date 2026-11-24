@@ -36,7 +36,8 @@ export function initBlockSpecimen(form: HTMLFormElement):
     const sample = frame.contentDocument?.querySelector<HTMLElement>("[data-np-style-block-specimen]");
     if (sample) sample.style.zoom = String(Math.max(1, width / 500));
   };
-  new ResizeObserver(resize).observe(root);
+  const observer = new ResizeObserver(resize);
+  observer.observe(root);
 
   function applyScope(): void {
     resize();
@@ -87,6 +88,13 @@ export function initBlockSpecimen(form: HTMLFormElement):
   }
 
   return (scope, fields) => {
+    if (!scope && !fields) {
+      observer.disconnect();
+      active?.abort();
+      active = undefined;
+      requested = "";
+      return;
+    }
     selected = scope;
     const type = scope?.type;
     root.hidden = !type;

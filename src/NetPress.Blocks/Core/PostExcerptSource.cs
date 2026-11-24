@@ -22,7 +22,7 @@ internal static class PostExcerptSource
 
         selected.Blocks = [.. VisibleTextBlocks(blocks)];
         var registry = context.Services.GetService<IBlockRegistry>() ?? CoreBlocks.Default;
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Services.Sanitizer();
         return PlainText(AuthoredBodyMarkup.For(selected, registry, sanitizer));
     }
 

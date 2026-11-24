@@ -39,8 +39,7 @@ public static class OAuthApplicationEndpoints
     private static async Task<IResult> CreateAsync(HttpContext http, [FromBody] JsonElement body, IOAuthApplicationService applications, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var request = body.Deserialize(OAuthApplicationJsonContext.Default.OAuthApplicationCreateRequest);
-        ArgumentNullException.ThrowIfNull(request);
-        if (string.IsNullOrWhiteSpace(request.Name))
+        if (request is null || string.IsNullOrWhiteSpace(request.Name))
         {
             return Problems.BadRequest("OAuthApplication.EnterAnApplicationName");
         }

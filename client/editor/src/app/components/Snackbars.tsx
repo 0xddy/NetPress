@@ -42,7 +42,15 @@ const MAX = 3;
 export function createNotices(): Notices {
   let list: SnackbarNotice[] = [];
   let seq = 0;
+  const timers = new Map<number, number>();
   const listeners = new Set<(list: readonly SnackbarNotice[]) => void>();
+  const clearTimer = (id: number) => {
+    const timer = timers.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timers.delete(id);
+    }
+  };
   const emit = () => {
     for (const listener of listeners) listener(list);
   };
@@ -50,12 +58,25 @@ export function createNotices(): Notices {
     notify(text, action, key, options) {
       const notice = { id: ++seq, text, action, key, persistent: options?.persistent };
       // 同类状态替换旧通知；新实例保留完整寿命，不被旧计时器提前关闭。
+      const replaced = list.filter((item) => key !== undefined && item.key === key);
+      for (const item of replaced) clearTimer(item.id);
       const next = [...list.filter((item) => key === undefined || item.key !== key), notice];
       let ordinary = Math.max(0, MAX - next.filter((item) => item.persistent).length);
       // 新的普通消息不能挤走尚未处理的保存错误。
-      list = next.reverse().filter((item) => item.persistent || ordinary-- > 0).reverse();
+      const kept: SnackbarNotice[] = [];
+      for (const item of next.reverse()) {
+        if (item.persistent || ordinary-- > 0) kept.push(item);
+        else clearTimer(item.id);
+      }
+      list = kept.reverse();
       emit();
-      if (!notice.persistent) window.setTimeout(() => notices.dismiss(notice.id), LIFETIME);
+      if (!notice.persistent) {
+        const timer = window.setTimeout(() => {
+          timers.delete(notice.id);
+          notices.dismiss(notice.id);
+        }, LIFETIME);
+        timers.set(notice.id, timer);
+      }
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -63,12 +84,15 @@ export function createNotices(): Notices {
       return () => listeners.delete(listener);
     },
     dismiss(id) {
+      clearTimer(id);
       if (!list.some((n) => n.id === id)) return;
       list = list.filter((n) => n.id !== id);
       emit();
     },
     dismissKey(key) {
-      if (!list.some((notice) => notice.key === key)) return;
+      const removed = list.filter((notice) => notice.key === key);
+      if (removed.length === 0) return;
+      for (const notice of removed) clearTimer(notice.id);
       list = list.filter((notice) => notice.key !== key);
       emit();
     },

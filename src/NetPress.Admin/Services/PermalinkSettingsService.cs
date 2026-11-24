@@ -141,17 +141,10 @@ public sealed class PermalinkSettingsService(ISettingStore store, PermalinkSetti
     private string DeclaredStructure() =>
         types.Find(PermalinkSettings.PostType)?.Permalink is { } declared ? declared.Replace("{slug}", "%postname%", StringComparison.Ordinal) : "/%postname%/";
 
-    private DateTimeOffset Local(DateTimeOffset at)
-    {
-        try
-        {
-            return TimeZoneInfo.ConvertTime(at, TimeZoneInfo.FindSystemTimeZoneById(site.Current.TimeZone));
-        }
-        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-        {
-            return at;
-        }
-    }
+    private DateTimeOffset Local(DateTimeOffset at) =>
+        !string.IsNullOrWhiteSpace(site.Current.TimeZone) && TimeZoneInfo.TryFindSystemTimeZoneById(site.Current.TimeZone, out var zone)
+            ? TimeZoneInfo.ConvertTime(at, zone)
+            : at;
 
     private static string Field(IFormCollection form, string key) => form.TryGetValue(key, out var values) && values.Count > 0 ? (values[^1] ?? "").Trim() : "";
 }

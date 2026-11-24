@@ -19,8 +19,7 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
 {
     private readonly ThemeRuntime _runtime;
     private readonly ILogger _logger;
-    private readonly ConcurrentDictionary<string, (string Source, IFluidTemplate Template)> _templates = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, bool> _warned = new(StringComparer.Ordinal);
+    private CacheState _cache;
 
     /// <summary>创建渲染器。</summary>
     /// <param name="runtime">主题运行时（解析器、选项、层叠文件提供者）。</param>
@@ -31,6 +30,18 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
         ArgumentNullException.ThrowIfNull(logger);
         _runtime = runtime;
         _logger = logger;
+        _cache = new CacheState(runtime.Revision);
+    }
+
+    private CacheState CurrentCache()
+    {
+        var revision = _runtime.Revision;
+        var current = Volatile.Read(ref _cache);
+        if (current.Revision == revision)
+            return current;
+        var next = new CacheState(revision);
+        Volatile.Write(ref _cache, next);
+        return next;
     }
 
     /// <summary>主题里覆盖某个区块模板的相对路径（<c>core/quote</c> → <c>blocks/core/quote.liquid</c>）。</summary>
@@ -59,10 +70,11 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        if (await LocateAsync(request.Definition, cancellationToken).ConfigureAwait(false) is not { } source)
+        var cache = CurrentCache();
+        if (await LocateAsync(request.Definition, cache, cancellationToken).ConfigureAwait(false) is not { } source)
         {
             var missing = ThemePathFor(request.Definition.Name);
-            if (_warned.TryAdd(missing, true))
+            if (cache.Warned.TryAdd(missing, true))
             {
                 ThemingLog.BlockTemplateMissing(_logger, request.Definition.Name, missing);
             }
@@ -71,7 +83,7 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
         }
 
         IFluidTemplate template;
-        if (_templates.TryGetValue(source.Path, out var cached) && cached.Source == source.Text)
+        if (cache.Templates.TryGetValue(source.Path, out var cached) && cached.Source == source.Text)
         {
             template = cached.Template;
         }
@@ -79,7 +91,7 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
         {
             if (!_runtime.Options.Parser.TryParse(source.Text, out var parsed, out var error))
             {
-                if (_warned.TryAdd(source.Path + "\n" + source.LastModified.UtcTicks.ToString(CultureInfo.InvariantCulture), true))
+                if (cache.Warned.TryAdd(source.Path + "\n" + source.LastModified.UtcTicks.ToString(CultureInfo.InvariantCulture), true))
                 {
                     ThemingLog.BlockTemplateUnparsable(_logger, request.Definition.Name, source.Path, error ?? "");
                 }
@@ -88,7 +100,7 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
             }
 
             template = ThemeRuntime.WrapFragmentTemplate(source.LogicalPath, parsed);
-            _templates[source.Path] = (source.Text, template);
+            cache.Templates[source.Path] = (source.Text, template);
         }
 
         try
@@ -133,8 +145,14 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
     }
 
     /// <summary>先在主题层叠里找 <c>blocks/{命名空间}/{名字}.liquid</c>，没有再用定义里的模板文件。</summary>
-    private async ValueTask<TemplateSource?> LocateAsync(BlockDefinition definition, CancellationToken cancellationToken)
+    private async ValueTask<TemplateSource?> LocateAsync(BlockDefinition definition, CacheState cache, CancellationToken cancellationToken)
     {
+        if (_runtime.CacheTemplates && cache.Sources.TryGetValue(definition.Name, out var cachedSource))
+        {
+            return cachedSource;
+        }
+
+        TemplateSource? located = null;
         var path = ThemePathFor(definition.Name);
         if (TemplateValidator.IsAllowedPath(path))
         {
@@ -144,19 +162,32 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
                 using var stream = file.CreateReadStream();
                 using var reader = new StreamReader(stream);
                 var text = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-                return new TemplateSource(path, path, file.LastModified, text);
+                located = new TemplateSource(path, path, file.LastModified, text);
             }
         }
 
-        if (definition.Render is { Kind: BlockRenderKind.Liquid, Template: { Length: > 0 } template } && File.Exists(template))
+        if (located is null && definition.Render is { Kind: BlockRenderKind.Liquid, Template: { Length: > 0 } template } && File.Exists(template))
         {
             var text = await File.ReadAllTextAsync(template, cancellationToken).ConfigureAwait(false);
-            return new TemplateSource(template, "definition/" + definition.Name, File.GetLastWriteTimeUtc(template), text);
+            located = new TemplateSource(template, "definition/" + definition.Name, File.GetLastWriteTimeUtc(template), text);
         }
 
-        return null;
+        if (_runtime.CacheTemplates)
+        {
+            cache.Sources.TryAdd(definition.Name, located);
+        }
+
+        return located;
     }
 
     /// <summary>找到的模板：路径（缓存键与日志都用它）、修改时间、内容。</summary>
     private readonly record struct TemplateSource(string Path, string LogicalPath, DateTimeOffset LastModified, string Text);
+
+    private sealed class CacheState(int revision)
+    {
+        public int Revision { get; } = revision;
+        public ConcurrentDictionary<string, TemplateSource?> Sources { get; } = new(StringComparer.Ordinal);
+        public ConcurrentDictionary<string, (string Source, IFluidTemplate Template)> Templates { get; } = new(StringComparer.Ordinal);
+        public ConcurrentDictionary<string, bool> Warned { get; } = new(StringComparer.Ordinal);
+    }
 }

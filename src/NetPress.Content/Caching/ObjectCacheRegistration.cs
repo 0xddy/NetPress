@@ -3,6 +3,7 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NetPress.Data;
 using NetPress.Kernel.Shells;
 using NetPress.Plugins;
@@ -57,7 +58,7 @@ internal sealed record SharedObjectCache(IDistributedCache? Storage, string? Ser
     }
 }
 
-internal static class ObjectCacheRegistration
+internal static partial class ObjectCacheRegistration
 {
     // HybridCache 明确忽略与 L1 重复的 MemoryDistributedCache。用这个具名服务隔开宿主的非具名缓存。
     private static readonly object LocalOnly = new();
@@ -71,6 +72,12 @@ internal static class ObjectCacheRegistration
         shell.AddSingleton(sp =>
         {
             var registrations = sp.GetServices<CacheStoreRegistration<IDistributedCache>>().ToArray();
+            if (string.IsNullOrEmpty(selected) && registrations.Length > 1)
+            {
+                var logger = sp.GetService<ILoggerFactory>()?.CreateLogger("NetPress.Caching.ObjectCacheRegistration");
+                if (logger is not null)
+                    LogMultipleProvidersWarning(logger, string.Join(", ", registrations.Select(static r => r.Name)));
+            }
             var preferred = string.IsNullOrEmpty(selected) && registrations.Length == 1 ? registrations[0].Name : selected;
             var provider = SelectProvider(shell, preferred, context.IsSafeMode);
             var storage = provider is null ? null : sp.GetRequiredKeyedService<IDistributedCache>(provider);
@@ -105,4 +112,7 @@ internal static class ObjectCacheRegistration
 
         throw new InvalidOperationException($"ObjectCache:Provider '{selected}' requires one keyed IDistributedCache registration, found {count}.");
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "检测到多个共享对象缓存提供方（{Providers}），但未配置 ObjectCache:Provider；共享对象缓存将保持禁用。")]
+    private static partial void LogMultipleProvidersWarning(ILogger logger, string providers);
 }

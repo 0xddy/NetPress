@@ -15,11 +15,18 @@ internal sealed class AccountThrottle
     /// <summary>注册的额度。</summary>
     public const string RegisterScope = "register";
 
+    /// <summary>登录限速额度。</summary>
+    public const string LoginScope = "login";
+
     /// <summary>同一账号两封信之间至少隔这么久。</summary>
     public static readonly TimeSpan AccountInterval = TimeSpan.FromMinutes(2);
 
     /// <summary>同一来源地址的计数窗口。</summary>
     public static readonly TimeSpan AddressWindow = TimeSpan.FromMinutes(10);
+
+    /// <summary>登录尝试窗口与上限（兼顾防爆破与自动化场景）。</summary>
+    public static readonly TimeSpan LoginWindow = TimeSpan.FromMinutes(1);
+    public const int LoginLimit = 20;
 
     /// <summary>一个窗口里同一来源地址最多几次申请。</summary>
     public const int AddressLimit = 5;
@@ -40,13 +47,16 @@ internal sealed class AccountThrottle
     /// <summary>记一次来自某个地址的申请；窗口里已经满了就返回假（不再往下做）。</summary>
     /// <param name="address">来源地址；内存请求与代理后面取不到时按同一个桶算。</param>
     /// <param name="scope">哪种表单的额度（<see cref="ResetScope"/> / <see cref="RegisterScope"/>）。</param>
+    /// <param name="limit">时间窗口内允许的最大次数。</param>
+    /// <param name="window">限速统计窗口；为空时使用 <see cref="AddressWindow"/>。</param>
     /// <returns>可以继续为真。</returns>
-    public bool TryAddress(IPAddress? address, string scope)
+    public bool TryAddress(IPAddress? address, string scope, int limit = AddressLimit, TimeSpan? window = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(scope);
         // 双栈监听时同一来源会是 ::ffff:a.b.c.d：归一后再分桶（反向代理后面由宿主的转发头中间件先换成真实来源）
         var key = scope + "|" + (Kernel.Http.ClientAddresses.Normalize(address) ?? "-");
         var now = _time.GetUtcNow();
+        var effectiveWindow = window ?? AddressWindow;
         lock (_gate)
         {
             Prune(now);
@@ -56,7 +66,8 @@ internal sealed class AccountThrottle
                 _addresses[key] = hits;
             }
 
-            if (hits.Count >= AddressLimit)
+            hits.RemoveAll(t => now - t >= effectiveWindow);
+            if (hits.Count >= limit)
             {
                 return false;
             }
@@ -65,6 +76,10 @@ internal sealed class AccountThrottle
             return true;
         }
     }
+
+    /// <summary>登录突发限速：同一来源 + 用户名每分钟最多 <see cref="LoginLimit"/> 次。</summary>
+    public bool TryLogin(IPAddress? address, string userName) =>
+        TryAddress(address, LoginScope + "|" + userName.Trim().ToLowerInvariant(), LoginLimit, LoginWindow);
 
     /// <summary>记一次给某个账号发重置信；离上一封不到两分钟就返回假（不发）。</summary>
     /// <param name="id">用户 ID。</param>

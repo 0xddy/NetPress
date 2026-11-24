@@ -69,9 +69,22 @@ internal static class RedirectionApi
         api.MapGet("/suggest", SuggestAsync).RequireCapability(RedirectionIds.View);
     }
 
-    private static async Task<IResult> BootstrapAsync(HttpContext http, RedirectionStore store, RedirectionDbContext db, IContentTypeRegistry types, IStringLocalizerFactory translators)
+    private static async Task<IResult> BootstrapAsync(HttpContext http, RedirectionStore store, RedirectionDbContext db, IContentTypeRegistry types, IStringLocalizerFactory translators, ICapabilityChecker checker)
     {
         var settings = await store.SettingsAsync(http.RequestAborted);
+        if (!await checker.HasAsync(http.User, RedirectionIds.Settings, http.RequestAborted))
+        {
+            settings = new RedirectionSettings
+            {
+                Version = settings.Version,
+                SetupComplete = settings.SetupComplete,
+                DefaultRegex = settings.DefaultRegex,
+                DefaultIgnoreCase = settings.DefaultIgnoreCase,
+                DefaultIgnoreSlash = settings.DefaultIgnoreSlash,
+                DefaultQuery = settings.DefaultQuery,
+                AutoTarget = settings.AutoTarget,
+            };
+        }
         var groups = await db.Groups.AsNoTracking().OrderBy(static group => group.Position).ThenBy(static group => group.Id).ToListAsync(http.RequestAborted);
         var array = new JsonArray();
         foreach (var group in groups)
@@ -100,7 +113,7 @@ internal static class RedirectionApi
     {
         var request = await ReadAsync(http, RedirectionJson.Default.BulkRequest);
         if ((request.Action == "delete" || request.DeleteLogs) && !await checker.HasAsync(http.User, RedirectionIds.DeleteLogs, http.RequestAborted))
-            return Results.Forbid();
+            return CapabilityEndpointExtensions.Forbidden([RedirectionIds.DeleteLogs]);
         if (request.Action != "delete" && !await checker.HasAsync(http.User, RedirectionIds.Edit, http.RequestAborted))
             return CapabilityEndpointExtensions.Forbidden([RedirectionIds.Edit]);
         return Affected(await store.BulkLogsAsync(kind, request, http.RequestAborted));
@@ -154,15 +167,16 @@ internal static class RedirectionApi
         if (token.Length is < 16 or > 64 || supplied.Length != token.Length || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(supplied)))
             return Results.Unauthorized();
         var kind = http.Request.Query["kind"].ToString();
-        var channel = new XElement("channel", new XElement("title", site.Current.Name + " — Redirection"), new XElement("link", site.Current.Url), new XElement("description", kind is "404" or "redirect" ? "Request logs" : "Redirect activity"));
+        var channel = new XElement("channel", new XElement("title", RedirectionRuntime.XmlSafe(site.Current.Name) + " — Redirection"), new XElement("link", site.Current.Url), new XElement("description", kind is "404" or "redirect" ? "Request logs" : "Redirect activity"));
         if (kind is "404" or "redirect")
         {
             var logs = await store.LogsAsync(kind, new TableQuery { PageSize = 100 }, http.RequestAborted);
             foreach (var log in logs.Items)
             {
-                channel.Add(new XElement("item", new XElement("title", log.Url), new XElement("link", site.Current.Absolute(RuleValidation.SafeTarget(log.Url) ? log.Url : "/")),
+                var safeUrl = RedirectionRuntime.XmlSafe(log.Url);
+                channel.Add(new XElement("item", new XElement("title", safeUrl), new XElement("link", site.Current.Absolute(RuleValidation.SafeTarget(safeUrl) ? safeUrl : "/")),
                     new XElement("guid", new XAttribute("isPermaLink", "false"), "redirection:log:" + log.Id.ToString(CultureInfo.InvariantCulture)),
-                    new XElement("pubDate", log.CreatedAt.ToString("R", CultureInfo.InvariantCulture)), new XElement("description", log.Code.ToString(CultureInfo.InvariantCulture) + " " + log.Target)));
+                    new XElement("pubDate", log.CreatedAt.ToString("R", CultureInfo.InvariantCulture)), new XElement("description", log.Code.ToString(CultureInfo.InvariantCulture) + " " + RedirectionRuntime.XmlSafe(log.Target))));
             }
         }
         else
@@ -172,11 +186,13 @@ internal static class RedirectionApi
             foreach (var row in rules)
             {
                 var rule = RedirectionStore.ToRule(row);
-                channel.Add(new XElement("item", new XElement("title", rule.Title.Length > 0 ? rule.Title : rule.Url),
-                    new XElement("link", site.Current.Absolute(RuleValidation.SafeTarget(rule.Url) ? rule.Url : "/")),
+                var safeUrl = RedirectionRuntime.XmlSafe(rule.Url);
+                var safeTitle = RedirectionRuntime.XmlSafe(rule.Title);
+                channel.Add(new XElement("item", new XElement("title", safeTitle.Length > 0 ? safeTitle : safeUrl),
+                    new XElement("link", site.Current.Absolute(RuleValidation.SafeTarget(safeUrl) ? safeUrl : "/")),
                     new XElement("guid", new XAttribute("isPermaLink", "false"), "redirection:rule:" + rule.Id.ToString(CultureInfo.InvariantCulture)),
                     rule.LastAccess is { } last ? new XElement("pubDate", last.ToString("R", CultureInfo.InvariantCulture)) : null,
-                    new XElement("description", rule.Code.ToString(CultureInfo.InvariantCulture) + " " + rule.Target + " (" + rule.Hits.ToString(CultureInfo.InvariantCulture) + ")")));
+                    new XElement("description", rule.Code.ToString(CultureInfo.InvariantCulture) + " " + RedirectionRuntime.XmlSafe(rule.Target) + " (" + rule.Hits.ToString(CultureInfo.InvariantCulture) + ")")));
             }
         }
         http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";

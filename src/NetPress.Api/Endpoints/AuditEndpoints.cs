@@ -122,6 +122,10 @@ public static class AuditEndpoints
 
         // CSV：一律加引号，内部引号翻倍；换行与制表符压成空格，免得一行记录断成两行
         text.Append('"');
+        if (value[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+        {
+            text.Append('\'');
+        }
         foreach (var c in value)
         {
             switch (c)

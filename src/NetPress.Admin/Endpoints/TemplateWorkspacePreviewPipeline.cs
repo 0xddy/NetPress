@@ -5,6 +5,7 @@ using NetPress.Admin.Services;
 using NetPress.Caching;
 using NetPress.Kernel.Shells;
 using NetPress.Rendering;
+using NetPress.Sites;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -12,6 +13,7 @@ namespace NetPress.Admin.Endpoints;
 internal sealed class TemplateWorkspacePreviewPipeline : IShellPipelineContributor
 {
     public const string Path = "/_np/theme-template-preview";
+    public const string SitePath = "/_np/site-preview";
 
     public int Order => int.MaxValue - 2;
 
@@ -19,14 +21,60 @@ internal sealed class TemplateWorkspacePreviewPipeline : IShellPipelineContribut
     {
         app.Use(async (http, next) =>
         {
-            if (http.Request.Path != Path)
+            if (http.Request.Path == Path)
             {
-                await next(http);
+                await PreviewAsync(http, next, context.Descriptor.Theme);
+                return;
+            }
+            if (http.Request.Path == SitePath)
+            {
+                await SitePreviewAsync(http, next);
                 return;
             }
 
-            await PreviewAsync(http, next, context.Descriptor.Theme);
+            await next(http);
         });
+    }
+
+    private static async Task SitePreviewAsync(HttpContext http, RequestDelegate next)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers.XFrameOptions = "SAMEORIGIN";
+        http.Response.Headers["X-Robots-Tag"] = "noindex";
+        if (!HttpMethods.IsGet(http.Request.Method))
+        {
+            http.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+            return;
+        }
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var services = http.RequestServices;
+        var ct = http.RequestAborted;
+        if (!await services.GetRequiredService<ICapabilityChecker>().HasAsync(http.User, Capabilities.SiteThemes, ct))
+        {
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        http.Features.Get<IPageCacheFeature>()?.Exclude();
+        using var identity = SiteIdentityPreviewPipeline.UseDraft(http, services.GetRequiredService<ISiteInfo>().Current);
+        var originalPath = http.Request.Path;
+        var originalQuery = http.Request.QueryString;
+        try
+        {
+            http.Request.Path = "/";
+            http.Request.QueryString = QueryString.Empty;
+            await next(http);
+        }
+        finally
+        {
+            http.Request.Path = originalPath;
+            http.Request.QueryString = originalQuery;
+        }
     }
 
     private static async Task PreviewAsync(HttpContext http, RequestDelegate next, string? activeTheme)

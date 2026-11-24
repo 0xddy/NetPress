@@ -156,7 +156,11 @@ public sealed class ThemeInstaller(
     }
 
     /// <inheritdoc />
-    public async Task<ThemeInstallResult> ReplaceAsync(string pendingId, CancellationToken cancellationToken = default)
+    public Task<ThemeInstallResult> ReplaceAsync(string pendingId, CancellationToken cancellationToken = default) =>
+        ReplaceAsync(pendingId, allowAssembly: false, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<ThemeInstallResult> ReplaceAsync(string pendingId, bool allowAssembly, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pendingId);
         await _gate.WaitAsync(cancellationToken);
@@ -182,7 +186,7 @@ public sealed class ThemeInstaller(
             DeletePending(pendingId);
             using (spooled)
             {
-                var install = new ThemeInstallOptions { Replace = true, Force = pending.Info.Force, Audit = pending.Info.Audit, AllowAssembly = pending.Info.AllowAssembly };
+                var install = new ThemeInstallOptions { Replace = true, Force = pending.Info.Force, Audit = pending.Info.Audit, AllowAssembly = allowAssembly };
                 return await InstallSpooledAsync(spooled, install, new InstallRequest(RequiredId: pending.Info.RequiredId, PackageId: pending.Info.PackageId), cancellationToken);
             }
         }
@@ -1435,17 +1439,7 @@ public sealed class ThemeInstaller(
 
     private static bool IsPendingId(string pendingId) => pendingId.Length == 32 && pendingId.All(char.IsAsciiHexDigitLower);
 
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // 留到下次清
-        }
-    }
+    private static void TryDeleteFile(string path) => Kernel.IO.FileCleanup.TryDeleteFile(path);
 
     /// <summary>一次安装的来历：从源装时要求的主题 ID 与包 ID、是否来自共享存储（同步）、沿用的安装时间。</summary>
     private sealed record InstallRequest(string? RequiredId = null, string? PackageId = null, bool FromStore = false, DateTimeOffset? InstalledAt = null, SemanticVersion? UpgradeTarget = null);

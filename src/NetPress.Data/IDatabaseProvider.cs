@@ -41,6 +41,10 @@ public interface IDatabaseProvider
     /// <param name="connectionString">连接串。</param>
     /// <returns>锁或 <see langword="null"/>。</returns>
     IDistributedLock? CreateLock(string connectionString);
+
+    /// <summary>为当前 Shell 创建隔离的 EF Core 内部服务容器；插件上下文共用它并随 Shell 释放，兼顾模型缓存与程序集回收。</summary>
+    /// <returns>内部服务容器，或 <see langword="null"/> 表示退回关闭内部容器缓存。</returns>
+    IServiceProvider? CreatePluginServiceProvider() => null;
 }
 
 /// <summary>数据库能力。</summary>

@@ -1,7 +1,7 @@
 @* 按钮（规范 C1）：主 / 默认 / 幽灵 / 危险 / 文字；带图标、整宽、加载中（aria-busy + 转圈）。给了 Href 就输出 <a>，否则 <button>。 *@
 @if (Href is not null)
 {
-    <a @attributes="AdditionalAttributes" class="@Class" href="@Href" aria-disabled="@(Disabled ? "true" : null)" aria-busy="@(Loading ? "true" : null)">@Inner</a>
+    <a @attributes="AdditionalAttributes" class="@Class" href="@(Disabled ? null : Href)" tabindex="@(Disabled ? "-1" : null)" aria-disabled="@(Disabled ? "true" : null)" aria-busy="@(Loading ? "true" : null)">@Inner</a>
 }
 else
 {

@@ -58,8 +58,11 @@ export function inlineImageAttrs(
   };
 }
 
-export function safeAddress(value: string | null, link = false): boolean {
+const SAFE_DATA_IMAGE = /^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,/i;
+
+export function safeAddress(value: string | null, link = false, dataImage = false): boolean {
   if (!value?.trim() || /\p{Cc}/u.test(value) || value.includes("\\")) return false;
+  if (dataImage && SAFE_DATA_IMAGE.test(value.trim())) return true;
   try {
     const protocol = new URL(value, "https://netpress.invalid/").protocol;
     return (

@@ -10,7 +10,7 @@ using NetPress.Localization;
 namespace NetPress.Blocks;
 
 /// <summary>把 WordPress.tv 公开文章映射到已验证的 VideoPress 视频编号。</summary>
-internal sealed partial class WordPressTvEmbedResolver : IDisposable
+internal sealed partial class WordPressTvEmbedResolver
 {
     internal static ObjectCacheGroup<Video> VideoGroup { get; } =
         new("netpress.blocks", "wordpress-tv", ObjectCacheScope.SiteShared, TimeSpan.FromMinutes(30));
@@ -20,15 +20,8 @@ internal sealed partial class WordPressTvEmbedResolver : IDisposable
     private readonly IStringLocalizer _localizer;
     private readonly IServiceScopeFactory? _scopes;
 
-    public WordPressTvEmbedResolver(IObjectCache cache, IStringLocalizer? translator = null, IServiceScopeFactory? scopes = null)
-        : this(cache, new HttpClient(new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            AutomaticDecompression = DecompressionMethods.All,
-            MaxResponseHeadersLength = 16,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-        }), translator, scopes)
+    public WordPressTvEmbedResolver(IObjectCache cache, BlocksHttpClient http, IStringLocalizer? translator = null, IServiceScopeFactory? scopes = null)
+        : this(cache, http.CreateClient(), translator, scopes)
     {
     }
 
@@ -135,8 +128,6 @@ internal sealed partial class WordPressTvEmbedResolver : IDisposable
         }
         return "https://wordpress.tv" + address.AbsolutePath.TrimEnd('/') + "/";
     }
-
-    public void Dispose() => _client.Dispose();
 
     internal readonly record struct Video(string? Id, int Width, int Height);
 

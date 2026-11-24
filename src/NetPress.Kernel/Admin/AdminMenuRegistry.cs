@@ -1,4 +1,5 @@
 using NetPress.Admin;
+using NetPress.Kernel.Http;
 using NetPress.Kernel.Shells;
 
 namespace NetPress.Kernel.Admin;
@@ -120,7 +121,7 @@ public sealed class AdminMenuRegistry : IAdminMenuRegistry, IFreezableRegistry, 
             throw new ArgumentException($"菜单项「{item.Id}」没有显示名", nameof(item));
         }
 
-        if (item.Url is not null && !IsLocalUrl(item.Url))
+        if (item.Url is not null && !UrlSafety.IsLocal(item.Url))
         {
             throw new ArgumentException($"菜单项「{item.Id}」的地址「{item.Url}」不是站内路径", nameof(item));
         }
@@ -130,10 +131,6 @@ public sealed class AdminMenuRegistry : IAdminMenuRegistry, IFreezableRegistry, 
             throw new InvalidOperationException($"后台菜单项「{item.Id}」已登记过");
         }
     }
-
-    /// <summary>只接受站内路径（防开放跳转）。</summary>
-    private static bool IsLocalUrl(string? value) =>
-        !string.IsNullOrWhiteSpace(value) && value.StartsWith('/') && !value.StartsWith("//", StringComparison.Ordinal) && !value.StartsWith("/\\", StringComparison.Ordinal);
 
     private void EnsureWritable()
     {

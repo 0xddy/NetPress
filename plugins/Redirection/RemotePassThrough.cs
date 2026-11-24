@@ -47,7 +47,13 @@ internal sealed class RemotePassThrough : IDisposable
                 using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linked.Token);
                 if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308 && response.Headers.Location is { } location)
                 {
-                    target = location.IsAbsoluteUri ? location : new Uri(target, location);
+                    var nextTarget = location.IsAbsoluteUri ? location : new Uri(target, location);
+                    if (target.Scheme == Uri.UriSchemeHttps && nextTarget.Scheme == Uri.UriSchemeHttp)
+                    {
+                        http.Response.StatusCode = StatusCodes.Status502BadGateway;
+                        return;
+                    }
+                    target = nextTarget;
                     continue;
                 }
                 if (response.Content.Headers.ContentLength > MaxBytes)
@@ -63,7 +69,11 @@ internal sealed class RemotePassThrough : IDisposable
                     await buffer.WriteAsync(bytes.AsMemory(0, read), linked.Token);
                 }
                 http.Response.StatusCode = (int)response.StatusCode;
+                var mediaType = response.Content.Headers.ContentType?.MediaType;
                 http.Response.ContentType = response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
+                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                if (IsActiveMarkupType(mediaType))
+                    http.Response.Headers["Content-Security-Policy"] = "sandbox";
                 if (!HttpMethods.IsHead(http.Request.Method))
                 {
                     http.Response.ContentLength = buffer.Length;
@@ -121,6 +131,13 @@ internal sealed class RemotePassThrough : IDisposable
     }
 
     private static readonly string[] BlockedV4 = ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4"];
+
+    private static bool IsActiveMarkupType(string? mediaType) =>
+        string.Equals(mediaType, "text/html", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(mediaType, "application/xhtml+xml", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(mediaType, "image/svg+xml", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(mediaType, "application/xml", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(mediaType, "text/xml", StringComparison.OrdinalIgnoreCase);
 
     public void Dispose() => _client.Dispose();
 }

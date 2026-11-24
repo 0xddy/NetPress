@@ -12,8 +12,9 @@ namespace NetPress.Plugins.SeoTools;
 
 /// <summary>保存评分、筛选索引与渲染依赖，供编辑器和后台列表共同读取。</summary>
 internal sealed partial class SeoAssessmentStore(IDocumentStore<SeoAssessment> documents, IDocumentStore<SeoAssessmentDependency> dependencies,
-    IContentStore contents, IContentImageRenderer images, IDistributedLock locks, ILogger<SeoAssessmentStore> logger)
+    IContentStore contents, IContentImageRenderer images, IDistributedLock locks, IJobQueue jobs, ILogger<SeoAssessmentStore> logger)
 {
+    private const int ImmediateRefreshLimit = 8;
     private const string Collection = "content-assessment";
     private const string DependencyCollection = "assessment-dependency";
     private const string LockName = SeoToolsPlugin.Id + ":assessments";
@@ -69,41 +70,58 @@ internal sealed partial class SeoAssessmentStore(IDocumentStore<SeoAssessment> d
         await ReplaceDependenciesAsync(id, [], cancellationToken);
     }
 
-    public async Task InvalidateAsync(IEnumerable<string> tags, long? except, CancellationToken cancellationToken)
+    public async Task InvalidateAsync(IEnumerable<string> tags, long? except, CancellationToken cancellationToken, bool immediate = true)
     {
-        await using var lease = await locks.AcquireAsync(LockName, cancellationToken);
-        var affected = new HashSet<long>();
-        foreach (var tag in tags.Distinct(StringComparer.Ordinal))
+        var queueBackfill = false;
+        await using (await locks.AcquireAsync(LockName, cancellationToken))
         {
-            await foreach (var dependency in FindAsync("tag", Hash(tag), cancellationToken))
+            var affected = new HashSet<long>();
+            foreach (var tag in tags.Distinct(StringComparer.Ordinal))
             {
-                if (dependency.Document.ContentId != except)
-                    affected.Add(dependency.Document.ContentId);
+                await foreach (var dependency in FindAsync("tag", Hash(tag), cancellationToken))
+                {
+                    if (dependency.Document.ContentId != except)
+                        affected.Add(dependency.Document.ContentId);
+                }
+            }
+
+            // 先移除全部旧索引。即使随后某个模板渲染失败，筛选也不会使用旧分数。
+            foreach (var id in affected)
+            {
+                _ = await documents.DeleteAsync(Collection, Key(id), cancellationToken);
+                DropRead(id);
+            }
+
+            if (affected.Count == 0)
+                return;
+
+            if (!immediate || affected.Count > ImmediateRefreshLimit)
+            {
+                queueBackfill = true;
+            }
+            else
+            {
+                foreach (var id in affected)
+                {
+                    if (await contents.GetAsync(id, cancellationToken) is not { } content)
+                    {
+                        await ReplaceDependenciesAsync(id, [], cancellationToken);
+                        continue;
+                    }
+                    try
+                    {
+                        _ = await RefreshAsync(content, cancellationToken);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        RefreshFailed(logger, id, ex);
+                    }
+                }
             }
         }
 
-        // 先移除全部旧索引。即使随后某个模板渲染失败，筛选也不会使用旧分数。
-        foreach (var id in affected)
-        {
-            _ = await documents.DeleteAsync(Collection, Key(id), cancellationToken);
-            DropRead(id);
-        }
-        foreach (var id in affected)
-        {
-            if (await contents.GetAsync(id, cancellationToken) is not { } content)
-            {
-                await ReplaceDependenciesAsync(id, [], cancellationToken);
-                continue;
-            }
-            try
-            {
-                _ = await RefreshAsync(content, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                RefreshFailed(logger, id, ex);
-            }
-        }
+        if (queueBackfill)
+            _ = await SeoAssessmentBackfill.QueueAsync(jobs, cancellationToken);
     }
 
     private async Task<SeoAssessment> RefreshAsync(Content content, CancellationToken cancellationToken)
@@ -202,6 +220,9 @@ internal sealed class SeoAssessmentBackfill(IContentStore contents, IContentType
         }
     }
 
-    public static Task<Job> QueueAsync(PluginLifecycleContext context) => context.Services.GetRequiredService<IJobQueue>()
-        .EnqueueAsync(JobType, new JobEnqueueOptions { UniqueKey = JobType }, context.CancellationToken);
+    public static Task<Job> QueueAsync(IJobQueue jobs, CancellationToken cancellationToken) =>
+        jobs.EnqueueAsync(JobType, new JobEnqueueOptions { UniqueKey = JobType }, cancellationToken);
+
+    public static Task<Job> QueueAsync(PluginLifecycleContext context) =>
+        QueueAsync(context.Services.GetRequiredService<IJobQueue>(), context.CancellationToken);
 }

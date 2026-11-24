@@ -36,7 +36,7 @@ export function copyBlocks(blocks: readonly Block[]): Block[] {
       ? { ...rest, id: newId(), children: children.map(strip) }
       : { ...rest, id: newId() };
   };
-  return (JSON.parse(JSON.stringify(blocks)) as Block[]).map(strip);
+  return structuredClone(blocks).map(strip);
 }
 
 /** 指向样板的引用块；schema 里没有这种节点（离线用的本地镜像）给 null。 */

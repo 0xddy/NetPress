@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Users;
 
@@ -18,12 +19,17 @@ public sealed partial class ContentStore
         if (types.Length == 0)
             return [];
 
+        var isMySql = _db.Database.ProviderName == PluginColumnTypes.MySqlProvider;
         var query = new ContentQuery { Types = types, Statuses = [ContentStatus.Published] };
         var rows = BuildRows(query, _currentUser?.Principal ?? NetPressClaims.SystemPrincipal, [], applyStatuses: true)
             .Where(row => types.Contains(row.Type) && row.Status == ContentStatus.Published &&
-                EF.Property<string?>(row, nameof(ContentRecord.Password)) == null && EF.Property<string>(row, nameof(ContentRecord.CustomFields)) != "{}")
+                EF.Property<string?>(row, nameof(ContentRecord.Password)) == null &&
+                (isMySql
+                    ? ContentSearchFunctions.JsonLength(EF.Property<string>(row, nameof(ContentRecord.CustomFields))) > 0
+                    : EF.Property<string>(row, nameof(ContentRecord.CustomFields)) != "{}"))
             .OrderByDescending(static row => row.Id)
-            .Select(static row => EF.Property<string>(row, nameof(ContentRecord.CustomFields)));
+            .Select(static row => EF.Property<string>(row, nameof(ContentRecord.CustomFields)))
+            .Take(200);
         const int limit = 30;
         var keys = new HashSet<string>(StringComparer.Ordinal);
         await foreach (var json in rows.AsAsyncEnumerable().WithCancellation(cancellationToken))

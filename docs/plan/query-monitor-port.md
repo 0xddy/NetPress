@@ -41,7 +41,7 @@
 
 - WordPress 的 PHP `wpdb`/`db.php`、WP-CLI 链接命令、PHP 错误处理器、`wp_die`、PHP 字节码、MO 文件、Debug Bar、Timber、原版权限编辑插件及 WordPress 网络站点接口依附原平台。NetPress 侧按用户任务核对等价的宿主信息与实际接入边界。停用和卸载以 NetPress 插件生命周期验证。上游未声明需迁入诊断数据，诊断 cookie、浏览器偏好和上游 API 契约按各自条目确认本批范围。
 - 台账中的 NetPress 栏给出验收目标，逐行核销时填入决定、实际契约/实现位置及运行证据。重点补证 SQL 来源、SSR 区块、出站 HTTP、缓存、权限和日志的覆盖条件，另登记认证前后、响应已启动、请求过期和站点隔离的实测。缺失采集结果须能区分未发生与未接入。
-- 原版已有普通前台、移动/桌面、匿名、REST 与 Cookie 实测。经典主题条件、缺失 drop-in、REST envelope、PHP fatal 与 HTTP 短路分支目前采用 4.1.1 源码证据。最终包在 NetPress 上按仓库门禁与真实宿主检查同一冻结版本。[插件移植手册](../guide/wordpress-plugin-porting.md) · [仓库验收规则](../../agent.md)
+- 原版已有普通前台、移动/桌面、匿名、REST 与 Cookie 实测。经典主题条件、缺失 drop-in、REST envelope、PHP fatal 与 HTTP 短路分支目前采用 4.1.1 源码证据。最终包在 NetPress 上按仓库门禁与真实宿主检查同一冻结版本。[插件移植手册](../guide/wordpress-plugin-porting.md) · [仓库验收规则](../../AGENTS.md)
 
 ## NetPress 入口与开发者接入
 

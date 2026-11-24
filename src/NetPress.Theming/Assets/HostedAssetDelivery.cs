@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -23,9 +24,14 @@ internal sealed class HostedAssetDelivery : IDisposable
 {
     internal const string VariantParameter = "__np_min";
     private const int MaximumTransformBytes = 2 * 1024 * 1024;
+    private const int MaximumSourceHashCacheEntries = 2048;
     private const string VariantCacheControl = "public, max-age=31536000, immutable";
     private static readonly FileExtensionContentTypeProvider Types = new();
     private readonly List<Mount> _mounts = [];
+    private readonly ConcurrentDictionary<(string Path, long Length, long ModifiedTicks), string> _sourceHashes = new();
+    private readonly ConcurrentDictionary<string, Lazy<Task<byte[]?>>> _inflight = new(StringComparer.Ordinal);
+    private readonly CancellationTokenSource _shutdown = new();
+    private int _disposed;
 
     internal HostedAssetDelivery(ShellBuildContext shell, IThemeExtensions extensions)
     {
@@ -48,6 +54,11 @@ internal sealed class HostedAssetDelivery : IDisposable
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            _shutdown.Cancel();
+            _shutdown.Dispose();
+        }
         foreach (var mount in _mounts)
         {
             if (mount.Owned && mount.Files is IDisposable provider)
@@ -67,11 +78,11 @@ internal sealed class HostedAssetDelivery : IDisposable
         {
             if (!CanTransform(asset) || LocalPath(asset.Url) is not { } path || Find(path) is not { } source
                 || await SelectTransformAsync(transforms, http, asset, token) is not { } selected
-                || await ReadSmallAsync(source.File, token) is not { } content)
+                || await GetSourceHashAsync(source.File, token) is not { } hashed)
             {
                 continue;
             }
-            var signature = Signature(asset, selected.Rule, content);
+            var signature = Signature(asset, selected.Rule, hashed.Hash);
             urls[asset.Handle] = QueryHelpers.AddQueryString(PageAssets.Href(asset), VariantParameter, signature);
         }
         return urls;
@@ -190,10 +201,10 @@ internal sealed class HostedAssetDelivery : IDisposable
 
     private static PathString? LocalPath(string url)
     {
-        if (!url.StartsWith('/') || url.StartsWith("//", StringComparison.Ordinal) || url.Contains('\\'))
+        if (NetPress.Kernel.Http.UrlSafety.TryLocal(url) is not { } local)
             return null;
-        var end = url.AsSpan().IndexOfAny('?', '#');
-        return PathString.FromUriComponent(end < 0 ? url : url[..end]);
+        var end = local.AsSpan().IndexOfAny('?', '#');
+        return PathString.FromUriComponent(end < 0 ? local : local[..end]);
     }
 
     private static bool CanTransform(AssetDefinition asset) =>
@@ -227,35 +238,53 @@ internal sealed class HostedAssetDelivery : IDisposable
         }
     }
 
-    private static string Signature(AssetDefinition asset, PublicAssetTransform rule, byte[] content)
+    private async ValueTask<(string Hash, byte[]? Bytes)?> GetSourceHashAsync(IFileInfo file, CancellationToken token)
     {
-        var hash = Convert.ToHexStringLower(SHA256.HashData(content));
-        var description = string.Create(CultureInfo.InvariantCulture, $"{asset.Kind}:{asset.Handle}:{rule.Partition}:{hash}");
+        if (file.Length is <= 0 or > MaximumTransformBytes)
+            return null;
+        var physical = file.PhysicalPath;
+        if (physical is { Length: > 0 } && _sourceHashes.TryGetValue((physical, file.Length, file.LastModified.UtcTicks), out var cachedHash))
+            return (cachedHash, null);
+        if (await ReadSmallAsync(file, token) is not { } bytes)
+            return null;
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        if (physical is { Length: > 0 })
+        {
+            if (_sourceHashes.Count >= MaximumSourceHashCacheEntries)
+                _sourceHashes.Clear();
+            _sourceHashes[(physical, file.Length, file.LastModified.UtcTicks)] = hash;
+        }
+        return (hash, bytes);
+    }
+
+    private static string Signature(AssetDefinition asset, PublicAssetTransform rule, string contentHash)
+    {
+        var description = string.Create(CultureInfo.InvariantCulture, $"{asset.Kind}:{asset.Handle}:{rule.Partition}:{contentHash}");
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(description)));
     }
 
-    private static async Task<byte[]?> ResolveVariantAsync(HttpContext http, IFileInfo file, string signature, CancellationToken token)
+    private async Task<byte[]?> ResolveVariantAsync(HttpContext http, IFileInfo file, string signature, CancellationToken token)
     {
         var services = http.RequestServices;
         var registry = services.GetRequiredService<IAssetRegistry>();
         var transforms = services.GetServices<IPublicAssetTransformPolicy>().ToArray();
         var candidates = registry.All.Where(asset => CanTransform(asset) && LocalPath(asset.Url) == http.Request.Path);
-        byte[]? source = null;
+        (string Hash, byte[]? Bytes)? source = null;
         foreach (var asset in candidates)
         {
             if (await SelectTransformAsync(transforms, http, asset, token) is not { } selected)
                 continue;
-            source ??= await ReadSmallAsync(file, token);
-            if (source is null)
+            source ??= await GetSourceHashAsync(file, token);
+            if (source is not { } hashed)
                 return null;
-            if (string.Equals(signature, Signature(asset, selected.Rule, source), StringComparison.Ordinal))
-                return await ReadOrTransformAsync(http, asset, selected.Policy, selected.Rule, signature, source, token);
+            if (string.Equals(signature, Signature(asset, selected.Rule, hashed.Hash), StringComparison.Ordinal))
+                return await ReadOrTransformAsync(http, file, asset, selected.Policy, selected.Rule, signature, hashed.Bytes, token);
         }
         return null;
     }
 
-    private static async Task<byte[]> ReadOrTransformAsync(HttpContext http, AssetDefinition asset, IPublicAssetTransformPolicy policy,
-        PublicAssetTransform rule, string signature, byte[] source, CancellationToken token)
+    private async Task<byte[]?> ReadOrTransformAsync(HttpContext http, IFileInfo file, AssetDefinition asset, IPublicAssetTransformPolicy policy,
+        PublicAssetTransform rule, string signature, byte[]? source, CancellationToken token)
     {
         var store = rule.StoreKey is { } name ? http.RequestServices.GetKeyedService<IOutputCacheStore>(name)
             : http.RequestServices.GetService<IOutputCacheStore>();
@@ -273,19 +302,78 @@ internal sealed class HostedAssetDelivery : IDisposable
             store = null;
         }
 
-        var transformed = policy.Transform(asset, source);
-        var result = transformed is { Length: > 0 } && transformed.Length < source.Length ? transformed : source;
+        if (Volatile.Read(ref _disposed) != 0)
+            return null;
+
+        if (!_inflight.TryGetValue(cacheKey, out var entry))
+        {
+            Lazy<Task<byte[]?>>? created = null;
+            created = new Lazy<Task<byte[]?>>(
+                () => RunVariantSingleFlightAsync(cacheKey, created!, async encodeToken =>
+                {
+                    var currentStore = store;
+                    try
+                    {
+                        if (currentStore is not null && await currentStore.GetAsync(cacheKey, encodeToken) is { Length: > 0 } existing)
+                            return existing;
+                    }
+                    catch (Exception error) when (!encodeToken.IsCancellationRequested && error is IOException or UnauthorizedAccessException)
+                    {
+                        currentStore = null;
+                    }
+
+                    var bytes = source ?? await ReadSmallAsync(file, encodeToken);
+                    if (bytes is null)
+                        return null;
+                    var transformed = policy.Transform(asset, bytes);
+                    var result = transformed is { Length: > 0 } && transformed.Length < bytes.Length ? transformed : bytes;
+                    try
+                    {
+                        if (currentStore is not null)
+                            await currentStore.SetAsync(cacheKey, result, [], rule.Lifetime, encodeToken);
+                    }
+                    catch (Exception error) when (!encodeToken.IsCancellationRequested && error is IOException or UnauthorizedAccessException)
+                    {
+                        // 变换结果仍可用于本次响应。
+                    }
+                    return result;
+                }),
+                LazyThreadSafetyMode.ExecutionAndPublication);
+            entry = _inflight.GetOrAdd(cacheKey, created);
+        }
+
+        var produced = await entry.Value.WaitAsync(token);
+        if (produced is null)
+            return null;
+        http.Response.Headers.Append("Cache-Status", "NetPress-Asset; fwd=uri-miss");
+        return produced;
+    }
+
+    private async Task<byte[]?> RunVariantSingleFlightAsync(string cacheKey, Lazy<Task<byte[]?>> owner, Func<CancellationToken, Task<byte[]?>> factory)
+    {
         try
         {
-            if (store is not null)
-                await store.SetAsync(cacheKey, result, [], rule.Lifetime, token);
+            if (Volatile.Read(ref _disposed) != 0)
+                return null;
+            CancellationTokenSource budget;
+            try
+            {
+                budget = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+            }
+            catch (ObjectDisposedException)
+            {
+                return null;
+            }
+            using (budget)
+            {
+                budget.CancelAfter(TimeSpan.FromSeconds(60));
+                return await factory(budget.Token);
+            }
         }
-        catch (Exception error) when (!token.IsCancellationRequested && error is IOException or UnauthorizedAccessException)
+        finally
         {
-            // 变换结果仍可用于本次响应。
+            _inflight.TryRemove(KeyValuePair.Create(cacheKey, owner));
         }
-        http.Response.Headers.Append("Cache-Status", "NetPress-Asset; fwd=uri-miss");
-        return result;
     }
 
     private sealed record Mount(PathString Path, IFileProvider Files, bool Owned, string DefaultCacheControl);

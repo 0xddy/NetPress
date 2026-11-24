@@ -69,7 +69,7 @@ export function inspectBody(tree, document) {
   const visit = (blocks) => {
     for (const { type, attrs = {}, visibility, children } of blocks ?? []) {
       if (visibility === false) continue;
-      if (textTypes.has(type) || type.startsWith("netpress.seo-tools/")) {
+      if (textTypes.has(type) || type.startsWith("seo-tools/")) {
         const extra = type === "core/html" ? attrs.html : type === "core/table" ? attrs.rows : attrs.items;
         const text = clean([collectValues(attrs), collectValues(extra)].join(" "));
         if (text) parts.push(text);

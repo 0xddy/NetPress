@@ -48,9 +48,9 @@
   .pg-list__table td[data-np-column-label]::before { content: attr(data-np-column-label); position: absolute; left: 10px; width: 30%; font-weight: var(--npa-fw-semibold); }
   .pg-list__table tbody td.pg-list__col-extension:not([hidden]) { display: grid; grid-template-columns: minmax(0, 30%) minmax(0, 1fr); column-gap: 5%; padding-inline-start: 10px; }
   .pg-list__table td.pg-list__col-extension::before { position: static; width: auto; overflow-wrap: anywhere; }
-  .np-js .pg-list__table [data-np-col-primary] { padding-right: 42px; }
+  .np-js .pg-list__table [data-np-col-primary] { min-height: 44px; padding-right: 42px; }
   .np-js .pg-list__table tr:has([data-np-row-toggle][aria-expanded="false"]) :is(td[data-np-col], .np-row-actions) { display: none; }
-  .np-js .pg-list__row-toggle { display: inline-grid; place-items: center; position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--npa-text-2); cursor: pointer; }
+  .np-js .pg-list__row-toggle { display: inline-grid; place-items: center; position: absolute; top: 2px; right: 4px; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--npa-text-2); cursor: pointer; }
   .pg-list__row-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 }
 
@@ -142,6 +142,16 @@
 .pg-comments__reply-submit { padding: 5px 7px 10px; }
 .pg-comments__reply-actions { display: flex; align-items: center; gap: 5px; margin: 2px 0 0; }
 .pg-comments__reply-error { margin: 13px 0 15px; }
+@media (max-width: 782px) {
+  .pg-comments__table { min-width: 0; }
+  .pg-comments__table .np-col-check { order: 1; }
+  .pg-comments__table .pg-comments__col-comment { order: 2; overflow-wrap: anywhere; }
+  .pg-comments__table .pg-comments__col-author { order: 3; }
+  .pg-comments__table .pg-comments__col-response { order: 4; }
+  .pg-comments__table .pg-comments__col-date { order: 5; }
+  .pg-comments__table .pg-comments__col-author::after { content: ""; display: block; clear: both; }
+  .pg-comments__edithead .np-input { max-width: 100%; }
+}
 
 /* ── 分类目录 / 标签（edit-tags.php：#col-left 35% + #col-right 65%，两栏各 6px 内边距；term.php 的 form-table） ── */
 /* 标题下面紧跟搜索框（p.search-box 上下 11），再是两栏：主区各块之间的 8 间距这里不要（WordPress 是普通文档流） */
@@ -244,15 +254,18 @@
 .pg-applications__scopes { margin-top: 4px; }
 .pg-applications__table :is(th, td) { overflow-wrap: anywhere; }
 @media (min-width: 783px) {
-  .pg-applications__table th[data-np-col="client"] { width: 23%; }
-  .pg-applications__table th[data-np-col="redirect"] { width: 32%; }
-  .pg-applications__table th[data-np-col="scopes"] { width: 23%; }
+  .pg-applications__table th[data-np-col="client"] { width: 34%; }
+  .pg-applications__table th[data-np-col="redirect"] { width: 26%; }
+  .pg-applications__table th[data-np-col="scopes"] { width: 20%; }
 }
 
 /* ── 个人资料（profile.php；「个人访问令牌」照「应用程序密码」一节：说明、新建、列表表格） ── */
 .pg-account__desc { margin: 1em 0; max-width: var(--npa-read-max); }
 @media (max-width: 782px) {
-  .pg-account__inline { max-width: 100%; }
+  .pg-user__inline, .pg-account__inline { max-width: 100%; min-width: 0; }
+  .pg-user__inline > .np-input, .pg-account__inline > .np-input { width: 100%; }
+  .pg-account__table { min-width: 0; }
+  .pg-account__table tbody td.np-col-actions { text-align: left; }
 }
 .pg-account__tokens .np-table-wrap { margin-top: 1em; }
 .pg-account__table { min-width: 760px; }
@@ -271,7 +284,7 @@
 /* 就地新建 / 吊销令牌后的提示（WordPress 的 .new-application-password-notice 与 notice is-dismissible）：表单下面；明文框 25em 等宽 + 「复制」+「已复制！」 */
 .pg-account__notice { margin: 1em 0; }
 .pg-account__display { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 0.5em; }
-.pg-account__display .np-input { width: 25em; max-width: 100%; }
+.pg-account__display .np-input { width: min(48ch, 100%); max-width: 100%; }
 .pg-account__created p { margin: 0.5em 0; }
 .pg-account__copied { color: var(--npa-success-fg); }
 .pg-account__revoke-all { margin: 1em 0 0; }

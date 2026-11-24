@@ -1,6 +1,7 @@
 import { __ } from "@netpress/editor-sdk";
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../components/Button";
+import { safeAddress } from "../../canvas/figure-html";
 import { NoteAvatar } from "./NoteCard";
 import type { NoteMention } from "./service";
 
@@ -37,7 +38,7 @@ export function NoteForm({ initial = "", label, busy, submit, cancel, autoFocus 
     }
     setQuery(null);
   };
-  useLayoutEffect(() => { if (input.current) { input.current.innerHTML = initial; if (autoFocus) input.current.focus(); } }, []);
+  useLayoutEffect(() => { if (input.current) { input.current.innerHTML = initial; if (autoFocus) input.current.focus(); } }, [initial, autoFocus]);
   useLayoutEffect(() => {
     const selection = () => {
       const current = document.getSelection();
@@ -95,15 +96,16 @@ export function NoteForm({ initial = "", label, busy, submit, cancel, autoFocus 
       <Button icon="code" label={__("Notes.Code")} size="small" disabled={busy} onClick={() => format("code")} />
     </div>}
     {linkOpen && <div class="npe-notes__link"><input aria-label={__("Notes.Link")} type="url" value={link} onInput={event => setLink(event.currentTarget.value)} />
-      <Button disabled={busy || !/^(https?:|mailto:|tel:|\/|#)/i.test(link)} onClick={() => { if (restore()) { document.execCommand("createLink", false, link); sync(); } setLinkOpen(false); }}>{__("Notes.ApplyLink")}</Button>
+      <Button disabled={busy || !safeAddress(link, true)} onClick={() => { if (restore()) { document.execCommand("createLink", false, link); sync(); } setLinkOpen(false); }}>{__("Notes.ApplyLink")}</Button>
       <Button onClick={() => setLinkOpen(false)}>{__("Common.Cancel")}</Button></div>}
     <div ref={input} class={empty ? "is-empty" : undefined} data-placeholder={placeholder} role="textbox" aria-label={label} aria-multiline="true" aria-autocomplete="list" aria-controls={options.length ? listId : undefined} aria-activedescendant={options.length ? `${listId}-${option}` : undefined} aria-expanded={query !== null && !!options.length}
       contentEditable={!busy} tabIndex={0} onInput={sync} onPaste={event => {
         const html = event.clipboardData?.getData("text/html"); if (!html) return;
         event.preventDefault(); const template = document.createElement("template"); template.innerHTML = html;
+        for (const danger of template.content.querySelectorAll("script,style,noscript")) danger.remove();
         for (const node of [...template.content.querySelectorAll("*")].reverse()) {
           if (!["STRONG", "B", "EM", "I", "A", "CODE", "BR", "P"].includes(node.tagName)) { node.replaceWith(...node.childNodes); continue; }
-          for (const attribute of [...node.attributes]) if (!(node.tagName === "A" && attribute.name === "href" && /^(https?:|mailto:|tel:|\/|#)/i.test(attribute.value))) node.removeAttribute(attribute.name);
+          for (const attribute of [...node.attributes]) if (!(node.tagName === "A" && attribute.name === "href" && safeAddress(attribute.value, true))) node.removeAttribute(attribute.name);
         }
         document.execCommand("insertHTML", false, template.innerHTML); sync();
       }} />

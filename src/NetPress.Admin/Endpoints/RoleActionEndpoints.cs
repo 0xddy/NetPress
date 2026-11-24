@@ -44,31 +44,27 @@ public static class RoleActionEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (await AdminFormGuard.ReadFormAsync(
+                http,
+                antiforgery,
+                ListPath,
+                cancellationToken,
+                onExpired: async submission =>
+                {
+                    if (submission.Ajax)
+                    {
+                        await JsonAsync(http, new RoleActionResponse { Error = translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value }, cancellationToken);
+                        return;
+                    }
+
+                    AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
+                    http.Response.Redirect(submission.ReturnUrl);
+                }) is not { } submission)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        var form = await http.Request.ReadFormAsync(cancellationToken);
-        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? ListPath;
-        var ajax = form["ajax"].ToString() == "1";
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            if (ajax)
-            {
-                await JsonAsync(http, new RoleActionResponse { Error = translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value }, cancellationToken);
-                return;
-            }
-
-            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
-            http.Response.Redirect(returnUrl);
-            return;
-        }
+        var (form, returnUrl, ajax) = submission;
 
         if (!await checker.HasAsync(http.User, Capabilities.UsersPromote, cancellationToken))
         {

@@ -1,5 +1,5 @@
-using System.Collections.Concurrent;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -13,7 +13,7 @@ namespace NetPress.Kernel.Reflection;
 /// </summary>
 public static partial class XmlDocs
 {
-    private static readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, XElement>> Files = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConditionalWeakTable<Assembly, IReadOnlyDictionary<string, XElement>> Files = new();
 
     /// <summary>类型的 <c>summary</c>。</summary>
     /// <param name="type">类型。</param>
@@ -127,16 +127,23 @@ public static partial class XmlDocs
         return TypeId(type);
     }
 
+    /// <summary>直接取得成员的 XML 文档节点（找不到返回 <see langword="null"/>）。</summary>
+    public static XElement? MemberElement(MemberInfo member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        return Element(member);
+    }
+
     private static XElement? Member(Assembly assembly, string id)
     {
-        if (string.IsNullOrEmpty(assembly.Location))
+        var members = Files.GetValue(assembly, static asm =>
         {
-            return null;
-        }
+            if (string.IsNullOrEmpty(asm.Location))
+            {
+                return new Dictionary<string, XElement>(StringComparer.Ordinal);
+            }
 
-        var members = Files.GetOrAdd(assembly.Location, static location =>
-        {
-            var path = Path.ChangeExtension(location, ".xml");
+            var path = Path.ChangeExtension(asm.Location, ".xml");
             if (!File.Exists(path))
             {
                 return new Dictionary<string, XElement>(StringComparer.Ordinal);
@@ -156,7 +163,7 @@ public static partial class XmlDocs
 
                 return result;
             }
-            catch (System.Xml.XmlException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Xml.XmlException)
             {
                 return new Dictionary<string, XElement>(StringComparer.Ordinal);
             }

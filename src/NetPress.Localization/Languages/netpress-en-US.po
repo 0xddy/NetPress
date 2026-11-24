@@ -473,7 +473,7 @@ msgstr "Expires"
 msgid "AccountPage.IHaveSavedIt"
 msgstr "I have saved it"
 
-#. 如果您丢失了您的手机或是在公共电脑上登录了您的账户，您可以立即注销其他设备的登陆状态，并只保留此处的登录状态。
+#. 如果您丢失了您的手机或是在公共电脑上登录了您的账户，您可以立即注销其他设备的登录状态，并只保留此处的登录状态。
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:96
 msgid "AccountPage.IfYouLoseYourPhoneOrLeaveYourAccountLogged"
 msgstr "If you lose your phone or leave your account logged in at a public computer, you can log out everywhere else and stay logged in here."
@@ -1179,7 +1179,7 @@ msgstr "“{0}” requires a media item."
 msgid "AdminFieldForm.TypeID"
 msgstr "Type:ID"
 
-#. {0} 预览版 版本
+#. {0} 预览版
 #: src/NetPress.Admin/Components/Layout/AdminLayout.razor:45
 msgid "AdminLayout.PrereleaseVersion"
 msgstr "Prerelease version {0}"
@@ -1937,7 +1937,7 @@ msgstr "Theme: {0} → {1}"
 #. 去 {0}
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:243
 msgid "AuditWriter.To"
-msgstr "to {0}"
+msgstr "remove {0}"
 
 #. 令牌
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:588
@@ -4090,6 +4090,9 @@ msgstr "Your comment is awaiting moderation."
 #: modules/NetPress.Modules.Comments/CommentsPlugin.cs:63
 msgid "CommentsPlugin.ReplyNestedTooDeep"
 msgstr "Reply nested too deep"
+
+msgid "CommentsPlugin.TooManyComments"
+msgstr "You are posting comments too quickly. Please try again later."
 
 #. 多栏区块中的一栏。
 #: client/editor/src/schema/definitions.ts:594
@@ -29152,3 +29155,23 @@ msgstr "Your version has been autosaved."
 #: client/editor/src/app/canvas/ConflictDialog.tsx
 msgid "ConflictDialog.BackupRetry"
 msgstr "Retry backup"
+
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs
+msgid "Theming.PageFraction"
+msgstr "Page {0} of {1}"
+
+#: src/NetPress.Theming/FluidPageRenderer.cs
+msgid "Theming.NotFoundTitle"
+msgstr "Not Found"
+
+#: src/NetPress.Theming/FluidPageRenderer.cs
+msgid "Theming.SearchTitle"
+msgstr "Search: {0}"
+
+#: src/NetPress.Theming/FluidPageRenderer.cs
+msgid "Theming.TemplateErrorTitle"
+msgstr "Template Error"
+
+#: src/NetPress.Theming/FluidPageRenderer.cs
+msgid "Theming.TemplateErrorMessage"
+msgstr "The page template could not be rendered. Details have been logged."

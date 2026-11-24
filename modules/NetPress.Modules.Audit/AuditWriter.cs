@@ -32,7 +32,12 @@ internal sealed class AuditTrail
 internal static class AuditWriter
 {
     /// <summary>值里带这些词的设置属性只记「已改动」，不记前后值。</summary>
-    private static readonly string[] SecretHints = ["password", "secret", "token", "apikey", "api_key", "privatekey", "private_key", "credential"];
+    private static readonly string[] SecretHints =
+    [
+        "password", "passphrase", "secret", "token", "auth", "bearer",
+        "apikey", "api_key", "privatekey", "private_key", "signingkey", "signing_key",
+        "clientsecret", "client_secret", "accesskey", "access_key", "credential", "webhook",
+    ];
 
     public static ValueTask ContentSavedAsync(ContentSaved e, HookContext context)
     {
@@ -55,7 +60,10 @@ internal static class AuditWriter
         Change(changes, "parentId", Text(before?.ParentId), Text(content.ParentId));
         Change(changes, "featuredMediaId", Text(before?.FeaturedMediaId), Text(content.FeaturedMediaId));
         Change(changes, "sortOrder", before is null ? null : Text(before.SortOrder), Text(content.SortOrder));
-        Change(changes, "body", before is null ? null : Text(before.Body.Blocks.Count), Text(content.Body.Blocks.Count));
+        if (before is null || before.Body.Blocks.Count != content.Body.Blocks.Count || !BodyHash(before.Body).SequenceEqual(BodyHash(content.Body)))
+        {
+            changes["body"] = Pair(before is null ? null : Text(before.Body.Blocks.Count), Text(content.Body.Blocks.Count));
+        }
         foreach (var taxonomy in content.Terms.Keys.Union(before?.Terms.Keys ?? [], StringComparer.Ordinal))
         {
             Change(changes, "terms." + taxonomy, Ids(before?.Terms, taxonomy), Ids(content.Terms, taxonomy));
@@ -319,7 +327,7 @@ internal static class AuditWriter
     {
         var translator = Translator(context);
         var changes = new JsonObject();
-        Change(changes, "body", e.Before?.Body, e.Comment.Body);
+        Change(changes, "body", Truncate(e.Before?.Body, 500), Truncate(e.Comment.Body, 500));
         Change(changes, "authorName", e.Before?.AuthorName, e.Comment.AuthorName);
         return WriteAsync(context, new AuditEntryDraft
         {
@@ -369,16 +377,21 @@ internal static class AuditWriter
     {
         var translator = Translator(context);
         var changes = new JsonObject();
+        var redacted = translator["AuditWriter.Redacted"].Value;
         foreach (var name in Names(e.Before).Union(Names(e.After), StringComparer.Ordinal).OrderBy(static n => n, StringComparer.Ordinal))
         {
-            var before = Property(e.Before, name);
-            var after = Property(e.After, name);
-            if (before == after)
+            var beforeElement = PropertyElement(e.Before, name);
+            var afterElement = PropertyElement(e.After, name);
+            var beforeRaw = RawText(beforeElement);
+            var afterRaw = RawText(afterElement);
+            if (beforeRaw == afterRaw)
             {
                 continue;
             }
 
-            changes[name] = IsSecret(name) ? Pair(translator["AuditWriter.Redacted"].Value, translator["Audit.ChangedAnnotation"].Value) : Pair(before, after);
+            changes[name] = IsSecret(name)
+                ? Pair(redacted, translator["Audit.ChangedAnnotation"].Value)
+                : Pair(RedactJson(beforeElement, redacted), RedactJson(afterElement, redacted));
         }
 
         var summary = e.After is null
@@ -408,10 +421,13 @@ internal static class AuditWriter
             }
 
             var plugins = e.Descriptor.Plugins.Select(static p => p.Id).ToArray();
+            var locks = context.Services.GetService<NetPress.Plugins.IDistributedLock>();
+            await using var lease = locks is null ? null : await locks.AcquireAsync("netpress.audit.shell-snapshot", context.CancellationToken);
             var previous = await documents.GetAsync(AuditShellSnapshot.Collection, AuditShellSnapshot.Key, context.CancellationToken);
-            // 同一描述可因查询命令或节点重启重新激活，保持相同的快照无需写入。
-            if (previous is not null && previous.Version == e.Descriptor.Version && previous.Theme == e.Descriptor.Theme
-                && previous.Plugins.SequenceEqual(plugins, StringComparer.Ordinal))
+            // 同一描述可因查询命令或节点重启重新激活，保持相同或更旧版本的快照无需写入。
+            if (previous is not null && (previous.Version > e.Descriptor.Version
+                || (previous.Version == e.Descriptor.Version && previous.Theme == e.Descriptor.Theme
+                    && previous.Plugins.SequenceEqual(plugins, StringComparer.Ordinal))))
             {
                 return;
             }
@@ -591,9 +607,9 @@ internal static class AuditWriter
 
     private static string MethodLabel(string method, IStringLocalizer translator) => method switch
     {
-        SignInMethods.Cookie => "cookie ",
+        SignInMethods.Cookie => "cookie",
         SignInMethods.Token => translator["AuditWriter.Token"].Value,
-        _ => method + " ",
+        _ => method,
     };
 
     private static string Versions(long before, long after) =>
@@ -628,9 +644,57 @@ internal static class AuditWriter
         value is { ValueKind: JsonValueKind.Object } obj ? obj.EnumerateObject().Select(static p => p.Name) : [];
 
     private static string? Property(JsonElement? value, string name) =>
+        RawText(PropertyElement(value, name));
+
+    private static JsonElement? PropertyElement(JsonElement? value, string name) =>
         value is { ValueKind: JsonValueKind.Object } obj && obj.TryGetProperty(name, out var property) && property.ValueKind != JsonValueKind.Undefined
-            ? property.GetRawText()
+            ? property
             : null;
+
+    private static string? RawText(JsonElement? element) =>
+        element is { } value && value.ValueKind != JsonValueKind.Undefined ? value.GetRawText() : null;
+
+    private static string? RedactJson(JsonElement? element, string redacted)
+    {
+        if (element is not { } value || value.ValueKind == JsonValueKind.Undefined)
+        {
+            return null;
+        }
+
+        if (value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
+        {
+            return value.GetRawText();
+        }
+
+        var node = RedactNode(value, redacted);
+        return node?.ToJsonString() ?? "null";
+    }
+
+    private static JsonNode? RedactNode(JsonElement element, string redacted) => element.ValueKind switch
+    {
+        JsonValueKind.Object => RedactObject(element, redacted),
+        JsonValueKind.Array => new JsonArray([.. element.EnumerateArray().Select(item => RedactNode(item, redacted))]),
+        _ => JsonValue.Create(element),
+    };
+
+    private static JsonObject RedactObject(JsonElement element, string redacted)
+    {
+        var obj = new JsonObject();
+        foreach (var property in element.EnumerateObject())
+        {
+            obj[property.Name] = IsSecret(property.Name)
+                ? JsonValue.Create(redacted)
+                : RedactNode(property.Value, redacted);
+        }
+
+        return obj;
+    }
+
+    private static string? Truncate(string? value, int maxLength) =>
+        value is not null && value.Length > maxLength ? value[..maxLength] : value;
+
+    private static byte[] BodyHash(Blocks.BlockTree tree) =>
+        global::System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(tree, Blocks.BlockTreeJsonContext.Default.BlockTree));
 
     private static bool IsSecret(string name)
     {

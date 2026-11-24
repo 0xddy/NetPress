@@ -146,7 +146,7 @@ public sealed class MenuStore : IMenuStore
             // 菜单项按 ID 对照更新：带着已有 ID 的更新、没有的新建、草稿里没出现的删掉——ID 稳定，后台与模板引用不会失效
             var existing = await _db.MenuItems.Where(i => i.MenuId == menuId).ToDictionaryAsync(static i => i.Id, cancellationToken);
             var kept = new HashSet<long>();
-            await UpsertItemsAsync(menuId, null, draft.Items, existing, kept, cancellationToken);
+            await UpsertItemsAsync(menuId, draft.Items, existing, kept, cancellationToken);
             var stale = existing.Keys.Where(id => !kept.Contains(id)).ToList();
             if (stale.Count > 0)
             {
@@ -421,50 +421,56 @@ public sealed class MenuStore : IMenuStore
         }
     }
 
-    private static bool IsSafeUrl(string url)
+    private static bool IsSafeUrl(string url) =>
+        NetPress.Kernel.Http.UrlSafety.TrySafeLink(url, allowRelative: true, allowMailtoTel: true) is not null;
+
+    private async Task UpsertItemsAsync(long menuId, IReadOnlyList<MenuItemDraft> roots, Dictionary<long, MenuItemRecord> existing, HashSet<long> kept, CancellationToken cancellationToken)
     {
-        var trimmed = url.Trim();
-        if (trimmed.StartsWith('/') || trimmed.StartsWith('#'))
+        var level = roots.Select((item, index) => (Draft: item, ParentId: (long?)null, Order: index)).ToList();
+        while (level.Count > 0)
         {
-            return !trimmed.StartsWith("//", StringComparison.Ordinal);
-        }
-
-        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "mailto" or "tel";
-    }
-
-    private async Task UpsertItemsAsync(long menuId, long? parentId, IReadOnlyList<MenuItemDraft> items, Dictionary<long, MenuItemRecord> existing, HashSet<long> kept, CancellationToken cancellationToken)
-    {
-        for (var i = 0; i < items.Count; i++)
-        {
-            var item = items[i];
-            MenuItemRecord row;
-            if (item.Id is { } id && existing.TryGetValue(id, out var found) && !kept.Contains(id))
+            var savedParents = new List<(MenuItemRecord Row, IReadOnlyList<MenuItemDraft> Children)>();
+            foreach (var entry in level)
             {
-                row = found;
-                kept.Add(id);
-            }
-            else
-            {
-                row = new MenuItemRecord { MenuId = menuId, Kind = item.Kind, Label = "", Fields = "{}" };
-                _db.MenuItems.Add(row);
+                var item = entry.Draft;
+                MenuItemRecord row;
+                if (item.Id is { } id && existing.TryGetValue(id, out var found) && !kept.Contains(id))
+                {
+                    row = found;
+                    kept.Add(id);
+                }
+                else
+                {
+                    row = new MenuItemRecord { MenuId = menuId, Kind = item.Kind, Label = "", Fields = "{}" };
+                    _db.MenuItems.Add(row);
+                }
+
+                row.ParentId = entry.ParentId;
+                row.SortOrder = entry.Order;
+                row.Kind = item.Kind;
+                row.TargetId = item.Kind is MenuItemKinds.Content or MenuItemKinds.Term ? item.TargetId : null;
+                row.Url = item.Kind == MenuItemKinds.Url ? item.Url!.Trim() : null;
+                row.Label = item.Label?.Trim() ?? "";
+                row.AttrTitle = CleanTitle(item.TitleAttribute);
+                row.OpenInNewTab = item.OpenInNewTab;
+                row.CssClasses = CleanTokens(item.CssClasses);
+                row.Xfn = CleanTokens(item.Rel);
+                row.Description = CleanDescription(item.Description);
+                row.Fields = SerializeFields(item.Fields);
+                if (item.Children.Count > 0)
+                {
+                    savedParents.Add((row, item.Children));
+                }
             }
 
-            row.ParentId = parentId;
-            row.SortOrder = i;
-            row.Kind = item.Kind;
-            row.TargetId = item.Kind is MenuItemKinds.Content or MenuItemKinds.Term ? item.TargetId : null;
-            row.Url = item.Kind == MenuItemKinds.Url ? item.Url!.Trim() : null;
-            row.Label = item.Label?.Trim() ?? "";
-            row.AttrTitle = CleanTitle(item.TitleAttribute);
-            row.OpenInNewTab = item.OpenInNewTab;
-            row.CssClasses = CleanTokens(item.CssClasses);
-            row.Xfn = CleanTokens(item.Rel);
-            row.Description = CleanDescription(item.Description);
-            row.Fields = SerializeFields(item.Fields);
             await _db.SaveChangesAsync(cancellationToken);
-            if (item.Children.Count > 0)
+            level.Clear();
+            foreach (var (parentRow, children) in savedParents)
             {
-                await UpsertItemsAsync(menuId, row.Id, item.Children, existing, kept, cancellationToken);
+                for (var i = 0; i < children.Count; i++)
+                {
+                    level.Add((children[i], parentRow.Id, i));
+                }
             }
         }
     }

@@ -768,7 +768,8 @@ public sealed class ResourceApiTests
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, "/api/v1/blocks", users.Subscriber, cancellationToken: Ct)).StatusCode);
         var renderBody = new { body = new { v = 1, blocks = new object[] { new { type = "core/paragraph", attrs = new { text = "你好 <script>x</script>" } } } } };
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", renderBody, cancellationToken: Ct)).StatusCode);
-        var rendered = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", renderBody, users.Subscriber, cancellationToken: Ct)).GetProperty("html").GetString()!;
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", renderBody, users.Subscriber, cancellationToken: Ct)).StatusCode);
+        var rendered = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", renderBody, users.Author, cancellationToken: Ct)).GetProperty("html").GetString()!;
         Assert.Contains("<p>", rendered, StringComparison.Ordinal);
         Assert.DoesNotContain("<script>", rendered, StringComparison.Ordinal);
 

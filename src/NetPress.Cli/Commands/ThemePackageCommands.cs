@@ -364,7 +364,7 @@ internal static class ThemePackageCommands
                 continue;
             }
 
-            if (relative is PackagePipeline.MetadataFileName or PackagePipeline.PackageCopyFileName)
+            if (relative is PackagePipeline.MetadataFileName or PackagePipeline.PackageCopyFileName or "port-report.json" or "styles/source-map.txt")
             {
                 continue;
             }

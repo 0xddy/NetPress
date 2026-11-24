@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using NetPress.Admin;
 using NetPress.Api;
 using NetPress.Blocks;
@@ -44,8 +45,15 @@ IDatabaseProvider database = builder.Configuration["Database:Provider"]?.ToUpper
     null or "" or "SQLITE" => new SqliteDatabaseProvider(),
     _ => throw new InvalidOperationException("Database:Provider 必须是 sqlite、postgresql 或 mysql。"),
 };
-var connectionString = builder.Configuration.GetConnectionString("netpress")
-    ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";
+var configuredConnectionString = builder.Configuration.GetConnectionString("netpress");
+if (database is not SqliteDatabaseProvider && string.IsNullOrWhiteSpace(configuredConnectionString))
+{
+    throw new InvalidOperationException($"数据库提供者 {database.Name} 必须配置 ConnectionStrings:netpress。");
+}
+
+var connectionString = string.IsNullOrWhiteSpace(configuredConnectionString)
+    ? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}"
+    : configuredConnectionString;
 
 builder.Services
     // 数据层先注册：它的启动迁移要在 Shell 引导之前跑
@@ -116,7 +124,8 @@ builder.Services
     .AddNetPressAdmin(admin => admin.OpenverseMaxBytes = builder.Configuration.GetValue("Admin:EnableOpenverseMediaCategory", true)
         ? builder.Configuration.GetValue("Media:MaxSize", new MediaOptions().MaxSize) : 0);
 
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddCheck<ShellHealthCheck>("shell");
 
 // 上传或从源装的主题解到数据目录下的 themes/（随部署的 themes/ 在容器里只读、不持久）；配置里没写或写了空串都取默认位置（配置绑定先于这里跑）
 builder.Services.Configure<ThemingOptions>(themes =>
@@ -135,11 +144,25 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 app.UseNetPressErrors();
+app.Use(static (context, next) =>
+{
+    context.Response.OnStarting(static state =>
+    {
+        var headers = ((HttpContext)state).Response.Headers;
+        headers.TryAdd("X-Content-Type-Options", "nosniff");
+        headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
+        return Task.CompletedTask;
+    }, context);
+    return next();
+});
 
-// 宿主端点：健康检查与状态页；其余请求（含 /）由 Shell 中间件交给当前 Shell 的管线，前端控制器按主题渲染
+// 宿主端点：健康检查与受控状态页；其余请求（含 /）由 Shell 中间件交给当前 Shell 的管线，前端控制器按主题渲染
 app.MapHealthChecks("/health");
-app.MapGet("/_np/hello", (IDatabaseProvider provider, ShellHost shellHost) =>
-    Results.Content(HelloPage.Render(provider.Name, dataDirectory, shellHost), "text/html; charset=utf-8"));
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Host:ExposeStatusPage"))
+{
+    app.MapGet("/_np/hello", (IDatabaseProvider provider, ShellHost shellHost) =>
+        Results.Content(HelloPage.Render(provider.Name, dataDirectory, shellHost), "text/html; charset=utf-8"));
+}
 app.UseNetPressShell();
 
 app.Run();
@@ -147,4 +170,12 @@ app.Run();
 /// <summary>供集成测试的 <c>WebApplicationFactory</c> 引用。</summary>
 public partial class Program
 {
+}
+
+internal sealed class ShellHealthCheck(ShellHost shells) : IHealthCheck
+{
+    public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>
+        Task.FromResult(shells.IsReady
+            ? HealthCheckResult.Healthy("Shell 已就绪")
+            : HealthCheckResult.Unhealthy("Shell 尚未完成初始化"));
 }

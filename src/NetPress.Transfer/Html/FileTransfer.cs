@@ -71,7 +71,7 @@ internal static partial class FileTransfer
 
     internal static (string Attributes, string Html) Export(Block block, string rendered)
     {
-        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var attrs = ContextualBlockTransfer.ExportObject(block);
         attrs.Remove("media");
         attrs.Remove("blob");
         if (AudioPlaylistTransfer.MediaId(block) is { } id)

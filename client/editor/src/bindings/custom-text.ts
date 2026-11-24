@@ -15,8 +15,8 @@ export function customTextSource(
             try {
               const current = context();
               if (current) return editor.resetValues!(current);
-            } catch {
-              // 与普通写入一致，模块异常时放弃整次操作。
+            } catch (error) {
+              console.error("[editor] 重置绑定字段失败", error); // i18n: ignore — 开发者诊断。
             }
             return undefined;
           },
@@ -27,7 +27,8 @@ export function customTextSource(
         const current = context();
         const value = current && editor.getValues(current);
         return typeof value === "string" ? value : undefined;
-      } catch {
+      } catch (error) {
+        console.error("[editor] 读取绑定字段失败", error); // i18n: ignore — 开发者诊断。
         return undefined;
       }
     },
@@ -40,7 +41,8 @@ export function customTextSource(
           (directOptionWrite || editor.canUserEditValue?.(current) === true) &&
           (directOptionWrite || typeof editor.getValues(current) === "string" || isOmitted())
         );
-      } catch {
+      } catch (error) {
+        console.error("[editor] 检查绑定字段可编辑性失败", error); // i18n: ignore — 开发者诊断。
         return false;
       }
     },
@@ -48,8 +50,8 @@ export function customTextSource(
       try {
         const current = context();
         if (current && this.editable()) return editor.setValues!(current, value);
-      } catch {
-        // 模块异常不得留下半次写入。
+      } catch (error) {
+        console.error("[editor] 写入绑定字段失败", error); // i18n: ignore — 开发者诊断。
       }
       return undefined;
     },

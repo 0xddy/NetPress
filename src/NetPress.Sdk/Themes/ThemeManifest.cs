@@ -144,47 +144,61 @@ public sealed record ThemeManifest
             errors.Add($"assembly「{Assembly}」不合法：主题目录里的相对路径，以 .dll 结尾。");
         }
 
-        foreach (var (key, constraint) in Requires.Plugins)
+        if (Requires is null || Requires.Plugins is null || Templates is null || Templates.Custom is null || RegionDefaults is null || Regions is null)
         {
-            if (!PluginId.IsValid(key))
-            {
-                errors.Add($"requires.plugins 里的「{key}」不是合法的插件 ID。");
-            }
+            errors.Add("requires、templates、regionDefaults、regions 不能为 null。");
+        }
 
-            if (!VersionConstraint.TryParse(constraint, out _))
+        if (Requires?.Plugins is { } requiredPlugins)
+        {
+            foreach (var (key, constraint) in requiredPlugins)
             {
-                errors.Add($"requires.plugins 里「{key}」的版本约束「{constraint}」不合法。");
+                if (!PluginId.IsValid(key))
+                {
+                    errors.Add($"requires.plugins 里的「{key}」不是合法的插件 ID。");
+                }
+
+                if (!VersionConstraint.TryParse(constraint, out _))
+                {
+                    errors.Add($"requires.plugins 里「{key}」的版本约束「{constraint}」不合法。");
+                }
             }
         }
 
-        if (Requires.NetPress is not null && !VersionConstraint.TryParse(Requires.NetPress, out _))
+        if (Requires?.NetPress is not null && !VersionConstraint.TryParse(Requires.NetPress, out _))
         {
             errors.Add($"requires.netpress 的版本约束「{Requires.NetPress}」不合法。");
         }
 
         var templateNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var template in Templates.Custom)
+        if (Templates?.Custom is { } customTemplates)
         {
-            if (!IsValidTemplateName(template.Name))
+            foreach (var template in customTemplates)
             {
-                errors.Add($"templates.custom 里的模板名「{template.Name}」不合法：只能含小写字母、数字、连字符、下划线。");
-            }
-            else if (!templateNames.Add(template.Name))
-            {
-                errors.Add($"templates.custom 里的模板名「{template.Name}」重复。");
+                if (!IsValidTemplateName(template.Name))
+                {
+                    errors.Add($"templates.custom 里的模板名「{template.Name}」不合法：只能含小写字母、数字、连字符、下划线。");
+                }
+                else if (!templateNames.Add(template.Name))
+                {
+                    errors.Add($"templates.custom 里的模板名「{template.Name}」重复。");
+                }
             }
         }
 
-        foreach (var (region, pattern) in RegionDefaults)
+        if (RegionDefaults is not null)
         {
-            // 子主题可以给父主题声明的区域写缺省，这里只查没有父主题的
-            if (Parent is null && !Regions.ContainsKey(region))
+            foreach (var (region, pattern) in RegionDefaults)
             {
-                errors.Add($"regionDefaults 里的「{region}」不是 regions 里声明的区域。");
-            }
-            else if (string.IsNullOrWhiteSpace(pattern))
-            {
-                errors.Add($"regionDefaults 里「{region}」的样板名不能为空。");
+                // 子主题可以给父主题声明的区域写缺省，这里只查没有父主题的
+                if (Parent is null && Regions?.ContainsKey(region) != true)
+                {
+                    errors.Add($"regionDefaults 里的「{region}」不是 regions 里声明的区域。");
+                }
+                else if (string.IsNullOrWhiteSpace(pattern))
+                {
+                    errors.Add($"regionDefaults 里「{region}」的样板名不能为空。");
+                }
             }
         }
 

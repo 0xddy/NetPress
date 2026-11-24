@@ -81,13 +81,16 @@ internal static class BlockPreviewContext
                     if (!await services.GetRequiredService<ICapabilityChecker>().HasAsync(http.User, required, cancellationToken))
                         return (context, CapabilityEndpointExtensions.Forbidden([required]));
                 }
+                var sanitizedBody = draft.Body is { } draftBody
+                    ? services.GetService<IBlockSanitizer>()?.Sanitize(draftBody, new SanitizeContext(false) { AllowCustomCss = true, DropUnsafeUrls = true }) ?? draftBody
+                    : content.Body;
                 content = content with
                 {
                     Title = draft.Title,
                     AuthorId = draft.AuthorId ?? content.AuthorId,
                     Excerpt = draft.Excerpt,
                     Fields = draft.Fields,
-                    Body = draft.Body ?? content.Body,
+                    Body = sanitizedBody,
                     PublishedAt = draft.HasPublishedAt ? draft.PublishedAt : content.PublishedAt,
                     ParentId = draft.HasParentId ? draft.ParentId : content.ParentId,
                     FeaturedMediaId = draft.HasFeaturedMediaId ? draft.FeaturedMediaId : content.FeaturedMediaId,

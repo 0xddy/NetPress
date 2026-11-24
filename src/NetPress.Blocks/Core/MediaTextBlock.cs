@@ -23,14 +23,20 @@ public sealed class MediaTextBlock : BlockRenderer
         if (media is > 0)
         {
             context.AddCacheTag("media:" + media.Value.ToString(CultureInfo.InvariantCulture));
-            if (context.Services.GetService<IMediaLibrary>() is { } library &&
-                await library.GetAsync(media.Value, context.CancellationToken).ConfigureAwait(false) is { } item)
+            if (context.Services.GetService<IMediaLibrary>() is { } library)
             {
-                var size = block.GetString("mediaSizeSlug");
-                if (string.IsNullOrEmpty(source) || featured)
-                    source = !video && !string.IsNullOrEmpty(size) && item.Variants.ContainsKey(size) ? library.UrlFor(item, size) : item.Url;
-                if (featured)
-                    alt = item.Alt ?? "";
+                var scope = context.Context.GetValueOrDefault(MediaReadScope.Key) as MediaReadScope;
+                var item = scope is not null
+                    ? await scope.ReadAsync(context, media.Value).ConfigureAwait(false)
+                    : await library.GetAsync(media.Value, context.CancellationToken).ConfigureAwait(false);
+                if (item is not null)
+                {
+                    var size = block.GetString("mediaSizeSlug");
+                    if (string.IsNullOrEmpty(source) || featured)
+                        source = !video && !string.IsNullOrEmpty(size) && item.Variants.ContainsKey(size) ? library.UrlFor(item, size) : item.Url;
+                    if (featured)
+                        alt = item.Alt ?? "";
+                }
             }
         }
         var right = block.GetString("mediaPosition") == "right";

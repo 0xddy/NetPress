@@ -192,8 +192,7 @@ public static partial class BlockSchema
                 ? JsonNode.Parse(element.GetRawText()) as JsonObject
                 : null) ?? new JsonObject();
             var upgraded = migrate(source, from) ?? source;
-            using var document = JsonDocument.Parse(upgraded.ToJsonString());
-            attrs = document.RootElement.Clone();
+            attrs = JsonNodes.ToElement(upgraded);
         }
 
         return new Block
@@ -364,24 +363,12 @@ public static partial class BlockSchema
 
     private static bool IsPositiveId(JsonElement value) => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var id) && id > 0;
 
-    private static readonly Uri SiteBase = new("https://netpress.invalid/");
-
     /// <summary>渲染作者提供的链接时限制协议，防止旧正文或导入数据绕过保存时的校验。</summary>
-    internal static string? NavigationUrl(string? value, bool allowRelativePath = true)
-    {
-        if (string.IsNullOrWhiteSpace(value) || value.Any(char.IsControl) || value.Contains('\\', StringComparison.Ordinal))
-        {
-            return null;
-        }
+    internal static string? NavigationUrl(string? value, bool allowRelativePath = true) =>
+        NetPress.Kernel.Http.UrlSafety.TrySafeLink(value, allowRelative: allowRelativePath || IsRelativePrefix(value), allowMailtoTel: true);
 
-        var url = value.Trim();
-        if (!Uri.TryCreate(SiteBase, url, out var resolved) || resolved.Scheme is not ("http" or "https" or "mailto" or "tel"))
-        {
-            return null;
-        }
-
-        return allowRelativePath || url[0] is '/' or '#' or '?' || Uri.TryCreate(url, UriKind.Absolute, out _) ? url : null;
-    }
+    private static bool IsRelativePrefix(string? value) =>
+        value?.TrimStart() is { Length: > 0 } trimmed && trimmed[0] is '/' or '#' or '?';
 
     /// <summary>在新窗口打开时去掉 opener，保留作者关系并补齐防护标记。</summary>
     internal static string BlankTargetRel(string? rel) => string.Join(' ', (rel ?? "")
@@ -389,21 +376,8 @@ public static partial class BlockSchema
         .Where(static token => !token.Equals("opener", StringComparison.OrdinalIgnoreCase))
         .Append("noopener").Append("noreferrer").Distinct(StringComparer.OrdinalIgnoreCase));
 
-    private static bool IsAllowedUrl(string url)
-    {
-        if (url.Length == 0)
-        {
-            return true;
-        }
-
-        if (url[0] == '/')
-        {
-            return !url.StartsWith("//", StringComparison.Ordinal);
-        }
-
-        return Uri.TryCreate(url, UriKind.Absolute, out var parsed)
-            && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
-    }
+    private static bool IsAllowedUrl(string url) =>
+        url.Length == 0 || NetPress.Kernel.Http.UrlSafety.TrySafeLink(url, allowRelative: url[0] == '/', allowMailtoTel: false) is not null;
 
     private static string Label(BlockAttributeDefinition attribute) => attribute.Title is { Length: > 0 } title ? title : attribute.Name;
 

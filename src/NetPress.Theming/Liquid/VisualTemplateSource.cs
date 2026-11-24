@@ -26,7 +26,7 @@ internal sealed partial class VisualTemplateSource(ThemeRuntime runtime) : IVisu
             return VisualTemplateFormat.Read(await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false));
         }
 
-        if (runtime.Theme?.Id != VisualTemplateFormat.TwentyTwentyFiveFrame || runtime.Overrides.GetFileInfo(path).Exists ||
+        if (!runtime.UsesTwentyTwentyFiveFrame || runtime.Overrides.GetFileInfo(path).Exists ||
             runtime.Overrides.Paths.Any(static file => file is "layouts/base.liquid" or "layouts/document.liquid" or "parts/header.liquid" or "parts/footer.liquid"))
         {
             return null;

@@ -53,7 +53,12 @@ public static class DownloadConnection
             _ = address.TryWriteBytes(bytes, out _);
             var compatible = bytes[..12].IndexOfAnyExcept((byte)0) < 0;
             var nat64 = bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xff && bytes[3] == 0x9b && bytes[4..12].IndexOfAnyExcept((byte)0) < 0;
-            return (compatible || nat64) && IsPrivateAddress(new IPAddress(bytes[12..]));
+            var nat64Local = bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xff && bytes[3] == 0x9b && bytes[4] == 0x00 && bytes[5] == 0x01;
+            var discard = bytes[0] == 0x01 && bytes[1] == 0x00 && bytes[2..8].IndexOfAnyExcept((byte)0) < 0;
+            var teredo = bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x00 && bytes[3] == 0x00;
+            var docsV6 = bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x0d && bytes[3] == 0xb8;
+            var sixToFour = bytes[0] == 0x20 && bytes[1] == 0x02;
+            return nat64Local || discard || teredo || docsV6 || sixToFour || ((compatible || nat64) && IsPrivateAddress(new IPAddress(bytes[12..])));
         }
 
         if (address.AddressFamily != AddressFamily.InterNetwork)
@@ -67,7 +72,11 @@ public static class DownloadConnection
             || (v4[0] == 100 && v4[1] is >= 64 and <= 127)
             || (v4[0] == 169 && v4[1] == 254)
             || (v4[0] == 172 && v4[1] is >= 16 and <= 31)
-            || (v4[0] == 192 && v4[1] == 168);
+            || (v4[0] == 192 && v4[1] == 0 && v4[2] is 0 or 2)
+            || (v4[0] == 192 && v4[1] == 168)
+            || (v4[0] == 198 && v4[1] is 18 or 19)
+            || (v4[0] == 198 && v4[1] == 51 && v4[2] == 100)
+            || (v4[0] == 203 && v4[1] == 0 && v4[2] == 113);
     }
 
     internal static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, bool allowPrivate, Func<IPEndPoint, bool>? treatAsPublic, bool rejectMixed, CancellationToken cancellationToken)

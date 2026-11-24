@@ -37,7 +37,7 @@ public static class MediaEndpoints
         group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteMedia");
     }
 
-    private static async Task<IResult> ListAsync(HttpContext http, IMediaLibrary media, ApiOptions options, IPermalinkRouter router, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(HttpContext http, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, ApiOptions options, IPermalinkRouter router, CancellationToken cancellationToken)
     {
         var q = http.Request.Query;
         var (page, size) = Paging.Read(http, MediaQuery.DefaultPageSize, options.MaxPageSize);
@@ -66,8 +66,23 @@ public static class MediaEndpoints
             Page = page,
             PageSize = size,
         }, cancellationToken);
-        Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
-        return Results.Ok(new PageResponse<MediaResponse>([.. result.Items.Select(i => Mappers.ToResponse(i, media, router))], result.Page, result.PageSize, result.Total));
+        var parentCache = new Dictionary<long, Content?>();
+        var visible = new List<MediaItem>(result.Items.Count);
+        foreach (var entry in result.Items)
+        {
+            if (await CanViewAttachmentAsync(http.User, entry, parentCache, contents, authorizer, cancellationToken))
+            {
+                visible.Add(entry);
+            }
+        }
+
+        var visibleTotal = Math.Max(0, result.Total - (result.Items.Count - visible.Count));
+        if (visible.Count != result.Items.Count)
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+        }
+        Paging.WriteHeaders(http, result.Page, result.PageSize, visibleTotal);
+        return Results.Ok(new PageResponse<MediaResponse>([.. visible.Select(i => Mappers.ToResponse(i, media, router))], result.Page, result.PageSize, visibleTotal));
     }
 
     private static async Task<IResult> GetAsync(HttpContext http, long id, IMediaLibrary media, IPermalinkRouter router, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker capabilities, IUserDirectory users, CancellationToken cancellationToken)
@@ -75,6 +90,10 @@ public static class MediaEndpoints
         var item = await media.GetAsync(id, cancellationToken);
         if (item is null)
             return Problems.NotFound("Media.MediaDoesNotExist", id);
+        if (!await CanViewAttachmentAsync(http.User, item, new Dictionary<long, Content?>(), contents, authorizer, cancellationToken))
+            return Problems.NotFound("Media.MediaDoesNotExist", id);
+        if (item.AttachedTo is not null)
+            http.Response.Headers.CacheControl = "private, no-store";
         var response = Mappers.ToResponse(item, media, router);
         if (http.Request.Query["editContext"] == "1")
         {
@@ -134,7 +153,6 @@ public static class MediaEndpoints
 
     private static async Task<IResult> UploadAsync(HttpContext http, IFormFile file, [FromForm] string? title, [FromForm] string? alt, [FromForm] string? caption, [FromForm] string? description, [FromForm] long? attachedTo, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(file);
         if (attachedTo is > 0)
         {
             var parent = await contents.GetAsync(attachedTo.Value, cancellationToken);
@@ -240,6 +258,31 @@ public static class MediaEndpoints
             return denied;
         }
 
+        if (body.AttachedTo is { } requestedTarget)
+        {
+            var current = await media.GetAsync(id, cancellationToken);
+            if (current?.AttachedTo is { } oldParentId && oldParentId != requestedTarget &&
+                await contents.GetAsync(oldParentId, cancellationToken) is { } oldParent &&
+                await AuthorizeContentAsync(http, ContentOperation.Edit, oldParent, authorizer, cancellationToken) is { } oldDenied)
+            {
+                return oldDenied;
+            }
+
+            if (requestedTarget > 0)
+            {
+                var newParent = await contents.GetAsync(requestedTarget, cancellationToken);
+                if (newParent is null)
+                {
+                    return Problems.Rejected("Media.TheUploadedToContentDoesNotExist", requestedTarget);
+                }
+
+                if (await AuthorizeContentAsync(http, ContentOperation.Edit, newParent, authorizer, cancellationToken) is { } newDenied)
+                {
+                    return newDenied;
+                }
+            }
+        }
+
         var hasDetails = body.Description is not null || body.Artist is not null || body.Album is not null || body.CommentsOpen.HasValue;
         if (hasDetails && media is not IMediaImageCopies)
             return Problems.Rejected("Media.CannotUpdateImageDetails");
@@ -280,7 +323,6 @@ public static class MediaEndpoints
 
     private static async Task<IResult> EditAsync(HttpContext http, long id, MediaEditRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, translator, cancellationToken) is { } denied)
         {
             return denied;
@@ -418,5 +460,32 @@ public static class MediaEndpoints
         }
 
         return await authorizer.CanAsync(http.User, operation, content, cancellationToken) ? null : CapabilityEndpointExtensions.Forbidden(authorizer.RequiredCapabilities(http.User, operation, content.Type, content));
+    }
+
+    private static async Task<bool> CanViewAttachmentAsync(
+        System.Security.Claims.ClaimsPrincipal user,
+        MediaItem item,
+        Dictionary<long, Content?> parentCache,
+        IContentStore contents,
+        IContentAuthorizer authorizer,
+        CancellationToken cancellationToken)
+    {
+        if (item.AttachedTo is not { } parentId)
+        {
+            return true;
+        }
+
+        if (!parentCache.TryGetValue(parentId, out var parent))
+        {
+            parent = await contents.GetAsync(parentId, cancellationToken);
+            parentCache[parentId] = parent;
+        }
+
+        if (parent is null || (parent.Status == ContentStatus.Published && !parent.IsProtected))
+        {
+            return true;
+        }
+
+        return RequestIdentity.IsAuthenticated(user) && await authorizer.CanAsync(user, ContentOperation.Edit, parent, cancellationToken);
     }
 }

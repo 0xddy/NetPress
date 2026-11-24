@@ -62,11 +62,10 @@ public sealed record ShellChangeResult(ShellChangeKind Kind, long Version, strin
 /// </summary>
 /// <param name="shells">Shell 管理器。</param>
 /// <param name="store">描述存储。</param>
-/// <param name="context">当前 Shell 的构建上下文（描述）。</param>
 /// <param name="catalog">插件目录。</param>
 /// <param name="themes">主题目录。</param>
 /// <param name="themePackages">主题包同步器（宿主里的主题安装器）；切主题时找不到就先同步一次再找（主题在别的节点装的）。</param>
-public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, ShellBuildContext context, IPluginCatalog catalog, IThemeCatalog themes, IPackageSynchronizer? themePackages = null)
+public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, IPluginCatalog catalog, IThemeCatalog themes, IPackageSynchronizer? themePackages = null)
 {
     /// <summary>启用插件（装了多个版本时取目录里的第一个）。</summary>
     /// <param name="id">插件 ID。</param>
@@ -76,7 +75,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         await catalog.RefreshAsync(cancellationToken);
-        var descriptor = context.Descriptor;
+        var descriptor = shells.Current.Descriptor;
         if (descriptor.Plugins.Any(p => p.Id == id))
         {
             return new ShellChangeResult(ShellChangeKind.Unchanged, descriptor.Version) { Descriptor = descriptor };
@@ -105,7 +104,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         await catalog.RefreshAsync(cancellationToken);
-        var descriptor = context.Descriptor;
+        var descriptor = shells.Current.Descriptor;
         if (!descriptor.Plugins.Any(p => p.Id == id))
         {
             return new ShellChangeResult(ShellChangeKind.Unchanged, descriptor.Version) { Descriptor = descriptor };
@@ -133,7 +132,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
     public IReadOnlyList<string> DependentsOf(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        return PluginDependents.Of(catalog, context.Descriptor, id);
+        return PluginDependents.Of(catalog, shells.Current.Descriptor, id);
     }
 
     /// <summary>
@@ -145,7 +144,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
     public ShellChangeResult? BlockedByTheme(IEnumerable<string> removing)
     {
         ArgumentNullException.ThrowIfNull(removing);
-        var descriptor = context.Descriptor;
+        var descriptor = shells.Current.Descriptor;
         if (descriptor.Theme is not { Length: > 0 } activeTheme)
         {
             return null;
@@ -182,7 +181,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
     public async Task<ShellChangeResult> ActivateThemeAsync(string id, bool enablePlugins, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        var descriptor = context.Descriptor;
+        var descriptor = shells.Current.Descriptor;
         var manifest = themes.Find(id);
         if (manifest is null && themePackages is not null)
         {

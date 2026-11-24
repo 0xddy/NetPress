@@ -22,6 +22,7 @@ public sealed class RedirectionPlugin : Plugin
         ArgumentNullException.ThrowIfNull(services);
         services.AddPluginDbContext<RedirectionDbContext>(context);
         services.AddScoped<RedirectionStore>();
+        services.AddSingleton<RedirectionCacheMode>();
         services.AddScoped<RedirectionRuntime>();
         services.AddScoped<UrlMonitor>();
         services.AddScoped<IContentCommitParticipant>(static provider => provider.GetRequiredService<UrlMonitor>());
@@ -65,11 +66,12 @@ public sealed class RedirectionPlugin : Plugin
         shell.Admin.Menu.AddChild(AdminMenuIds.Tools, "redirection", "重定向", "/admin/redirection", order: 45, capability: RedirectionIds.View);
         shell.Api.Map("v1", RedirectionApi.Map);
         shell.Hooks.Takeover(RequestHooks.Starting, static (http, context) => context.Services.GetRequiredService<RedirectionRuntime>().StartingAsync(http, context.CancellationToken), priority: 0, id: "starting");
-        shell.Hooks.Takeover(RequestHooks.Intercept, static (resolved, context) => context.Services.GetRequiredService<RedirectionRuntime>().ResolvedAsync(resolved, context.CancellationToken), priority: 0, id: "resolved");
+        shell.Hooks.Takeover(RequestHooks.Intercept, static (resolved, context) => context.Services.GetRequiredService<RedirectionRuntime>().ResolvedAsync(resolved, context.CancellationToken), priority: 50, id: "resolved");
         shell.Hooks.On(RequestHooks.Completed, static (completed, context) => context.Services.GetRequiredService<RedirectionRuntime>().CompletedAsync(completed, context.CancellationToken), id: "completed");
         shell.Hooks.On(ContentHooks.Saved, static (change, context) => context.Services.GetRequiredService<UrlMonitor>().SavedAsync(change, context.CancellationToken), id: "content-url");
         shell.Hooks.On(ContentHooks.Deleted, static (content, context) => context.Services.GetRequiredService<UrlMonitor>().DeletedAsync(content, context.CancellationToken), id: "content-deleted");
-        shell.Hooks.On(SettingsHooks.Changed, static (_, context) => context.Services.GetRequiredService<UrlMonitor>().QueueMaintenanceAsync(context.CancellationToken), id: "settings-url");
+        shell.Hooks.On(SettingsHooks.Changed.For("netpress.permalinks"), static (_, context) => context.Services.GetRequiredService<UrlMonitor>().QueueMaintenanceAsync(context.CancellationToken), id: "permalinks-url");
+        shell.Hooks.On(SettingsHooks.Changed.For(ReadingSettings.Key), static (_, context) => context.Services.GetRequiredService<UrlMonitor>().QueueMaintenanceAsync(context.CancellationToken), id: "reading-url");
         shell.Hooks.On(TermHooks.Saved, static (_, context) => context.Services.GetRequiredService<UrlMonitor>().QueueMaintenanceAsync(context.CancellationToken), id: "term-url");
         shell.Hooks.On(TermHooks.Deleted, static (_, context) => context.Services.GetRequiredService<UrlMonitor>().QueueMaintenanceAsync(context.CancellationToken), id: "term-deleted-url");
         shell.Hooks.On(UserHooks.Saved, static (_, context) => context.Services.GetRequiredService<UrlMonitor>().QueueMaintenanceAsync(context.CancellationToken), id: "author-url");

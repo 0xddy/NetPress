@@ -1,5 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Contents;
+using NetPress.Data;
 
 namespace NetPress.Jobs;
 
@@ -152,5 +154,67 @@ public sealed class ReindexFieldsHandler : IJobHandler<ReindexFields>
         ArgumentNullException.ThrowIfNull(context);
         var count = await _indexer.ReindexAsync(payload.Type, context.CancellationToken);
         JobLog.Reindexed(_logger, payload.Type, count);
+    }
+}
+
+/// <summary>每天：分批清理超过保留期的已完成（7 天）与死信（30 天）任务历史记录。</summary>
+public sealed class PruneJobsJob : IJob
+{
+    private const int BatchSize = 500;
+    private const int MaxBatches = 20;
+
+    private readonly NetPressDbContext _db;
+    private readonly TimeProvider _time;
+    private readonly ILogger<PruneJobsJob> _logger;
+
+    /// <summary>创建任务。</summary>
+    /// <param name="db">核心数据库上下文。</param>
+    /// <param name="timeProvider">时钟。</param>
+    /// <param name="logger">日志。</param>
+    public PruneJobsJob(NetPressDbContext db, TimeProvider timeProvider, ILogger<PruneJobsJob> logger)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(logger);
+        _db = db;
+        _time = timeProvider;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public async Task RunAsync(JobContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var now = _time.GetUtcNow().UtcDateTime;
+        var succeededCutoff = now - TimeSpan.FromDays(7);
+        var deadCutoff = now - TimeSpan.FromDays(30);
+        var deleted = 0;
+
+        for (var i = 0; i < MaxBatches; i++)
+        {
+            var ids = await _db.Jobs.AsNoTracking()
+                .Where(j =>
+                    (j.Status == JobStatus.Succeeded && (j.CompletedAt ?? j.RunAt) < succeededCutoff) ||
+                    (j.Status == JobStatus.Dead && (j.CompletedAt ?? j.RunAt) < deadCutoff))
+                .OrderBy(static j => j.Id)
+                .Take(BatchSize)
+                .Select(static j => j.Id)
+                .ToListAsync(context.CancellationToken);
+            if (ids.Count == 0)
+            {
+                break;
+            }
+
+            deleted += await _db.Jobs.Where(j => ids.Contains(j.Id)).ExecuteDeleteAsync(context.CancellationToken);
+            if (ids.Count < BatchSize)
+            {
+                break;
+            }
+        }
+
+        if (deleted > 0)
+        {
+            JobLog.JobsPruned(_logger, deleted);
+        }
     }
 }

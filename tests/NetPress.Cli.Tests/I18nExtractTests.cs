@@ -88,7 +88,7 @@ public sealed class I18nExtractTests : IDisposable
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "agent.md")))
+            if (File.Exists(Path.Combine(directory.FullName, "NetPress.slnx")))
             {
                 return directory.FullName;
             }

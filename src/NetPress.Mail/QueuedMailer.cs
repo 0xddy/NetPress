@@ -88,7 +88,9 @@ public sealed class QueuedMailer : IMailer
             return new MailAddress(_options.FromAddress, name);
         }
 
-        var host = Uri.TryCreate(site.Url, UriKind.Absolute, out var uri) ? uri.Host : "localhost";
+        var host = Uri.TryCreate(site.Url, UriKind.Absolute, out var uri) && uri.HostNameType == UriHostNameType.Dns && !string.IsNullOrWhiteSpace(uri.IdnHost)
+            ? uri.IdnHost
+            : "localhost";
         return new MailAddress("noreply@" + host, name);
     }
 }

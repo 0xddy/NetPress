@@ -100,8 +100,12 @@ public sealed partial class ThemeSettingsStore
 
         if (_runtime.Theme?.Id == themeId)
             await _runtime.RefreshStoredSettingsAsync(_settings);
-        await _hooks.DoAsync(SettingsHooks.Changed.For(key), new SettingChanged(key, before,
-            JsonSerializer.Deserialize(value, ThemeSettingsJsonContext.Default.JsonElement)), cancellationToken);
+        var changedHook = SettingsHooks.Changed.For(key);
+        if (_hooks.HasHandlers(changedHook))
+        {
+            await _hooks.DoAsync(changedHook, new SettingChanged(key, before,
+                JsonSerializer.Deserialize(value, ThemeSettingsJsonContext.Default.JsonElement)), cancellationToken);
+        }
         return row;
     }
 

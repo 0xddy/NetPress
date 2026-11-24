@@ -107,7 +107,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 RemapBackgroundImages(tree, options.MapMediaId, options.RewriteUrl);
             return tree;
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        catch (Exception ex) when (ex is FormatException or JsonException or ArgumentException)
         {
             return new BlockTree { Blocks = [Make("core/freeform", Attrs(("html", source)))] };
         }
@@ -1489,9 +1489,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
     }
 
-    internal static bool SafeLink(string? href) => !string.IsNullOrWhiteSpace(href) &&
-        !href.Contains('\\', StringComparison.Ordinal) && !href.Any(char.IsControl) &&
-        Uri.TryCreate(new Uri("https://netpress.invalid/"), href, out var uri) && uri.Scheme is "http" or "https" or "mailto" or "tel";
+    internal static bool SafeLink(string? href) => NetPress.Kernel.Http.UrlSafety.TrySafeLink(href) is not null;
 
     private IElement Body(string html) => _parser.ParseDocument("<!doctype html><html><body>" + html + "</body></html>").Body!;
 

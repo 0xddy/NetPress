@@ -62,12 +62,14 @@ public sealed class AccessTokenService : IAccessTokenService
     private readonly NetPressDbContext _db;
     private readonly IUserDirectory _users;
     private readonly TimeProvider _time;
+    private readonly IDatabaseProvider? _provider;
 
     /// <summary>创建服务。</summary>
     /// <param name="db">核心数据库上下文。</param>
     /// <param name="users">用户目录。</param>
     /// <param name="timeProvider">时钟。</param>
-    public AccessTokenService(NetPressDbContext db, IUserDirectory users, TimeProvider timeProvider)
+    /// <param name="provider">数据库提供者（可选，用于检测前缀唯一约束冲突重试）。</param>
+    public AccessTokenService(NetPressDbContext db, IUserDirectory users, TimeProvider timeProvider, IDatabaseProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(users);
@@ -75,6 +77,7 @@ public sealed class AccessTokenService : IAccessTokenService
         _db = db;
         _users = users;
         _time = timeProvider;
+        _provider = provider;
     }
 
     /// <inheritdoc />
@@ -92,23 +95,39 @@ public sealed class AccessTokenService : IAccessTokenService
             throw new ArgumentException("过期时间必须在将来", nameof(expiresAt));
         }
 
-        var prefix = RandomNumberGenerator.GetHexString(PrefixLength, lowercase: true);
-        var secret = TokenPrefix + prefix + "_" + RandomNumberGenerator.GetHexString(SecretLength, lowercase: true);
         var normalizedScopes = scopes?.Where(static s => !string.IsNullOrWhiteSpace(s)).Select(static s => s.Trim()).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        var row = new AccessTokenRecord
+        if (normalizedScopes is not null && normalizedScopes.Any(static s => s.Any(char.IsWhiteSpace)))
         {
-            UserId = userId,
-            Name = name.Trim(),
-            Prefix = prefix,
-            Hash = Hash(secret),
-            Scopes = normalizedScopes is null ? null : JsonSerializer.Serialize(normalizedScopes, FieldJsonContext.Default.StringArray),
-            ExpiresAt = expiresAt?.UtcDateTime,
-            CreatedAt = now.UtcDateTime,
-        };
-        _db.AccessTokens.Add(row);
-        await _db.SaveChangesAsync(cancellationToken);
-        _db.Entry(row).State = EntityState.Detached;
-        return new AccessTokenCreated(Map(row), secret);
+            throw new ArgumentException("令牌范围项不能包含空白字符", nameof(scopes));
+        }
+
+        var serializedScopes = normalizedScopes is null ? null : JsonSerializer.Serialize(normalizedScopes, FieldJsonContext.Default.StringArray);
+        for (var attempt = 0; ; attempt++)
+        {
+            var prefix = RandomNumberGenerator.GetHexString(PrefixLength, lowercase: true);
+            var secret = TokenPrefix + prefix + "_" + RandomNumberGenerator.GetHexString(SecretLength, lowercase: true);
+            var row = new AccessTokenRecord
+            {
+                UserId = userId,
+                Name = name.Trim(),
+                Prefix = prefix,
+                Hash = Hash(secret),
+                Scopes = serializedScopes,
+                ExpiresAt = expiresAt?.UtcDateTime,
+                CreatedAt = now.UtcDateTime,
+            };
+            _db.AccessTokens.Add(row);
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+                _db.Entry(row).State = EntityState.Detached;
+                return new AccessTokenCreated(Map(row), secret);
+            }
+            catch (DbUpdateException ex) when (attempt < 2 && _provider?.IsUniqueViolation(ex) == true)
+            {
+                _db.Entry(row).State = EntityState.Detached;
+            }
+        }
     }
 
     /// <inheritdoc />

@@ -70,7 +70,7 @@ public sealed partial class CommentModeration
             return CommentStatus.Trashed;       // WordPress 的「禁止使用的评论关键字」：直接进回收站
         }
 
-        if (discussion.ModerateAll || Hits(discussion.ModerationKeys, draft, stripTags: false) || TooManyLinks(draft.Body, discussion.MaxLinks))
+        if (discussion.ModerateAll || Hits(discussion.ModerationKeys, draft) || TooManyLinks(draft.Body, discussion.MaxLinks))
         {
             return CommentStatus.Pending;
         }
@@ -150,17 +150,115 @@ public sealed partial class CommentModeration
         }
 
         var count = 0;
-        foreach (var match in LinkCandidates().EnumerateMatches(body))
+        var span = body.AsSpan();
+        var i = 0;
+        while (i < span.Length)
         {
-            var value = body.AsSpan(match.Index, match.Length);
-            if (value[0] != '<' || AnchorLink().IsMatch(value))
+            if (span[i] == '<')
+            {
+                var gt = span[(i + 1)..].IndexOf('>');
+                if (gt < 0)
+                {
+                    i++;
+                    continue;
+                }
+
+                var tag = span.Slice(i, gt + 2);
+                if (tag.Length >= 4 && (tag[1] == 'a' || tag[1] == 'A') && char.IsWhiteSpace(tag[2]))
+                {
+                    if (AnchorLink().IsMatch(tag))
+                    {
+                        count++;
+                    }
+
+                    var closeOffset = FindClosingAnchorEnd(span[(i + gt + 2)..]);
+                    i = closeOffset >= 0 ? i + gt + 2 + closeOffset : i + gt + 2;
+                    continue;
+                }
+
+                i += gt + 2;
+                continue;
+            }
+
+            if ((i == 0 || (!IsWordChar(span[i - 1]) && span[i - 1] != ':'))
+                && TryBareLinkLength(span[i..], out var length))
             {
                 count++;
+                i += length;
+                continue;
             }
+
+            i++;
         }
 
         return count;
     }
+
+    private static int FindClosingAnchorEnd(ReadOnlySpan<char> rest)
+    {
+        var search = rest;
+        var offset = 0;
+        while (true)
+        {
+            var idx = search.IndexOf("</a", StringComparison.OrdinalIgnoreCase);
+            if (idx < 0)
+            {
+                return -1;
+            }
+
+            var pos = idx + 3;
+            while (pos < search.Length && char.IsWhiteSpace(search[pos]))
+            {
+                pos++;
+            }
+
+            if (pos < search.Length && search[pos] == '>')
+            {
+                return offset + pos + 1;
+            }
+
+            offset += idx + 3;
+            search = rest[offset..];
+        }
+    }
+
+    private static bool TryBareLinkLength(ReadOnlySpan<char> slice, out int length)
+    {
+        var prefix = 0;
+        if (slice.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            prefix = 8;
+        }
+        else if (slice.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        {
+            prefix = 7;
+        }
+        else if (slice.StartsWith("ftp://", StringComparison.OrdinalIgnoreCase))
+        {
+            prefix = 6;
+        }
+        else if (slice.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+        {
+            prefix = 4;
+        }
+
+        if (prefix == 0)
+        {
+            length = 0;
+            return false;
+        }
+
+        var end = prefix;
+        while (end < slice.Length && !char.IsWhiteSpace(slice[end]) && slice[end] is not ('<' or '>' or '"' or '\''))
+        {
+            end++;
+        }
+
+        length = end;
+        return end > prefix;
+    }
+
+    private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
 
     /// <summary>去掉 HTML 标签（同 wp_strip_all_tags：先整段去掉 script / style，再去掉其余标签）；SDK 里没有这个工具，模块自己写。</summary>
     private static string? StripTags(string? body)
@@ -173,16 +271,13 @@ public sealed partial class CommentModeration
         return TagPattern().Replace(ScriptPattern().Replace(body, ""), "");
     }
 
-    [GeneratedRegex(@"<(script|style)[^>]*?>.*?</\1>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"<(script|style)[^>]*?>.*?</\1>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex ScriptPattern();
 
-    [GeneratedRegex("<[^>]*>", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("<[^>]*>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex TagPattern();
 
-    [GeneratedRegex("""<a\s[^>]*>(?:.*?</a\s*>)?|<[^>]*>|(?<![\w:])(?:https?://|ftp://|www\.)[^\s<>"']+""", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant)]
-    private static partial Regex LinkCandidates();
-
-    [GeneratedRegex(@"^<a\b[^>]*\shref\s*=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^<a\b[^>]*\shref\s*=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex AnchorLink();
 
     /// <summary>链接数到了上限（WordPress：「含这么多个以上链接」，即 ≥）；上限为 0 表示不限。</summary>

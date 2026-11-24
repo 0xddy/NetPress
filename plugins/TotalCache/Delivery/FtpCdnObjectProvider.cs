@@ -21,16 +21,28 @@ internal sealed class FtpCdnObjectProvider : ICdnObjectProvider
         await client.Connect(cancellationToken);
         var path = RemotePath(connection, file.Key);
         var temporary = $"{path}.netpress-{Guid.NewGuid():N}";
+        var uploaded = false;
         try
         {
             var status = await client.UploadStream(file.Content, temporary, FtpRemoteExists.NoCheck, createRemoteDir: true, token: cancellationToken);
             if (status != FtpStatus.Success || !await client.MoveFile(temporary, path, FtpRemoteExists.Overwrite, cancellationToken))
                 throw new CdnProviderException("FTP 服务未确认发布此文件。");
+            uploaded = true;
         }
         finally
         {
-            if (client.IsConnected && !cancellationToken.IsCancellationRequested && await client.FileExists(temporary, cancellationToken))
-                await client.DeleteFile(temporary, cancellationToken);
+            if (!uploaded && client.IsConnected && !cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    if (await client.FileExists(temporary, cancellationToken))
+                        await client.DeleteFile(temporary, cancellationToken);
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    // 保留原始上传异常，不让清理失败掩盖主因。
+                }
+            }
         }
     }
 

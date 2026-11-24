@@ -121,12 +121,22 @@ public sealed class JobRunner : IJobRunner
         {
             var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
             var now = _time.GetUtcNow().UtcDateTime;
-            var reclaimed = await db.Jobs.Where(j => j.Status == JobStatus.Running && j.LeaseUntil != null && j.LeaseUntil < now)
+            var deadLettered = await db.Jobs
+                .Where(j => j.Status == JobStatus.Running && j.LeaseUntil != null && j.LeaseUntil < now && j.Attempts > j.MaxAttempts)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(static j => j.Status, JobStatus.Dead)
+                    .SetProperty(static j => j.ActiveKey, (string?)null)
+                    .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
+                    .SetProperty(static j => j.LeaseId, (Guid?)null)
+                    .SetProperty(static j => j.CompletedAt, now)
+                    .SetProperty(static j => j.LastError, "Timeout: 租约多次过期，已超过最大尝试次数"), cancellationToken);
+            var reclaimed = await db.Jobs
+                .Where(j => j.Status == JobStatus.Running && j.LeaseUntil != null && j.LeaseUntil < now && j.Attempts <= j.MaxAttempts)
                 .ExecuteUpdateAsync(s => s.SetProperty(static j => j.Status, JobStatus.Pending)
                     .SetProperty(static j => j.LeaseUntil, (DateTime?)null).SetProperty(static j => j.LeaseId, (Guid?)null), cancellationToken);
-            if (reclaimed > 0)
+            if (reclaimed + deadLettered > 0)
             {
-                JobLog.LeasesReclaimed(_logger, reclaimed);
+                JobLog.LeasesReclaimed(_logger, reclaimed + deadLettered);
             }
 
             candidates = await db.Jobs.AsNoTracking()
@@ -180,8 +190,11 @@ public sealed class JobRunner : IJobRunner
         var definition = _registry.Find(job.Type);
         if (definition is null)
         {
-            await owned.ExecuteUpdateAsync(s => s.SetProperty(static j => j.Status, JobStatus.Pending)
-                .SetProperty(static j => j.LeaseUntil, (DateTime?)null).SetProperty(static j => j.LeaseId, (Guid?)null), cancellationToken);
+            await owned.ExecuteUpdateAsync(s => s
+                .SetProperty(static j => j.Status, JobStatus.Pending)
+                .SetProperty(static j => j.Attempts, static j => j.Attempts > 0 ? j.Attempts - 1 : 0)
+                .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
+                .SetProperty(static j => j.LeaseId, (Guid?)null), cancellationToken);
             return false;
         }
 
@@ -212,7 +225,7 @@ public sealed class JobRunner : IJobRunner
                 .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
                 .SetProperty(static j => j.LeaseId, (Guid?)null)
                 .SetProperty(static j => j.LastError, (string?)null)
-                .SetProperty(static j => j.CompletedAt, finished), cancellationToken);
+                .SetProperty(static j => j.CompletedAt, finished), CancellationToken.None);
             if (completed > 0)
             {
                 var elapsed = _time.GetElapsedTime(started).TotalMilliseconds;
@@ -221,9 +234,12 @@ public sealed class JobRunner : IJobRunner
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // 宿主关闭：放回队列，租约到期前别的节点也能接手
-            await owned.ExecuteUpdateAsync(s => s.SetProperty(static j => j.Status, JobStatus.Pending)
-                .SetProperty(static j => j.LeaseUntil, (DateTime?)null).SetProperty(static j => j.LeaseId, (Guid?)null), CancellationToken.None);
+            // 宿主关闭：放回队列并回退本次未完成的尝试次数，租约到期前别的节点也能接手
+            await owned.ExecuteUpdateAsync(s => s
+                .SetProperty(static j => j.Status, JobStatus.Pending)
+                .SetProperty(static j => j.Attempts, static j => j.Attempts > 0 ? j.Attempts - 1 : 0)
+                .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
+                .SetProperty(static j => j.LeaseId, (Guid?)null), CancellationToken.None);
             throw;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

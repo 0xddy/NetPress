@@ -68,7 +68,8 @@ public sealed class PluralRule
     /// <param name="n">数量。</param>
     public int IndexOf(long n)
     {
-        var index = _evaluate(n < 0 ? -n : n);
+        var magnitude = n == long.MinValue ? long.MaxValue : n < 0 ? -n : n;
+        var index = _evaluate(magnitude);
         return Math.Clamp(index, 0, Count - 1);
     }
 
@@ -133,10 +134,12 @@ public sealed class PluralRule
 
         internal ExpressionParser(string text) => _text = text;
 
+        private const int MaxDepth = 64;
+
         /// <summary>解析整段；后面不许有多余记号。</summary>
         internal Func<long, long> ParseAll()
         {
-            var result = ParseConditional();
+            var result = ParseConditional(0);
             SkipSpace();
             if (_position < _text.Length)
             {
@@ -146,32 +149,35 @@ public sealed class PluralRule
             return result;
         }
 
+        private static int Enter(int depth) => depth < MaxDepth ? depth + 1 : throw new PoFormatException("复数表达式嵌套过深。");
+
         /// <summary><c>? :</c>，右结合，优先级最低。</summary>
-        private Func<long, long> ParseConditional()
+        private Func<long, long> ParseConditional(int depth)
         {
-            var condition = ParseOr();
+            var next = Enter(depth);
+            var condition = ParseOr(next);
             if (!TryRead('?'))
             {
                 return condition;
             }
 
-            var whenTrue = ParseConditional();
+            var whenTrue = ParseConditional(next);
             if (!TryRead(':'))
             {
                 throw new PoFormatException("复数表达式里的 ? 缺少配对的 :。");
             }
 
-            var whenFalse = ParseConditional();
+            var whenFalse = ParseConditional(next);
             return n => condition(n) != 0 ? whenTrue(n) : whenFalse(n);
         }
 
         /// <summary><c>||</c>。</summary>
-        private Func<long, long> ParseOr()
+        private Func<long, long> ParseOr(int depth)
         {
-            var left = ParseAnd();
+            var left = ParseAnd(depth);
             while (TryRead('|', '|'))
             {
-                var right = ParseAnd();
+                var right = ParseAnd(depth);
                 var previous = left;
                 left = n => previous(n) != 0 || right(n) != 0 ? 1 : 0;
             }
@@ -180,12 +186,12 @@ public sealed class PluralRule
         }
 
         /// <summary><c>&amp;&amp;</c>。</summary>
-        private Func<long, long> ParseAnd()
+        private Func<long, long> ParseAnd(int depth)
         {
-            var left = ParseEquality();
+            var left = ParseEquality(depth);
             while (TryRead('&', '&'))
             {
-                var right = ParseEquality();
+                var right = ParseEquality(depth);
                 var previous = left;
                 left = n => previous(n) != 0 && right(n) != 0 ? 1 : 0;
             }
@@ -194,20 +200,20 @@ public sealed class PluralRule
         }
 
         /// <summary><c>== !=</c>。</summary>
-        private Func<long, long> ParseEquality()
+        private Func<long, long> ParseEquality(int depth)
         {
-            var left = ParseRelational();
+            var left = ParseRelational(depth);
             while (true)
             {
                 var previous = left;
                 if (TryRead('=', '='))
                 {
-                    var right = ParseRelational();
+                    var right = ParseRelational(depth);
                     left = n => previous(n) == right(n) ? 1 : 0;
                 }
                 else if (TryRead('!', '='))
                 {
-                    var right = ParseRelational();
+                    var right = ParseRelational(depth);
                     left = n => previous(n) != right(n) ? 1 : 0;
                 }
                 else
@@ -218,30 +224,30 @@ public sealed class PluralRule
         }
 
         /// <summary><c>&lt; &gt; &lt;= &gt;=</c>。</summary>
-        private Func<long, long> ParseRelational()
+        private Func<long, long> ParseRelational(int depth)
         {
-            var left = ParseAdditive();
+            var left = ParseAdditive(depth);
             while (true)
             {
                 var previous = left;
                 if (TryRead('<', '='))
                 {
-                    var right = ParseAdditive();
+                    var right = ParseAdditive(depth);
                     left = n => previous(n) <= right(n) ? 1 : 0;
                 }
                 else if (TryRead('>', '='))
                 {
-                    var right = ParseAdditive();
+                    var right = ParseAdditive(depth);
                     left = n => previous(n) >= right(n) ? 1 : 0;
                 }
                 else if (TryRead('<'))
                 {
-                    var right = ParseAdditive();
+                    var right = ParseAdditive(depth);
                     left = n => previous(n) < right(n) ? 1 : 0;
                 }
                 else if (TryRead('>'))
                 {
-                    var right = ParseAdditive();
+                    var right = ParseAdditive(depth);
                     left = n => previous(n) > right(n) ? 1 : 0;
                 }
                 else
@@ -252,20 +258,20 @@ public sealed class PluralRule
         }
 
         /// <summary><c>+ -</c>。</summary>
-        private Func<long, long> ParseAdditive()
+        private Func<long, long> ParseAdditive(int depth)
         {
-            var left = ParseMultiplicative();
+            var left = ParseMultiplicative(depth);
             while (true)
             {
                 var previous = left;
                 if (TryRead('+'))
                 {
-                    var right = ParseMultiplicative();
+                    var right = ParseMultiplicative(depth);
                     left = n => previous(n) + right(n);
                 }
                 else if (TryRead('-'))
                 {
-                    var right = ParseMultiplicative();
+                    var right = ParseMultiplicative(depth);
                     left = n => previous(n) - right(n);
                 }
                 else
@@ -276,20 +282,20 @@ public sealed class PluralRule
         }
 
         /// <summary><c>* / %</c>；除零与模零结果 0。</summary>
-        private Func<long, long> ParseMultiplicative()
+        private Func<long, long> ParseMultiplicative(int depth)
         {
-            var left = ParseUnary();
+            var left = ParseUnary(depth);
             while (true)
             {
                 var previous = left;
                 if (TryRead('*'))
                 {
-                    var right = ParseUnary();
+                    var right = ParseUnary(depth);
                     left = n => previous(n) * right(n);
                 }
                 else if (TryRead('/'))
                 {
-                    var right = ParseUnary();
+                    var right = ParseUnary(depth);
                     left = n =>
                     {
                         var divisor = right(n);
@@ -298,7 +304,7 @@ public sealed class PluralRule
                 }
                 else if (TryRead('%'))
                 {
-                    var right = ParseUnary();
+                    var right = ParseUnary(depth);
                     left = n =>
                     {
                         var divisor = right(n);
@@ -313,23 +319,24 @@ public sealed class PluralRule
         }
 
         /// <summary>一元 <c>!</c>。</summary>
-        private Func<long, long> ParseUnary()
+        private Func<long, long> ParseUnary(int depth)
         {
+            var next = Enter(depth);
             SkipSpace();
             if (_position < _text.Length
                 && _text[_position] == '!'
                 && (_position + 1 >= _text.Length || _text[_position + 1] != '='))
             {
                 _position++;
-                var operand = ParseUnary();
+                var operand = ParseUnary(next);
                 return n => operand(n) == 0 ? 1 : 0;
             }
 
-            return ParsePrimary();
+            return ParsePrimary(next);
         }
 
         /// <summary>变量 <c>n</c>、十进制整数、括号。</summary>
-        private Func<long, long> ParsePrimary()
+        private Func<long, long> ParsePrimary(int depth)
         {
             SkipSpace();
             if (_position >= _text.Length)
@@ -341,7 +348,7 @@ public sealed class PluralRule
             if (current == '(')
             {
                 _position++;
-                var inner = ParseConditional();
+                var inner = ParseConditional(Enter(depth));
                 if (!TryRead(')'))
                 {
                     throw new PoFormatException("复数表达式里的括号不配对。");

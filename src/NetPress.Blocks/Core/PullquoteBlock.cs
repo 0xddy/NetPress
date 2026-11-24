@@ -9,7 +9,7 @@ public sealed class PullquoteBlock : BlockRenderer
     public override ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var sanitizer = context.Services.GetService(typeof(IRichTextSanitizer)) as IRichTextSanitizer ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         var classes = "np-block-pullquote";
         if (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } alignment)
             classes += " " + alignment;

@@ -47,7 +47,7 @@ internal static class AudioPlaylistTransfer
 
     internal static (string Attributes, string Html) Export(Block block, string children, string? audioSource = null)
     {
-        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var attrs = ContextualBlockTransfer.ExportObject(block);
         attrs.Remove("media");
         attrs.Remove("blob");
         if (MediaId(block) is { } id)

@@ -204,7 +204,7 @@ public sealed class TermDescriptionBlock : BlockRenderer
                 : Html.Empty;
         }
         var html = context.Context.ContainsKey(BlockContextKeys.TermId) && context.Context.ContainsKey(BlockContextKeys.Taxonomy) ? description : FreeformBlock.Autop(description);
-        html = (context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer()).SanitizeBlock(html);
+        html = context.Sanitizer().SanitizeBlock(html);
         var css = TermData.Classes(context, "np-term-description");
         return new Html($"<div{context.Wrapper(css)}>{html}</div>\n");
     }

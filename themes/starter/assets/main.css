@@ -1,0 +1,117 @@
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  padding: 2rem 1.25rem;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  color: var(--np-color-text, #1f2328);
+  background: var(--np-color-background, #ffffff);
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip-link:focus {
+  position: fixed;
+  left: 1rem;
+  top: 1rem;
+  padding: 0.5rem 0.75rem;
+  background: #ffffff;
+  border: 1px solid currentColor;
+  z-index: 1000;
+}
+
+.site-header,
+main,
+.site-footer {
+  max-width: var(--np-layout-content, 44rem);
+  margin-inline: auto;
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem 1.25rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.site-header > a {
+  font-weight: 700;
+  text-decoration: none;
+  color: inherit;
+}
+
+.site-tagline {
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+
+main {
+  padding-block: 2rem;
+}
+
+.site-footer {
+  padding-top: 1.5rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.account {
+  box-sizing: border-box;
+  inline-size: min(100%, 24rem);
+  margin-inline: auto;
+}
+
+.account-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.account-form p {
+  margin: 0;
+}
+
+.account-form input:not([type="hidden"], [type="checkbox"], [type="radio"]) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.account-form input[type="checkbox"] {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  margin-inline-end: 0.4rem;
+  vertical-align: middle;
+}
+
+.account-form button:not([hidden]) {
+  max-inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.account :where(.form-error, .form-message) {
+  padding: 0.5rem 0.65rem;
+  border-inline-start: 0.25rem solid currentColor;
+  font-size: 0.9rem;
+}

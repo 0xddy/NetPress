@@ -1171,22 +1171,8 @@ internal static class TaxonomyNames
 internal static class TimeZones
 {
     /// <summary>按 IANA 名找时区；认不出按 UTC。</summary>
-    public static TimeZoneInfo Resolve(string? id)
-    {
-        if (string.IsNullOrWhiteSpace(id))
-        {
-            return TimeZoneInfo.Utc;
-        }
-
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(id);
-        }
-        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-        {
-            return TimeZoneInfo.Utc;
-        }
-    }
+    public static TimeZoneInfo Resolve(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone : TimeZoneInfo.Utc;
 }
 
 /// <summary>导出时给叶子区块加的 Gutenberg 注释：区块名与 JSON 属性（只写 WordPress 认识的几项）。</summary>

@@ -119,6 +119,10 @@ public sealed class SeoToolsScenarioTests
         Assert.DoesNotContain("protected-seo", postMaps.Body, StringComparison.Ordinal);
         Assert.Contains(Url + "/first.png", postMaps.Body, StringComparison.Ordinal);
         Assert.Contains(Url + "/second.png", postMaps.Body, StringComparison.Ordinal);
+        var taxMap = await site.SendAsync("/sitemap-tax-category/1.xml", Ct);
+        Assert.Equal(StatusCodes.Status200OK, taxMap.StatusCode);
+        Assert.Contains("seo-guides", taxMap.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.SendAsync(Api + "/bootstrap", Ct)).StatusCode);
         var robots = (await site.SendAsync("/robots.txt", Ct)).Body;
         Assert.Contains("/sitemap_index.xml", robots, StringComparison.Ordinal);
         Assert.Contains("User-agent: AdsBot-Google-Mobile", robots, StringComparison.Ordinal);
@@ -231,6 +235,12 @@ public sealed class SeoToolsScenarioTests
         var clear = PrimaryExport("", "", 0);
         Assert.Equal(1, ApiClient.Json(await ApplyAsync(clear, await PreviewAsync(clear))).GetProperty("appliedCount").GetInt32());
         Assert.False((await ReadMappedContentAsync()).Fields.ContainsKey("seo_primary_category"));
+
+        var noMapSettings = JsonNode.Parse((await ApiClient.GetAsync(site, Api + "/settings", users.Admin, cancellationToken: Ct)).Body)!;
+        noMapSettings["features"]!["sitemap"] = false;
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Api + "/settings", noMapSettings, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync("/post-sitemap.xml", Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync("/sitemap-tax-category/1.xml", Ct)).StatusCode);
 
         Assert.True((await site.ReloadAsync(builtins, Ct)).Succeeded);
         var before = (await site.Content.GetAsync(post.Id, Ct))!;

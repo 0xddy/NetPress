@@ -16,7 +16,7 @@ public sealed class PostgresAdvisoryLock(string connectionString) : IDistributed
         try
         {
             await connection.OpenAsync(cancellationToken);
-            await using (var command = new NpgsqlCommand("SELECT pg_advisory_lock(hashtext(@name)::bigint)", connection))
+            await using (var command = new NpgsqlCommand("SELECT pg_advisory_lock(hashtextextended(current_schema() || ':' || @name, 0))", connection))
             {
                 command.Parameters.AddWithValue("name", name);
                 await command.ExecuteObservedNonQueryAsync(cancellationToken);
@@ -37,7 +37,7 @@ public sealed class PostgresAdvisoryLock(string connectionString) : IDistributed
         {
             try
             {
-                await using var command = new NpgsqlCommand("SELECT pg_advisory_unlock(hashtext(@name)::bigint)", connection);
+                await using var command = new NpgsqlCommand("SELECT pg_advisory_unlock(hashtextextended(current_schema() || ':' || @name, 0))", connection);
                 command.Parameters.AddWithValue("name", name);
                 await command.ExecuteObservedNonQueryAsync();
             }

@@ -261,7 +261,7 @@ public sealed class IdentityTests
 
         // 独立授权表：六列依次为草稿、待审核、排期、已发布、私有、回收站。
         // R/E/P/D 表示允许读/改/发布/删，空串表示全部拒绝；不从生产能力映射推导预期。
-        // 私有归属者即使降为订阅者仍能读；作者/投稿者没有 read_private，不能编辑私有内容。
+        // 私有归属者即使降为订阅者仍能读；私有属于已发布态，需 edit_published 才能编辑或删除（作者可编辑/删除自己的私有内容，投稿者不能）。
         (string Role, ClaimsPrincipal Principal, bool CreatePost, bool CreatePage)[] identities =
         [
             (CoreRoles.Administrator, admin, true, true),
@@ -290,11 +290,11 @@ public sealed class IdentityTests
             (CoreRoles.Editor, "post", false, ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
             (CoreRoles.Editor, "page", true,  ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
             (CoreRoles.Editor, "page", false, ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
-            (CoreRoles.Author, "post", true,  ["REPD", "REPD", "REPD", "REPD", "RPD", "REPD"]),
+            (CoreRoles.Author, "post", true,  ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
             (CoreRoles.Author, "post", false, ["", "", "", "R", "", ""]),
             (CoreRoles.Author, "page", true,  ["", "", "", "R", "R", ""]),
             (CoreRoles.Author, "page", false, ["", "", "", "R", "", ""]),
-            (CoreRoles.Contributor, "post", true,  ["RED", "RED", "R", "R", "RD", "RED"]),
+            (CoreRoles.Contributor, "post", true,  ["RED", "RED", "R", "R", "R", "RED"]),
             (CoreRoles.Contributor, "post", false, ["", "", "", "R", "", ""]),
             (CoreRoles.Contributor, "page", true,  ["", "", "", "R", "R", ""]),
             (CoreRoles.Contributor, "page", false, ["", "", "", "R", "", ""]),

@@ -30,9 +30,11 @@ internal static class AvatarTransfer
         return value.TryGetDouble(out var number) && double.IsFinite(number) && number >= long.MinValue && number < long.MaxValue ? (long)number : null;
     }
 
-    internal static string Export(Block block)
+    internal static string Export(Block block) => ExportObject(block).ToJsonString();
+
+    internal static JsonObject ExportObject(Block block)
     {
-        var result = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var result = ContextualBlockTransfer.ExportObject(block);
         var source = block.Attrs is { ValueKind: JsonValueKind.Object } attrs ? JsonNode.Parse(attrs.GetRawText()) as JsonObject : null;
         foreach (var key in new[] { "align", "textAlign" })
         {
@@ -43,7 +45,7 @@ internal static class AvatarTransfer
         ImageTransfer.WriteDuotone(result, source);
         result.Remove("duotone");
         result.Remove("duotonePreset");
-        return result.ToJsonString();
+        return result;
     }
 
 }

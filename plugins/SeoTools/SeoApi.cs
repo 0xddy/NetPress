@@ -193,6 +193,8 @@ internal static class SeoApi
         ICapabilityChecker checker, IStringLocalizerFactory localizers)
     {
         var cancellationToken = http.RequestAborted;
+        if (http.User.Identity?.IsAuthenticated != true)
+            return Results.Unauthorized();
         var manage = await checker.HasAsync(http.User, SeoToolsPlugin.Manage, cancellationToken);
         if (!manage && !await checker.HasAsync(http.User, SeoToolsPlugin.Bulk, cancellationToken))
             return CapabilityEndpointExtensions.Forbidden([SeoToolsPlugin.Manage, SeoToolsPlugin.Bulk]);
@@ -377,6 +379,8 @@ internal static class SeoApi
 
     internal static async Task<T> ReadAsync<T>(HttpContext http, JsonTypeInfo<T> type, int limit) where T : class
     {
+        if (!http.Request.HasJsonContentType())
+            throw new BadHttpRequestException("The request must use application/json.", StatusCodes.Status415UnsupportedMediaType);
         if (http.Request.ContentLength > limit)
             throw new BadHttpRequestException("Request too large", StatusCodes.Status413PayloadTooLarge);
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } body && (body.MaxRequestBodySize is null || body.MaxRequestBodySize > limit))

@@ -63,8 +63,7 @@ public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
                     ["aspectRatio"] = context.Block.GetString("aspectRatio") ?? "auto",
                     ["scale"] = context.Block.GetString("aspectRatio") is not (null or "auto") ? "cover" : null,
                 };
-                using var json = JsonDocument.Parse(attrs.ToJsonString());
-                images.Add(new Block { Type = "core/image", Attrs = json.RootElement.Clone() });
+                images.Add(new Block { Type = "core/image", Attrs = JsonNodes.ToElement(attrs) });
             }
             if (images.Count == 0 && !context.Inner.Options.Preview)
                 return Html.Empty;
@@ -224,14 +223,14 @@ public sealed class VideoBlock : BlockRenderer<VideoAttrs>
             source = attrs?.Src ?? "";
         }
 
-        if (source.Length == 0)
+        if (source.Length == 0 || !InlineImage.IsSafeSource(source))
         {
             return attrs?.KeepEmptyFrame == true ? new Html($"<figure{context.Wrapper("np-video")}></figure>\n") : Html.Empty;
         }
 
         var html = new StringBuilder(192);
         html.Append("<figure").Append(context.Wrapper("np-video")).Append("><video src=\"").Append(Html.Escape(source)).Append('"');
-        if (poster is { Length: > 0 })
+        if (poster is { Length: > 0 } && InlineImage.IsSafeSource(poster))
         {
             html.Append(" poster=\"").Append(Html.Escape(poster)).Append('"');
         }

@@ -1,4 +1,11 @@
 {
+  "Header": "页眉",
+  "Vertical site header": "纵向站点页眉",
+  "Header with large title": "大标题页眉",
+  "Footer": "页脚",
+  "Footer Columns": "多栏页脚",
+  "Footer Newsletter": "订阅页脚",
+  "Sidebar": "侧边栏",
   "Banners": "横幅",
   "Columns": "栏目",
   "Text": "文本",

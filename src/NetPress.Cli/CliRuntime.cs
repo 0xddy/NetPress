@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging;
@@ -17,6 +18,7 @@ using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
+using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Modules.Audit;
 using NetPress.Modules.ClassicEditor;
@@ -101,10 +103,11 @@ internal sealed class CliRuntime : IAsyncDisposable
     public static CliRuntime Create(CliSettings settings, TextWriter output, TextWriter error)
     {
         var contentRoot = settings.ContentRoot ?? Directory.GetCurrentDirectory();
+        var environmentName = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environments.Production;
         var configuration = new ConfigurationBuilder()
             .SetBasePath(contentRoot)
             .AddJsonFile("appsettings.json", optional: true)
-            .AddJsonFile($"appsettings.{Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production"}.json", optional: true)
+            .AddJsonFile($"appsettings.{environmentName}.json", optional: true)
             .AddEnvironmentVariables()
             .Build();
 
@@ -120,11 +123,20 @@ internal sealed class CliRuntime : IAsyncDisposable
             "" or "SQLITE" => new SqliteDatabaseProvider(),
             _ => throw new InvalidOperationException("数据库提供者必须是 sqlite、postgresql 或 mysql。"),
         };
-        var connectionString = settings.ConnectionString ?? configuration.GetConnectionString("netpress") ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";
+        var configuredConnectionString = settings.ConnectionString ?? configuration.GetConnectionString("netpress");
+        if (provider is not SqliteDatabaseProvider && string.IsNullOrWhiteSpace(configuredConnectionString))
+        {
+            throw new InvalidOperationException($"数据库提供者 {provider.Name} 必须指定连接串。");
+        }
+
+        var connectionString = string.IsNullOrWhiteSpace(configuredConnectionString)
+            ? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}"
+            : configuredConnectionString;
 
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(_ => configuration);
         services.AddSingleton<IHostApplicationLifetime, ApplicationLifetime>();
+        services.AddSingleton<IHostEnvironment>(_ => new CliHostEnvironment(environmentName, contentRoot));
         services.AddLogging(logging =>
         {
             logging.SetMinimumLevel(settings.Verbose ? LogLevel.Information : LogLevel.Warning);
@@ -149,8 +161,15 @@ internal sealed class CliRuntime : IAsyncDisposable
                 .ConfigurePlugins(plugins =>
                 {
                     plugins.WatchDevPaths = false;
-                    plugins.ShadowCopyDirectory ??= Path.Combine(dataDirectory, "shadow");
-                    plugins.InstallDirectory ??= Path.Combine(dataDirectory, "plugins");
+                    if (string.IsNullOrWhiteSpace(plugins.ShadowCopyDirectory))
+                    {
+                        plugins.ShadowCopyDirectory = Path.Combine(dataDirectory, "shadow");
+                    }
+
+                    if (string.IsNullOrWhiteSpace(plugins.InstallDirectory))
+                    {
+                        plugins.InstallDirectory = Path.Combine(dataDirectory, "plugins");
+                    }
                 }))
             .AddNetPressContent()
             .AddNetPressRouting()
@@ -165,6 +184,16 @@ internal sealed class CliRuntime : IAsyncDisposable
             .AddNetPressJobs(jobs => jobs.Worker = false)
             // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
             .AddNetPressMedia(configuration, dataDirectory)
+            .AddNetPressMail(mail =>
+            {
+                configuration.GetSection(MailOptions.SectionName).Bind(mail);
+                if (string.Equals(environmentName, Environments.Development, StringComparison.OrdinalIgnoreCase)
+                    && string.IsNullOrWhiteSpace(mail.Host)
+                    && string.IsNullOrWhiteSpace(mail.PickupDirectory))
+                {
+                    mail.PickupDirectory = Path.Combine(dataDirectory, "mail");
+                }
+            })
             .AddNetPressTransfer(transfer => configuration.GetSection(TransferOptions.SectionName).Bind(transfer))
             .AddNetPressLocalization(localization =>
             {
@@ -291,5 +320,25 @@ internal sealed class CliRuntime : IAsyncDisposable
         }
 
         return null;
+    }
+
+    private sealed class CliHostEnvironment : IHostEnvironment, IDisposable
+    {
+        private readonly PhysicalFileProvider _fileProvider;
+
+        public CliHostEnvironment(string environmentName, string contentRootPath)
+        {
+            EnvironmentName = environmentName;
+            ContentRootPath = contentRootPath;
+            _fileProvider = new PhysicalFileProvider(contentRootPath);
+            ContentRootFileProvider = _fileProvider;
+        }
+
+        public string EnvironmentName { get; set; }
+        public string ApplicationName { get; set; } = "NetPress.Cli";
+        public string ContentRootPath { get; set; }
+        public IFileProvider ContentRootFileProvider { get; set; }
+
+        public void Dispose() => _fileProvider.Dispose();
     }
 }

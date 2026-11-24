@@ -219,15 +219,21 @@ public sealed class BreadcrumbsBlock : BlockRenderer
         var wrapper = context.WrapperAttributes with { Style = separator + ";" + context.WrapperAttributes.Style };
         var html = new StringBuilder("<nav").Append(wrapper.ToAttributes("np-block-breadcrumbs wp-block-breadcrumbs"))
             .Append(" aria-label=\"").Append(Html.Escape(translator["BreadcrumbsBlock.Title"].Value)).Append("\"><ol>");
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         foreach (var item in items)
         {
             var label = item.Rich ? sanitizer.SanitizeBlockInline(item.Label) : Html.Escape(item.Label);
             html.Append("<li>");
-            if (item.Url is { Length: > 0 } url && (url.StartsWith("#breadcrumbs-", StringComparison.Ordinal) || url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal) || Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
+            if (item.Url is { Length: > 0 } url &&
+                (url.StartsWith("#breadcrumbs-", StringComparison.Ordinal) ||
+                 NetPress.Kernel.Http.UrlSafety.TrySafeLink(url, allowRelative: url[0] == '/', allowMailtoTel: false) is not null))
+            {
                 html.Append("<a href=\"").Append(Html.Escape(url)).Append("\">").Append(label).Append("</a>");
+            }
             else
+            {
                 html.Append("<span aria-current=\"page\">").Append(label).Append("</span>");
+            }
             html.Append("</li>");
         }
         return new Html(html.Append("</ol></nav>\n").ToString());

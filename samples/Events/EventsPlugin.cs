@@ -117,16 +117,30 @@ public sealed partial class EventsPlugin : Plugin
             // 报名：表单最省事（插件里不开反射序列化，所以响应用源生成的 JSON，表单也自己读）
             _ = api.MapPost("/events/{slug}/register", static async (HttpContext http, string slug) =>
             {
-                var form = await http.Request.ReadFormAsync(http.RequestAborted);
-                var name = form["name"].ToString();
-                var email = form["email"].ToString();
-                if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email))
+                if (!http.Request.HasFormContentType)
                 {
                     return Results.BadRequest();
                 }
 
+                var normalizedSlug = slug.Trim();
+                var form = await http.Request.ReadFormAsync(http.RequestAborted);
+                var name = form["name"].ToString().Trim();
+                var email = form["email"].ToString().Trim();
+                if (normalizedSlug.Length is 0 or > 200 || name.Length is 0 or > 100 || !IsValidEmail(email))
+                {
+                    return Results.BadRequest();
+                }
+
+                var contents = http.RequestServices.GetRequiredService<IContentStore>();
+                if (await contents.FindAsync(EventType, normalizedSlug, http.RequestAborted) is not { IsPublished: true, IsProtected: false })
+                {
+                    return Results.NotFound();
+                }
+
                 var calendar = http.RequestServices.GetRequiredService<IEventCalendar>();
-                return Results.Json(new RegistrationResult(slug, await calendar.RegisterAsync(slug, name, email, http.RequestAborted)), EventsJsonContext.Default.RegistrationResult);
+                return Results.Json(
+                    new RegistrationResult(normalizedSlug, await calendar.RegisterAsync(normalizedSlug, name, email, http.RequestAborted)),
+                    EventsJsonContext.Default.RegistrationResult);
             }).DisableAntiforgery();
         });
 
@@ -257,6 +271,11 @@ public sealed partial class EventsPlugin : Plugin
 #pragma warning restore EF1003
         }
     }
+
+    private static bool IsValidEmail(string email) => email.Length is > 0 and <= 254
+        && !email.Contains('\r', StringComparison.Ordinal) && !email.Contains('\n', StringComparison.Ordinal)
+        && System.Net.Mail.MailAddress.TryCreate(email, out var parsed)
+        && string.Equals(parsed.Address, email, StringComparison.Ordinal);
 
     /// <summary>日志用 LoggerMessage 源生成。</summary>
     private static partial class Log

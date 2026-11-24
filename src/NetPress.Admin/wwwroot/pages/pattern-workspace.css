@@ -289,9 +289,6 @@
   scroll-padding-block-end: 64px;
 }
 .is-directory .pg-pattern-workspace__pager {
-  position: sticky;
-  inset-block-end: 0;
-  z-index: 3;
   flex: none;
   border-block-start: 1px solid var(--npa-border);
   background: var(--npa-surface);

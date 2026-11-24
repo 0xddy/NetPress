@@ -20,7 +20,11 @@ public sealed class CoverBlock : BlockRenderer
         ArgumentNullException.ThrowIfNull(context);
         var block = context.Block;
         var featured = block.GetBoolean("useFeaturedImage");
-        var media = featured ? (await PostData.CurrentAsync(context).ConfigureAwait(false))?.FeaturedMediaId : block.GetInt32("media");
+        var media = featured
+            ? (await PostData.CurrentAsync(context).ConfigureAwait(false))?.FeaturedMediaId
+            : block.Attrs is { ValueKind: JsonValueKind.Object } mAttrs && mAttrs.TryGetProperty("media", out var mediaProp) && mediaProp.ValueKind == JsonValueKind.Number && mediaProp.TryGetInt64(out var parsedMedia)
+                ? parsedMedia
+                : (long?)null;
         var source = featured ? null : block.GetString("src");
         var alt = block.GetString("alt") ?? "";
         var embedVideo = !featured && block.GetString("backgroundType") == "embed-video";
@@ -28,14 +32,20 @@ public sealed class CoverBlock : BlockRenderer
         if (!embedVideo && media is > 0)
         {
             context.AddCacheTag("media:" + media.Value.ToString(CultureInfo.InvariantCulture));
-            if (context.Services.GetService<IMediaLibrary>() is { } library &&
-                await library.GetAsync(media.Value, context.CancellationToken).ConfigureAwait(false) is { } item)
+            if (context.Services.GetService<IMediaLibrary>() is { } library)
             {
-                var size = block.GetString("size");
-                if (string.IsNullOrEmpty(source) || featured)
-                    source = !string.IsNullOrEmpty(size) && item.Variants.ContainsKey(size) ? library.UrlFor(item, size) : item.Url;
-                if (featured)
-                    alt = item.Alt ?? "";
+                var scope = context.Context.GetValueOrDefault(MediaReadScope.Key) as MediaReadScope;
+                var item = scope is not null
+                    ? await scope.ReadAsync(context, media.Value).ConfigureAwait(false)
+                    : await library.GetAsync(media.Value, context.CancellationToken).ConfigureAwait(false);
+                if (item is not null)
+                {
+                    var size = block.GetString("size");
+                    if (string.IsNullOrEmpty(source) || featured)
+                        source = !string.IsNullOrEmpty(size) && item.Variants.ContainsKey(size) ? library.UrlFor(item, size) : item.Url;
+                    if (featured)
+                        alt = item.Alt ?? "";
+                }
             }
         }
         var position = block.GetString("contentPosition");
@@ -87,8 +97,7 @@ public sealed class CoverBlock : BlockRenderer
             }
             else if (parallax || repeated)
             {
-                using var image = JsonDocument.Parse(new JsonObject { ["url"] = safe }.ToJsonString());
-                if (BlockBackground.CssValue("backgroundImage", image.RootElement) is { } url)
+                if (BlockBackground.CssValue("backgroundImage", JsonNodes.ToElement(new JsonObject { ["url"] = safe })) is { } url)
                 {
                     var css = filterCss + "background-image:" + url + ";background-position:" + point
                         + ";background-size:" + (repeated ? "auto" : "cover") + ";background-repeat:" + (repeated ? "repeat" : "no-repeat");

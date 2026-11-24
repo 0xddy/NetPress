@@ -158,7 +158,7 @@ public sealed class QuoteBlock : BlockRenderer<QuoteAttrs>
         if (context.TypedAttrs?.Citation is { Length: > 0 } citation)
         {
             var body = context.Block.GetString("citationFormat") == "html"
-                ? SanitizeCitation(citation, context.Services.GetService(typeof(IRichTextSanitizer)) as IRichTextSanitizer ?? new RichTextSanitizer())
+                ? SanitizeCitation(citation, context.Sanitizer())
                 : Html.Escape(citation);
             html.Append("<cite>").Append(body).Append("</cite>");
         }
@@ -260,7 +260,7 @@ public sealed class CodeBlock : BlockRenderer<CodeAttrs>
             : "";
         var text = context.TypedAttrs?.Text ?? "";
         var formatted = context.Block.GetString("formattedText") is { Length: > 0 } rich
-            ? CodeInlineHtml.Normalize(text, rich, context.Services.GetService(typeof(IRichTextSanitizer)) as IRichTextSanitizer ?? new RichTextSanitizer())
+            ? CodeInlineHtml.Normalize(text, rich, context.Sanitizer())
             : null;
         // 文档末尾会执行简码，代码中的方括号仍须按字面显示。
         var content = (formatted ?? Html.Escape(text)).Replace("[", "&#91;", StringComparison.Ordinal);

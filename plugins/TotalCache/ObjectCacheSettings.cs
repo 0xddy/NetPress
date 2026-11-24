@@ -65,7 +65,22 @@ internal sealed partial class ObjectCacheSettingsStore(ISettingStore settings, I
 
     public ValueTask<ObjectCacheConfiguration> LoadAsync(string key, CancellationToken cancellationToken) => new(ReadAsync(cancellationToken));
 
-    private TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(site.Current.TimeZone);
+    private TimeZoneInfo Zone => ResolveZone();
+
+    internal TimeZoneInfo ResolveZone()
+    {
+        var id = site.Current.TimeZone;
+        if (string.IsNullOrWhiteSpace(id))
+            return TimeZoneInfo.Utc;
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(id);
+        }
+        catch (Exception error) when (error is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return TimeZoneInfo.Utc;
+        }
+    }
 
     public string TimeZone => TimeZoneInfo.TryConvertWindowsIdToIanaId(site.Current.TimeZone, out var iana) ? iana : site.Current.TimeZone;
 

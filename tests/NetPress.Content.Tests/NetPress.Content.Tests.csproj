@@ -48,15 +48,4 @@
     <ProjectReference Include="../../samples/SeoEnhancements/NetPress.Samples.SeoEnhancements.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Update="Fixtures/audio/*" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/video/*" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/wordpress-wordcount.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/wordpress-avatar-hash.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/wordpress-local-date.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/wordpress-week-number.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/wordpress-block-math.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Fixtures/wordpress-comment-walker.json" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

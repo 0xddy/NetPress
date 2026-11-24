@@ -70,25 +70,23 @@ public static class AdminActionEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (await AdminFormGuard.ReadFormAsync(
+                http,
+                antiforgery,
+                AdminPaths.Root,
+                cancellationToken,
+                translator: translator,
+                resolveDefaultReturnUrl: static form =>
+                {
+                    var requestedType = form["type"].ToString();
+                    return ContentTypeNames.IsValid(requestedType) ? AdminPaths.ContentList(requestedType) : AdminPaths.Root;
+                }) is not { } submission)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        var form = await http.Request.ReadFormAsync(cancellationToken);
+        var (form, returnUrl, _) = submission;
         var typeName = form["type"].ToString();
-        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? (ContentTypeNames.IsValid(typeName) ? AdminPaths.ContentList(typeName) : AdminPaths.Root);
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
-            http.Response.Redirect(returnUrl);
-            return;
-        }
 
         if (types.Find(typeName) is not { } type)
         {

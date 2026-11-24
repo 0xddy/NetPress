@@ -13,6 +13,9 @@ internal sealed record CdnSourceFile(FileStream Content, string ContentType, str
 /// <summary>通过部署绑定的源站读取已公开的文件。临时流允许大文件上传和供应商重试。</summary>
 internal sealed partial class CdnSourceClient(CdnHttp http, CdnDeployment deployment)
 {
+    private const long MaximumSourceBytes = 64L * 1024 * 1024;
+    private const long MaximumStylesheetBytes = 4L * 1024 * 1024;
+
     internal async Task<CdnSourceFile?> ReadAsync(Uri origin, string path, CancellationToken token)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -29,6 +32,8 @@ internal sealed partial class CdnSourceClient(CdnHttp http, CdnDeployment deploy
         }
         if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentEncoding.Any(static coding => coding != "identity"))
             throw new CdnProviderException("源站未提供完整的公开文件。");
+        if (response.Content.Headers.ContentLength > MaximumSourceBytes)
+            throw new CdnProviderException("源站公开文件超过 CDN 同步大小限制。");
 
         var format = response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
         if (format.StartsWith("text/html", StringComparison.OrdinalIgnoreCase))
@@ -39,7 +44,17 @@ internal sealed partial class CdnSourceClient(CdnHttp http, CdnDeployment deploy
             FileOptions.Asynchronous | FileOptions.DeleteOnClose | FileOptions.SequentialScan);
         try
         {
-            await response.Content.CopyToAsync(file, budget.Token);
+            await using var body = await response.Content.ReadAsStreamAsync(budget.Token);
+            var buffer = new byte[65536];
+            long total = 0;
+            int read;
+            while ((read = await body.ReadAsync(buffer, budget.Token)) > 0)
+            {
+                total += read;
+                if (total > MaximumSourceBytes)
+                    throw new CdnProviderException("源站公开文件超过 CDN 同步大小限制。");
+                await file.WriteAsync(buffer.AsMemory(0, read), budget.Token);
+            }
             file.Position = 0;
             var digest = Convert.ToHexStringLower(await SHA256.HashDataAsync(file, budget.Token));
             file.Position = 0;
@@ -69,6 +84,8 @@ internal sealed partial class CdnSourceClient(CdnHttp http, CdnDeployment deploy
     {
         if (!file.ContentType.StartsWith("text/css", StringComparison.OrdinalIgnoreCase))
             return [];
+        if (file.Content.Length > MaximumStylesheetBytes)
+            return null;
 
         using var reader = new StreamReader(file.Content, Encoding.UTF8, true, 4096, leaveOpen: true);
         var css = await reader.ReadToEndAsync(token);
@@ -113,6 +130,6 @@ internal sealed partial class CdnSourceClient(CdnHttp http, CdnDeployment deploy
         return [.. paths.Order(StringComparer.Ordinal)];
     }
 
-    [GeneratedRegex("/\\*.*?\\*/|url\\(\\s*(?:\"(?<url>[^\"]*)\"|'(?<url>[^']*)'|(?<url>[^)]+))\\s*\\)|@import\\s+(?:\"(?<url>[^\"]*)\"|'(?<url>[^']*)')", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, 2000)]
+    [GeneratedRegex("/\\*.*?\\*/|url\\(\\s*(?:\"(?<url>[^\"]*)\"|'(?<url>[^']*)'|(?<url>[^)]+))\\s*\\)|@import\\s+(?:\"(?<url>[^\"]*)\"|'(?<url>[^']*)')|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, 2000)]
     private static partial Regex StylesheetLinks();
 }

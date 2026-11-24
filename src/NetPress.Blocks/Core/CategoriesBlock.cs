@@ -70,7 +70,7 @@ public sealed class CategoriesBlock : BlockRenderer
             if (!context.Block.GetBoolean("showLabel", true))
                 html.Append(" screen-reader-text");
             html.Append("\" for=\"").Append(Html.Escape(id)).Append("\">")
-                .Append(label is null or "" or "0" ? Html.Escape(taxonomyLabel) : QuoteBlock.SanitizeCitation(label, context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer()))
+                .Append(label is null or "" or "0" ? Html.Escape(taxonomyLabel) : QuoteBlock.SanitizeCitation(label, context.Sanitizer()))
                 .Append("</label>");
             if (roots.Length > 0)
             {

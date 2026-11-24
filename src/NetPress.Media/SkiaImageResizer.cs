@@ -34,6 +34,9 @@ public sealed class SkiaImageResizer : IImageResizer
         return Task.FromResult(Resize(source, mimeType, sizes, cancellationToken));
     }
 
+    private const int MaxDimension = 16384;
+    private const long MaxPixels = 100_000_000L;
+
     private ImageResizeSet Resize(ReadOnlyMemory<byte> source, string mimeType, IReadOnlyList<ImageSize> sizes, CancellationToken cancellationToken)
     {
         if (OutputFor(mimeType) is not { } output || sizes.Count == 0 || source.IsEmpty)
@@ -43,7 +46,7 @@ public sealed class SkiaImageResizer : IImageResizer
 
         using var data = SKData.CreateCopy(source.ToArray());
         using var codec = SKCodec.Create(data);
-        if (codec is null)
+        if (codec is null || ExceedsDecodeLimit(codec.Info))
         {
             MediaLog.DecodeFailed(_logger, mimeType);
             return ImageResizeSet.Empty;
@@ -104,7 +107,7 @@ public sealed class SkiaImageResizer : IImageResizer
 
         using var data = SKData.CreateCopy(source.ToArray());
         using var codec = SKCodec.Create(data);
-        if (codec is null)
+        if (codec is null || ExceedsDecodeLimit(codec.Info))
         {
             MediaLog.DecodeFailed(_logger, mimeType);
             return null;
@@ -152,6 +155,9 @@ public sealed class SkiaImageResizer : IImageResizer
             image.Dispose();
         }
     }
+
+    private static bool ExceedsDecodeLimit(SKImageInfo info) =>
+        info.Width <= 0 || info.Height <= 0 || info.Width > MaxDimension || info.Height > MaxDimension || (long)info.Width * info.Height > MaxPixels;
 
     /// <summary>作用一步：裁剪越界、缩放会放大或步骤不合法时为 <see langword="null"/>；没变化就原样返回。</summary>
     private static SKBitmap? Apply(SKBitmap image, ImageOperation operation)

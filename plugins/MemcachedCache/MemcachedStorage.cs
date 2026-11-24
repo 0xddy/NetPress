@@ -78,12 +78,29 @@ internal sealed class MemcachedStorage(MemcachedConfiguration configuration, ISi
         return new MemcachedClient(log, new MemcachedClientConfiguration(log, options));
     }
 
-    public IGetOperationResult<byte[]> Read(string key) => CheckRead(Client.ExecuteGet<byte[]>(key));
+    public IGetOperationResult<byte[]> Read(string key)
+    {
+        try
+        {
+            return CheckRead(Client.ExecuteGet<byte[]>(key));
+        }
+        catch (Exception error) when (IsDriverError(error))
+        {
+            throw new IOException("Memcached 读取失败。", error);
+        }
+    }
 
     public async Task<IGetOperationResult<byte[]>> ReadAsync(string key, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        return CheckRead(await Client.GetAsync<byte[]>(key).WaitAsync(token));
+        try
+        {
+            return CheckRead(await Client.GetAsync<byte[]>(key).WaitAsync(token));
+        }
+        catch (Exception error) when (IsDriverError(error))
+        {
+            throw new IOException("Memcached 读取失败。", error);
+        }
     }
 
     private static IGetOperationResult<byte[]> CheckRead(IGetOperationResult<byte[]> result)
@@ -96,28 +113,56 @@ internal sealed class MemcachedStorage(MemcachedConfiguration configuration, ISi
     public async Task<IDictionary<string, byte[]>> ReadManyAsync(string[] keys, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        return await Client.GetAsync<byte[]>(keys).WaitAsync(token);
+        try
+        {
+            return await Client.GetAsync<byte[]>(keys).WaitAsync(token);
+        }
+        catch (Exception error) when (IsDriverError(error))
+        {
+            throw new IOException("Memcached 批量读取失败。", error);
+        }
     }
 
     public async Task StoreAsync(string key, byte[] value, TimeSpan lifetime, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (!await Client.StoreAsync(StoreMode.Set, key, value, Seconds(lifetime)))
-            throw new IOException("Memcached 未确认写入。");
+        try
+        {
+            if (!await Client.StoreAsync(StoreMode.Set, key, value, Seconds(lifetime)).WaitAsync(token))
+                throw new IOException("Memcached 未确认写入。");
+        }
+        catch (Exception error) when (IsDriverError(error))
+        {
+            throw new IOException("Memcached 未确认写入。", error);
+        }
     }
 
     public void Store(string key, byte[] value, TimeSpan lifetime)
     {
-        if (!Client.Store(StoreMode.Set, key, value, Seconds(lifetime)))
-            throw new IOException("Memcached 未确认写入。");
+        try
+        {
+            if (!Client.Store(StoreMode.Set, key, value, Seconds(lifetime)))
+                throw new IOException("Memcached 未确认写入。");
+        }
+        catch (Exception error) when (IsDriverError(error))
+        {
+            throw new IOException("Memcached 未确认写入。", error);
+        }
     }
 
     public async Task<byte[]> GetOrAddTagAsync(string key, TimeSpan lifetime, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var value = Guid.NewGuid().ToByteArray();
-        if (await Client.StoreAsync(StoreMode.Add, key, value, Seconds(lifetime)))
-            return value;
+        try
+        {
+            if (await Client.StoreAsync(StoreMode.Add, key, value, Seconds(lifetime)).WaitAsync(token))
+                return value;
+        }
+        catch (Exception error) when (IsDriverError(error))
+        {
+            throw new IOException("Memcached 标签读取失败。", error);
+        }
         return (await ReadAsync(key, token)).Value is { Length: 16 } current
             ? current : throw new IOException("Memcached 标签版本不可用。");
     }
@@ -125,10 +170,27 @@ internal sealed class MemcachedStorage(MemcachedConfiguration configuration, ISi
     public async Task RemoveAsync(string key, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        CheckRemove(await Client.ExecuteRemoveAsync(key));
+        try
+        {
+            CheckRemove(await Client.ExecuteRemoveAsync(key).WaitAsync(token));
+        }
+        catch (Exception error) when (IsDriverError(error))
+        {
+            throw new IOException("Memcached 未确认删除。", error);
+        }
     }
 
-    public void Remove(string key) => CheckRemove(Client.ExecuteRemove(key));
+    public void Remove(string key)
+    {
+        try
+        {
+            CheckRemove(Client.ExecuteRemove(key));
+        }
+        catch (Exception error) when (IsDriverError(error))
+        {
+            throw new IOException("Memcached 未确认删除。", error);
+        }
+    }
 
     private static void CheckRemove(IRemoveOperationResult result)
     {
@@ -139,11 +201,28 @@ internal sealed class MemcachedStorage(MemcachedConfiguration configuration, ISi
     public void Refresh(string key, byte[] value, TimeSpan lifetime, ulong cas, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        // CAS 失败且为替换或删除，说明并发写入已生效，不能复活上一个值。
-        var result = Client.ExecuteCas(StoreMode.Replace, key, value, Seconds(lifetime), cas);
-        if (!result.Success && result.StatusCode is not (Missing or Exists))
-            throw new IOException("Memcached 未确认滑动过期刷新。", result.Exception);
+        try
+        {
+            // CAS 失败且为替换或删除，说明并发写入已生效，不能复活上一个值。
+            var result = Client.ExecuteCas(StoreMode.Replace, key, value, Seconds(lifetime), cas);
+            if (!result.Success && result.StatusCode is not (Missing or Exists))
+                throw new IOException("Memcached 未确认滑动过期刷新。", result.Exception);
+        }
+        catch (Exception error) when (IsDriverError(error))
+        {
+            throw new IOException("Memcached 未确认滑动过期刷新。", error);
+        }
     }
+
+    public Task RefreshAsync(string key, byte[] value, TimeSpan lifetime, ulong cas, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        // EnyimMemcachedCore 仅提供同步 CAS API，卸载到线程池执行以避免阻塞请求续体。
+        return Task.Run(() => Refresh(key, value, lifetime, cas, token), token).WaitAsync(token);
+    }
+
+    private static bool IsDriverError(Exception error) =>
+        error is SocketException or TimeoutException or InvalidOperationException;
 
     private static TimeSpan Seconds(TimeSpan lifetime) => lifetime == TimeSpan.Zero ? TimeSpan.Zero :
         TimeSpan.FromSeconds(Math.Min(Math.Ceiling(lifetime.TotalSeconds), int.MaxValue));

@@ -19,7 +19,7 @@ internal static class FeaturedImageTransfer
 
     internal static string Export(Block block)
     {
-        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var attrs = ContextualBlockTransfer.ExportObject(block);
         if (block.GetString("size") is { } size)
             attrs["sizeSlug"] = size;
         attrs.Remove("size");

@@ -13,6 +13,7 @@ public sealed class MemoryObjectCache : IObjectCache
     private static readonly System.Diagnostics.ActivitySource Activities = new("NetPress.Cache");
 
     private const int SweepThreshold = 2048;
+    private const int MaxEntries = 4096;
 
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<string>> _tags = new(StringComparer.Ordinal);
@@ -143,7 +144,7 @@ public sealed class MemoryObjectCache : IObjectCache
 
     private void Sweep(long now, bool force)
     {
-        if (!force && (_entries.Count < SweepThreshold || now - _lastSweepTicks < _sweepInterval.Ticks))
+        if (!force && _entries.Count < MaxEntries && (_entries.Count < SweepThreshold || now - _lastSweepTicks < _sweepInterval.Ticks))
         {
             return;
         }
@@ -154,6 +155,15 @@ public sealed class MemoryObjectCache : IObjectCache
             if (entry.ExpiresAt <= now)
             {
                 RemoveEntry(key);
+            }
+        }
+
+        if (_entries.Count >= MaxEntries)
+        {
+            var excess = _entries.Count - MaxEntries + (MaxEntries / 8);
+            foreach (var candidate in _entries.OrderBy(static pair => pair.Value.ExpiresAt).Take(excess).Select(static pair => pair.Key).ToList())
+            {
+                RemoveEntry(candidate);
             }
         }
     }

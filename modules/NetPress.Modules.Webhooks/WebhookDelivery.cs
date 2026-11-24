@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using NetPress.Jobs;
 
 namespace NetPress.Modules.Webhooks;
@@ -58,7 +59,7 @@ internal sealed class WebhookTarget(Uri address, string secret)
 }
 
 /// <summary>每次尝试发送同一事件；非成功响应交给队列按退避规则重试。</summary>
-internal sealed class WebhookDelivery(IHttpClientFactory clients, IConfiguration configuration) : IJobHandler<WebhookJob>
+internal sealed class WebhookDelivery(IHttpClientFactory clients, IConfiguration configuration, ILogger<WebhookDelivery> logger) : IJobHandler<WebhookJob>
 {
     public async Task HandleAsync(WebhookJob payload, JobContext context)
     {
@@ -77,6 +78,13 @@ internal sealed class WebhookDelivery(IHttpClientFactory clients, IConfiguration
         request.Headers.Add("X-NetPress-Signature", "sha256=" + Convert.ToHexStringLower(signature));
         using var client = clients.CreateClient(WebhooksPlugin.Key);
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.CancellationToken);
+        var statusCode = (int)response.StatusCode;
+        if (statusCode is >= 400 and < 500 and not 408 and not 429)
+        {
+            logger.LogWarning("Webhook 事件 {EventName} ({DeliveryId}) 收到永久客户端错误 {StatusCode}，跳过重试", payload.Event.Name, payload.Event.DeliveryId, statusCode); // i18n: ignore — 开发者诊断。
+            return;
+        }
+
         response.EnsureSuccessStatusCode();
     }
 }

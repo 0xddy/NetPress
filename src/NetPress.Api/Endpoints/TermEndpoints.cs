@@ -33,6 +33,11 @@ public static class TermEndpoints
             return Problems.NotFound("Term.TaxonomyIsNotRegistered", taxonomy);
         }
 
+        if (!definition.IsPublic && !RequestIdentity.IsAuthenticated(http.User))
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
         var q = http.Request.Query;
         var (page, size) = Paging.Read(http, TermQuery.DefaultPageSize, options.MaxPageSize);
         var query = new TermQuery
@@ -57,6 +62,11 @@ public static class TermEndpoints
         if (taxonomies.Find(taxonomy) is not { } definition)
         {
             return Problems.NotFound("Term.TaxonomyIsNotRegistered", taxonomy);
+        }
+
+        if (!definition.IsPublic && !RequestIdentity.IsAuthenticated(http.User))
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
         }
 
         var term = await terms.GetAsync(id, cancellationToken);

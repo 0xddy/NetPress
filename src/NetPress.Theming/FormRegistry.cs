@@ -50,7 +50,7 @@ public sealed partial class FormRegistry : IFormRegistry, IFreezableRegistry, IP
             throw new ArgumentException($"表单名「{name}」不合法：小写字母开头，只能含小写字母、数字、点、连字符", nameof(name));
         }
 
-        if (string.IsNullOrWhiteSpace(action) || !action.StartsWith('/') || action.StartsWith("//", StringComparison.Ordinal))
+        if (NetPress.Kernel.Http.UrlSafety.TryLocal(action) is null)
         {
             throw new ArgumentException($"表单 {name} 的 action 必须是站内路径", nameof(action));
         }

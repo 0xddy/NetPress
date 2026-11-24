@@ -7,6 +7,7 @@ using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Routing;
+using NetPress.Users;
 
 namespace NetPress.Cli.Commands;
 
@@ -32,6 +33,7 @@ internal static class ContentCommands
         var field = new Option<string[]>("--field") { Description = "字段值，name=value；value 是 JSON（数字、true/false、[...]、{...}）或纯文本，可重复", AllowMultipleArgumentsPerToken = false };
         var term = new Option<string[]>("--term") { Description = "挂术语，taxonomy=slug，可重复，如 --term category=tech" };
         var featured = new Option<long?>("--featured") { Description = "特色图的媒体 ID" };
+        var author = new Option<string?>("--author") { Description = "作者用户名或用户 ID" };
 
         var command = new Command("create", "创建内容");
         command.Options.Add(type);
@@ -44,6 +46,7 @@ internal static class ContentCommands
         command.Options.Add(field);
         command.Options.Add(term);
         command.Options.Add(featured);
+        command.Options.Add(author);
         command.SetAction(async (parse, cancellationToken) =>
         {
             await using var runtime = context.CreateRuntime(parse);
@@ -81,6 +84,22 @@ internal static class ContentCommands
             ContentSaveResult result;
             try
             {
+                long? authorId = null;
+                if (parse.GetValue(author) is { Length: > 0 } authorText)
+                {
+                    var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+                    var foundAuthor = long.TryParse(authorText, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedId) && parsedId > 0
+                        ? await users.GetAsync(parsedId, cancellationToken)
+                        : await users.FindByNameAsync(authorText, cancellationToken);
+                    if (foundAuthor is null)
+                    {
+                        await runtime.Error.WriteLineAsync($"找不到作者：{authorText}");
+                        return CliApp.Failed;
+                    }
+
+                    authorId = foundAuthor.Id;
+                }
+
                 var terms = await ResolveTermsAsync(scope.ServiceProvider.GetRequiredService<ITermStore>(), parse.GetValue(term) ?? [], cancellationToken);
                 result = await store.SaveAsync(new ContentDraft(parse.GetValue(type)!)
                 {
@@ -92,6 +111,7 @@ internal static class ContentCommands
                     Fields = fields,
                     Terms = terms,
                     FeaturedMediaId = parse.GetValue(featured),
+                    AuthorId = authorId,
                 }, cancellationToken);
             }
             catch (ContentException ex)

@@ -44,5 +44,5 @@ public sealed class AudioBlock : BlockRenderer
     }
 
     internal static string Caption(BlockRenderContext context, string value) =>
-        (context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer()).SanitizeBlockInline(value);
+        context.Sanitizer().SanitizeBlockInline(value);
 }

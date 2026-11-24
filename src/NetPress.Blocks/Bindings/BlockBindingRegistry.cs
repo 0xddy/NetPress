@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
@@ -8,6 +9,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
 using NetPress.Sites;
+using NetPress.Users;
 
 namespace NetPress.Blocks.Bindings;
 
@@ -194,10 +196,23 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
             return null;
         }
 
-        var field = binding.Services.GetService<IContentTypeRegistry>()?.Find(content.Type)?.Field(key);
+        if (content.IsProtected &&
+            (binding.Services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? true) &&
+            !(binding.Services.GetService<IHttpContextAccessor>()?.HttpContext is { } http &&
+              binding.Services.GetService<IContentAuthorizer>() is { } authorizer &&
+              await authorizer.CanAsync(http.User, ContentOperation.Edit, content, binding.CancellationToken).ConfigureAwait(false)))
+        {
+            return null;
+        }
+
+        if (binding.Services.GetService<IContentTypeRegistry>()?.Find(content.Type)?.Field(key) is not { } field)
+        {
+            return null;
+        }
+
         return value.ValueKind switch
         {
-            JsonValueKind.String => field?.Type == FieldTypes.RichText ? BlockBindingValue.Markup(value.GetString()!) : BlockBindingValue.Text(value.GetString()!),
+            JsonValueKind.String => field.Type == FieldTypes.RichText ? BlockBindingValue.Markup(value.GetString()!) : BlockBindingValue.Text(value.GetString()!),
             JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => new BlockBindingValue(value),
             JsonValueKind.Array => BlockBindingValue.Text(string.Join("、", value.EnumerateArray().Where(static v => v.ValueKind is JsonValueKind.String or JsonValueKind.Number).Select(static v => v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText()))),  // i18n: ignore
             _ => null,
@@ -240,9 +255,29 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
 
     private static async ValueTask<BlockBindingValue?> PostFormatAsync(BlockBindingContext binding, Content? content)
     {
-        if (content is not { Type: "post" } || !content.Terms.TryGetValue(PostFormats.Taxonomy, out var ids) || ids.Count == 0
-            || binding.Services.GetService<ITermStore>() is not { } terms
-            || await terms.GetAsync(ids[0], binding.CancellationToken).ConfigureAwait(false) is not { Taxonomy: PostFormats.Taxonomy } term)
+        if (content is not { Type: "post" } || !content.Terms.TryGetValue(PostFormats.Taxonomy, out var ids) || ids.Count == 0)
+        {
+            return null;
+        }
+
+        Term? term = null;
+        if (binding.Context.GetValueOrDefault(PostTermsReadScope.Key) is PostTermsReadScope scope)
+        {
+            var assigned = await scope.ReadAsync(binding.Services, content.Id, binding.CancellationToken).ConfigureAwait(false);
+            term = assigned.GetValueOrDefault(PostFormats.Taxonomy) is { Count: > 0 } formats ? formats[0] : null;
+        }
+
+        if (term is null)
+        {
+            if (binding.Services.GetService<ITermStore>() is not { } terms)
+            {
+                return null;
+            }
+
+            term = await terms.GetAsync(ids[0], binding.CancellationToken).ConfigureAwait(false);
+        }
+
+        if (term is not { Taxonomy: PostFormats.Taxonomy })
         {
             return null;
         }

@@ -26,12 +26,12 @@
     {
       <NpBanner Tone="NpTone.Success" class="pg-auth__notice">@T["Register.RegistrationCompleteCheckYourEmailToSetAPassword"].Value</NpBanner>
     }
-    else if (!string.IsNullOrEmpty(Error))
+    else if (ErrorMessage is { } errorText)
     {
-      <NpBanner Tone="NpTone.Danger" Alert Title="@T["Login.Error"].Value" class="pg-auth__notice">@Error</NpBanner>
+      <NpBanner Tone="NpTone.Danger" Alert Title="@T["Login.Error"].Value" class="pg-auth__notice">@errorText</NpBanner>
     }
 
-    <form method="post" action="/account/register" class="@NpClasses.Join("pg-auth__form", string.IsNullOrEmpty(Error) ? null : "is-shake")">
+    <form method="post" action="/account/register" class="@NpClasses.Join("pg-auth__form", ErrorMessage is null ? null : "is-shake")">
       <AntiforgeryToken />
       <input type="hidden" name="resetUrl" value="/admin/reset-password" />
       <input type="hidden" name="doneUrl" value="/admin/register" />
@@ -68,9 +68,22 @@
     [SupplyParameterFromQuery(Name = "registered")]
     public string? RegisteredFlag { get; set; }
 
-    /// <summary>端点带回来的错误整句。</summary>
+    /// <summary>端点带回来的错误代号。</summary>
     [SupplyParameterFromQuery(Name = "error")]
     public string? Error { get; set; }
+
+    /// <summary>已知错误代号对应的本地化文案；未知代号一律落回通用注册失败提示。</summary>
+    private string? ErrorMessage => Error switch
+    {
+        null or "" => null,
+        "expired" => T["AccountPages.TheFormHasExpiredPleaseTryAgain"].Value,
+        "too_many" => T["AccountPages.TooManyRequestsPleaseTryAgainInAMoment"].Value,
+        "username_required" => T["AccountPages.PleaseEnterAUsername"].Value,
+        "username_taken" => T["AccountPages.ThatUsernameIsAlreadyRegistered"].Value,
+        "email_invalid" => T["AccountPages.PleaseEnterAValidEmailAddress"].Value,
+        "email_taken" => T["AccountPages.ThatEmailAddressIsAlreadyRegisteredPleaseChooseAnother"].Value,
+        _ => T["AccountPages.RegistrationFailedPleaseTryAgainLater"].Value,
+    };
 
     /// <summary>失败时回填的用户名。</summary>
     [SupplyParameterFromQuery(Name = "userName")]

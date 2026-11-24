@@ -203,6 +203,8 @@ internal sealed class RequestHistory : IDisposable
     public RequestHistory(TimeProvider clock)
     {
         _clock = clock;
+        // 后台清理定时器不应捕获首次监控请求的 ExecutionContext。
+        using var flow = ExecutionContext.IsFlowSuppressed() ? default : ExecutionContext.SuppressFlow();
         _cleanup = clock.CreateTimer(static target => ((RequestHistory)target!).Prune(), this,
             TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
     }
@@ -235,13 +237,14 @@ internal sealed class RequestHistory : IDisposable
         if (trace is null)
             return null;
 
-        // 浏览器收到响应后即可读取 ID，完成回调可能仍在收尾。到期后不再提供此记录。
+        // 浏览器收到响应后即可读取 ID，完成回调可能仍在收尾；限制等待窗口，避免流式响应长期占满工作线程。
         var remaining = trace.StartedAt.AddMinutes(10) - _clock.GetUtcNow();
         if (remaining <= TimeSpan.Zero)
             return null;
+        var wait = remaining > TimeSpan.FromSeconds(5) ? TimeSpan.FromSeconds(5) : remaining;
         try
         {
-            await trace.Completion.WaitAsync(remaining, _clock, cancellationToken);
+            await trace.Completion.WaitAsync(wait, _clock, cancellationToken);
         }
         catch (TimeoutException)
         {

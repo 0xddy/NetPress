@@ -32,7 +32,7 @@ public static class ClientAddresses
             address = new IPAddress(address.GetAddressBytes());
         }
 
-        return Normalize(address.ToString());
+        return address.ToString();
     }
 
     /// <summary>归一一个写成文字的地址（调用方自己给的，比如命令行）：能解析成地址的按 <see cref="Normalize(IPAddress?)"/>，否则只滤字符。</summary>
@@ -46,8 +46,7 @@ public static class ClientAddresses
             return null;
         }
 
-        // ScopeId 只有 IPv6 才有（IPv4 上读它会抛异常）
-        if (IPAddress.TryParse(text, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetworkV6 && (parsed.IsIPv4MappedToIPv6 || parsed.ScopeId != 0))
+        if (IPAddress.TryParse(text, out var parsed))
         {
             return Normalize(parsed);
         }

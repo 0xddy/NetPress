@@ -256,25 +256,47 @@ public sealed class ThemeDirectory : IThemeCatalog, IBundledThemeDiagnostics
         // 父主题：只看生效的那份（安装根遮住随部署的）
         foreach (var theme in List())
         {
-            if (theme.Manifest.Parent is not { } parentId)
+            if (theme.Manifest.Parent is null)
             {
                 continue;
             }
 
-            try
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var visited = new List<string>();
+            var current = theme;
+            while (current is not null)
             {
-                _ = ResolveChain(theme.Id);
-            }
-            catch (InvalidOperationException ex)
-            {
-                var missing = Find(parentId) is null;
-                problems.Add(new ThemeProblem(
-                    theme.Id,
-                    NameOf(theme.Manifest),
-                    theme.Directory,
-                    theme.Origin,
-                    missing ? "parent-missing" : "parent-cycle",
-                    missing ? $"缺失父级主题。请安装「{parentId}」父级主题。" : ex.Message));
+                if (!seen.Add(current.Id))
+                {
+                    problems.Add(new ThemeProblem(
+                        theme.Id,
+                        NameOf(theme.Manifest),
+                        theme.Directory,
+                        theme.Origin,
+                        "parent-cycle",
+                        $"主题 {theme.Id} 的父主题链成环：{string.Join(" → ", visited)} → {current.Id}"));
+                    break;
+                }
+
+                visited.Add(current.Id);
+                if (current.Manifest.Parent is not { } ancestorId)
+                {
+                    break;
+                }
+
+                if (Find(ancestorId) is not { } ancestor)
+                {
+                    problems.Add(new ThemeProblem(
+                        theme.Id,
+                        NameOf(theme.Manifest),
+                        theme.Directory,
+                        theme.Origin,
+                        "parent-missing",
+                        $"缺失父级主题。请安装「{ancestorId}」父级主题。"));
+                    break;
+                }
+
+                current = ancestor;
             }
         }
 

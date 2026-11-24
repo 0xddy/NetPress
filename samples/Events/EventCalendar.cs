@@ -39,15 +39,33 @@ internal sealed class EventCalendar(IServiceProvider services) : IEventCalendar
             return [];
         }
 
-        // 时间一律从 TimeProvider 取；starts_at 是可查询字段，过滤与排序都交给查询
+        // 时间一律从 TimeProvider 取；starts_at 是可查询字段，过滤与排序都交给查询，再过滤受密码保护的活动。
+        var limit = Math.Clamp(take, 1, MaxLimit);
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
-        var query = ContentQuery.For(EventsPlugin.EventType)
+        var baseQuery = ContentQuery.For(EventsPlugin.EventType)
             .WithStatus(ContentStatus.Published)
             .WhereField(EventsPlugin.StartsAtField, FieldOp.GreaterOrEqual, now)
-            .OrderByFieldValue(EventsPlugin.StartsAtField)
-            .Paged(1, Math.Clamp(take, 1, MaxLimit));
-
-        return (await store.QueryAsync(query, cancellationToken)).Items;
+            .OrderByFieldValue(EventsPlugin.StartsAtField) with
+        {
+            VisitorVisibility = true,
+        };
+        var items = new List<Content>(limit);
+        for (var pageNumber = 1; items.Count < limit; pageNumber++)
+        {
+            var page = await store.QueryAsync(baseQuery.Paged(pageNumber, limit), cancellationToken);
+            foreach (var item in page.Items)
+            {
+                if (!item.IsProtected)
+                {
+                    items.Add(item);
+                    if (items.Count == limit)
+                        break;
+                }
+            }
+            if (!page.HasNext || page.Items.Count == 0)
+                break;
+        }
+        return items;
     }
 
     /// <inheritdoc />
@@ -73,26 +91,47 @@ internal sealed class EventCalendar(IServiceProvider services) : IEventCalendar
         // 报名存在插件自己的表里（EventsDbContext），不走内容存储
         var db = services.GetRequiredService<EventsDbContext>();
         var slug = eventSlug.Trim();
+        var trimmedName = name.Trim();
         var address = email.Trim().ToLowerInvariant();
+        if (slug.Length is 0 or > 200)
+            throw new ArgumentException("活动标识长度不能超过 200。", nameof(eventSlug));
+        if (trimmedName.Length is 0 or > 200)
+            throw new ArgumentException("姓名长度不能超过 200。", nameof(name));
+        if (address.Length is 0 or > 200)
+            throw new ArgumentException("邮箱长度不能超过 200。", nameof(email));
 
         // (活动, 邮箱) 上有唯一索引：重复报名不新增，只更新姓名
         var existing = await db.Registrations.FirstOrDefaultAsync(r => r.EventSlug == slug && r.Email == address, cancellationToken);
         if (existing is null)
         {
-            db.Registrations.Add(new EventRegistration
+            var added = new EventRegistration
             {
                 EventSlug = slug,
-                Name = name.Trim(),
+                Name = trimmedName,
                 Email = address,
                 RegisteredAt = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime,
-            });
+            };
+            db.Registrations.Add(added);
+            try
+            {
+                _ = await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                db.Entry(added).State = EntityState.Detached;
+                var raced = await db.Registrations.FirstOrDefaultAsync(r => r.EventSlug == slug && r.Email == address, cancellationToken);
+                if (raced is null)
+                    throw;
+                raced.Name = trimmedName;
+                _ = await db.SaveChangesAsync(cancellationToken);
+            }
         }
         else
         {
-            existing.Name = name.Trim();
+            existing.Name = trimmedName;
+            _ = await db.SaveChangesAsync(cancellationToken);
         }
 
-        _ = await db.SaveChangesAsync(cancellationToken);
         return await db.Registrations.CountAsync(r => r.EventSlug == slug, cancellationToken);
     }
 }

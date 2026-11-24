@@ -432,6 +432,7 @@
   border-radius: 4px;
   box-shadow: 0 4px 16px #0002;
 }
+.pg-site-editor details:not([open]) > .pg-site-editor__menu { display: none; }
 .pg-site-editor__menu :is([role^=menuitem], label) { display: block; text-align: start; }
 .pg-site-editor__menu [role^=menuitem] { padding: 6px 8px; color: inherit; background: transparent; border: 0; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .pg-site-editor__menu [role^=menuitem]:is(:hover, [aria-checked=true]) { background: #f0f0f0; }
@@ -746,5 +747,5 @@
 }
 @media (max-width: 599px) {
   .pg-site-editor .pg-site-editor__directory-tools { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .pg-site-editor__directory-filter > .pg-site-editor__menu { inset-inline-start: 0; }
+  .pg-site-editor__directory-filter > .pg-site-editor__menu { inset-inline: auto 0; max-width: calc(100vw - 24px); }
 }

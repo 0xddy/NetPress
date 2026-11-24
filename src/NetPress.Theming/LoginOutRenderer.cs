@@ -37,9 +37,7 @@ internal sealed class LoginOutRenderer : ILoginOutRenderer
         var name = authenticated ? "logout" : "login";
         if (_forms.Find(name) is not { } form)
             return Html.Empty;
-        var current = http.Request.PathBase.Add(http.Request.Path).Value + http.Request.QueryString.Value;
-        if (string.IsNullOrEmpty(current) || !current.StartsWith('/') || current.StartsWith("//", StringComparison.Ordinal))
-            current = "/";
+        var current = NetPress.Kernel.Http.UrlSafety.TryLocal(http.Request.PathBase.Add(http.Request.Path).Value + http.Request.QueryString.Value) ?? "/";
         var inlineForm = !authenticated && displayLoginAsForm;
         var returnUrl = redirectToCurrent || inlineForm ? current : "/";
         var token = authenticated || inlineForm ? http.RequestServices.GetService<IAntiforgery>()?.GetAndStoreTokens(http) : null;

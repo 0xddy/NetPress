@@ -16,7 +16,7 @@ internal sealed class MarkdownBlock : BlockRenderer<MarkdownAttrs>
 
     public MarkdownBlock(IRichTextSanitizer? sanitizer = null)
     {
-        _sanitizer = sanitizer ?? new RichTextSanitizer();
+        _sanitizer = sanitizer ?? RichTextSanitizer.Default;
     }
 
     /// <inheritdoc />

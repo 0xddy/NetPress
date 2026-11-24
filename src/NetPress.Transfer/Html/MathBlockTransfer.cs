@@ -35,7 +35,7 @@ internal static class MathBlockTransfer
 
     internal static (string? Attributes, string Html) Export(Block block)
     {
-        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var attrs = ContextualBlockTransfer.ExportObject(block);
         attrs.Remove("mathML");
         var latex = block.GetString("latex");
         var markup = BlockMath.Markup(latex, block.GetString("mathML")) ?? BlockMath.Markup(latex, "");

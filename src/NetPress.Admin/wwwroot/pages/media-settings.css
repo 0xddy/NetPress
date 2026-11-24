@@ -78,6 +78,10 @@ html.np-modal-open { overflow: hidden; }
 .pg-media__filename { margin: 6px 0 0 71px; font-size: var(--npa-fs-md); line-height: 1.5; color: var(--npa-text-th); overflow-wrap: anywhere; }
 .pg-media__row-actions { margin-left: 71px; }
 .pg-media__col-file::after { content: ""; display: block; clear: both; }
+@media (max-width: 782px) {
+  .pg-media__table { min-width: 0; }
+  .pg-media__row-actions { margin-left: 0; margin-top: 6px; clear: both; }
+}
 
 /* 查找浮层（.find-box + .ui-find-overlay）：黑 70% 遮罩上一张居中 600 宽的白框，上下各留 30；
    标题栏 36 高（18 粗体，右上角 36 方块的关闭），中间可滚（16 内边距），底部按钮条 37/45 高；窄屏（660 以下）铺满 */

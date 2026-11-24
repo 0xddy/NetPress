@@ -29,6 +29,7 @@ internal static class CoreAbilities
             Name = "core.site.get",
             Title = I18n.Mark("CoreAbilities.GetSiteInformation"),
             Description = I18n.Mark("CoreAbilities.ReadTheSiteNameDescriptionURLLanguageAndTimeZone"),
+            RequiredCapabilities = [Capabilities.SiteSettings],
             ReadOnly = true,
             Idempotent = true,
             InputSchema = Schema("""{"type":"object","additionalProperties":false}"""),

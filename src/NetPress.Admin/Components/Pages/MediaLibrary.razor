@@ -198,7 +198,7 @@
         </End>
       </NpToolbar>
 
-      <NpTable Caption="@T["Mediapicker.MediaFile"].Value" class="np-table--fixed pg-media__table">
+      <NpTable Caption="@T["Mediapicker.MediaFile"].Value" class="np-table--fixed pg-list__table pg-media__table">
         <Header>@HeaderRow("np-check-all-top")</Header>
         <ChildContent>
           @if (_model.Rows.Count == 0)
@@ -212,7 +212,7 @@
             var title = Title(row);
             <tr>
               <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@id" form="np-media-bulk" aria-label="@T["BlockTools.Select", title].Value" /></th>
-              <td class="pg-media__col-file">
+              <td class="pg-list__col-title pg-media__col-file" data-np-col-primary>
                 <strong class="pg-media__file">
                   <a href="@row.OpenUrl" aria-label="@T["MediaLibrary.Edit", title].Value">
                     <span class="pg-media__icon">
@@ -237,8 +237,9 @@
                   <span class="np-copy"><button type="button" data-np-copy="@item.Url" data-np-copy-speak="@T["Medialibrary.FileURLCopiedToClipboard"].Value">@T["MediaLibrary.CopyURL"].Value</button><span class="np-copy__success" hidden aria-hidden="true">@T["PublishPanel.Copied"].Value</span></span>
                   <span><a href="@item.Url" download="@item.FileName" data-enhance-nav="false">@T["MediaLibrary.DownloadFile"].Value</a></span>
                 </div>
+                <AdminListRowToggle Name="@title" />
               </td>
-              <td class="pg-media__col-author">
+              <td class="pg-media__col-author" data-np-col="author" data-np-column-label="@T["Rows.Author"].Value">
                 @if (row.AuthorName is null)
                 {
                   <span aria-hidden="true">—</span>
@@ -253,7 +254,7 @@
                 }
               </td>
               @* 「上传至」列（column_parent）：挂着的写标题（能编辑那条就链到它）+「分离」；没挂的写「（尚未附加）」+ 打开查找浮层的「现在附加到文章或页面」 *@
-              <td class="pg-media__col-parent">
+              <td class="pg-media__col-parent" data-np-col="parent" data-np-column-label="@T["MediaLibrary.UploadedTo"].Value">
                 @if (row.Parent is { } parent)
                 {
                   if (!parent.Readable)
@@ -285,7 +286,7 @@
                   }
                 }
               </td>
-              <td class="pg-media__col-date"><time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Ago(item.CreatedAt)</time></td>
+              <td class="pg-media__col-date" data-np-col="date" data-np-column-label="@T["DateTimePicker.Date"].Value"><time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Ago(item.CreatedAt)</time></td>
             </tr>
           }
         </ChildContent>
@@ -796,10 +797,10 @@
     {
         <tr>
           <td class="np-col-check"><label class="np-sr" for="@checkId">@T["CommentList.SelectAll"].Value</label><input type="checkbox" id="@checkId" data-np-check-all="np-media-bulk" /></td>
-          <th scope="col" class="pg-media__col-file">@T["ImportWordPressPage.File"].Value</th>
-          <th scope="col" class="pg-media__col-author">@T["Rows.Author"].Value</th>
-          <th scope="col" class="pg-media__col-parent">@T["MediaLibrary.UploadedTo"].Value</th>
-          <th scope="col" class="pg-media__col-date">@T["DateTimePicker.Date"].Value</th>
+          <th scope="col" class="pg-list__col-title pg-media__col-file">@T["ImportWordPressPage.File"].Value</th>
+          <th scope="col" class="pg-media__col-author" data-np-col="author">@T["Rows.Author"].Value</th>
+          <th scope="col" class="pg-media__col-parent" data-np-col="parent">@T["MediaLibrary.UploadedTo"].Value</th>
+          <th scope="col" class="pg-media__col-date" data-np-col="date">@T["DateTimePicker.Date"].Value</th>
         </tr>
     };
 }

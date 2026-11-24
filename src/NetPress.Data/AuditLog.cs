@@ -109,11 +109,11 @@ public sealed class AuditLog(IServiceScopeFactory scopes, TimeProvider time) : I
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim().ToLowerInvariant()) + "%";
             rows = rows.Where(a =>
-                EF.Functions.Like(a.Summary, pattern, DatabaseDialect.LikeEscape)
-                || EF.Functions.Like(a.UserName, pattern, DatabaseDialect.LikeEscape)
-                || (a.ObjectTitle != null && EF.Functions.Like(a.ObjectTitle, pattern, DatabaseDialect.LikeEscape)));
+                EF.Functions.Like(ContentSearchFunctions.Fold(a.Summary)!, pattern, DatabaseDialect.LikeEscape)
+                || EF.Functions.Like(ContentSearchFunctions.Fold(a.UserName)!, pattern, DatabaseDialect.LikeEscape)
+                || (a.ObjectTitle != null && EF.Functions.Like(ContentSearchFunctions.Fold(a.ObjectTitle)!, pattern, DatabaseDialect.LikeEscape)));
         }
 
         return rows;

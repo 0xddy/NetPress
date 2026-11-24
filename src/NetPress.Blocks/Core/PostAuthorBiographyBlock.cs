@@ -26,7 +26,7 @@ public sealed class PostAuthorBiographyBlock : BlockRenderer
         if (author is not null)
             context.AddCacheTag("user:" + author.Id.ToString(CultureInfo.InvariantCulture));
         var bio = author?.Bio is { Length: > 0 } value && value != "0"
-            ? (context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer()).SanitizeBlock(value) : "";
+            ? context.Sanitizer().SanitizeBlock(value) : "";
         if (bio.Length == 0)
         {
             if (!context.Options.Preview)

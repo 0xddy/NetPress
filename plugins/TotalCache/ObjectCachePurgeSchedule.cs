@@ -27,12 +27,35 @@ internal sealed record ObjectPurgeSchedule
     {
         var at = TimeOnly.ParseExact(Time, "HH:mm", CultureInfo.InvariantCulture);
         var local = TimeZoneInfo.ConvertTime(now, zone).Date + at.ToTimeSpan();
-        var first = new DateTimeOffset(local, zone.GetUtcOffset(local)).ToUniversalTime();
-        return first > now ? first : first.AddDays(1);
+        var first = ResolveLocalToUtc(local, zone);
+        return first > now ? first : ResolveLocalToUtc(local.AddDays(1), zone);
     }
 
-    internal DateTimeOffset NextAfter(DateTimeOffset due, DateTimeOffset now) =>
-        due.AddTicks((Math.Max(0, (now - due).Ticks) / Period.Ticks + 1) * Period.Ticks);
+    internal DateTimeOffset NextAfter(DateTimeOffset due, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        if (Interval is "daily" or "weekly")
+        {
+            var days = Interval == "weekly" ? 7 : 1;
+            var at = TimeOnly.ParseExact(Time, "HH:mm", CultureInfo.InvariantCulture);
+            var nextLocal = TimeZoneInfo.ConvertTime(due, zone).Date.AddDays(days) + at.ToTimeSpan();
+            var nextUtc = ResolveLocalToUtc(nextLocal, zone);
+            while (nextUtc <= now)
+            {
+                nextLocal = nextLocal.AddDays(days);
+                nextUtc = ResolveLocalToUtc(nextLocal, zone);
+            }
+            return nextUtc;
+        }
+
+        return due.AddTicks((Math.Max(0, (now - due).Ticks) / Period.Ticks + 1) * Period.Ticks);
+    }
+
+    private static DateTimeOffset ResolveLocalToUtc(DateTime local, TimeZoneInfo zone)
+    {
+        while (zone.IsInvalidTime(local))
+            local = local.AddMinutes(30);
+        return new DateTimeOffset(local, zone.GetUtcOffset(local)).ToUniversalTime();
+    }
 }
 
 internal sealed record ObjectPurgeOccurrence
@@ -63,7 +86,7 @@ internal sealed class ObjectCachePurgeJob(ObjectCacheSettingsStore settings, ISh
             return;
 
         // 先续排。后端故障时当前轮仍按队列退避，下一轮也能独立执行。
-        await EnqueueAsync(queue, payload.PlanId, config.PurgeSchedule.NextAfter(payload.DueAt, now), token);
+        await EnqueueAsync(queue, payload.PlanId, config.PurgeSchedule.NextAfter(payload.DueAt, now, settings.ResolveZone()), token);
         if (cache.Provider is null)
             throw new InvalidOperationException("当前节点未配置本站的共享对象缓存。");
         await cache.InvalidateIfOlderAsync(payload.DueAt, token);

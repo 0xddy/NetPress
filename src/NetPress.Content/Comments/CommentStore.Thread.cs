@@ -16,8 +16,11 @@ public sealed partial class CommentStore
         var normalized = query with { Page = size == 0 ? 1 : Math.Max(1, query.Page), PageSize = size, IncludeOrphans = query.IncludeOrphans && query.Threaded };
         var identity = PendingReader(query.IncludeOwnPending);
         var key = (normalized, identity.UserId, identity.CommentId, identity.ContentId);
-        if (!_threadReads.TryGetValue(key, out var read))
-            _threadReads[key] = read = ReadThreadAsync(normalized, identity.UserId, identity.ContentId == query.ContentId ? identity.CommentId : 0, cancellationToken);
+        if (!_threadReads.TryGetValue(key, out var read) || read.IsFaulted || read.IsCanceled)
+        {
+            read = ReadThreadAsync(normalized, identity.UserId, identity.ContentId == query.ContentId ? identity.CommentId : 0, cancellationToken);
+            _threadReads[key] = read;
+        }
         return read;
     }
 

@@ -9,19 +9,12 @@ using NetPress.Caching;
 namespace NetPress.Blocks;
 
 /// <summary>从固定的 oEmbed 端点取得出版物查看器，按公开地址校验并重新生成 iframe。</summary>
-internal sealed class PublicationEmbedResolver : IDisposable
+internal sealed class PublicationEmbedResolver
 {
     private readonly IObjectCache _cache;
     private readonly HttpClient _client;
 
-    public PublicationEmbedResolver(IObjectCache cache) : this(cache, new HttpClient(new SocketsHttpHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        AutomaticDecompression = DecompressionMethods.All,
-        MaxResponseHeadersLength = 16,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-    }))
+    public PublicationEmbedResolver(IObjectCache cache, BlocksHttpClient http) : this(cache, http.CreateClient())
     {
     }
 
@@ -160,8 +153,6 @@ internal sealed class PublicationEmbedResolver : IDisposable
             return value is > 0 and <= 4096;
         return int.TryParse(frame.GetAttribute(key), NumberStyles.None, CultureInfo.InvariantCulture, out value) && value is > 0 and <= 4096;
     }
-
-    public void Dispose() => _client.Dispose();
 
     private sealed record Media(string Address, string Title, int Width, int Height, string Kind);
 }

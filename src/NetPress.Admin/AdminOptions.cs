@@ -218,6 +218,5 @@ public static class AdminPaths
     /// <summary>只接受站内路径（防开放跳转）。</summary>
     /// <param name="value">候选值。</param>
     /// <returns>站内路径；不合法为 <see langword="null"/>。</returns>
-    public static string? Local(string? value) =>
-        !string.IsNullOrWhiteSpace(value) && value.StartsWith('/') && !value.StartsWith("//", StringComparison.Ordinal) && !value.StartsWith("/\\", StringComparison.Ordinal) ? value : null;
+    public static string? Local(string? value) => NetPress.Kernel.Http.UrlSafety.TryLocal(value);
 }

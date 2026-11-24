@@ -38,7 +38,9 @@ public static class Mappers
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(router);
-        return new UserResponse(user.Id, user.UserName, includeEmail ? user.Email : null, user.DisplayName, user.Slug, user.Bio, user.Website, user.AvatarMediaId, JsonFields.ToNode(user.Fields), user.Roles, user.IsLockedOut, router.AuthorArchiveFor(user.Slug), user.CreatedAt, user.UpdatedAt, user.Version);
+        return includeEmail
+            ? new UserResponse(user.Id, user.UserName, user.Email, user.DisplayName, user.Slug, user.Bio, user.Website, user.AvatarMediaId, JsonFields.ToNode(user.Fields), user.Roles, user.IsLockedOut, router.AuthorArchiveFor(user.Slug), user.CreatedAt, user.UpdatedAt, user.Version)
+            : new UserResponse(user.Id, user.UserName, null, user.DisplayName, user.Slug, user.Bio, user.Website, user.AvatarMediaId, new JsonObject(), [], false, router.AuthorArchiveFor(user.Slug), user.CreatedAt, user.UpdatedAt, user.Version);
     }
 
     /// <summary>令牌。</summary>
@@ -204,7 +206,7 @@ public static class Mappers
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(router);
-        return new SearchHit(content.Id, content.Type, content.Title, content.Slug, content.Excerpt, router.PermalinkFor(content), content.PublishedAt);
+        return new SearchHit(content.Id, content.Type, content.Title, content.Slug, content.IsProtected ? null : content.Excerpt, router.PermalinkFor(content), content.PublishedAt);
     }
 
     /// <summary>菜单请求体 → 草稿。</summary>
@@ -354,7 +356,7 @@ public sealed class ContentJson
                 ["protected"] = content.IsProtected,
                 ["sticky"] = content.Sticky,
                 ["commentsOpen"] = content.CommentsOpen,
-                ["fields"] = JsonFields.ToNode(content.Fields),
+                ["fields"] = unlocked ? JsonFields.ToNode(content.Fields) : new JsonObject(),
                 ["terms"] = JsonFields.TermsToNode(content.Terms),
                 ["featuredMediaId"] = content.FeaturedMediaId,
                 ["authorId"] = content.AuthorId,

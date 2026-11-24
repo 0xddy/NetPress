@@ -53,16 +53,22 @@ internal sealed class ClassicEditor(ISettingStore store, IDocumentStoreFactory d
 
     public async ValueTask PrepareSaveAsync(ContentSaved change, CancellationToken cancellationToken)
     {
-        if (change.IsNew && _creation is { } creation && creation.Type == change.Content.Type)
+        var creation = _creation;
+        _creation = null;
+        if (change.IsNew && creation is { } pending && pending.Type == change.Content.Type)
         {
-            _creation = null;
-            await _history.SaveAsync(History, change.Content.Id.ToString(CultureInfo.InvariantCulture),
-                new EditorVisit { Uid = change.Content.Uid, Classic = creation.Classic }, cancellationToken);
+            var id = change.Content.Id.ToString(CultureInfo.InvariantCulture);
+            await using var lease = await writeLock.AcquireAsync(Key + "." + id, cancellationToken);
+            await _history.SaveAsync(History, id, new EditorVisit { Uid = change.Content.Uid, Classic = pending.Classic }, cancellationToken);
         }
     }
 
-    public async ValueTask PrepareDeleteAsync(ContentRef content, CancellationToken cancellationToken) =>
-        await _history.DeleteAsync(History, content.Id.ToString(CultureInfo.InvariantCulture), cancellationToken);
+    public async ValueTask PrepareDeleteAsync(ContentRef content, CancellationToken cancellationToken)
+    {
+        var id = content.Id.ToString(CultureInfo.InvariantCulture);
+        await using var lease = await writeLock.AcquireAsync(Key + "." + id, cancellationToken);
+        await _history.DeleteAsync(History, id, cancellationToken);
+    }
 
     public RenderFragment Form(RenderFragment content, EventCallback onSubmit, string leaveMessage, string? autosaveUrl) => builder =>
     {

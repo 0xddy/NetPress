@@ -28,7 +28,14 @@ internal sealed class PoStringLocalizer(TranslationCatalogs catalogs, ISiteInfo?
             }
 
             var value = Read(name, null);
-            return new LocalizedString(name, string.Format(CultureInfo.CurrentCulture, value.Value, arguments), value.ResourceNotFound);
+            try
+            {
+                return new LocalizedString(name, string.Format(CultureInfo.CurrentCulture, value.Value, arguments), value.ResourceNotFound);
+            }
+            catch (FormatException)
+            {
+                return value;
+            }
         }
     }
 

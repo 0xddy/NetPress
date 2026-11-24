@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { useApp } from "../services";
+import { readStorage, writeStorage } from "../storage";
 import { sameFieldFormValues, type FieldsResult } from "../post";
 import { bindingFormData, BindingSavedEvent, reconcileOmittedFields } from "../../bindings/field-edits";
 import { useUi } from "../ui";
@@ -22,18 +23,14 @@ interface MetaPrefs {
 
 function readPrefs(key: string): MetaPrefs {
   try {
-    return (JSON.parse(window.localStorage.getItem(key) ?? "{}") as MetaPrefs | null) ?? {};
+    return (JSON.parse(readStorage(key) ?? "{}") as MetaPrefs | null) ?? {};
   } catch {
     return {};
   }
 }
 
 function writePrefs(key: string, prefs: MetaPrefs) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(prefs));
-  } catch {
-    // 记不住就算了
-  }
+  writeStorage(key, JSON.stringify(prefs));
 }
 
 /** 把元框表单交给后台解析。 */

@@ -9,19 +9,12 @@ using NetPress.Caching;
 namespace NetPress.Blocks;
 
 /// <summary>从固定的公开端点解析演示、图片和相册，并重新生成媒体标记。</summary>
-internal sealed partial class VisualEmbedResolver : IDisposable
+internal sealed partial class VisualEmbedResolver
 {
     private readonly IObjectCache _cache;
     private readonly HttpClient _client;
 
-    public VisualEmbedResolver(IObjectCache cache) : this(cache, new HttpClient(new SocketsHttpHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        AutomaticDecompression = DecompressionMethods.All,
-        MaxResponseHeadersLength = 16,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-    }))
+    public VisualEmbedResolver(IObjectCache cache, BlocksHttpClient http) : this(cache, http.CreateClient())
     {
     }
 
@@ -188,8 +181,6 @@ internal sealed partial class VisualEmbedResolver : IDisposable
         FlickrAlbumPath().IsMatch(address.AbsolutePath.TrimEnd('/'));
 
     private static Source Flickr(string url, MediaKind kind) => new("flickr", "Flickr", "https://www.flickr.com/services/oembed/", url, kind);
-
-    public void Dispose() => _client.Dispose();
 
     private enum MediaKind { Photo, Album, Deck }
     private sealed record Source(string Provider, string Name, string Endpoint, string Url, MediaKind Kind);

@@ -29,7 +29,7 @@
 <div class="tbl-wrap"><table>
   <tr><th>进入前清单</th><th>完成证据</th><th>责任角色</th></tr>
   <tr><td>锁定范围、候选包和已知限制</td><td>安装要求、已验收功能、浏览器与设备范围、插件信任边界、已知问题、测试数据使用和清理规则；沿用 <a href="42-ecosystem-phase8.html#status-20261102">阶段状态</a>，真机输入等未验项单列</td><td>发布负责人</td></tr>
-  <tr><td>仓库门禁与完整用户流程</td><td>按 <a href="../../agent.md">agent.md</a> 跑 Release 零警告、Debug / Release 测试、格式检查、CLI 与宿主冒烟；按 <a href="../../README.md">README 测试说明</a> 显式开启 Chromium 流程。跳过项注明原因；覆盖安装、登录、写作发布、媒体、权限、导入导出及插件/主题</td><td>开发与验收负责人</td></tr>
+  <tr><td>仓库门禁与完整用户流程</td><td>按 <a href="../../AGENTS.md">AGENTS.md</a> 跑 Release 零警告、Debug / Release 测试、格式检查、CLI 与宿主冒烟；按 <a href="../../README.md">README 测试说明</a> 显式开启 Chromium 流程。跳过项注明原因；覆盖安装、登录、写作发布、媒体、权限、导入导出及插件/主题</td><td>开发与验收负责人</td></tr>
   <tr><td>目标环境就绪</td><td>HTTPS、域名限制、可信代理链、持久卷权限、邮件投递、容量告警、日志保留；核对站点 URL、真实客户端 IP、权限与防伪。不得把烟测的 Development 或放开内网下载配置直接用于公网</td><td>部署运维负责人</td></tr>
   <tr><td>恢复和换版可执行</td><td>独立主机的备份副本与 SHA256 清单、恢复库/目录、密钥保护环境验证、恢复点与耗时、旧包和升级回滚演练；由负责人填写可接受 RPO / RTO 并实测</td><td>部署运维负责人</td></tr>
   <tr><td>性能与安全外部验收</td><td>生产流量模型、持续写入与跨机故障报告，逐项对照 20；外部安全测试范围、授权、报告和整改复验。未解决的阻断缺陷不得放行</td><td>性能验收与安全负责人</td></tr>

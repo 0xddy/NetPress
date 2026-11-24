@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Caching;
 using NetPress.Plugins.Redirection.Data;
@@ -9,14 +10,32 @@ using NetPress.Sites;
 
 namespace NetPress.Plugins.Redirection;
 
-/// <summary>缓存只持有不可变字符串与索引；每次匹配重新计算身份、头部和条件。</summary>
-internal sealed record RuleIndex(string SettingsJson, long SettingsVersion, ImmutableDictionary<string, ImmutableArray<string>> Exact, ImmutableArray<string> Regex);
+internal sealed record CompiledRule(RedirectRule Rule, Regex? Pattern);
+
+/// <summary>缓存仅持有只读规则与预编译正则；每次匹配重新计算身份、头部和条件。</summary>
+internal sealed record RuleIndex(RedirectionSettings Settings, long SettingsVersion, ImmutableDictionary<string, ImmutableArray<CompiledRule>> Exact, ImmutableArray<CompiledRule> Regex);
+
+internal sealed class RedirectionCacheMode(TimeProvider clock)
+{
+    private long _bypassUntilTicks;
+
+    public bool IsBypassed => clock.GetUtcNow().UtcTicks < Volatile.Read(ref _bypassUntilTicks);
+
+    public void Update(bool objectCacheEnabled) =>
+        Volatile.Write(ref _bypassUntilTicks, objectCacheEnabled ? 0 : clock.GetUtcNow().AddSeconds(5).UtcTicks);
+
+    public void Reset() => Volatile.Write(ref _bypassUntilTicks, 0);
+}
 
 /// <summary>规则管理、分页与原子统计；不引用任何宿主实现程序集。</summary>
-internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cache, TimeProvider clock, ISiteInfo site)
+internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cache, RedirectionCacheMode cacheMode, TimeProvider clock, ISiteInfo site)
 {
     private const string CacheKey = "netpress.redirection:index";
-    public void Invalidate() => cache.Remove(CacheKey);
+    public void Invalidate()
+    {
+        cacheMode.Reset();
+        cache.Remove(CacheKey);
+    }
 
     public async Task<RedirectionSettings> SettingsAsync(CancellationToken ct)
     {
@@ -46,19 +65,32 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
 
     public async ValueTask<RuleIndex> IndexAsync(CancellationToken ct)
     {
-        var index = await cache.GetOrCreateAsync(CacheKey, async token =>
+        if (cacheMode.IsBypassed)
+            return await BuildIndexAsync(ct);
+
+        var index = await cache.GetOrCreateAsync(CacheKey, BuildIndexAsync, [CacheKey], TimeSpan.FromSeconds(30), ct);
+        if (!index.Settings.ObjectCache)
         {
-            var settings = await SettingsAsync(token);
-            var active = db.Groups.Where(static x => x.Enabled && x.Module == 1).Select(static x => x.Id);
-            var rows = await db.Rules.AsNoTracking().Where(x => x.Enabled && active.Contains(x.GroupId)).OrderBy(static x => x.Position).ThenBy(static x => x.Id).ToListAsync(token);
-            var exact = rows.Where(static x => !x.IsRegex).GroupBy(static x => x.SourceKey, StringComparer.Ordinal)
-                .ToImmutableDictionary(static group => group.Key, static group => group.Select(static row => JsonSerializer.Serialize(ToRule(row), RedirectionJson.Default.RedirectRule)).ToImmutableArray(), StringComparer.Ordinal);
-            return new RuleIndex(JsonSerializer.Serialize(settings, RedirectionJson.Default.RedirectionSettings), settings.Version, exact,
-                rows.Where(static x => x.IsRegex).Select(static row => JsonSerializer.Serialize(ToRule(row), RedirectionJson.Default.RedirectRule)).ToImmutableArray());
-        }, [CacheKey], TimeSpan.FromSeconds(30), ct);
-        if (!(JsonSerializer.Deserialize(index.SettingsJson, RedirectionJson.Default.RedirectionSettings)?.ObjectCache ?? true))
-            Invalidate();
+            cacheMode.Update(false);
+            cache.Remove(CacheKey);
+        }
         return index;
+    }
+
+    private async ValueTask<RuleIndex> BuildIndexAsync(CancellationToken token)
+    {
+        var settings = await SettingsAsync(token);
+        cacheMode.Update(settings.ObjectCache);
+        var active = db.Groups.Where(static x => x.Enabled && x.Module == 1).Select(static x => x.Id);
+        var rows = await db.Rules.AsNoTracking().Where(x => x.Enabled && active.Contains(x.GroupId)).OrderBy(static x => x.Position).ThenBy(static x => x.Id).ToListAsync(token);
+        var exact = rows.Where(static x => !x.IsRegex).GroupBy(static x => x.SourceKey, StringComparer.Ordinal)
+            .ToImmutableDictionary(static group => group.Key, static group => group.Select(static row => new CompiledRule(ToRule(row), null)).ToImmutableArray(), StringComparer.Ordinal);
+        var regex = rows.Where(static x => x.IsRegex).Select(static row =>
+        {
+            var rule = ToRule(row);
+            return new CompiledRule(rule, UrlMatching.TryBuildRegex(rule));
+        }).ToImmutableArray();
+        return new RuleIndex(settings, settings.Version, exact, regex);
     }
 
     public async Task<RedirectRule> RuleAsync(long id, CancellationToken ct) => ToRule(await db.Rules.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw RuleValidation.Missing());
@@ -239,12 +271,16 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
             var slice = await ordered.ThenBy(static x => x.Id).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(ct);
             var ids = slice.Select(static x => x.Id).ToArray();
             var items = (await rows.Where(x => ids.Contains(x.Id)).ToListAsync(ct)).ToDictionary(static x => x.Id, ToLog);
+            var logs = new List<RedirectLog>(slice.Count);
             foreach (var group in slice)
             {
-                items[group.Id].Count = group.Count;
-                items[group.Id].CreatedAt = Utc(group.Date);
+                if (!items.TryGetValue(group.Id, out var row))
+                    continue;
+                row.Count = group.Count;
+                row.CreatedAt = Utc(group.Date);
+                logs.Add(row);
             }
-            return new(slice.Select(x => items[x.Id]).ToArray(), total, query.Page, query.PageSize);
+            return new([.. logs], total, query.Page, query.PageSize);
         }
         var count = await rows.CountAsync(ct);
         var sorted = query.Sort switch

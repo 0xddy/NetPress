@@ -104,7 +104,7 @@ public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
             var site = db.Sites.AsNoTracking().OrderBy(static s => s.Id).FirstOrDefault();
             return site is null ? SiteSnapshot.Default : SiteSnapshot.From(site);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Data.Common.DbException)
+        catch (System.Data.Common.DbException)
         {
             // 还没迁移（没有表）：按未安装处理
             return SiteSnapshot.Default;

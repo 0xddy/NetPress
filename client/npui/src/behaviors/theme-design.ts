@@ -215,6 +215,7 @@ class Workspace {
 
   destroy(): void {
     this.outline?.destroy();
+    this.blockSpecimen?.(undefined, undefined);
     this.listeners.abort();
     window.clearTimeout(this.timer);
     this.previewRequest?.abort();
@@ -789,9 +790,9 @@ class Workspace {
       return;
     }
 
-    preview.addEventListener("click", blockPreviewLink, true);
-    preview.addEventListener("auxclick", blockPreviewLink, true);
-    preview.addEventListener("contextmenu", blockPreviewLink, true);
+    preview.addEventListener("click", blockPreviewLink, { capture: true, signal: this.listeners.signal });
+    preview.addEventListener("auxclick", blockPreviewLink, { capture: true, signal: this.listeners.signal });
+    preview.addEventListener("contextmenu", blockPreviewLink, { capture: true, signal: this.listeners.signal });
     preview.addEventListener("click", (event) => {
       const element = event.target as Element | null;
       const type = element?.closest<HTMLElement>("[data-np-style-book-block]")?.dataset["npStyleBookBlock"];
@@ -806,7 +807,7 @@ class Workspace {
         else this.showBook(view);
       }
       else if (view) this.openTokenGroup(view);
-    });
+    }, { signal: this.listeners.signal });
     if (!this.revision) this.refreshColors(preview);
     const book = preview.querySelector<HTMLElement>("[data-np-style-book]");
     if (book) initStyleBookKeys(book);

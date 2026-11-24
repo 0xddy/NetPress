@@ -65,25 +65,18 @@ public static class ThemeActionEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (await AdminFormGuard.ReadFormAsync(
+                http,
+                antiforgery,
+                ListPath,
+                cancellationToken,
+                onExpired: submission => FailAsync(http, submission.Ajax, submission.ReturnUrl, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value, StatusCodes.Status400BadRequest, cancellationToken)) is not { } submission)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        var form = await http.Request.ReadFormAsync(cancellationToken);
-        var ajax = form["ajax"].ToString() == "1";
+        var (form, returnUrl, ajax) = submission;
         var requested = AdminPaths.Local(form["returnUrl"].ToString());
-        var returnUrl = requested ?? ListPath;
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            await FailAsync(http, ajax, returnUrl, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value, StatusCodes.Status400BadRequest, cancellationToken);
-            return;
-        }
 
         if (!await checker.HasAsync(http.User, Capabilities.SiteThemes, cancellationToken))
         {

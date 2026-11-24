@@ -80,14 +80,15 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<SiteInstaller>();
             shell.AddSingleton<Sites.ISiteInfo, SiteInfoAdapter>();
             shell.AddScoped(static sp => new SettingStore(sp.GetRequiredService<NetPressDbContext>(),
-                sp.GetRequiredService<IHooks>(), sp.GetService<IHttpContextAccessor>()));
+                sp.GetRequiredService<IHooks>(), sp.GetService<IHttpContextAccessor>(), sp.GetService<IDatabaseProvider>()));
             shell.AddScoped<Settings.ISettingStore>(static sp => sp.GetRequiredService<SettingStore>());
             shell.AddScoped<Settings.ISettingBatch>(static sp => sp.GetRequiredService<SettingStore>());
             shell.AddScoped<Settings.IGeneralSettings, GeneralSettingsStore>();
             shell.AddScoped<Settings.ISiteOptions, SiteOptionsStore>();
             shell.AddSingleton<Audit.IAuditLog, AuditLog>();
-            shell.AddSingleton<IPluginDatabase>(new PluginDatabase(provider, connectionString));
-            shell.AddScoped<NetPress.Documents.IDocumentStoreFactory, DocumentStoreFactory>();
+            shell.AddSingleton<IPluginDatabase>(_ => new PluginDatabase(provider, connectionString));
+            shell.AddScoped<NetPress.Documents.IDocumentStoreFactory>(static sp =>
+                new DocumentStoreFactory(sp.GetRequiredService<NetPressDbContext>(), sp.GetService<IDatabaseProvider>()));
         }));
         return services;
     }

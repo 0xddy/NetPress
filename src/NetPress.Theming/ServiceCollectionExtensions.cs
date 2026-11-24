@@ -66,7 +66,8 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<ThemeDirectory>().ForShell(context));
             shell.AddSingleton(host.GetRequiredService<ShellHost>());
             shell.AddScoped<IThemePreview, ThemePreviewService>();
-            shell.AddSingleton<IThemeCatalog>(host.GetRequiredService<ThemeDirectory>());
+            shell.AddSingleton<IThemeCatalog>(static sp => sp.GetRequiredService<ThemeDirectory>());
+            shell.AddSingleton<ShellDisposableTracker>();
             // 主题安装器是宿主单例，以实例转进 Shell（同 Api 转 IPluginInstaller）；租约随 Shell 容器释放，安装器靠它知道旧 Shell 何时不再读旧版本目录
             shell.AddSingleton(host.GetRequiredService<IThemeInstaller>());
             shell.AddSingleton<ThemeShellLease>();
@@ -237,10 +238,11 @@ public static class ServiceCollectionExtensions
                     continue;
                 }
 
+                var provider = app.ApplicationServices.GetRequiredService<ShellDisposableTracker>().Track(new PhysicalFileProvider(root));
                 app.UseStaticFiles(new StaticFileOptions
                 {
                     RequestPath = $"{AssetRegistry.PluginPrefix}{plugin.Id}/{plugin.Version.ToNormalizedString()}",
-                    FileProvider = new PhysicalFileProvider(root),
+                    FileProvider = provider,
                     OnPrepareResponse = static ctx => ctx.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable",
                 });
             }
@@ -276,7 +278,7 @@ public static class ServiceCollectionExtensions
                 // 运行时按需创建（第一次请求时），不在 Shell 构建期取：那时站点快照可能还没装好
                 var runtime = http.RequestServices.GetRequiredService<ThemeRuntime>();
                 var hash = path[Prefix.Length..^".css".Length];
-                if (runtime.StylesHash != hash || runtime.StylesCss is not { } css)
+                if (!runtime.TryGetStylesCss(hash, out var css) || css is null)
                 {
                     http.Response.StatusCode = StatusCodes.Status404NotFound;
                     return;
@@ -321,13 +323,34 @@ public static class ServiceCollectionExtensions
                     continue;
                 }
 
+                var provider = app.ApplicationServices.GetRequiredService<ShellDisposableTracker>().Track(new PhysicalFileProvider(assets));
                 app.UseStaticFiles(new StaticFileOptions
                 {
                     RequestPath = $"/_themes/{theme.Id}/{theme.AssetVersion}",
-                    FileProvider = new PhysicalFileProvider(assets),
+                    FileProvider = provider,
                     OnPrepareResponse = static ctx => ctx.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable",
                 });
             }
+        }
+    }
+
+    private sealed class ShellDisposableTracker : IDisposable
+    {
+        private readonly List<IDisposable> _items = [];
+
+        public T Track<T>(T disposable) where T : IDisposable
+        {
+            _items.Add(disposable);
+            return disposable;
+        }
+
+        public void Dispose()
+        {
+            foreach (var item in _items)
+            {
+                item.Dispose();
+            }
+            _items.Clear();
         }
     }
 }

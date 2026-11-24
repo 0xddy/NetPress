@@ -55,46 +55,46 @@ internal static class FeedWriter
             xml.WriteAttributeString("xmlns", "content", null, ContentNamespace);
             xml.WriteAttributeString("xmlns", "dc", null, DcNamespace);
             xml.WriteStartElement("channel");
-            xml.WriteElementString("title", channel.Title);
-            xml.WriteElementString("link", channel.Link);
+            xml.WriteElementString("title", Clean(channel.Title));
+            xml.WriteElementString("link", Clean(channel.Link));
             xml.WriteStartElement("link", AtomNamespace);
-            xml.WriteAttributeString("href", channel.SelfLink);
+            xml.WriteAttributeString("href", Clean(channel.SelfLink));
             xml.WriteAttributeString("rel", "self");
             xml.WriteAttributeString("type", "application/rss+xml");
             xml.WriteEndElement();
-            xml.WriteElementString("description", channel.Description ?? "");
-            xml.WriteElementString("language", channel.Locale);
+            xml.WriteElementString("description", Clean(channel.Description ?? ""));
+            xml.WriteElementString("language", Clean(channel.Locale));
             xml.WriteElementString("lastBuildDate", Rfc1123(channel.Updated));
             xml.WriteElementString("generator", "NetPress");
             foreach (var item in channel.Items)
             {
                 xml.WriteStartElement("item");
-                xml.WriteElementString("title", item.Title);
-                xml.WriteElementString("link", item.Link);
-                var stableId = item.StableId is { Length: > 0 } id ? id : null;
+                xml.WriteElementString("title", Clean(item.Title));
+                xml.WriteElementString("link", Clean(item.Link));
+                var stableId = item.StableId is { Length: > 0 } id ? Clean(id) : null;
                 xml.WriteStartElement("guid");
                 xml.WriteAttributeString("isPermaLink", stableId is null ? "true" : "false");
-                xml.WriteString(stableId ?? item.Link);
+                xml.WriteString(stableId ?? Clean(item.Link));
                 xml.WriteEndElement();
                 xml.WriteElementString("pubDate", Rfc1123(item.Published));
                 if (item.Author is not null)
                 {
-                    xml.WriteElementString("creator", DcNamespace, item.Author);
+                    xml.WriteElementString("creator", DcNamespace, Clean(item.Author));
                 }
 
                 foreach (var category in item.Categories)
                 {
-                    xml.WriteElementString("category", category);
+                    xml.WriteElementString("category", Clean(category));
                 }
 
                 if (item.Summary is not null)
                 {
-                    xml.WriteElementString("description", item.Summary);
+                    xml.WriteElementString("description", Clean(item.Summary));
                 }
 
                 if (item.ContentHtml is not null)
                 {
-                    xml.WriteElementString("encoded", ContentNamespace, item.ContentHtml);
+                    xml.WriteElementString("encoded", ContentNamespace, Clean(item.ContentHtml));
                 }
 
                 xml.WriteEndElement();
@@ -117,29 +117,29 @@ internal static class FeedWriter
         using (var xml = XmlWriter.Create(text, Settings()))
         {
             xml.WriteStartElement("feed", AtomNamespace);
-            xml.WriteAttributeString("xml", "lang", null, channel.Locale);
-            xml.WriteElementString("id", AtomNamespace, channel.Link);
-            xml.WriteElementString("title", AtomNamespace, channel.Title);
+            xml.WriteAttributeString("xml", "lang", null, Clean(channel.Locale));
+            xml.WriteElementString("id", AtomNamespace, Clean(channel.Link));
+            xml.WriteElementString("title", AtomNamespace, Clean(channel.Title));
             if (channel.Description is { Length: > 0 } description)
             {
-                xml.WriteElementString("subtitle", AtomNamespace, description);
+                xml.WriteElementString("subtitle", AtomNamespace, Clean(description));
             }
 
             xml.WriteElementString("updated", AtomNamespace, Rfc3339(channel.Updated));
-            Link(xml, "alternate", channel.Link, "text/html");
-            Link(xml, "self", channel.SelfLink, "application/atom+xml");
+            Link(xml, "alternate", Clean(channel.Link), "text/html");
+            Link(xml, "self", Clean(channel.SelfLink), "application/atom+xml");
             xml.WriteElementString("generator", AtomNamespace, "NetPress");
             foreach (var item in channel.Items)
             {
                 xml.WriteStartElement("entry", AtomNamespace);
-                xml.WriteElementString("id", AtomNamespace, item.StableId ?? item.Link);
-                xml.WriteElementString("title", AtomNamespace, item.Title);
-                Link(xml, "alternate", item.Link, "text/html");
+                xml.WriteElementString("id", AtomNamespace, Clean(item.StableId ?? item.Link));
+                xml.WriteElementString("title", AtomNamespace, Clean(item.Title));
+                Link(xml, "alternate", Clean(item.Link), "text/html");
                 if (item.ReplyTo is { } reply)
                 {
                     xml.WriteStartElement("thr", "in-reply-to", ThreadNamespace);
-                    xml.WriteAttributeString("ref", reply.Id);
-                    xml.WriteAttributeString("href", reply.Link);
+                    xml.WriteAttributeString("ref", Clean(reply.Id));
+                    xml.WriteAttributeString("href", Clean(reply.Link));
                     xml.WriteAttributeString("type", "text/html");
                     xml.WriteEndElement();
                 }
@@ -149,14 +149,14 @@ internal static class FeedWriter
                 if (item.Author is not null)
                 {
                     xml.WriteStartElement("author", AtomNamespace);
-                    xml.WriteElementString("name", AtomNamespace, item.Author);
+                    xml.WriteElementString("name", AtomNamespace, Clean(item.Author));
                     xml.WriteEndElement();
                 }
 
                 foreach (var category in item.Categories)
                 {
                     xml.WriteStartElement("category", AtomNamespace);
-                    xml.WriteAttributeString("term", category);
+                    xml.WriteAttributeString("term", Clean(category));
                     xml.WriteEndElement();
                 }
 
@@ -165,7 +165,7 @@ internal static class FeedWriter
                     xml.WriteStartElement("summary", AtomNamespace);
                     if (item.SummaryIsHtml)
                         xml.WriteAttributeString("type", "html");
-                    xml.WriteString(item.Summary);
+                    xml.WriteString(Clean(item.Summary));
                     xml.WriteEndElement();
                 }
 
@@ -173,7 +173,7 @@ internal static class FeedWriter
                 {
                     xml.WriteStartElement("content", AtomNamespace);
                     xml.WriteAttributeString("type", "html");
-                    xml.WriteString(item.ContentHtml);
+                    xml.WriteString(Clean(item.ContentHtml));
                     xml.WriteEndElement();
                 }
 
@@ -200,4 +200,37 @@ internal static class FeedWriter
     private static string Rfc1123(DateTimeOffset value) => value.ToUniversalTime().ToString("r", CultureInfo.InvariantCulture);
 
     private static string Rfc3339(DateTimeOffset value) => value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    private static string Clean(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return value;
+        }
+
+        var sb = new global::System.Text.StringBuilder(value.Length);
+        for (var i = 0; i < value.Length; i++)
+        {
+            var ch = value[i];
+            if (char.IsHighSurrogate(ch))
+            {
+                if (i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+                {
+                    sb.Append(ch).Append(value[i + 1]);
+                    i++;
+                }
+
+                continue;
+            }
+
+            if (char.IsLowSurrogate(ch) || !XmlConvert.IsXmlChar(ch))
+            {
+                continue;
+            }
+
+            sb.Append(ch);
+        }
+
+        return sb.ToString();
+    }
 }

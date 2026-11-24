@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.IO;
 using NetPress.Kernel.Networking;
 using NetPress.Kernel.Plugins;
 using NuGet.Common;
@@ -298,11 +299,18 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                     chosen = versions.Where(static v => !v.IsPrerelease).DefaultIfEmpty().Max() ?? versions.Max()!;
                 }
 
-                temp = NewTempFile($"{packageId}.{chosen.ToNormalizedString()}");
+                var safeId = string.Concat(packageId.Select(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_'));
+                temp = NewTempFile($"{safeId}.{chosen.ToNormalizedString()}");
                 bool copied;
-                await using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+                try
                 {
-                    copied = await finder.CopyNupkgToStreamAsync(packageId, chosen, file, cache, NullLogger.Instance, cancellationToken);
+                    await using var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous);
+                    await using var limited = new BoundedWriteStream(file, MaxPackageSize);
+                    copied = await finder.CopyNupkgToStreamAsync(packageId, chosen, limited, cache, NullLogger.Instance, cancellationToken);
+                }
+                catch (PackageSizeLimitException)
+                {
+                    return SpooledPackage.Failed("too-large", $"包超过 {MaxPackageSize / 1024 / 1024} MB", source.Name);
                 }
 
                 if (!copied)
@@ -311,10 +319,6 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                 }
 
                 var length = new FileInfo(temp).Length;
-                if (length > MaxPackageSize)
-                {
-                    return SpooledPackage.Failed("too-large", $"包超过 {MaxPackageSize / 1024 / 1024} MB", source.Name);
-                }
 
                 string sha256;
                 await using (var read = new FileStream(temp, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous))
@@ -559,9 +563,18 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                 return null;
             }
 
+            var integrityVerifier = new PackageSignatureVerifier([new IntegrityVerificationProvider()]);
+            var integrityResult = await integrityVerifier.VerifySignaturesAsync(reader, SignedPackageVerifierSettings.GetVerifyCommandDefaultPolicy(), cancellationToken, Guid.NewGuid());
+            if (!integrityResult.IsValid)
+            {
+                var reasons = integrityResult.Results.SelectMany(static r => r.Issues).Where(static i => i.Level == NuGet.Common.LogLevel.Error).Select(static i => i.Message);
+                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "signature", "包签名完整性校验失败：" + string.Join("；", reasons)));
+                return null;
+            }
+
             var fingerprint = Convert.ToHexStringLower(certificate.GetCertHash(System.Security.Cryptography.HashAlgorithmName.SHA256));
             var trusted = settings.TrustedSigners.Any(s => string.Equals(s.Replace(":", "", StringComparison.Ordinal), fingerprint, StringComparison.OrdinalIgnoreCase));
-            var verifier = new PackageSignatureVerifier([new IntegrityVerificationProvider(), new SignatureTrustAndValidityVerificationProvider()]);
+            var verifier = new PackageSignatureVerifier([new SignatureTrustAndValidityVerificationProvider()]);
             var chainValid = await VerifyChainAsync(reader, verifier, settings.RequireSignedPackages, findings, cancellationToken);
 
             if (settings.TrustedSigners.Count > 0 && !trusted)
@@ -623,7 +636,7 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
             var tags = (nuspec.GetTags() ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             return new PackageNuspec(identity.Id, identity.Version.ToNormalizedString(), [.. nuspec.GetPackageTypes().Select(static t => t.Name)], tags);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is PackagingException or InvalidDataException or IOException or System.Xml.XmlException)
         {
             return null;
         }
@@ -742,7 +755,11 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
 
         await using var stream = await entry.OpenAsync(cancellationToken);
         using var buffer = new MemoryStream();
-        await CopyLimitedAsync(stream, buffer, TextEntryLimit, cancellationToken);
+        if (await CopyLimitedAsync(stream, buffer, TextEntryLimit, cancellationToken) < 0)
+        {
+            throw new InvalidDataException($"{entry.FullName} 超过 {TextEntryLimit / 1024 / 1024} MB");
+        }
+
         return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length).TrimStart('﻿');
     }
 
@@ -795,7 +812,11 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                     using var stream = new MemoryStream();
                     await using (var source = await entry.OpenAsync(cancellationToken))
                     {
-                        await CopyLimitedAsync(source, stream, MaxPackageSize, cancellationToken);
+                        if (await CopyLimitedAsync(source, stream, MaxPackageSize, cancellationToken) < 0)
+                        {
+                            findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "too-large", $"{fullName} 超过 {MaxPackageSize / 1024 / 1024} MB"));
+                            continue;
+                        }
                     }
 
                     stream.Position = 0;
@@ -803,18 +824,27 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                     var metadata = pe.GetMetadataReader();
                     var definition = metadata.GetAssemblyDefinition();
                     var assemblyName = metadata.GetString(definition.Name);
-                    if (mainAssembly is not null && string.Equals(entry.Name, mainAssembly, StringComparison.OrdinalIgnoreCase))
+                    foreach (var handle in metadata.AssemblyReferences)
                     {
-                        foreach (var handle in metadata.AssemblyReferences)
+                        var reference = metadata.GetAssemblyReference(handle);
+                        var refName = metadata.GetString(reference.Name);
+                        if (refName.StartsWith("NetPress.", StringComparison.Ordinal)
+                            && !SharedAssemblies.IsShared(refName)
+                            && !refName.EndsWith(".Contracts", StringComparison.Ordinal))
                         {
-                            var reference = metadata.GetAssemblyReference(handle);
-                            if (string.Equals(metadata.GetString(reference.Name), HostSdkName, StringComparison.Ordinal) && (reference.Version.Major != HostSdkVersion.Major || reference.Version > HostSdkVersion))
-                            {
-                                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "sdk-version", $"{mainAssembly} 编译时引用的 NetPress.Sdk {reference.Version} 与宿主的 {HostSdkVersion} 不兼容（主版本必须相同且不高于宿主）"));
-                            }
+                            findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "forbidden-reference", $"{fullName} 引用了 NetPress 内部程序集 {refName}（只允许引用 NetPress.Sdk、NetPress.UI 与 .Contracts）"));
+                        }
+
+                        if (mainAssembly is not null
+                            && string.Equals(entry.Name, mainAssembly, StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(refName, HostSdkName, StringComparison.Ordinal)
+                            && (reference.Version.Major != HostSdkVersion.Major || reference.Version > HostSdkVersion))
+                        {
+                            findings.Add(new PluginAuditFinding(PluginAuditSeverity.Error, "sdk-version", $"{mainAssembly} 编译时引用的 NetPress.Sdk {reference.Version} 与宿主的 {HostSdkVersion} 不兼容（主版本必须相同且不高于宿主）"));
                         }
                     }
-                    else
+
+                    if (mainAssembly is null || !string.Equals(entry.Name, mainAssembly, StringComparison.OrdinalIgnoreCase))
                     {
                         privateAssemblies.Add((assemblyName, definition.Version));
                     }
@@ -888,9 +918,10 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                 }
 
                 long written = 0;
+                var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var (entry, relative) in entries)
                 {
-                    if (relative.Contains(':', StringComparison.Ordinal))
+                    if (relative.Contains(':', StringComparison.Ordinal) || HasDotOrDotDotSegment(relative))
                     {
                         return Failed(target, "layout", $"包里的路径 {entry.FullName} 不合法");
                     }
@@ -899,6 +930,12 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                     if (!destination.StartsWith(stagingRoot, StringComparison.Ordinal))
                     {
                         return Failed(target, "layout", $"包里的路径 {entry.FullName} 跳出了目录");
+                    }
+
+                    var canonicalRelative = Path.GetRelativePath(staging, destination).Replace('\\', '/');
+                    if (ReservedRootFiles.Contains(canonicalRelative) || !destinations.Add(destination))
+                    {
+                        return Failed(target, "layout", $"包里的路径 {entry.FullName} 冲突或不合法");
                     }
 
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
@@ -1009,10 +1046,21 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     private void RestoreDirectory(string target, string? old)
     {
         var rejected = Path.Combine(Path.GetDirectoryName(target)!, $".{Path.GetFileName(target)}.rejected-{Guid.NewGuid():N}");
-        Directory.Move(target, rejected);
-        if (old is not null)
+        try
         {
-            Directory.Move(old, target);
+            if (Directory.Exists(target))
+            {
+                Directory.Move(target, rejected);
+            }
+
+            if (old is not null && Directory.Exists(old))
+            {
+                Directory.Move(old, target);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            PackageLog.CleanupFailed(logger, target, ex.Message);
         }
 
         TryDeleteDirectory(rejected);
@@ -1182,39 +1230,49 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     /// <summary>尽力删一个目录（被占用就留着并记日志）。</summary>
     /// <param name="directory">目录。</param>
     /// <returns>删掉了（或本来就没有）为 <see langword="true"/>。</returns>
-    public bool TryDeleteDirectory(string directory)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
-        try
-        {
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, recursive: true);
-            }
+    public bool TryDeleteDirectory(string directory) => FileCleanup.TryDeleteDirectory(directory, logger);
 
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            PackageLog.CleanupFailed(logger, directory, ex.Message);
-            return false;
-        }
-    }
+    internal static void TryDeleteFile(string path) => FileCleanup.TryDeleteFile(path);
 
-    internal static void TryDeleteFile(string path)
+    private static bool HasDotOrDotDotSegment(string relative) =>
+        relative.Split('/').Any(static segment => segment is "." or "..");
+
+    private sealed class PackageSizeLimitException : Exception;
+
+    private sealed class BoundedWriteStream(Stream inner, long maxBytes) : Stream
     {
-        try
+        private long _written;
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => inner.CanWrite;
+        public override long Length => _written;
+        public override long Position { get => _written; set => throw new NotSupportedException(); }
+
+        public override void Flush() => inner.Flush();
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count)
         {
-            File.Delete(path);
+            _written += count;
+            if (_written > maxBytes)
+                throw new PackageSizeLimitException();
+            inner.Write(buffer, offset, count);
         }
-        catch (IOException)
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            // 留给临时目录清理
+            _written += buffer.Length;
+            if (_written > maxBytes)
+                throw new PackageSizeLimitException();
+            await inner.WriteAsync(buffer, cancellationToken);
         }
-        catch (UnauthorizedAccessException)
-        {
-            // 同上
-        }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 
     /// <summary>条目名统一成 <c>/</c> 分隔（有的 Windows 压缩工具写反斜杠）。</summary>

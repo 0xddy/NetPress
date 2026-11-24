@@ -23,6 +23,8 @@ public sealed partial class RichTextSanitizer : IRichTextSanitizer
     /// <summary>内容本身就危险或无意义的元素：去掉时不保留子节点。</summary>
     private static readonly HashSet<string> DropWithContent = new(["script", "style", "iframe", "frame", "frameset", "object", "embed", "applet", "noscript", "template", "textarea", "select", "option", "svg", "math", "head", "title", "meta", "link", "base", "form", "input", "button"], StringComparer.OrdinalIgnoreCase);
 
+    internal static readonly RichTextSanitizer Default = new();
+
     private readonly HtmlSanitizer _inline = Create(InlineTags);
     private readonly HtmlSanitizer _blockInline = Create([.. InlineTags, "img"], blockInline: true);
     private readonly HtmlSanitizer _block = Create([.. InlineTags, .. BlockTags], keepMore: true);
@@ -227,95 +229,113 @@ public sealed class BlockSanitizer : IBlockSanitizer
         return new FootnoteDocument(_registry).Sync(cleaned);
     }
 
-    private Block SanitizeBlock(Block block, SanitizeContext context, ref bool changed)
+    private const int MaxDepth = 64;
+
+    private Block SanitizeBlock(Block block, SanitizeContext context, ref bool changed, int depth = 0)
     {
         var definition = _registry.Find(block.Type);
-        var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } element ? JsonNode.Parse(element.GetRawText()) as JsonObject : null;
+        JsonObject? attrs = null;
         var attrsChanged = false;
         List<Block>? upgraded = null;
-        if (attrs is not null && definition is not null)
+        if (definition is not null && block.Attrs is { ValueKind: JsonValueKind.Object } element)
         {
-            if (block.Type == "core/button" && block.GetString("tagName") == "button")
+            JsonObject Mutable() => attrs ??= JsonNode.Parse(element.GetRawText()) as JsonObject ?? [];
+
+            if (block.Type == "core/button" && block.GetString("tagName") == "button" &&
+                (element.TryGetProperty("url", out _) || element.TryGetProperty("target", out _) || element.TryGetProperty("rel", out _)))
             {
                 // WordPress 从 <a> 读取链接字段，保存成 <button> 后重新载入时它们为空。
-                attrsChanged |= attrs.Remove("url");
-                attrsChanged |= attrs.Remove("target");
-                attrsChanged |= attrs.Remove("rel");
+                var mutable = Mutable();
+                attrsChanged |= mutable.Remove("url");
+                attrsChanged |= mutable.Remove("target");
+                attrsChanged |= mutable.Remove("rel");
             }
             if (block.Type == "core/image" && block.GetBoolean("isDecorative"))
             {
-                attrsChanged |= attrs.Remove("link");
-                attrsChanged |= attrs.Remove("caption");
+                if (element.TryGetProperty("link", out _) || element.TryGetProperty("caption", out _))
+                {
+                    var mutable = Mutable();
+                    attrsChanged |= mutable.Remove("link");
+                    attrsChanged |= mutable.Remove("caption");
+                }
                 // 装饰状态影响渲染；绑定来源的独立回退必须在保存重开后仍然保留。
                 if (block.Bindings?.ContainsKey("alt") != true && block.GetString("alt") != "")
                 {
-                    attrs["alt"] = "";
+                    Mutable()["alt"] = "";
                     attrsChanged = true;
                 }
             }
-            if (block.Type == "core/footnotes" && block.Attrs is { } footnotes && footnotes.TryGetProperty("notes", out var source))
+            if (block.Type == "core/footnotes" && element.TryGetProperty("notes", out var source))
             {
                 var notes = BlockFootnotes.Notes(source, _sanitizer.SanitizeBlockInline);
-                if (!JsonNode.DeepEquals(attrs["notes"], notes))
+                if (!JsonNode.DeepEquals(Mutable()["notes"], notes))
                 {
-                    attrs["notes"] = notes;
+                    Mutable()["notes"] = notes;
                     attrsChanged = true;
                 }
             }
-            if (!context.AllowCustomCss && !context.AllowUnfilteredHtml && definition.Attribute("customCss") is not null)
-                attrsChanged |= attrs.Remove("customCss");
+            if (!context.AllowCustomCss && !context.AllowUnfilteredHtml && definition.Attribute("customCss") is not null && element.TryGetProperty("customCss", out _))
+                attrsChanged |= Mutable().Remove("customCss");
 
             foreach (var attribute in definition.Attributes)
             {
                 if (block.Type == "core/code" && attribute.Name == "formattedText")
                 {
-                    attrsChanged |= CleanCodeFormat(attrs, block);
+                    if (element.TryGetProperty("formattedText", out _))
+                        attrsChanged |= CleanCodeFormat(Mutable(), block);
                 }
                 else if (block.Type == "core/quote" && attribute.Name == "citation" && block.GetString("citationFormat") == "html" ||
                     block.Type == "core/categories" && attribute.Name == "label" ||
                     block.Type is "core/preformatted" or "core/verse" or "core/read-more" && attribute.Name == "content" ||
                     block.Type == "core/pullquote" && attribute.Name is "value" or "citation")
                 {
-                    attrsChanged |= Clean(attrs, attribute.Name, text => QuoteBlock.SanitizeCitation(text, _sanitizer));
+                    if (element.TryGetProperty(attribute.Name, out _))
+                        attrsChanged |= Clean(element, Mutable, attribute.Name, text => QuoteBlock.SanitizeCitation(text, _sanitizer));
                 }
                 else if (attribute.Type == BlockAttributeType.RichText && !attribute.Plain)
                 {
-                    attrsChanged |= Clean(attrs, attribute.Name, _sanitizer.SanitizeBlockInline);
+                    if (element.TryGetProperty(attribute.Name, out _))
+                        attrsChanged |= Clean(element, Mutable, attribute.Name, _sanitizer.SanitizeBlockInline);
                 }
                 else if (context.DropUnsafeUrls && attribute.Type == BlockAttributeType.Url &&
-                    attrs[attribute.Name] is JsonValue address && address.TryGetValue<string>(out var url) &&
-                    url != "" && BlockSchema.NavigationUrl(url) is null)
+                    element.TryGetProperty(attribute.Name, out var address) && address.ValueKind == JsonValueKind.String &&
+                    address.GetString() is { Length: > 0 } url && BlockSchema.NavigationUrl(url) is null)
                 {
-                    attrsChanged |= attrs.Remove(attribute.Name);
+                    attrsChanged |= Mutable().Remove(attribute.Name);
                 }
-                else if (attribute is { Type: BlockAttributeType.List, Items: BlockAttributeType.Record })
+                else if (attribute is { Type: BlockAttributeType.List, Items: BlockAttributeType.Record } && element.TryGetProperty(attribute.Name, out _))
                 {
-                    attrsChanged |= CleanRows(attrs, attribute.Name, block.Type == "core/tab-list" && attribute.Name == "tabs");
+                    attrsChanged |= CleanRows(Mutable(), attribute.Name, block.Type == "core/tab-list" && attribute.Name == "tabs");
                 }
             }
 
-            if ((string.Equals(block.Type, "core/html", StringComparison.Ordinal) || string.Equals(block.Type, "core/freeform", StringComparison.Ordinal)) && !context.AllowUnfilteredHtml)
+            if ((string.Equals(block.Type, "core/html", StringComparison.Ordinal) || string.Equals(block.Type, "core/freeform", StringComparison.Ordinal)) && !context.AllowUnfilteredHtml && element.TryGetProperty("html", out _))
             {
-                attrsChanged |= Clean(attrs, "html", _sanitizer.SanitizeBlock);
+                attrsChanged |= Clean(element, Mutable, "html", _sanitizer.SanitizeBlock);
             }
 
-            if (string.Equals(block.Type, "core/list", StringComparison.Ordinal) && attrs["items"] is JsonArray items)
+            if (string.Equals(block.Type, "core/list", StringComparison.Ordinal) && element.TryGetProperty("items", out var listItems) && listItems.ValueKind == JsonValueKind.Array && Mutable()["items"] is JsonArray items)
             {
                 upgraded = ToListItems(items);
-                attrs.Remove("items");
+                Mutable().Remove("items");
                 attrsChanged = true;
             }
         }
 
         List<Block>? children = null;
         var childrenChanged = false;
-        if (block.Children.Count > 0)
+        if (block.Children.Count > 0 && depth < MaxDepth)
         {
             children = new List<Block>(block.Children.Count);
             foreach (var child in block.Children)
             {
-                children.Add(SanitizeBlock(child, context, ref childrenChanged));
+                children.Add(SanitizeBlock(child, context, ref childrenChanged, depth + 1));
             }
+        }
+        else if (block.Children.Count > 0)
+        {
+            children = [];
+            childrenChanged = true;
         }
 
         if (upgraded is not null)
@@ -325,7 +345,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
             childrenChanged = true;
         }
 
-        var storedAttrs = attrsChanged ? ToElement(attrs!) : block.Attrs;
+        var storedAttrs = attrsChanged ? JsonNodes.ToElement(attrs!) : block.Attrs;
         var needsReview = BlockSchema.NeedsReview(definition, block, storedAttrs);
         if (!attrsChanged && !childrenChanged && needsReview == block.NeedsReview)
         {
@@ -371,7 +391,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
         {
             var text = item is JsonValue value && value.TryGetValue<string>(out var raw) ? _sanitizer.SanitizeBlockInline(raw) : "";
             var attrs = new JsonObject { ["text"] = text };
-            blocks.Add(new Block { Type = "core/list-item", Attrs = ToElement(attrs) });
+            blocks.Add(new Block { Type = "core/list-item", Attrs = JsonNodes.ToElement(attrs) });
         }
 
         return blocks;
@@ -414,10 +434,21 @@ public sealed class BlockSanitizer : IBlockSanitizer
         return changed;
     }
 
-    private static JsonElement ToElement(JsonObject attrs)
+    private static bool Clean(JsonElement element, Func<JsonObject> mutable, string name, Func<string, string> clean)
     {
-        using var document = JsonDocument.Parse(attrs.ToJsonString());
-        return document.RootElement.Clone();
+        if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String || value.GetString() is not { } text)
+        {
+            return false;
+        }
+
+        var result = clean(text);
+        if (string.Equals(result, text, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        mutable()[name] = result;
+        return true;
     }
 
     private static bool Clean(JsonObject attrs, string name, Func<string, string> clean)
@@ -436,4 +467,14 @@ public sealed class BlockSanitizer : IBlockSanitizer
         attrs[name] = result;
         return true;
     }
+}
+
+/// <summary>复用共享富文本清洗器，避免渲染器按块重复分配 <see cref="RichTextSanitizer"/>。</summary>
+internal static class RichTextSanitizerExtensions
+{
+    internal static IRichTextSanitizer Sanitizer(this BlockRenderContext context) =>
+        context.Services.Sanitizer();
+
+    internal static IRichTextSanitizer Sanitizer(this IServiceProvider services) =>
+        services.GetService(typeof(IRichTextSanitizer)) as IRichTextSanitizer ?? RichTextSanitizer.Default;
 }

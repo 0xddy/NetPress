@@ -114,11 +114,11 @@ public sealed class FormsPlugin : Plugin
 
         var settings = await services.GetRequiredService<IGeneralSettings>().GetAsync(cancellationToken);
         var queued = false;
-        if (!string.IsNullOrWhiteSpace(settings.AdminEmail))
+        if (IsEmail(settings.AdminEmail))
         {
             var result = await services.GetRequiredService<IMailer>().SendAsync(new MailMessage
             {
-                To = [new MailAddress(settings.AdminEmail)],
+                To = [new MailAddress(settings.AdminEmail!)],
                 ReplyTo = new MailAddress(email),
                 Subject = "联系表单新留言",
                 TextBody = $"编号：{id}\n姓名：{submission.Name}\n邮箱：{email}\n时间：{submission.SubmittedAt:O}\n\n{submission.Message}",
@@ -131,7 +131,7 @@ public sealed class FormsPlugin : Plugin
             FormsJsonContext.Default.ContactReceipt, statusCode: StatusCodes.Status202Accepted);
     }
 
-    private static bool IsEmail(string email) => !string.IsNullOrWhiteSpace(email) && email.Length <= 254
+    private static bool IsEmail(string? email) => !string.IsNullOrWhiteSpace(email) && email.Length <= 254
         && !email.Contains('\r', StringComparison.Ordinal) && !email.Contains('\n', StringComparison.Ordinal)
         && System.Net.Mail.MailAddress.TryCreate(email, out var address)
         && string.Equals(address.Address, email, StringComparison.Ordinal);

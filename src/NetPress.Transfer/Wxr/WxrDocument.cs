@@ -175,7 +175,7 @@ internal sealed record WxrDocument
         XDocument xml;
         try
         {
-            using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, Async = true, IgnoreProcessingInstructions = true, MaxCharactersFromEntities = 1024 });
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, Async = true, IgnoreProcessingInstructions = true, MaxCharactersFromEntities = 1024, MaxCharactersInDocument = 64_000_000 });
             xml = await XDocument.LoadAsync(reader, LoadOptions.None, cancellationToken);
         }
         catch (XmlException ex)

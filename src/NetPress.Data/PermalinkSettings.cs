@@ -178,7 +178,7 @@ public sealed class PermalinkSettingsProvider
             var value = db.Settings.AsNoTracking().Where(static s => s.Key == PermalinkSettings.Key).Select(static s => s.Value).FirstOrDefault();
             return FromJson(value);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Data.Common.DbException)
+        catch (System.Data.Common.DbException)
         {
             // 还没迁移（没有表）：按缺省处理
             return PermalinkSettings.Default;

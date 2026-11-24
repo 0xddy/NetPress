@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -138,6 +139,7 @@ public static class ServiceCollectionExtensions
             var publicPath = new PathString(options.PublicPath.TrimEnd('/'));
             var types = NativeMediaTypes.ContentTypes();
             var policies = app.ApplicationServices.GetRequiredService<IServiceProviderIsService>();
+            var svgCache = new ConcurrentDictionary<(string Path, long Length, DateTimeOffset Modified), byte[]>();
             // 历史站点曾允许原样保存 SVG。访客、WXR 下载与范围请求都只能取到清洗后的表示。
             app.Use(async (http, next) =>
             {
@@ -154,13 +156,24 @@ public static class ServiceCollectionExtensions
                     http.Response.StatusCode = StatusCodes.Status404NotFound;
                     return;
                 }
-                await using var stream = file.CreateReadStream();
-                var bytes = file.Length <= options.MaxSize ? SvgSanitizer.Clean(stream, options.MaxSize) : null;
-                if (bytes is null)
+                var key = (relative.Value, file.Length, file.LastModified);
+                if (!svgCache.TryGetValue(key, out var bytes))
                 {
-                    http.Response.StatusCode = StatusCodes.Status415UnsupportedMediaType;
-                    http.Response.Headers.CacheControl = "no-store";
-                    return;
+                    await using var stream = file.CreateReadStream();
+                    bytes = file.Length <= options.MaxSize ? SvgSanitizer.Clean(stream, options.MaxSize) : null;
+                    if (bytes is null)
+                    {
+                        http.Response.StatusCode = StatusCodes.Status415UnsupportedMediaType;
+                        http.Response.Headers.CacheControl = "no-store";
+                        return;
+                    }
+
+                    if (svgCache.Count >= 256)
+                    {
+                        svgCache.Clear();
+                    }
+
+                    svgCache[key] = bytes;
                 }
                 http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:";
                 http.Response.Headers["X-Content-Type-Options"] = "nosniff";
@@ -249,7 +262,19 @@ public static class ServiceCollectionExtensions
         {
             response.Headers["X-Content-Type-Options"] = "nosniff";
             if (NativeMediaTypes.DownloadOnly(mime))
+            {
                 response.Headers.ContentDisposition = "attachment";
+            }
+            else if (!response.Headers.ContainsKey(HeaderNames.ContentSecurityPolicy) &&
+                (mime.Equals("application/pdf", StringComparison.OrdinalIgnoreCase) ||
+                 mime.Equals("text/css", StringComparison.OrdinalIgnoreCase) ||
+                 (!mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase) &&
+                  !mime.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) &&
+                  !mime.StartsWith("video/", StringComparison.OrdinalIgnoreCase) &&
+                  !mime.StartsWith("font/", StringComparison.OrdinalIgnoreCase))))
+            {
+                response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            }
         }
     }
 }

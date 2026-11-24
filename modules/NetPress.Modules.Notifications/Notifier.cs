@@ -31,7 +31,7 @@ internal static class Notifier
         try
         {
             var moderation = args.From is null && args.To == CommentStatus.Pending;
-            var approved = args.To == CommentStatus.Approved;
+            var approved = args.To == CommentStatus.Approved && args.From is null or CommentStatus.Pending;
             if (!moderation && !approved)
             {
                 return;

@@ -35,15 +35,28 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
     private long _startedRead;
     private long _completedRead;
     private long? _immediateRevision;
-    private readonly bool _sharedCounter;
+    private readonly string? _observedTable;
+    private readonly bool _hasEditorial;
 
-    private DatabaseCacheRevision(DbConnection connection, string query, bool sharedCounter) : this(connection, query) =>
-        _sharedCounter = sharedCounter;
+    private DatabaseCacheRevision(DbConnection connection, string query, string observedTable, bool hasEditorial) : this(connection, query)
+    {
+        _observedTable = observedTable;
+        _hasEditorial = hasEditorial;
+    }
 
     /// <summary>观察迁移安装的公开输出计数。业务写和计数在同一事务中提交，多个节点读到相同版本。</summary>
     /// <param name="connection">由观察者独占并负责释放的连接。</param>
     public static DatabaseCacheRevision ForPublicPages(DbConnection connection) =>
-        new(connection, $"SELECT CASE WHEN observing = 1 THEN revision ELSE 0 END FROM {PublicOutputRevisionTables.Name} WHERE id = 1", true);
+        new(connection, $"SELECT CASE WHEN observing = 1 THEN revision ELSE 0 END FROM {PublicOutputRevisionTables.Name} WHERE id = 1", PublicOutputRevisionTables.Name, hasEditorial: true);
+
+    /// <summary>观察指定惰性版本计数表（首次实际读取时把 <c>observing</c> 置 1）。</summary>
+    /// <param name="connection">由观察者独占并负责释放的连接。</param>
+    /// <param name="tableName">版本表名（需包含 <c>id</c>、<c>revision</c> 与 <c>observing</c> 列）。</param>
+    public static DatabaseCacheRevision ForObservedCounter(DbConnection connection, string tableName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tableName);
+        return new(connection, $"SELECT CASE WHEN observing = 1 THEN revision ELSE 0 END FROM {tableName} WHERE id = 1", tableName, hasEditorial: false);
+    }
 
     /// <summary>读取已提交视图。连接重开后即使底层标记相同，也从新代开始。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -56,9 +69,9 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
     {
         try
         {
-            return await ReadAsync(_sharedCounter, cancellationToken);
+            return await ReadAsync(_hasEditorial, cancellationToken);
         }
-        catch (DbException) when (_sharedCounter && !cancellationToken.IsCancellationRequested)
+        catch (DbException) when (_hasEditorial && !cancellationToken.IsCancellationRequested)
         {
             var revision = await ReadAsync(cancellationToken);
             return new PublicOutputVersion(revision, revision);
@@ -83,17 +96,17 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
             }
             await using var command = connection.CreateCommand();
             _immediateRevision = null;
-            if (_sharedCounter)
+            if (_observedTable is { } table)
             {
                 var version = await ReadVersionAsync(command, includeEditorial, cancellationToken);
                 if (version.Revision == 0)
                 {
                     // 首个实际缓存请求激活观察。数据库负责等候此前已经写入、尚未提交的业务事务。
-                    command.CommandText = $"UPDATE {PublicOutputRevisionTables.Name} SET observing = 1 WHERE id = 1 AND observing = 0";
+                    command.CommandText = $"UPDATE {table} SET observing = 1 WHERE id = 1 AND observing = 0";
                     await command.ExecuteObservedNonQueryAsync(cancellationToken);
                     version = await ReadVersionAsync(command, includeEditorial, cancellationToken);
                     if (version.Revision < 1)
-                        throw new InvalidOperationException("数据库未能启用公开输出版本。");
+                        throw new InvalidOperationException("数据库未能启用缓存版本。");
                 }
                 _generation = version.Revision;
                 if (includeEditorial)

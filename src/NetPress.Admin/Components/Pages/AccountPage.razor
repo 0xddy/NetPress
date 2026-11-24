@@ -164,7 +164,7 @@
     </p>
   </form>
 
-  <NpTable Caption="@T["AccountPage.PersonalAccessTokens"].Value" class="pg-account__table">
+  <NpTable Caption="@T["AccountPage.PersonalAccessTokens"].Value" class="pg-list__table pg-account__table">
     <Header>@TokenHeader</Header>
     <ChildContent>
       @if (m.Tokens.Count == 0)
@@ -220,13 +220,13 @@
     private RenderFragment TokenHeader => __builder =>
     {
         <tr>
-          <th scope="col">@T["AuditWriter.Name"].Value</th>
-          <th scope="col" class="pg-account__col-prefix">@T["AccountPage.Prefix"].Value</th>
-          <th scope="col">@T["AccountPage.Scope"].Value</th>
-          <th scope="col" class="pg-account__col-expires">@T["Account.ExpiryLabel"].Value</th>
-          <th scope="col" class="pg-account__col-used">@T["AccountPage.LastUsed"].Value</th>
-          <th scope="col" class="pg-account__col-created">@T["AccountPage.Create"].Value</th>
-          <th scope="col" class="np-col-actions">@T["AccountPage.Revoke"].Value</th>
+          <th scope="col" class="pg-list__col-title">@T["AuditWriter.Name"].Value</th>
+          <th scope="col" class="pg-account__col-prefix" data-np-col="prefix">@T["AccountPage.Prefix"].Value</th>
+          <th scope="col" data-np-col="scope">@T["AccountPage.Scope"].Value</th>
+          <th scope="col" class="pg-account__col-expires" data-np-col="expires">@T["Account.ExpiryLabel"].Value</th>
+          <th scope="col" class="pg-account__col-used" data-np-col="used">@T["AccountPage.LastUsed"].Value</th>
+          <th scope="col" class="pg-account__col-created" data-np-col="created">@T["AccountPage.Create"].Value</th>
+          <th scope="col" class="np-col-actions" data-np-col="actions">@T["AccountPage.Revoke"].Value</th>
         </tr>
     };
 

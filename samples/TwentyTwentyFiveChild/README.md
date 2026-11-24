@@ -1,6 +1,6 @@
 # Twenty Twenty-Five 子主题示例
 
-此示例的主题 ID 是 `twentytwentyfive-child`，父主题为 `twentytwentyfive`。它只增加一份 `theme.json` 和一份 `parts/footer.liquid`：模板、样板、令牌与资源继续继承父主题，页脚片段输出 `footer` 区域后追加本站名称与「NetPress 子主题示例」。
+此示例的主题 ID 是 `twentytwentyfive-child`，父主题为 `twentytwentyfive`。它提供 `theme.json`（含少量 `styles.css` 增量规则）、`parts/footer.liquid` 和 `locales/en.json`：模板、样板、令牌与资源继续继承父主题，页脚片段输出 `footer` 区域、隐私政策链接并追加本站名称与「NetPress 子主题示例」。
 
 父主题须先存在；主题安装不会把父主题一起打进子主题包。父主题的使用范围与许可见 [主题说明](../../themes/twentytwentyfive/README.md) 和 [UPSTREAM.txt](../../themes/twentytwentyfive/UPSTREAM.txt)。
 

@@ -133,7 +133,8 @@ public sealed class FluidPageRenderer : IPageRenderer
         ArgumentNullException.ThrowIfNull(http);
         ArgumentException.ThrowIfNullOrWhiteSpace(template);
         ArgumentNullException.ThrowIfNull(data);
-        return RenderCoreAsync(http, new CustomRequest(http.Request.Path.Value ?? "/", template, data), statusCode, cancellationToken);
+        var is404 = statusCode == StatusCodes.Status404NotFound || string.Equals(template, "404", StringComparison.Ordinal);
+        return RenderCoreAsync(http, new CustomRequest(http.Request.Path.Value ?? "/", template, data, is404), statusCode, cancellationToken);
     }
 
     private async Task RenderCoreAsync(HttpContext http, IRequestContext request, int statusCode, CancellationToken cancellationToken)
@@ -147,17 +148,20 @@ public sealed class FluidPageRenderer : IPageRenderer
         {
             preview = null;
         }
+        var staticPreview = preview is not null || editorCanvas is not null
+            || ThemeRuntime.HasFragmentStylePreview(http)
+            || http.Features.Get<NetPress.Sites.SiteInfo>() is not null;
         var documentCache = http.Features.Get<IPageCacheFeature>();
-        var publicDocument = preview is null && editorCanvas is null && request is not CustomRequest
-            && !ThemeRuntime.HasFragmentStylePreview(http) && statusCode == StatusCodes.Status200OK
+        var publicDocument = !staticPreview && request is not CustomRequest
+            && statusCode == StatusCodes.Status200OK
             && request.Data.Count == 0 && (request.Content is null or { IsPublished: true, IsProtected: false })
             && (HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method))
             && !http.User.Identities.Any(static i => i.IsAuthenticated)
             && !http.Request.Headers.ContainsKey(HeaderNames.Authorization) && !http.Request.Headers.ContainsKey(HeaderNames.Cookie)
             && !http.Request.Query.ContainsKey("preview") && !http.Request.Query.ContainsKey("password");
-        var cache = preview is null && editorCanvas is null && request is not CustomRequest && statusCode == StatusCodes.Status200OK
+        var cache = !staticPreview && request is not CustomRequest && statusCode == StatusCodes.Status200OK
             ? documentCache as PublicPageCacheRequest : null;
-        var cacheFragments = preview is null && editorCanvas is null && !ThemeRuntime.HasFragmentStylePreview(http)
+        var cacheFragments = !staticPreview
             && request is not CustomRequest && statusCode == StatusCodes.Status200OK && PublicReadCache.AllowsRequest(http)
             && (request.Content is null or { IsPublished: true, IsProtected: false })
             && !http.Request.Query.ContainsKey("preview") && !http.Request.Query.ContainsKey("password");
@@ -178,6 +182,10 @@ public sealed class FluidPageRenderer : IPageRenderer
                 page = (PageContext)context.AmbientValues[PageContext.AmbientKey];
                 var pageAssets = page.Assets;
                 pageAssets.DeferOutput();
+                if (staticPreview)
+                {
+                    pageAssets.OmitScripts();
+                }
                 if (editorCanvas is { ContentOnly: true } && content is not null)
                 {
                     await RenderEditorDocumentAsync(http, writer, page, content);
@@ -203,8 +211,12 @@ public sealed class FluidPageRenderer : IPageRenderer
             _theme.LogTemplateError(request.Route.Path, ex);
             http.Response.StatusCode = StatusCodes.Status500InternalServerError;
             http.Response.ContentType = "text/html; charset=utf-8";
+            var translator = _services.GetService<IStringLocalizer>() ?? I18n.Source;
+            var lang = System.Net.WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(_site.Current.Locale) ? "zh-CN" : _site.Current.Locale);
+            var errorTitle = System.Net.WebUtility.HtmlEncode(translator["Theming.TemplateErrorTitle"]);
+            var errorMessage = System.Net.WebUtility.HtmlEncode(translator["Theming.TemplateErrorMessage"]);
             var detail = _environment?.IsDevelopment() == true ? $"<pre>{System.Net.WebUtility.HtmlEncode(ex.Message)}</pre>" : "";
-            await http.Response.WriteAsync($"<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>模板错误</title></head><body><h1>模板错误</h1><p>页面模板无法渲染，已记录日志。</p>{detail}</body></html>", cancellationToken);
+            await http.Response.WriteAsync($"<!doctype html><html lang=\"{lang}\"><head><meta charset=\"utf-8\"><title>{errorTitle}</title></head><body><h1>{errorTitle}</h1><p>{errorMessage}</p>{detail}</body></html>", cancellationToken);
             return;
         }
 
@@ -261,7 +273,7 @@ public sealed class FluidPageRenderer : IPageRenderer
     }
 
     /// <summary>端点自己渲染的页面的请求上下文：没有主查询，只有模板名与数据。</summary>
-    private sealed class CustomRequest(string path, string template, IReadOnlyDictionary<string, object?> data) : IRequestContext
+    private sealed class CustomRequest(string path, string template, IReadOnlyDictionary<string, object?> data, bool is404 = false) : IRequestContext
     {
         public RouteValues Route { get; } = new() { Kind = RouteKind.Custom, Path = path, Template = template };
 
@@ -295,7 +307,7 @@ public sealed class FluidPageRenderer : IPageRenderer
 
         public bool IsSearch => false;
 
-        public bool Is404 => false;
+        public bool Is404 => is404;
 
         public int Page => 1;
 
@@ -717,9 +729,10 @@ public sealed class FluidPageRenderer : IPageRenderer
 
     private string DocumentTitle(IRequestContext request, ContentView? content, string siteName)
     {
+        var translator = _services.GetService<IStringLocalizer>() ?? I18n.Source;
         if (request.Is404)
         {
-            return $"未找到 · {siteName}";
+            return $"{translator["Theming.NotFoundTitle"]} · {siteName}";
         }
 
         if (content is not null)
@@ -729,7 +742,7 @@ public sealed class FluidPageRenderer : IPageRenderer
 
         return request.Route.Kind switch
         {
-            RouteKind.Search => $"搜索：{request.Route.Search} · {siteName}",
+            RouteKind.Search => $"{string.Format(CultureInfo.InvariantCulture, translator["Theming.SearchTitle"], request.Route.Search)} · {siteName}",
             RouteKind.Archive when request.Route.Type is { } type => $"{_types.Find(type)?.Label ?? type} · {siteName}",
             RouteKind.TermArchive when request.Term is { } term => $"{term.Name} · {siteName}",
             RouteKind.AuthorArchive when request.Author is { } author => $"{author.DisplayName} · {siteName}",

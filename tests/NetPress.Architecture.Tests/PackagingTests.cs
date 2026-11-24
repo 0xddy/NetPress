@@ -16,6 +16,7 @@ public sealed partial class PackagingTests
         var targets = File.ReadAllText(Path.Combine(Root, "build", "NetPress.Plugin.Sdk", "Sdk", "NetPress.Plugin.Common.targets"));
         var declared = PrefixPattern().Matches(targets).Select(static m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
         Assert.Equal(SharedAssemblies.Prefixes.ToHashSet(StringComparer.Ordinal), declared);
+        Assert.Contains("EndsWith('.')", targets, StringComparison.Ordinal);
     }
 
     [Fact]

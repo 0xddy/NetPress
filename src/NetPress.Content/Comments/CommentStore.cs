@@ -260,6 +260,21 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
             {
                 errors.Add("评论不能回复自己");
             }
+            else if (draft.Id is { } editingId)
+            {
+                var visited = new HashSet<long> { editingId };
+                long? cursor = parent.ParentId;
+                for (var step = 0; cursor is { } ancestorId && step < AncestorTraversal.MaximumDepth; step++)
+                {
+                    if (!visited.Add(ancestorId))
+                    {
+                        errors.Add("评论不能形成循环回复");
+                        break;
+                    }
+
+                    cursor = await _db.Comments.AsNoTracking().Where(c => c.Id == ancestorId).Select(static c => c.ParentId).SingleOrDefaultAsync(cancellationToken);
+                }
+            }
         }
 
         if (draft.Status is { } givenStatus && !CommentStatus.IsKnown(givenStatus))
@@ -310,6 +325,10 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         }
 
         draft = draft with { Body = _sanitizer.SanitizeInline(draft.Body), Status = status };
+        if (string.IsNullOrWhiteSpace(draft.Body))
+        {
+            return CommentSaveResult.Rejected(["评论不能为空"]);
+        }
 
         var saving = new CommentSaving(draft, before, content);
         await _hooks.DoAsync(CommentHooks.Saving.For(type.Name), saving, cancellationToken);
@@ -457,13 +476,13 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim().ToLowerInvariant()) + "%";
             // 同 WP_Comment_Query 的搜索列：名字、邮箱、网址、IP、正文
-            source = source.Where(c => EF.Functions.Like(c.AuthorName, pattern, DatabaseDialect.LikeEscape)
-                || (!query.PublicSearchOnly && c.AuthorEmail != null && EF.Functions.Like(c.AuthorEmail, pattern, DatabaseDialect.LikeEscape))
-                || (c.AuthorUrl != null && EF.Functions.Like(c.AuthorUrl, pattern, DatabaseDialect.LikeEscape))
-                || (!query.PublicSearchOnly && c.AuthorIp != null && EF.Functions.Like(c.AuthorIp, pattern, DatabaseDialect.LikeEscape))
-                || EF.Functions.Like(c.Body, pattern, DatabaseDialect.LikeEscape));
+            source = source.Where(c => EF.Functions.Like(ContentSearchFunctions.Fold(c.AuthorName)!, pattern, DatabaseDialect.LikeEscape)
+                || (!query.PublicSearchOnly && c.AuthorEmail != null && EF.Functions.Like(ContentSearchFunctions.Fold(c.AuthorEmail)!, pattern, DatabaseDialect.LikeEscape))
+                || (c.AuthorUrl != null && EF.Functions.Like(ContentSearchFunctions.Fold(c.AuthorUrl)!, pattern, DatabaseDialect.LikeEscape))
+                || (!query.PublicSearchOnly && c.AuthorIp != null && EF.Functions.Like(ContentSearchFunctions.Fold(c.AuthorIp)!, pattern, DatabaseDialect.LikeEscape))
+                || EF.Functions.Like(ContentSearchFunctions.Fold(c.Body)!, pattern, DatabaseDialect.LikeEscape));
         }
 
         var total = await source.CountAsync(cancellationToken);

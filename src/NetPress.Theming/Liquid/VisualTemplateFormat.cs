@@ -10,8 +10,8 @@ internal static class VisualTemplateFormat
 
     internal static VisualTemplateDocument Read(string source)
     {
-        var body = TemplateValidator.ParseBlockTemplate(source);
         using var parsed = JsonDocument.Parse(source);
+        var body = TemplateValidator.ParseBlockTemplate(parsed.RootElement);
         if (!parsed.RootElement.TryGetProperty("npTemplate", out var metadata) || metadata.ValueKind != JsonValueKind.Object)
             return new(body);
 

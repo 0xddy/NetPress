@@ -49,6 +49,8 @@ public sealed partial class RedirectionScenariosTests
         Assert.Equal(404, (await site.SendAsync("/Strict", Ct)).StatusCode);
         await RuleAsync(site, users.Admin, group.Id, "^/legacy/([0-9]+)/?$", "/articles/$1", rule => { rule.Regex = true; rule.IgnoreCase = true; });
         await AssertRedirectAsync(site, "/LEGACY/42/", "/articles/42");
+        await RuleAsync(site, users.Admin, group.Id, "^/go", "https://partner.example", rule => rule.Regex = true);
+        await AssertRedirectAsync(site, "/go.evil.com", "https://partner.example/");
         await RuleAsync(site, users.Admin, group.Id, "^/Case/([0-9]+)\\?item=([a-z]+)$", "/items/$1/$2", rule => { rule.Regex = true; rule.IgnoreCase = false; });
         await AssertRedirectAsync(site, "/Case/7?item=book", "/items/7/book");
         Assert.Equal(404, (await site.SendAsync("/case/7?item=book", Ct)).StatusCode);
@@ -413,6 +415,8 @@ public sealed partial class RedirectionScenariosTests
         Assert.Equal("198.51.100.25", (await GetAsync<TablePage<RedirectLog>>(site, users.Admin, $"/logs/redirect?ruleId={rule.Id}")).Items[0].Ip);
         await AssertRedirectAsync(site, "/logged-scene", "/new-location", headers: ApiClient.Headers(("X-Test-Remote-IP", "192.0.2.25"), ("X-Forwarded-For", "198.51.100.25")));
         Assert.Equal("192.0.2.25", (await GetAsync<TablePage<RedirectLog>>(site, users.Admin, $"/logs/redirect?ruleId={rule.Id}")).Items[0].Ip);
+        await AssertRedirectAsync(site, "/logged-scene", "/new-location", headers: ApiClient.Headers(("X-Test-Remote-IP", "203.0.113.25"), ("X-Forwarded-For", "junk, 198.51.100.25")));
+        Assert.Equal("198.51.100.25", (await GetAsync<TablePage<RedirectLog>>(site, users.Admin, $"/logs/redirect?ruleId={rule.Id}")).Items[0].Ip);
 
         // 排除日志只影响记录；命中与最近访问仍然增长。
         var quiet = await RuleAsync(site, users.Admin, group.Id, "/quiet-scene", "/new-location", item => item.ExcludeLogs = true);
@@ -631,6 +635,16 @@ public sealed partial class RedirectionScenariosTests
         Assert.Equal(beforeFailure, (await GetAsync<TablePage<RedirectRule>>(site, users.Admin, "/rules")).Total);
         Assert.Empty((await GetAsync<TablePage<RedirectRule>>(site, users.Admin, "/rules?search=must-rollback")).Items);
 
+        // 转义后非法正则与命名/编号混用分组在导入预览阶段即按 .NET 规则拦截。
+        foreach (var badPattern in new[] { "/item/%28unclosed", "/item/(?<slug>[a-z]+)/([0-9]+)" })
+        {
+            request.Content = JsonSerializer.Serialize(new TransferBundle
+            {
+                Redirects = [new RedirectRule { Url = badPattern, Regex = true, Target = "/fallback", GroupId = group.Id }],
+            }, JsonSerializerOptions.Web);
+            AssertProblem(await ApiClient.SendAsync(site, "POST", RedirectionIds.Api + "/import/preview", request, users.Admin, cancellationToken: Ct), 400);
+        }
+
         AssertProblem(await ApiClient.GetAsync(site, RedirectionIds.Api + "/rules", cancellationToken: Ct), 401);
         foreach (var path in new[] { "/rules", "/settings", "/logs/redirect", "/diagnostics" })
             AssertProblem(await ApiClient.GetAsync(site, RedirectionIds.Api + path, users.Author, cancellationToken: Ct), 403);
@@ -671,6 +685,11 @@ public sealed partial class RedirectionScenariosTests
         await RuleAsync(site, users.Admin, group.Id, "/check-loop-a", "/check-loop-b");
         await RuleAsync(site, users.Admin, group.Id, "/check-loop-b", "/check-loop-a");
         Assert.True((await WriteAsync<JsonElement>(site, users.Admin, "POST", "/check", new CheckRequest { Url = "/check-loop-a" })).GetProperty("loop").GetBoolean());
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var probeResult = await WriteAsync<JsonElement>(site, users.Admin, "POST", "/check", new CheckRequest { Mode = "http", Url = "/chain-first" });
+            Assert.Equal("http", probeResult.GetProperty("mode").GetString());
+        }
 
         var settings = await GetAsync<RedirectionSettings>(site, users.Admin, "/settings");
         settings.AutoTarget = "/generated-$hex$";
@@ -699,10 +718,33 @@ public sealed partial class RedirectionScenariosTests
 
         var rssUrl = (await GetAsync<JsonElement>(site, users.Admin, "/rss-link")).GetProperty("url").GetString()!;
         var rssPath = Uri.TryCreate(rssUrl, UriKind.Absolute, out var absolute) ? absolute.PathAndQuery : rssUrl;
+        await using (var rssScope = site.CreateScope())
+        {
+            var rssDb = rssScope.ServiceProvider.GetRequiredService<RedirectionDbContext>();
+            rssDb.Logs.Add(new LogRow
+            {
+                Kind = "redirect",
+                Url = "/ctrl\u0001path",
+                Target = "/safe",
+                Code = 301,
+                Method = "GET",
+                Agent = "",
+                Referrer = "",
+                Ip = "",
+                Domain = "",
+                RedirectBy = "redirection",
+                Headers = "{}",
+                CreatedAt = factory.Fixture.Clock.GetUtcNow().UtcDateTime,
+            });
+            await rssDb.SaveChangesAsync(Ct);
+        }
         var rss = await site.SendAsync(rssPath, Ct);
         Assert.Equal(200, rss.StatusCode);
         Assert.Contains("<rss", rss.Body, StringComparison.Ordinal);
         Assert.Contains("/chain-first", rss.Body, StringComparison.Ordinal);
+        var logRss = await site.SendAsync(rssPath + "&kind=redirect", Ct);
+        Assert.Equal(200, logRss.StatusCode);
+        Assert.Contains("/ctrlpath", logRss.Body, StringComparison.Ordinal);
         var oldToken = QueryHelpers.ParseQuery(new Uri("http://localhost" + rssPath).Query)["token"].ToString();
         Assert.NotEmpty(oldToken);
         var exported = await WriteAsync<ExportFile>(site, users.Admin, "POST", "/export/preview", new ExportRequest { Sections = ["settings"] });

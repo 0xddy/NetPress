@@ -23,6 +23,7 @@ public sealed class TotalCachePlugin : Plugin
         ArgumentNullException.ThrowIfNull(services);
         services.AddScoped<PageCacheSettingsStore>();
         services.AddScoped<PageRegeneration>();
+        ResourceDeliveryFeature.ConfigureServices(services);
         services.AddScoped<AssetDeliverySettingsStore>();
         services.AddScoped<TotalCacheAssetPolicy>();
         services.AddScoped<IPublicAssetTransformPolicy>(static resolver => resolver.GetRequiredService<TotalCacheAssetPolicy>());
@@ -35,7 +36,6 @@ public sealed class TotalCachePlugin : Plugin
         services.AddObjectCacheGroup<ObjectCacheConfiguration, ObjectCacheSettingsStore>(SiteObjectCachePolicy.SettingsGroup);
         services.AddScoped<ISharedObjectCachePolicy, SiteObjectCachePolicy>();
         SitemapPreload.ConfigureServices(services);
-        ResourceDeliveryFeature.ConfigureServices(services);
     }
 
     /// <inheritdoc />

@@ -269,7 +269,7 @@ public static class StyleCss
             ? rawCss.GetString()?.Trim() : null;
         if (!string.IsNullOrWhiteSpace(inheritedCss))
             css.Append(inheritedCss.Trim()).Append('\n');
-        if (!customCssLast && !string.IsNullOrEmpty(custom))
+        if (!customCssLast && string.IsNullOrWhiteSpace(inheritedCss) && !string.IsNullOrEmpty(custom))
             css.Append(custom).Append('\n');
 
         // 原版区块变体有由主题生成的默认规则。用户的独立变体与状态在这些规则之后合并，正文作者样式仍后置。

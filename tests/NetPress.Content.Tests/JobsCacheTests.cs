@@ -184,7 +184,7 @@ public sealed class JobQueueTests
 
         // —— 步骤：任务登记、入队、执行、重试与死信 ——
         var start = clock.GetUtcNow();
-        Assert.Equal([CoreJobs.PublishScheduled, CoreJobs.CleanupTrash, CoreJobs.ReindexFields, Media.MediaJobs.Regenerate, MailJobs.Send, "acme.ping", "acme.tick"], registry.All.Select(static d => d.Type));
+        Assert.Equal([CoreJobs.PublishScheduled, CoreJobs.CleanupTrash, CoreJobs.Prune, CoreJobs.ReindexFields, Media.MediaJobs.Regenerate, MailJobs.Send, "acme.ping", "acme.tick"], registry.All.Select(static d => d.Type));
         Assert.Equal(RegistrySet.CorePluginId, registry.Find(CoreJobs.PublishScheduled)!.PluginId);
         Assert.NotEqual(RegistrySet.CorePluginId, registry.Find("acme.ping")!.PluginId);
         Assert.True(registry.Find("acme.tick")!.IsRecurring);

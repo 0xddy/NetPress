@@ -122,9 +122,16 @@ public sealed partial class ThemeSettingsStore : IThemeSettingsStore, IThemeSett
 
         var unfiltered = await _capabilities.HasAsync(_currentUser.Principal, Capabilities.HtmlUnfiltered, cancellationToken);
         var options = Normalize(ThemeRuntime.MergeDeclarations(chain), settings.Options, unfiltered, errors);
-        if (settings.Styles is { } styles && styles.ValueKind is not JsonValueKind.Object and not JsonValueKind.Null)
+        if (settings.Styles is { } styles)
         {
-            errors.Add("用户全局样式必须是对象（settings / styles）");
+            if (styles.ValueKind is not JsonValueKind.Object and not JsonValueKind.Null)
+            {
+                errors.Add("用户全局样式必须是对象（settings / styles）");
+            }
+            else if (styles.ValueKind == JsonValueKind.Object)
+            {
+                ValidateStylesCss(styles, unfiltered, errors);
+            }
         }
 
         if (errors.Count > 0)
@@ -170,10 +177,65 @@ public sealed partial class ThemeSettingsStore : IThemeSettingsStore, IThemeSett
                 runtime.ApplySettings(stored);
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Data.Common.DbException or JsonException)
+        catch (Exception ex) when (ex is System.Data.Common.DbException or JsonException)
         {
             // 还没迁移或存的值坏了：用主题默认
         }
+    }
+
+    private static void ValidateStylesCss(JsonElement styles, bool unfiltered, List<string> errors)
+    {
+        if (styles.TryGetProperty("css", out var rootCss) && rootCss.ValueKind != JsonValueKind.Null)
+        {
+            if (rootCss.ValueKind != JsonValueKind.String || rootCss.GetString() is not { } css)
+            {
+                errors.Add("全局自定义 CSS 必须是字符串");
+            }
+            else if (css.Length > 65536)
+            {
+                errors.Add("全局自定义 CSS 不能超过 65536 个字符");
+            }
+            else if (!IsSafeStylesheet(css, unfiltered))
+            {
+                errors.Add("全局自定义 CSS 包含不安全语法或外部导入规则");
+            }
+        }
+
+        if (styles.TryGetProperty("blocks", out var blocks) && blocks.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var block in blocks.EnumerateObject())
+            {
+                if (block.Value.ValueKind == JsonValueKind.Object
+                    && block.Value.TryGetProperty("css", out var blockCss)
+                    && blockCss.ValueKind != JsonValueKind.Null)
+                {
+                    if (blockCss.ValueKind != JsonValueKind.String || blockCss.GetString() is not { } css
+                        || css.Length > 8192 || !IsSafeStylesheet(css, unfiltered))
+                    {
+                        errors.Add($"区块 {block.Name} 的自定义 CSS 无效或超出限制");
+                    }
+                }
+            }
+        }
+    }
+
+    private static bool IsSafeStylesheet(string css, bool unfiltered)
+    {
+        if (!Blocks.BlockCss.IsValidStylesheetText(css))
+        {
+            return false;
+        }
+
+        if (unfiltered)
+        {
+            return true;
+        }
+
+        return !css.Contains("@import", StringComparison.OrdinalIgnoreCase)
+            && !css.Contains("javascript:", StringComparison.OrdinalIgnoreCase)
+            && !css.Contains("expression(", StringComparison.OrdinalIgnoreCase)
+            && !css.Contains("-moz-binding:", StringComparison.OrdinalIgnoreCase)
+            && !css.Contains("behavior:", StringComparison.OrdinalIgnoreCase);
     }
 
     private IReadOnlyList<ThemeInfo> ResolveChain(string themeId)

@@ -70,7 +70,7 @@ internal sealed class PageRegeneration(PageCacheSettingsStore settings, ReadCach
 }
 
 internal sealed class PageRegenerationJob(PageCacheSettingsStore settings, ReadCacheSettingsStore reads,
-    IDistributedLock writeLock, SitemapPreloadHttp http) : IJobHandler<RegenerationJobPayload>
+    IDistributedLock writeLock, SitemapPreloadHttp http, TimeProvider clock) : IJobHandler<RegenerationJobPayload>
 {
     public async Task HandleAsync(RegenerationJobPayload payload, JobContext context)
     {
@@ -88,7 +88,7 @@ internal sealed class PageRegenerationJob(PageCacheSettingsStore settings, ReadC
 
         try
         {
-            await http.RegenerateAsync(address.RequestUri(path), token);
+            await http.RegenerateAsync(address.RequestUri(path), clock, token);
         }
         catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException)
         {

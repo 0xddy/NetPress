@@ -27,11 +27,15 @@ internal sealed class MediaUsageQuery(NetPressDbContext db, IMediaLibrary librar
         var emptyBody = BlockTree.Empty.ToJson();
         var cursor = Math.Max(after, 0);
         limit = Math.Clamp(limit, 1, 100);
+        var isMySql = db.Database.ProviderName == PluginColumnTypes.MySqlProvider;
         const int batch = 64;
         while (true)
         {
             var ids = await db.Contents.AsNoTracking().Where(row => row.Id > cursor && row.Type != MediaContentType.Name &&
-                (row.FeaturedMediaId == mediaId || row.Fields != "{}" || row.Body != emptyBody))
+                (row.FeaturedMediaId == mediaId ||
+                    (isMySql
+                        ? ContentSearchFunctions.JsonLength(row.Fields) > 0 || ContentSearchFunctions.JsonLengthAt(row.Body, "$.blocks") > 0
+                        : row.Fields != "{}" || row.Body != emptyBody)))
                 .OrderBy(row => row.Id).Select(row => row.Id).Take(batch).ToArrayAsync(cancellationToken);
             if (ids.Length == 0)
                 break;

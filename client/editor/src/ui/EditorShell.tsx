@@ -4,6 +4,7 @@
  */
 import { createPortal } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { readStorage, writeStorage } from "../app/storage";
 import { Inspector } from "../inspector/Inspector";
 import { GapInserter } from "../inserter/GapInserter";
 import { Inserter } from "../inserter/Inserter";
@@ -33,11 +34,7 @@ export interface EditorShellProps {
 const INSPECTOR_KEY = "npe.inspector.open";
 
 function readInspectorOpen(): boolean {
-  try {
-    return localStorage.getItem(INSPECTOR_KEY) !== "0";
-  } catch {
-    return true;
-  }
+  return readStorage(INSPECTOR_KEY) !== "0";
 }
 
 interface InserterRequest {
@@ -137,11 +134,7 @@ export function EditorShell({
   const toggleListView = () => setListView((open) => !open);
   const toggleInspector = () => {
     setInspectorOpen((open) => {
-      try {
-        localStorage.setItem(INSPECTOR_KEY, open ? "0" : "1");
-      } catch {
-        // 记不住就算了
-      }
+      writeStorage(INSPECTOR_KEY, open ? "0" : "1");
       return !open;
     });
   };

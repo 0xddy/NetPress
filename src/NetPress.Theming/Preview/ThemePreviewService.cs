@@ -183,7 +183,12 @@ public sealed class ThemePreviewPipeline : IShellPipelineContributor
         var logger = context.HostServices.GetRequiredService<ILoggerFactory>().CreateLogger("NetPress.Theming");
         app.Use(async (http, next) =>
         {
-            if (!http.Request.Cookies.ContainsKey(ThemePreviewService.CookieName) || http.Request.Path.StartsWithSegments("/api"))
+            var path = http.Request.Path;
+            if (!http.Request.Cookies.ContainsKey(ThemePreviewService.CookieName)
+                || path.StartsWithSegments("/api")
+                || path.StartsWithSegments("/admin")
+                || path.StartsWithSegments("/account")
+                || path.StartsWithSegments("/_np"))
             {
                 await next(http);
                 return;

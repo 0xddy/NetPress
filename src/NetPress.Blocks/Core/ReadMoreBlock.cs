@@ -16,7 +16,7 @@ public sealed class ReadMoreBlock : BlockRenderer
             return Html.Empty;
         var translator = PostData.Translator(context.Services);
         var label = context.Block.GetString("content");
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         if (context.Options.Preview && context.Context.ContainsKey(BlockContextKeys.Query))
         {
             var markup = string.IsNullOrEmpty(label) ? "<br>" : QuoteBlock.SanitizeCitation(label, sanitizer);

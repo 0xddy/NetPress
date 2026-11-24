@@ -8,8 +8,6 @@ export function sandboxDocument(content: string): string {
   const nonce = document.querySelector<HTMLScriptElement | HTMLStyleElement>(
     "script[nonce],style[nonce]",
   )?.nonce;
-  if (nonce)
-    doc.querySelectorAll("script,style").forEach((element) => element.setAttribute("nonce", nonce));
   const resize = doc.createElement("script");
   if (nonce) resize.nonce = nonce;
   resize.textContent = `(()=>{const send=()=>parent.postMessage({type:"npe:html-resize",height:Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)},"*");new ResizeObserver(send).observe(document.body);addEventListener("load",send);send()})()`;

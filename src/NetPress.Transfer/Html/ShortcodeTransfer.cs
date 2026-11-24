@@ -24,7 +24,7 @@ internal static partial class ShortcodeTransfer
 
     internal static string? Attributes(Block block)
     {
-        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var attrs = ContextualBlockTransfer.ExportObject(block);
         attrs.Remove("text");
         attrs.Remove("wpPendingShortcodeTargets");
         if (block.Name is { } name)

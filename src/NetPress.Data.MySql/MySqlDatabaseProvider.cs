@@ -3,7 +3,9 @@ using System.Globalization;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using MySql.Data.MySqlClient;
+using MySql.EntityFrameworkCore.Extensions;
 using NetPress.Diagnostics;
 
 namespace NetPress.Data.MySql;
@@ -63,8 +65,11 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
     public NetPress.Plugins.IDistributedLock CreateLock(string connectionString) => new MySqlAdvisoryLock(connectionString);
 
     /// <inheritdoc />
+    public IServiceProvider CreatePluginServiceProvider() => new ServiceCollection().AddEntityFrameworkMySQL().BuildServiceProvider();
+
+    /// <inheritdoc />
     public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>
-        new(new MySqlConnection(connectionString), "SELECT revision FROM __netpress_cache_revision WHERE id = 1");
+        DatabaseCacheRevision.ForObservedCounter(new MySqlConnection(connectionString), "__netpress_cache_revision");
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreatePageRevision(string connectionString) =>

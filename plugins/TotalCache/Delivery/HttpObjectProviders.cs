@@ -30,8 +30,18 @@ internal static class HttpObjectRequests
 
     internal static StringContent JsonContent(JsonObject body) => new(body.ToJsonString(), Encoding.UTF8, "application/json");
 
+    private const long MaximumJsonBytes = 4 * 1024 * 1024;
+
     internal static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
+        try
+        {
+            await response.Content.LoadIntoBufferAsync(MaximumJsonBytes, cancellationToken);
+        }
+        catch (HttpRequestException)
+        {
+            throw new CdnProviderException("CDN 供应商返回的 JSON 响应过大。");
+        }
         try
         {
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);

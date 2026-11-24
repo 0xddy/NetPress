@@ -78,8 +78,8 @@ public static partial class CssScope
             var prelude = css.AsSpan(i, j - i).Trim().ToString();
             if (css[j] == ';')
             {
-                // 语句型 at 规则（@import、@charset）：原样
-                if (prelude.Length > 0)
+                // 丢弃 @import（防止外部请求/样式注入），其它语句型 at 规则（如 @charset）按原样保留
+                if (prelude.Length > 0 && !prelude.StartsWith("@import", StringComparison.OrdinalIgnoreCase))
                 {
                     output.Append(prelude).Append(";\n");
                 }

@@ -16,9 +16,12 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
 {
     private readonly ILogger _logger = queue.Logger;
     private bool _deferred;
+    private bool _omitScripts;
     private Dictionary<string, string>? _links;
 
     internal void DeferOutput() => _deferred = true;
+
+    internal void OmitScripts() => _omitScripts = true;
 
     internal async Task PrepareLinksAsync(HttpContext http, CancellationToken token)
     {
@@ -118,6 +121,11 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
             writer.Write("</style>\n");
         }
 
+        if (_omitScripts)
+        {
+            return;
+        }
+
         var modules = ordered.Where(static a => a.Kind == AssetKind.Module).ToList();
         if (modules.Count > 0)
         {
@@ -167,6 +175,11 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
         if (_deferred)
         {
             writer.Write(FooterMarker);
+            return;
+        }
+
+        if (_omitScripts)
+        {
             return;
         }
         var (ordered, _) = Resolve();

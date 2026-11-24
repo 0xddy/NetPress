@@ -90,6 +90,12 @@ internal sealed class UrlMonitor(RedirectionStore store, RedirectionDbContext db
         var removed = current is null || current.Status == ContentStatus.Trashed;
         var monitor = settings.MonitorTypes.Contains(change.Type, StringComparer.Ordinal) &&
             await db.Groups.AnyAsync(group => group.Id == settings.MonitorGroupId && group.Module == 1, ct);
+        if (target is not null && change.OldUrl.Length == 0)
+        {
+            var currentSnapshot = await db.ContentUrls.AsNoTracking().SingleOrDefaultAsync(x => x.ContentId == change.ContentId, ct);
+            if (currentSnapshot?.Url == target)
+                return;
+        }
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var snapshot = await db.ContentUrls.SingleOrDefaultAsync(x => x.ContentId == change.ContentId, ct);
         var oldUrls = new[] { snapshot?.Url ?? "", change.OldUrl }.Where(url => url.Length > 0 && url != target).Distinct(StringComparer.Ordinal).ToArray();

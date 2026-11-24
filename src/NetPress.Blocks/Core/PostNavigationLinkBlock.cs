@@ -23,7 +23,7 @@ public sealed class PostNavigationLinkBlock : BlockRenderer
         var translator = PostData.Translator(context.Services);
         var custom = context.Block.GetString("label");
         var label = custom is null or "" or "0" ? null : custom;
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         var showTitle = context.Block.GetBoolean("showTitle");
         var arrow = context.Block.GetString("arrow") switch
         {

@@ -12,12 +12,14 @@ internal sealed class MemcachedBackend(IServiceScopeFactory scopes, ISiteInfo si
 {
     private readonly string _instance = MemcachedStorage.Hash(configuration?["ObjectCache:Instance"] ?? "default");
     private readonly SemaphoreSlim _refresh = new(1, 1);
+    private readonly CancellationTokenSource _lifetime = new();
     private readonly Lock _gate = new();
     private MemcachedStorage? _current;
     private MemcachedConfiguration? _configuration;
     private volatile bool _retiring;
+    private volatile bool _disposed;
 
-    public bool IsConfigured() => Volatile.Read(ref _current) is not null;
+    public bool IsConfigured() => !_disposed && Volatile.Read(ref _current) is not null;
 
     public MemcachedStorage Acquire() => TryAcquire() ?? throw new IOException("Memcached 尚未配置。");
 
@@ -25,30 +27,61 @@ internal sealed class MemcachedBackend(IServiceScopeFactory scopes, ISiteInfo si
     {
         lock (_gate)
         {
-            var current = _current;
-            current?.Retain();
+            if (_disposed || _current is not { } current)
+                return null;
+            current.Retain();
             return current;
         }
     }
 
     public async Task RefreshAsync(CancellationToken token)
     {
-        if (_retiring)
+        if (_retiring || _disposed)
             return;
-        await _refresh.WaitAsync(token);
+        CancellationTokenSource linked;
         try
         {
-            await using var scope = scopes.CreateAsyncScope();
-            var settings = await scope.ServiceProvider.GetRequiredService<MemcachedSettings>().ReadAsync(token);
-            if (_retiring || settings == _configuration)
-                return;
-
-            Swap(settings is { Enabled: true } ? Create(settings) : null);
-            _configuration = settings;
+            linked = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
         }
-        finally
+        catch (ObjectDisposedException)
         {
-            _refresh.Release();
+            return;
+        }
+        using (linked)
+        {
+            try
+            {
+                await _refresh.WaitAsync(linked.Token);
+            }
+            catch (Exception error) when (error is ObjectDisposedException || _disposed || _retiring)
+            {
+                return;
+            }
+            try
+            {
+                if (_retiring || _disposed)
+                    return;
+                await using var scope = scopes.CreateAsyncScope();
+                var settings = await scope.ServiceProvider.GetRequiredService<MemcachedSettings>().ReadAsync(linked.Token);
+                if (_retiring || _disposed || settings == _configuration)
+                    return;
+
+                Swap(settings is { Enabled: true } ? Create(settings) : null);
+                _configuration = settings;
+            }
+            catch (OperationCanceledException) when (_disposed && !token.IsCancellationRequested)
+            {
+            }
+            finally
+            {
+                try
+                {
+                    _refresh.Release();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            }
         }
     }
 
@@ -78,16 +111,34 @@ internal sealed class MemcachedBackend(IServiceScopeFactory scopes, ISiteInfo si
         MemcachedStorage? previous;
         lock (_gate)
         {
-            previous = _current;
-            Volatile.Write(ref _current, next);
+            if (_disposed)
+            {
+                previous = next;
+            }
+            else
+            {
+                previous = _current;
+                Volatile.Write(ref _current, next);
+            }
         }
         previous?.Dispose();
     }
 
     public void Dispose()
     {
-        Swap(null);
-        _refresh.Dispose();
+        MemcachedStorage? previous;
+        lock (_gate)
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+            _retiring = true;
+            previous = _current;
+            Volatile.Write(ref _current, null);
+        }
+        _lifetime.Cancel();
+        previous?.Dispose();
+        _lifetime.Dispose();
     }
 }
 

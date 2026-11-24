@@ -20,8 +20,11 @@ public sealed partial class CommentStore
         var normalized = query with { CommentIds = ids, PageSize = Math.Clamp(query.PageSize, 0, CommentQuery.MaxPageSize) };
         var identity = PendingReader(query.IncludeOwnPending);
         var key = string.Join(',', ids) + $":{normalized.PageSize}:{normalized.Order}:{normalized.Threaded}:{normalized.ChronologicalPages}:{normalized.UseAncestorDateFallback}:{identity.UserId}:{identity.CommentId}:{identity.ContentId}";
-        if (!_locationReads.TryGetValue(key, out var read))
-            _locationReads[key] = read = ReadLocationsAsync(normalized, identity.UserId, identity.CommentId, identity.ContentId, cancellationToken);
+        if (!_locationReads.TryGetValue(key, out var read) || read.IsFaulted || read.IsCanceled)
+        {
+            read = ReadLocationsAsync(normalized, identity.UserId, identity.CommentId, identity.ContentId, cancellationToken);
+            _locationReads[key] = read;
+        }
         return read;
     }
 

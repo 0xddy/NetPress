@@ -60,24 +60,18 @@ public static class AccountActionEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true || current.Id is not { } userId)
+        if (await AdminFormGuard.ReadFormAsync(
+                http,
+                antiforgery,
+                AdminPaths.Account,
+                cancellationToken,
+                onExpired: submission => DoneAsync(http, submission.Ajax, submission.ReturnUrl, Fail(translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value), translator, cancellationToken),
+                authenticated: current.Id is not null) is not { } submission || current.Id is not { } userId)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        var form = await http.Request.ReadFormAsync(cancellationToken);
-        var ajax = form["ajax"].ToString() == "1";
-        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? AdminPaths.Account;
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            await DoneAsync(http, ajax, returnUrl, Fail(translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value), translator, cancellationToken);
-            return;
-        }
+        var (form, returnUrl, ajax) = submission;
 
         var action = form["action"].ToString();
         AccountActionResponse result;

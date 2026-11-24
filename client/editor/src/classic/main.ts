@@ -12,6 +12,7 @@ import { EditorState, type Command } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { splitListItem } from "prosemirror-schema-list";
 import { __, mediaPicker, type MediaChoice } from "@netpress/editor-sdk";
+import { readStorage, writeStorage } from "../app/storage";
 import { DASHICON_PATHS, FILLED_ICON_PATHS } from "../../../editor-sdk/src/ui/icons.g";
 import {
   clearFormatting,
@@ -780,17 +781,9 @@ function stripTags(html: string): string {
 }
 
 function readSetting(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
+  return readStorage(key);
 }
 
 function writeSetting(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // 存储不可用：只在本页生效
-  }
+  writeStorage(key, value);
 }

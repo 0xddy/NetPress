@@ -100,7 +100,7 @@
     @if (_identity)
     {
       <div class="pg-site-editor__preview">
-        <iframe title="@T["ThemeDesign.SitePreview"].Value" src="/" data-identity-preview-frame
+        <iframe title="@T["ThemeDesign.SitePreview"].Value" src="@Endpoints.TemplateWorkspacePreviewPipeline.SitePath" data-identity-preview-frame
                 sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
         @if (_editHome is { } edit)
         {
@@ -110,7 +110,7 @@
     }
     else
     {
-      <SiteEditorDirectoryCanvas PreviewUrl="/" EditUrl="@_editHome" EditLabel="@T["SiteEditor.EditSite"].Value" />
+      <SiteEditorDirectoryCanvas PreviewUrl="@Endpoints.TemplateWorkspacePreviewPipeline.SitePath" EditUrl="@_editHome" EditLabel="@T["SiteEditor.EditSite"].Value" />
     }
   }
 </section>
@@ -173,7 +173,7 @@
             {
                 var directory = query.With("pageId", null, resetPage: false);
                 var showTemplate = Shell.Descriptor.Theme is { } theme && await TemplatePreferences.ReadAsync(theme, "page", ct) == true;
-                _pageCanvas = "/";
+                _pageCanvas = Endpoints.TemplateWorkspacePreviewPipeline.SitePath;
                 if (!directoryModel.InTrash && long.TryParse(query.Text("pageId"), out var pageId) && pageId > 0 &&
                     await Contents.GetAsync(pageId, ct) is { Type: "page", Status: not ContentStatus.Trashed } page &&
                     await Authorizer.CanAsync(Admin.Principal, ContentOperation.Edit, page, ct))

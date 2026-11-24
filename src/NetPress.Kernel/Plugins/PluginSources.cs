@@ -292,7 +292,14 @@ public sealed class DirectoryPluginSource(IOptions<PluginOptions> options, ILogg
             manifest = await PluginManifest.LoadAsync(stream, cancellationToken);
         }
 
-        var assemblyPath = Path.Combine(directory, manifest.Assembly);
+        var rootWithSeparator = Path.TrimEndingDirectorySeparator(directory) + Path.DirectorySeparatorChar;
+        var assemblyPath = Path.GetFullPath(Path.Combine(directory, manifest.Assembly));
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!assemblyPath.StartsWith(rootWithSeparator, comparison))
+        {
+            throw new PluginLoadException($"插件 {manifest.Id} 的主程序集路径 {manifest.Assembly} 超出了插件目录");
+        }
+
         if (!File.Exists(assemblyPath))
         {
             throw new PluginLoadException($"插件 {manifest.Id} 的主程序集 {manifest.Assembly} 不在 {directory}，可能还没有编译");

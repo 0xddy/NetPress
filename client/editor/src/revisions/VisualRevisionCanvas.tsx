@@ -229,23 +229,26 @@ function withRemoved(
 /** 历史内容先在惰性文档中清洗，再进入沙箱；链接仅保留显示语义。 */
 function sanitize(root: HTMLElement): void {
   const forbidden = new Set([
-    "SCRIPT",
-    "STYLE",
-    "LINK",
-    "META",
-    "BASE",
-    "IFRAME",
-    "FRAME",
-    "FRAMESET",
-    "OBJECT",
-    "EMBED",
-    "PORTAL",
-    "TEMPLATE",
-    "SVG",
-    "MATH",
+    "script",
+    "style",
+    "link",
+    "meta",
+    "base",
+    "iframe",
+    "frame",
+    "frameset",
+    "object",
+    "embed",
+    "portal",
+    "template",
+    "svg",
+    "math",
   ]);
   for (const element of Array.from(root.querySelectorAll("*"))) {
-    if (forbidden.has(element.tagName)) {
+    if (
+      element.namespaceURI !== "http://www.w3.org/1999/xhtml" ||
+      forbidden.has(element.localName.toLowerCase())
+    ) {
       element.remove();
       continue;
     }

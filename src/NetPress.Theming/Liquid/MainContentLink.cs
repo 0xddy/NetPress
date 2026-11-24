@@ -50,10 +50,13 @@ internal static class MainContentLink
         link.RemoveAttribute(Marker);
 
         // 从后往前改开标签，保留布局内的其他标记和原始文本。
-        html = RewriteTag(html, main);
+        var rewrites = new List<AngleSharp.Dom.IElement>(3) { main, link };
         if (oldFrame?.SourceReference is not null)
-            html = RewriteTag(html, oldFrame);
-        return RewriteTag(html, link);
+            rewrites.Add(oldFrame);
+        rewrites.Sort(static (a, b) => b.SourceReference!.Position.Index.CompareTo(a.SourceReference!.Position.Index));
+        foreach (var element in rewrites)
+            html = RewriteTag(html, element);
+        return html;
     }
 
     private static string RewriteTag(string html, IElement element)

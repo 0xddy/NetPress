@@ -431,23 +431,47 @@ public static class JsonFields
         return node;
     }
 
-    /// <summary>读请求体里的术语对象（分类法 → ID 数组）。</summary>
-    /// <param name="element">对象。</param>
-    /// <returns>字典。</returns>
-    public static Dictionary<string, IReadOnlyList<long>> ToTerms(JsonElement? element)
+    /// <summary>尝试解析请求里的术语分组（仅接受整型的术语 ID 数组）；格式不合法返回 <see langword="false"/>。</summary>
+    /// <param name="element">待解析的 JSON 元素。</param>
+    /// <param name="terms">解析出的分类法 → 术语 ID 列表映射。</param>
+    /// <returns>格式合法为 <see langword="true"/>。</returns>
+    public static bool TryToTerms(JsonElement? element, out Dictionary<string, IReadOnlyList<long>> terms)
     {
-        var result = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
-        if (element is { ValueKind: JsonValueKind.Object } obj)
+        terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+        if (element is null or { ValueKind: JsonValueKind.Null })
         {
-            foreach (var property in obj.EnumerateObject())
-            {
-                if (property.Value.ValueKind == JsonValueKind.Array)
-                {
-                    result[property.Name] = [.. property.Value.EnumerateArray().Where(static v => v.ValueKind == JsonValueKind.Number).Select(static v => v.GetInt64())];
-                }
-            }
+            return true;
         }
 
-        return result;
+        if (element is not { ValueKind: JsonValueKind.Object } obj)
+        {
+            return false;
+        }
+
+        foreach (var property in obj.EnumerateObject())
+        {
+            if (property.Value.ValueKind != JsonValueKind.Array)
+            {
+                return false;
+            }
+
+            var ids = new List<long>();
+            foreach (var item in property.Value.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt64(out var id))
+                {
+                    return false;
+                }
+
+                ids.Add(id);
+            }
+
+            terms[property.Name] = ids;
+        }
+
+        return true;
     }
+
+    public static Dictionary<string, IReadOnlyList<long>> ToTerms(JsonElement? element) =>
+        TryToTerms(element, out var terms) ? terms : throw new FormatException("Invalid term id.");
 }

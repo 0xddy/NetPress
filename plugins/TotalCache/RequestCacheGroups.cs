@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Net.Http.Headers;
@@ -87,7 +89,17 @@ internal static class RequestCacheGroups
                         var matching = MatchCookies(http.Request.Cookies, group.Patterns);
                         if (matching.Length == 0)
                             continue;
-                        cookies = matching.Where(IsPublicCookie).ToArray();
+                        var publicPairs = matching.Where(static pair => IsPublicCookie(pair.Key)).ToArray();
+                        if (publicPairs.Length == 0)
+                        {
+                            bypass = true;
+                            break;
+                        }
+                        Array.Sort(publicPairs, static (a, b) => string.CompareOrdinal(a.Key, b.Key));
+                        cookies = publicPairs.Select(static pair => pair.Key).ToArray();
+                        partitions.Add($"cookie={group.Name}:{HashCookieValues(publicPairs)}");
+                        bypass |= !group.Cache;
+                        break;
                     }
                     else if (!group.Patterns.Any(pattern => Regex.IsMatch(header, pattern, MatchOptions, MatchTimeout)))
                     {
@@ -108,12 +120,28 @@ internal static class RequestCacheGroups
         return (string.Join('/', partitions), cookies, bypass);
     }
 
-    private static string[] MatchCookies(IRequestCookieCollection cookies, string[] patterns)
+    private static KeyValuePair<string, string>[] MatchCookies(IRequestCookieCollection cookies, string[] patterns)
     {
         var expressions = patterns.Select(CookieExpression).OfType<string>().ToArray();
         return cookies.Where(cookie => expressions.Any(pattern =>
                 Regex.IsMatch(cookie.Key + "=" + cookie.Value, pattern, MatchOptions, MatchTimeout)))
-            .Select(static cookie => cookie.Key).ToArray();
+            .ToArray();
+    }
+
+    private static string HashCookieValues(KeyValuePair<string, string>[] pairs)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        ReadOnlySpan<byte> sep = [0];
+        foreach (var pair in pairs)
+        {
+            hash.AppendData(Encoding.UTF8.GetBytes(pair.Key));
+            hash.AppendData(sep);
+            hash.AppendData(Encoding.UTF8.GetBytes(pair.Value));
+            hash.AppendData(sep);
+        }
+        Span<byte> digest = stackalloc byte[32];
+        hash.TryGetHashAndReset(digest, out _);
+        return Convert.ToHexStringLower(digest[..8]);
     }
 
     private static string? CookieExpression(string pattern)
@@ -129,6 +157,7 @@ internal static class RequestCacheGroups
 
     private static bool IsPublicCookie(string name) =>
         !name.StartsWith("np_", StringComparison.OrdinalIgnoreCase)
+        && !name.StartsWith("np.", StringComparison.OrdinalIgnoreCase)
         && !name.StartsWith(".AspNetCore", StringComparison.OrdinalIgnoreCase)
         && !name.StartsWith("netpress", StringComparison.OrdinalIgnoreCase);
 

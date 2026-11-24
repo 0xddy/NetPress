@@ -157,9 +157,9 @@ internal static class BuiltinShortcodes
     {
         if (Positive(attrs.GetValueOrDefault("width")) is not { } width)
             return new Html(content ?? "");
-        var runtime = context.Services.GetService<IShortcodeRuntime>() ?? new ShortcodeRuntime(Default);
+        var runtime = context.Services.GetService<IShortcodeRuntime>() ?? ShortcodeRuntime.Default;
         var inner = (await runtime.RenderAsync(content ?? "", context).ConfigureAwait(false)).Value;
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         using var document = new HtmlParser().ParseDocument(sanitizer.SanitizeBlock(inner));
         var image = document.QuerySelector("img");
         var imageElement = image?.ParentElement is { LocalName: "a" } link ? link : image;

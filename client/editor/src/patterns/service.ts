@@ -293,6 +293,10 @@ export function createPatternService(
         rendering.catch(() => {
           if (previews.get(key) === rendering) previews.delete(key);
         });
+        if (previews.size >= 64) {
+          const oldest = previews.keys().next().value;
+          if (oldest !== undefined) previews.delete(oldest);
+        }
         previews.set(key, rendering);
         found = rendering;
       }

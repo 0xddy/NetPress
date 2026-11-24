@@ -49,27 +49,22 @@ public static class TermActionEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (await AdminFormGuard.ReadFormAsync(
+                http,
+                antiforgery,
+                "/admin",
+                cancellationToken,
+                translator: translator,
+                resolveDefaultReturnUrl: form => taxonomies.Find(form["taxonomy"].ToString()) is { ShowInAdmin: true } matched ? AdminPaths.Terms(matched.Name) : "/admin") is not { } submission)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        var form = await http.Request.ReadFormAsync(cancellationToken);
+        var (form, returnUrl, _) = submission;
         var name = form["taxonomy"].ToString();
-        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? AdminPaths.Terms(name);
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
-            http.Response.Redirect(returnUrl);
-            return;
-        }
+        var taxonomy = taxonomies.Find(name) is { ShowInAdmin: true } matched ? matched : null;
 
-        if (taxonomies.Find(name) is not { ShowInAdmin: true } taxonomy)
+        if (taxonomy is null)
         {
             http.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
@@ -94,7 +89,7 @@ public static class TermActionEndpoints
 
         if (action.StartsWith("delete:", StringComparison.Ordinal))
         {
-            await DeleteAsync(http, terms, action["delete:".Length..], item, translator, cancellationToken);
+            await DeleteAsync(http, taxonomy, terms, action["delete:".Length..], item, translator, cancellationToken);
             http.Response.Redirect(Done(returnUrl));
             return;
         }
@@ -109,7 +104,7 @@ public static class TermActionEndpoints
         http.Response.Redirect(await SaveAsync(http, taxonomy, terms, editors, form, returnUrl, item, translator, cancellationToken));
     }
 
-    private static async Task DeleteAsync(HttpContext http, ITermStore terms, string raw, string item, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task DeleteAsync(HttpContext http, TaxonomyDefinition taxonomy, ITermStore terms, string raw, string item, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (!long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
         {
@@ -119,7 +114,7 @@ public static class TermActionEndpoints
 
         try
         {
-            if (await terms.DeleteAsync(id, cancellationToken))
+            if (await terms.GetAsync(id, cancellationToken) is { } existing && existing.Taxonomy == taxonomy.Name && await terms.DeleteAsync(id, cancellationToken))
             {
                 AdminFlash.Success(http.Response, translator["TermAction.Deleted", item].Value);
             }
@@ -136,7 +131,7 @@ public static class TermActionEndpoints
 
     private static async Task DeleteManyAsync(HttpContext http, TaxonomyDefinition taxonomy, ITermStore terms, Microsoft.Extensions.Primitives.StringValues raw, string item, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        var ids = raw
+        var candidates = raw
             .Select(static v => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0)
             .Where(static id => id > 0)
             .Distinct()
@@ -145,7 +140,16 @@ public static class TermActionEndpoints
         // 默认术语在列表里没有勾选框；手拼的请求里带上了也跳过（同 WordPress：删默认分类什么都不做）
         if (taxonomy.DefaultTerm is not null && await terms.DefaultAsync(taxonomy.Name, cancellationToken) is { } fallback)
         {
-            ids.Remove(fallback.Id);
+            candidates.Remove(fallback.Id);
+        }
+
+        var ids = new List<long>(candidates.Count);
+        foreach (var candidateId in candidates)
+        {
+            if (await terms.GetAsync(candidateId, cancellationToken) is { } existing && existing.Taxonomy == taxonomy.Name)
+            {
+                ids.Add(candidateId);
+            }
         }
 
         if (ids.Count == 0)
@@ -200,8 +204,13 @@ public static class TermActionEndpoints
 
         var id = long.TryParse(form["id"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0 ? parsed : (long?)null;
         var fields = new Dictionary<string, JsonElement>(read.Values, StringComparer.Ordinal);
-        if (id is { } termId && await terms.GetAsync(termId, cancellationToken) is { } before && before.Taxonomy == taxonomy.Name)
+        if (id is { } termId)
         {
+            if (await terms.GetAsync(termId, cancellationToken) is not { } before || before.Taxonomy != taxonomy.Name)
+            {
+                return Failed(returnUrl, [translator["MenuAction.ThisItemNoLongerExists"].Value]);
+            }
+
             var editable = visible.Select(static field => field.Name).ToHashSet(StringComparer.Ordinal);
             foreach (var field in taxonomy.Fields.Where(field => !editable.Contains(field.Name)))
             {

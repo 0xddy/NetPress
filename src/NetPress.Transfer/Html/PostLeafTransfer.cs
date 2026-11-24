@@ -46,7 +46,7 @@ internal static class PostLeafTransfer
     internal static string Export(Block block)
     {
         var source = block.Attrs is { ValueKind: JsonValueKind.Object } attrs ? JsonNode.Parse(attrs.GetRawText())!.AsObject() : new JsonObject();
-        var result = JsonNode.Parse(block.Type == "core/post-author" ? AvatarTransfer.Export(block) : ContextualBlockTransfer.Export(block))!.AsObject();
+        var result = block.Type == "core/post-author" ? AvatarTransfer.ExportObject(block) : ContextualBlockTransfer.ExportObject(block);
         if (block.Type == "core/post-title" && source["align"] is { } align)
             result["align"] = align.DeepClone();
         if (block.Type != "core/post-excerpt")

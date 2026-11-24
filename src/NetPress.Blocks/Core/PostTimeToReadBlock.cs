@@ -105,7 +105,7 @@ internal sealed class PostReadingScope
             }
         }
         var registry = context.Services.GetService<IBlockRegistry>() ?? CoreBlocks.Default;
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         return AuthoredBodyMarkup.For(body, registry, sanitizer) + suffix;
     }
 

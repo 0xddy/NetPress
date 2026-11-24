@@ -113,8 +113,11 @@ public sealed class NavigationOverlayFiles : INavigationOverlayFiles
             {
                 return null;
             }
-            // 连主题根及其祖先一起检查，拒绝 parts、主题目录或安装目录的重解析跳转。
-            for (var directory = new DirectoryInfo(Path.GetDirectoryName(full)!); directory is not null; directory = directory.Parent)
+            // 只检查主题根目录内部的相对路径段，避免宿主机挂载/临时目录自身带符号链接（如 macOS /tmp -> /private/tmp）导致误拒。
+            var rootTrimmed = Path.TrimEndingDirectorySeparator(root);
+            for (var directory = new DirectoryInfo(Path.GetDirectoryName(full)!);
+                directory is not null && !Path.TrimEndingDirectorySeparator(directory.FullName).Equals(rootTrimmed, comparison);
+                directory = directory.Parent)
             {
                 if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
                 {

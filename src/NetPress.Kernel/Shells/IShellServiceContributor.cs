@@ -13,6 +13,9 @@ public sealed record ShellBuildContext(ShellDescriptor Descriptor, IReadOnlyList
     /// <summary>本次是否在构建启动失败后的安全模式 Shell。</summary>
     public bool IsSafeMode { get; init; }
 
+    /// <summary>本次是否为主题预览 Shell（不运行数据库迁移或写操作副作用）。</summary>
+    public bool IsPreview { get; init; }
+
     /// <summary>与 <see cref="Plugins"/> 同序的插件主程序集：后台用它找插件里的 Razor 页面（<c>@page "/admin/…"</c>）。</summary>
     public IReadOnlyList<System.Reflection.Assembly> PluginAssemblies { get; init; } = [];
 }

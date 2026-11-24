@@ -65,7 +65,7 @@
   <div class="pg-navigation-manager__preview @(_selected is null ? null : "has-menu-editor")">
     @if (!Id.HasValue || _selected is null)
     {
-      <iframe class="pg-navigation-manager__site-preview" src="/" title="@Admin.Site.Name" tabindex="-1" inert sandbox=""></iframe>
+      <iframe class="pg-navigation-manager__site-preview" src="@Endpoints.TemplateWorkspacePreviewPipeline.SitePath" title="@Admin.Site.Name" tabindex="-1" inert sandbox="allow-same-origin"></iframe>
     }
     @if (_selected is not null)
     {
@@ -128,7 +128,7 @@
         }
         else
         {
-            for (var page = 1; ; page++)
+            for (var page = 1; page <= 20; page++)
             {
                 var batch = await Contents.QueryAsync(new ContentQuery { Types = [NavigationContent.Type], Page = page, PageSize = ContentQuery.MaxPageSize }, ct);
                 _items.AddRange(batch.Items.Where(static item => item.Status != ContentStatus.Trashed));

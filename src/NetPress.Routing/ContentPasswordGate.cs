@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
@@ -50,7 +52,12 @@ public sealed class ContentPasswordGate : IContentPasswordGate
     public bool Matches(Content content, string? password)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return content.Password is not null && password is not null && string.Equals(content.Password, password.Trim(), StringComparison.Ordinal);
+        if (content.Password is null || password is null)
+            return false;
+
+        var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(content.Password));
+        var actualHash = SHA256.HashData(Encoding.UTF8.GetBytes(password.Trim()));
+        return CryptographicOperations.FixedTimeEquals(expectedHash, actualHash);
     }
 
     /// <inheritdoc />

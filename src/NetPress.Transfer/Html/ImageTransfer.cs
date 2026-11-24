@@ -112,7 +112,7 @@ internal static partial class ImageTransfer
 
     internal static JsonObject Attributes(Block block)
     {
-        var result = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        var result = ContextualBlockTransfer.ExportObject(block);
         foreach (var key in MappedAttributes)
             result.Remove(key);
         if (result["style"] is JsonObject originalStyle)

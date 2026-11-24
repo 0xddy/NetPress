@@ -198,9 +198,26 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         row.Description = draft.Description;
         row.ParentId = draft.ParentId;
 
+        await using var tx = draft.ParentId is not null && draft.Id is not null && _db.Database.CurrentTransaction is null
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        if (tx is not null && taxonomy.Hierarchical && draft.ParentId is { } targetParentId && draft.Id is { } selfId)
+        {
+            var latestParent = await _db.Terms.AsNoTracking().SingleOrDefaultAsync(t => t.Id == targetParentId, cancellationToken);
+            if (latestParent is null || latestParent.Taxonomy != taxonomy.Name || await IsDescendantAsync(taxonomy.Name, targetParentId, selfId, cancellationToken))
+            {
+                _db.Entry(row).State = EntityState.Detached;
+                return TermSaveResult.Rejected([$"父术语 {targetParentId} 已变更或会成环"]);
+            }
+        }
+
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
+            if (tx is not null)
+            {
+                await tx.CommitAsync(cancellationToken);
+            }
         }
         catch (DbUpdateConcurrencyException ex)
         {
@@ -276,8 +293,8 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(t => EF.Functions.Like(t.Name, pattern, DatabaseDialect.LikeEscape));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim().ToLowerInvariant()) + "%";
+            source = source.Where(t => EF.Functions.Like(ContentSearchFunctions.Fold(t.Name)!, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (query.AncestorId.HasValue || query.HideEmpty && query.IncludeEmptyAncestors)
@@ -414,6 +431,7 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         var all = await _db.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomy && t.ParentId != null).OrderBy(t => t.Name).ThenBy(t => t.Id).ToListAsync(cancellationToken);
         var byParent = all.GroupBy(static t => t.ParentId!.Value).ToDictionary(static g => g.Key, static g => g.ToList());
         var result = new List<Term>();
+        var visited = new HashSet<long> { id };
         var frontier = new Queue<long>();
         frontier.Enqueue(id);
         while (frontier.Count > 0)
@@ -426,8 +444,11 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
 
             foreach (var child in children)
             {
-                result.Add(Map(child));
-                frontier.Enqueue(child.Id);
+                if (visited.Add(child.Id))
+                {
+                    result.Add(Map(child));
+                    frontier.Enqueue(child.Id);
+                }
             }
         }
 

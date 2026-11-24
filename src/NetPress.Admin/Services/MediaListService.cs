@@ -341,28 +341,55 @@ public sealed class MediaListService(
     /// <returns>候选内容。</returns>
     public async Task<IReadOnlyList<MediaFindRow>> FindAsync(string? search, CancellationToken cancellationToken = default)
     {
-        var names = types.All.Where(static t => t.IsPublic && t.Name != MediaContentType.Name).Select(static t => t.Name).ToList();
+        var owned = await admin.GetCapabilitiesAsync(cancellationToken);
+        var names = types.All
+            .Where(t => t.IsPublic && t.Name != MediaContentType.Name && CanQueryType(owned, t))
+            .Select(static t => t.Name)
+            .ToList();
         if (names.Count == 0)
         {
             return [];
         }
+
+        var canEditOthersAny = types.All
+            .Where(t => names.Contains(t.Name, StringComparer.Ordinal))
+            .Any(t => owned.Contains(Capabilities.Content(t.CapabilityType ?? t.Name, Capabilities.EditOthers)));
 
         var page = await contents.QueryAsync(
             new ContentQuery
             {
                 Types = names,
                 Statuses = [.. statuses.All.Select(static s => s.Name).Where(static s => s != ContentStatus.Trashed)],
+                AuthorId = !canEditOthersAny ? admin.Principal.GetUserId() : null,
                 Search = search,
                 PageSize = FindPageSize,
                 NoCache = true,
             },
             cancellationToken);
-        return [.. page.Items.Select(content => new MediaFindRow(
-            content.Id,
-            content.Title.Length > 0 ? content.Title : Untitled,
-            types.Find(content.Type) is { } type ? admin.Localize(type.PluginId, type.Label) : content.Type,
-            clock.Date(content.PublishedAt ?? content.CreatedAt),
-            statuses.Find(content.Status) is { } status ? admin.Localize(status.PluginId, status.Label) : content.Status))];
+        var visible = new List<MediaFindRow>(page.Items.Count);
+        foreach (var content in page.Items)
+        {
+            if (!await authorizer.CanAsync(admin.Principal, ContentOperation.Edit, content, cancellationToken))
+            {
+                continue;
+            }
+
+            visible.Add(new MediaFindRow(
+                content.Id,
+                content.Title.Length > 0 ? content.Title : Untitled,
+                types.Find(content.Type) is { } type ? admin.Localize(type.PluginId, type.Label) : content.Type,
+                clock.Date(content.PublishedAt ?? content.CreatedAt),
+                statuses.Find(content.Status) is { } status ? admin.Localize(status.PluginId, status.Label) : content.Status));
+        }
+
+        return visible;
+    }
+
+    private static bool CanQueryType(IReadOnlySet<string> owned, ContentTypeDefinition type)
+    {
+        var capabilityType = type.CapabilityType ?? type.Name;
+        return owned.Contains(Capabilities.Content(capabilityType, Capabilities.Edit))
+            || owned.Contains(Capabilities.Content(capabilityType, Capabilities.EditOthers));
     }
 
     /// <summary>「全部日期」下拉的值与查询串 <c>m</c> 用的键：<c>yyyymm</c>。</summary>

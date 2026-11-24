@@ -12,6 +12,8 @@ namespace NetPress.Blocks;
 /// <summary>内联导航菜单的容器；子区块按作者顺序生成列表项。</summary>
 public sealed class NavigationBlock : BlockRenderer
 {
+    internal const string TargetLookupKey = "netpress.navigation.targetLookup";
+
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
@@ -36,6 +38,8 @@ public sealed class NavigationBlock : BlockRenderer
             {
                 return Html.Empty;
             }
+
+            await PreloadTargetsAsync(store, menu.Body.Blocks, childContext, context.CancellationToken).ConfigureAwait(false);
             items = await renderer.RenderAsync(menu.Body, context.Options with { Context = childContext }, context.CancellationToken).ConfigureAwait(false);
         }
         else if (context.Block.Children.Count == 0)
@@ -44,6 +48,11 @@ public sealed class NavigationBlock : BlockRenderer
         }
         else
         {
+            if (context.Services.GetService<IContentStore>() is { } store)
+            {
+                await PreloadTargetsAsync(store, context.Block.Children, childContext, context.CancellationToken).ConfigureAwait(false);
+            }
+
             items = await context.RenderChildrenAsync(childContext).ConfigureAwait(false);
         }
         var label = context.Block.GetString("ariaLabel");
@@ -86,6 +95,46 @@ public sealed class NavigationBlock : BlockRenderer
             wrapper = wrapper with { Style = string.IsNullOrEmpty(wrapper.Style) ? colors : wrapper.Style.TrimEnd(';') + ";" + colors };
         var rootClass = layout is { Mode: "flex" } ? "np-navigation " + layout.ClassName : "np-navigation";
         return new Html($"<nav{wrapper.ToAttributes(rootClass)}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"{listClass}\">{items.Value}</ul></nav>\n");
+    }
+
+    private static async Task PreloadTargetsAsync(IContentStore store, IReadOnlyList<Block> blocks, Dictionary<string, object?> childContext, CancellationToken cancellationToken)
+    {
+        var ids = new HashSet<long>();
+        CollectTargetIds(blocks, ids, depth: 0);
+        if (ids.Count == 0 || ids.Count > ContentQuery.MaxPageSize)
+        {
+            return;
+        }
+
+        var page = await store.QueryAsync(new ContentQuery { Ids = [.. ids], Statuses = [ContentStatus.Published], PageSize = ContentQuery.MaxPageSize }, cancellationToken).ConfigureAwait(false);
+        childContext[TargetLookupKey] = page.Items.ToDictionary(static item => item.Id);
+    }
+
+    private static void CollectTargetIds(IReadOnlyList<Block> blocks, HashSet<long> ids, int depth)
+    {
+        if (depth >= 32)
+        {
+            return;
+        }
+
+        foreach (var block in blocks)
+        {
+            var kind = block.GetString("kind");
+            var entityType = block.GetString("entityType");
+            if ((kind == "post-type" || entityType is "post" or "page") &&
+                block.Attrs is { ValueKind: JsonValueKind.Object } attrs &&
+                attrs.TryGetProperty("targetId", out var target) &&
+                target.ValueKind == JsonValueKind.Number &&
+                target.TryGetInt64(out var id) && id > 0)
+            {
+                ids.Add(id);
+            }
+
+            if (block.Children.Count > 0)
+            {
+                CollectTargetIds(block.Children, ids, depth + 1);
+            }
+        }
     }
 
     private static string MenuTrigger(BlockRenderContext context)
@@ -210,9 +259,20 @@ public sealed class NavigationItemBlock : BlockRenderer
             var followPermalink = kind == "post-type" && !string.IsNullOrEmpty(entityType) && block.Bindings?.ContainsKey("url") != true;
             if (!context.Context.TryGetValue(NavigationFallback.PublishedTargets, out var targets) || targets is not HashSet<long> known || !known.Contains(id))
             {
-                var store = context.Services.GetService<IContentStore>();
-                if (store is null || await store.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { Status: ContentStatus.Published } content)
-                    return Html.Empty;
+                Content? content = null;
+                if (context.Context.TryGetValue(NavigationBlock.TargetLookupKey, out var lookupObj) && lookupObj is IReadOnlyDictionary<long, Content> lookup)
+                {
+                    if (!lookup.TryGetValue(id, out content))
+                        return Html.Empty;
+                }
+                else
+                {
+                    var store = context.Services.GetService<IContentStore>();
+                    if (store is null || await store.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { Status: ContentStatus.Published } loaded)
+                        return Html.Empty;
+                    content = loaded;
+                }
+
                 if (followPermalink && entityType == content.Type && context.Services.GetService<IPermalinkRouter>()?.PermalinkFor(content) is { } permalink)
                     rawUrl = permalink;
             }

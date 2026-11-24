@@ -5,11 +5,14 @@
   var item = Row.Token;
 }
 <tr class="@(Row.Expired ? "is-dim" : null)" data-np-token="@item.Id">
-  <td><strong>@item.Name</strong></td>
-  <td><code>@("np_" + item.Prefix)</code></td>
-  <td>@(Row.Scopes.Count == 0 ? T["AccountPage.SameAsMine"].Value : string.Join(", ", Row.Scopes))</td>
-  <td>@Row.ExpiresLabel</td>
-  <td>
+  <td class="pg-list__col-title" data-np-col-primary>
+    <strong>@item.Name</strong>
+    <AdminListRowToggle Name="@item.Name" />
+  </td>
+  <td data-np-col="prefix" data-np-column-label="@T["AccountPage.Prefix"].Value"><code>@("np_" + item.Prefix)</code></td>
+  <td data-np-col="scope" data-np-column-label="@T["AccountPage.Scope"].Value">@(Row.Scopes.Count == 0 ? T["AccountPage.SameAsMine"].Value : string.Join(", ", Row.Scopes))</td>
+  <td data-np-col="expires" data-np-column-label="@T["Account.ExpiryLabel"].Value">@Row.ExpiresLabel</td>
+  <td data-np-col="used" data-np-column-label="@T["AccountPage.LastUsed"].Value">
     @if (item.LastUsedAt is { } used)
     {
       <time datetime="@used.ToString("O")" title="@Clock.Full(used)">@Clock.Brief(used)</time>
@@ -19,8 +22,8 @@
       <text>—</text>
     }
   </td>
-  <td><time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Clock.Brief(item.CreatedAt)</time></td>
-  <td class="np-col-actions">
+  <td data-np-col="created" data-np-column-label="@T["AccountPage.Create"].Value"><time datetime="@item.CreatedAt.ToString("O")" title="@Clock.Full(item.CreatedAt)">@Clock.Brief(item.CreatedAt)</time></td>
+  <td class="np-col-actions" data-np-col="actions" data-np-column-label="@T["AccountPage.Revoke"].Value">
     <button type="submit" form="np-account-actions" name="action" value="@(Endpoints.AccountActionEndpoints.Revoke + item.Id)" class="np-btn np-btn--sm np-btn--danger-quiet" aria-label="@T["TokenRow.Revoke", item.Name].Value" data-np-confirm="@T["TokenRow.AreYouSureYouWantToRevokeThisTokenThis"].Value" data-np-token-revoke>@T["AccountPage.Revoke"].Value</button>
   </td>
 </tr>

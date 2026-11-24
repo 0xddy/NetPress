@@ -16,20 +16,27 @@ internal static class CachePathRules
         return IsSitePath(path) && !path.Contains('*', StringComparison.Ordinal);
     }
 
+    public static string CanonicalizePath(string path)
+    {
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return segments.Length == 0 ? "/" : "/" + string.Join('/', segments);
+    }
+
     public static bool IsExcluded(string path, string[] rules)
     {
-        var normalized = path.TrimEnd('/');
+        var normalized = CanonicalizePath(path);
         foreach (var rule in rules)
         {
             if (rule.EndsWith("/*", StringComparison.Ordinal))
             {
-                if (normalized.Equals(rule[..^2], StringComparison.OrdinalIgnoreCase)
-                    || path.StartsWith(rule[..^1], StringComparison.OrdinalIgnoreCase))
+                var stem = CanonicalizePath(rule[..^2]);
+                if (normalized.Equals(stem, StringComparison.OrdinalIgnoreCase)
+                    || normalized.StartsWith(stem == "/" ? "/" : stem + "/", StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
             }
-            else if (normalized.Equals(rule.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+            else if (normalized.Equals(CanonicalizePath(rule), StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }

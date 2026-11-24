@@ -643,6 +643,7 @@ public sealed class ContentEditService(
             Excerpt = input.Excerpt,
             Body = body,
             BodyUpdate = bodyUpdate,
+            AllowUnfilteredHtml = await capabilities.HasAsync(user, Capabilities.HtmlUnfiltered, cancellationToken),
             Version = input.Version,
             Fields = input.Fields,
         };

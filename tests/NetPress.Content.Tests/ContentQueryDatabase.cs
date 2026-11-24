@@ -115,6 +115,7 @@ internal sealed class ContentQueryDatabase(IDatabaseProvider provider, string? c
         public Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default) => Inner.MigrateAsync(database, cancellationToken);
         public bool IsUniqueViolation(DbUpdateException exception) => Inner.IsUniqueViolation(exception);
         public IDistributedLock? CreateLock(string connectionString) => Inner.CreateLock(connectionString);
+        public IServiceProvider? CreatePluginServiceProvider() => Inner.CreatePluginServiceProvider();
     }
 
     private sealed class MySqlCaptureProvider(MySqlDatabaseProvider inner, IInterceptor capture) : CaptureProvider<MySqlDatabaseProvider>(inner, capture),

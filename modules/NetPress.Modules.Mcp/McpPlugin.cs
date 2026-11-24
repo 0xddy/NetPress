@@ -22,6 +22,7 @@ public sealed class McpPlugin : Plugin
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(context);
+        services.AddSingleton<McpRateLimiter>();
         services.AddMcpServer(options =>
         {
             options.ServerInfo = new Implementation { Name = "NetPress", Version = context.Version.ToString() };
@@ -37,6 +38,33 @@ public sealed class McpPlugin : Plugin
     {
         ArgumentNullException.ThrowIfNull(shell);
         shell.Api.Map("v1", group => group.MapMcp("/mcp")
+            .AddEndpointFilter(static async (filterContext, next) =>
+            {
+                var http = filterContext.HttpContext;
+                if (http.Request.Headers.Origin is { Count: > 0 } origins)
+                {
+                    foreach (var originValue in origins)
+                    {
+                        if (!Uri.TryCreate(originValue, UriKind.Absolute, out var origin)
+                            || !string.Equals(origin.Scheme, http.Request.Scheme, StringComparison.OrdinalIgnoreCase)
+                            || !string.Equals(origin.Host, http.Request.Host.Host, StringComparison.OrdinalIgnoreCase)
+                            || origin.Port != (http.Request.Host.Port ?? DefaultPort(http.Request.Scheme)))
+                        {
+                            return Results.StatusCode(StatusCodes.Status403Forbidden);
+                        }
+                    }
+                }
+
+                var key = http.User.FindFirst(NetPressClaims.UserId)?.Value
+                    ?? http.Connection.RemoteIpAddress?.ToString()
+                    ?? "anonymous";
+                if (!http.RequestServices.GetRequiredService<McpRateLimiter>().TryAcquire(key))
+                {
+                    return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                }
+
+                return await next(filterContext);
+            })
             .RequireAuthorization(policy => policy
                 .RequireAuthenticatedUser()
                 .RequireAssertion(context => context.Resource is HttpContext http
@@ -69,6 +97,11 @@ public sealed class McpPlugin : Plugin
     {
         var translator = context.Services!.GetRequiredService<IStringLocalizer>();
         var request = context.Params ?? throw new McpProtocolException(translator["McpPlugin.MissingToolCallArguments"].Value, McpErrorCode.InvalidParams);
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            throw new McpProtocolException(translator["McpPlugin.MissingToolCallArguments"].Value, McpErrorCode.InvalidParams);
+        }
+
         var abilities = context.Services!.GetRequiredService<IAbilityService>();
         try
         {
@@ -96,4 +129,45 @@ public sealed class McpPlugin : Plugin
         IsError = true,
         Content = [new TextContentBlock { Text = message }],
     };
+
+    private static int DefaultPort(string scheme) =>
+        string.Equals(scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ? 443 :
+        string.Equals(scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ? 80 : -1;
+}
+
+internal sealed class McpRateLimiter(TimeProvider clock)
+{
+    private const int Limit = 120;
+    private const long WindowSeconds = 60;
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, (long Window, int Count)> _buckets = new(StringComparer.Ordinal);
+
+    public bool TryAcquire(string key)
+    {
+        var window = clock.GetUtcNow().ToUnixTimeSeconds() / WindowSeconds;
+        lock (_gate)
+        {
+            if (_buckets.Count > 4096)
+            {
+                foreach (var entry in _buckets.Where(entry => entry.Value.Window < window).Select(static entry => entry.Key).ToArray())
+                {
+                    _buckets.Remove(entry);
+                }
+            }
+
+            if (_buckets.TryGetValue(key, out var existing) && existing.Window == window)
+            {
+                if (existing.Count >= Limit)
+                {
+                    return false;
+                }
+
+                _buckets[key] = (window, existing.Count + 1);
+                return true;
+            }
+
+            _buckets[key] = (window, 1);
+            return true;
+        }
+    }
 }

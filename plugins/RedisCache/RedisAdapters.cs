@@ -8,13 +8,19 @@ internal sealed class RedisObjects(RedisBackend backend) : IDistributedCache
 {
     public byte[]? Get(string key)
     {
-        using var stores = backend.Acquire();
+        // HybridCache 在 Shell 准备就绪前预读失效记录；此时没有连接是一次未命中。
+        using var stores = backend.TryAcquire();
+        if (stores is null)
+            return null;
         return stores.Objects.Get(key);
     }
 
     public async Task<byte[]?> GetAsync(string key, CancellationToken token = default)
     {
-        using var stores = backend.Acquire();
+        token.ThrowIfCancellationRequested();
+        using var stores = backend.TryAcquire();
+        if (stores is null)
+            return null;
         return await stores.Objects.GetAsync(key, token);
     }
 

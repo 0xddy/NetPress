@@ -137,7 +137,7 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
             var palette = services.GetRequiredService<IThemePalette>();
             var media = services.GetService<IMediaLibrary>();
             const string twentyTwentyFive = "/_themes/twentytwentyfive/current/";
-            var hasThemeSamples = theme == "twentytwentyfive";
+            var hasThemeSamples = InheritsTheme(services.GetRequiredService<IThemeCatalog>(), theme, "twentytwentyfive");
             string[] images = hasThemeSamples
                 ? [twentyTwentyFive + "images/botany-flowers.webp", twentyTwentyFive + "images/botany-flowers-closeup.webp"]
                 : media is null ? [] : (await media.QueryAsync(new MediaQuery { MimePrefix = "image/", PageSize = 2 }, ct))
@@ -199,6 +199,19 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
             return null;
         var items = (await media.QueryAsync(new MediaQuery { MimePrefix = mimePrefix, PageSize = 1 }, ct)).Items;
         return items.Count == 0 ? null : items[0];
+    }
+
+    private static bool InheritsTheme(IThemeCatalog catalog, string themeId, string ancestorId)
+    {
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        for (var current = catalog.Find(themeId); current is not null && visited.Add(current.Id); current = current.Parent is { } parent ? catalog.Find(parent) : null)
+        {
+            if (string.Equals(current.Id, ancestorId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static async Task<PathString> SamplePathAsync(IServiceProvider services, string target, CancellationToken ct)

@@ -172,6 +172,43 @@ public sealed class TwentyTwentyFiveTests
             using (var search = await ReadAsync(searchUrl))
                 Assert.Single(search.QuerySelectorAll("main form.np-block-search"));
 
+            Directory.Delete(Path.Combine(installs, Theme), recursive: true);
+            var childSample = Path.GetFullPath(Path.Combine(SiteFactory.BundledThemesPath, "..", "samples", "TwentyTwentyFiveChild"));
+            var childInstalled = Path.Combine(installs, "twentytwentyfive-child", "1.0.0");
+            foreach (var file in new[] { "theme.json", "parts/footer.liquid", "locales/en.json" })
+            {
+                var target = Path.Combine(childInstalled, file);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(Path.Combine(childSample, file), target);
+            }
+            await File.WriteAllTextAsync(Path.Combine(installs, "twentytwentyfive-child", ThemeDirectory.CurrentFileName), "1.0.0", Ct);
+
+            var reloaded = await site.ShellHost.ReloadAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1, Theme = "twentytwentyfive-child" }, Ct);
+            Assert.True(reloaded.Succeeded, reloaded.Error?.Message);
+            await using var childScope = site.CreateScope();
+            var childServices = childScope.ServiceProvider;
+            var childRuntime = childServices.GetRequiredService<ThemeRuntime>();
+            Assert.Equal(["twentytwentyfive-child", Theme], childRuntime.Chain.Select(static theme => theme.Id));
+            Assert.Contains(".tt5-child-colophon{text-align:center}", childRuntime.StylesCss, StringComparison.Ordinal);
+            Assert.Contains(".np-columns{--np-child-block-gap:var(--np-spacing-50)}", childRuntime.StylesCss, StringComparison.Ordinal);
+
+            var childHome = await site.SendAsync("/", Ct);
+            Assert.Equal(StatusCodes.Status200OK, childHome.StatusCode);
+            Assert.Contains("tt5-child-colophon", childHome.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("style=\"text-align:center\"", childHome.Body, StringComparison.Ordinal);
+
+            var childVisual = childServices.GetRequiredService<IVisualTemplateStore>();
+            var childSaved = await childVisual.SaveAsync(pageTemplate, new VisualTemplateDocument(BlockTree.FromText("Child visual template"))
+            {
+                Frame = Theme,
+                Title = "Child single page",
+            }, null, Ct);
+            Assert.NotNull(childSaved?.Override);
+            var savedSingle = await site.SendAsync("/published-policy", Ct);
+            Assert.Equal(StatusCodes.Status200OK, savedSingle.StatusCode);
+            Assert.Contains("np-twentytwentyfive", savedSingle.Body, StringComparison.Ordinal);
+            Assert.Contains("Child visual template", savedSingle.Body, StringComparison.Ordinal);
+
             async Task AssertPolicyAsync(string path, string heading)
             {
                 Assert.Equal(path, (await visual.OpenForContentAsync(page.Content, false, Ct))?.Path);
@@ -362,6 +399,16 @@ public sealed class TwentyTwentyFiveTests
         var settings = services.GetRequiredService<IThemeSettingsStore>();
         Assert.Equal(23, settings.Variations(Theme).Count);
         Assert.Equal(7, runtime.CreateThemeView().Regions.Count);
+        Assert.DoesNotContain("--npe-preview-viewport-unit", runtime.TokensCss, StringComparison.Ordinal);
+        Assert.DoesNotContain("Nested element rules are compiled in styles.css", runtime.StylesCss, StringComparison.Ordinal);
+        Assert.Contains("@scope (.np-block-list){:scope{& li{margin-top: 0.5rem;}", runtime.StylesCss, StringComparison.Ordinal);
+        var baseCanvas = await EditorStylesPipeline.BuildAsync(runtime, Ct);
+        Assert.Contains("var(--npe-preview-viewport-unit,1vw)", baseCanvas, StringComparison.Ordinal);
+        Assert.Contains($"/_themes/{Theme}/{runtime.Theme!.AssetVersion}/fonts/", baseCanvas, StringComparison.Ordinal);
+        Assert.DoesNotContain("/current/fonts/", baseCanvas, StringComparison.Ordinal);
+        var mainCss = await File.ReadAllTextAsync(Path.Combine(SiteFactory.BundledThemesPath, Theme, "assets", "main.css"), Ct);
+        Assert.DoesNotContain("/current/fonts/", mainCss, StringComparison.Ordinal);
+        Assert.Contains("url(\"fonts/", mainCss, StringComparison.Ordinal);
         var validator = services.GetRequiredService<ITemplateValidator>();
         var files = services.GetRequiredService<IThemeFileCatalog>();
         foreach (var file in await files.ListAsync(Theme, Ct))
@@ -397,6 +444,22 @@ public sealed class TwentyTwentyFiveTests
             Assert.Contains("var(--npe-preview-viewport-unit,1vw)", canvas, StringComparison.Ordinal);
             Assert.DoesNotContain("--npe-preview-viewport-unit", runtime.TokensCss, StringComparison.Ordinal);
         }
+
+        Assert.False((await settings.SaveAsync(Theme, new ThemeSettings
+        {
+            Variation = "global-08-midnight",
+            Styles = JsonSerializer.SerializeToElement(new
+            {
+                presetVariations = new
+                {
+                    color = "colors-07-sunrise",
+                    typography = "typography-typography-preset-1",
+                },
+            }),
+        }, Ct)).Vetoed);
+        Assert.Contains("--np-color-tt5-button-background-color:var(--np-color-accent-2)", runtime.StylesCss, StringComparison.Ordinal);
+        Assert.Contains("font-family:var(--np-font-family-beiruti)", runtime.StylesCss, StringComparison.Ordinal);
+        Assert.Contains(".np-columns{--np-child-block-gap:var(--np-spacing-50)}", runtime.StylesCss, StringComparison.Ordinal);
 
         Assert.False((await settings.SaveAsync(Theme, ThemeSettings.Empty, Ct)).Vetoed);
         var regions = services.GetRequiredService<IRegionStore>();

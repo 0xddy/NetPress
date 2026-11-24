@@ -31,8 +31,12 @@ internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDi
     ILogger<PageCacheSettingsStore> logger, IEnumerable<CacheStoreRegistration<IOutputCacheStore>> stores)
 {
     internal const string Key = TotalCachePlugin.Id + ".page-cache";
+    private PageCacheConfiguration? _snapshot;
 
     public async Task<PageCacheConfiguration> ReadAsync(CancellationToken cancellationToken) =>
+        _snapshot ??= await ReadStoredAsync(cancellationToken);
+
+    private async Task<PageCacheConfiguration> ReadStoredAsync(CancellationToken cancellationToken) =>
         await settings.GetAsync(Key, TotalCacheJson.Default.PageCacheConfiguration, cancellationToken) ?? new PageCacheConfiguration();
 
     public string[] AvailableStorage() => stores.Where(static store => store.IsConfigured).Select(static store => store.Name)
@@ -49,7 +53,7 @@ internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDi
     public async Task<PageCacheConfiguration> UpdateAsync(PageCacheEdit? edit, CancellationToken cancellationToken)
     {
         await using var lease = await writeLock.AcquireAsync(Key, cancellationToken);
-        var previous = await ReadAsync(cancellationToken);
+        var previous = await ReadStoredAsync(cancellationToken);
         var next = previous with
         {
             Enabled = edit?.Enabled ?? previous.Enabled,
@@ -66,7 +70,7 @@ internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDi
         if (edit is not null && (next with { ExcludedPaths = previous.ExcludedPaths }) == previous
             && next.ExcludedPaths.SequenceEqual(previous.ExcludedPaths, StringComparer.Ordinal))
         {
-            return previous;
+            return _snapshot = previous;
         }
 
         next.Generation = Guid.NewGuid();
@@ -83,7 +87,7 @@ internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDi
                 CleanupFailed(logger, error);
             }
         }
-        return next;
+        return _snapshot = next;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "页面缓存已更新失效版本，旧条目的物理回收失败。")]
@@ -102,9 +106,9 @@ internal sealed class SitePagePolicy(PageCacheSettingsStore settings, ReadCacheS
             return new PublicPageCacheRule(TimeSpan.Zero);
         var groups = await reads.ReadAsync(cancellationToken);
         var variant = RequestCacheGroups.Select(http, groups.Groups);
-        var vary = SiteReadPolicy.Vary(http, groups.Groups);
         if (variant.Bypass)
             return new PublicPageCacheRule(TimeSpan.Zero);
+        var vary = SiteReadPolicy.Vary(http, groups.Groups);
         var partition = $"{config.Tag}:{groups.Generation:N}:{variant.Partition}";
         var assetGeneration = (await assets.ReadAsync(cancellationToken)).Generation;
         if (assetGeneration != Guid.Empty)

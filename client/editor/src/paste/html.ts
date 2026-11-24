@@ -8,7 +8,7 @@ import { listDomAttrs } from "../schema/list";
 import { isAnchor } from "../schema/supports";
 import { linkRel } from "../schema/link-rel";
 import { readImageAnchor } from "../schema/image-link";
-import { inlineImageAttrs } from "../canvas/figure-html";
+import { inlineImageAttrs, safeAddress } from "../canvas/figure-html";
 import { inlineMathAttrs, inlineMathDOM } from "../schema/inline-math";
 import { footnoteAttrs, footnoteDOM, footnoteId } from "../schema/footnote";
 import { mediaTextDomAttrs, mediaTextLayout } from "../schema/media-text";
@@ -220,15 +220,9 @@ function convertWordLists(root: Element): void {
   }
 }
 
-/** 地址只留 http(s) / mailto / data:image 与相对地址。 */
+/** 地址只留 http(s) / mailto / tel / data:image 与相对地址。 */
 function safeUrl(value: string): boolean {
-  const url = value.trim();
-  if (url === "") return false;
-  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(url);
-  if (!scheme) return true;
-  const name = scheme[1]!.toLowerCase();
-  if (name === "http" || name === "https" || name === "mailto") return true;
-  return name === "data" && /^data:image\//i.test(url);
+  return safeAddress(value, true, true);
 }
 
 function mediaTextRoles(root: Element) {

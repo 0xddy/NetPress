@@ -209,20 +209,17 @@ public sealed class ThemeAssemblyLoader(IOptions<ThemingOptions> options, ILogge
             return;
         }
 
+        var suffix = string.Create(CultureInfo.InvariantCulture, $"-{Environment.ProcessId}");
         foreach (var directory in Directory.EnumerateDirectories(root))
         {
-            if (inUse.Contains(directory))
+            if (inUse.Contains(directory) || !directory.EndsWith(suffix, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            try
+            if (!Kernel.IO.FileCleanup.TryDeleteDirectory(directory))
             {
-                Directory.Delete(directory, recursive: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                ThemingLog.ThemeShadowCleanupFailed(logger, directory, ex.Message);
+                ThemingLog.ThemeShadowCleanupFailed(logger, directory, "无法删除影子副本目录");
             }
         }
     }

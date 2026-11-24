@@ -290,6 +290,12 @@ public sealed class FrontController : IPublicRequestDispatcher
                 redirect = _router.FrontPage() + QueryString.Create(remaining).Value;
             }
         }
+        else if (matched.ContentId is null && route.Kind == RouteKind.Singular && contents.Items is [var singular] &&
+            singular.IsPublished && !route.StaticFrontPage && !MatchesPermalink(http.Request, route.Page, singular) &&
+            _router.PermalinkFor(singular) is { } canonicalPermalink)
+        {
+            redirect = canonicalPermalink + http.Request.QueryString.Value;
+        }
         if (route.Kind == RouteKind.Singular && contents.Items.Count == 0 && route.Slug is { } oldSlug)
         {
             var moved = await _contents.FindBySlugHistoryAsync(route.Types, oldSlug, cancellationToken);

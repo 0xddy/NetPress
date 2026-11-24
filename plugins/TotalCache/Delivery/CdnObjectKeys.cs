@@ -9,8 +9,12 @@ internal static class CdnObjectKeys
         var prefix = connection.Options["KeyPrefix"]?.Trim('/') ?? "";
         var key = prefix.Length == 0 ? path : "/" + prefix + path;
         var decoded = Uri.UnescapeDataString(key);
-        if (!CachePathRules.IsSitePath(decoded) || decoded.Any(char.IsControl) || decoded.EndsWith('/'))
+        if (decoded is not { Length: > 0 and <= 1024 } || decoded[0] != '/' || decoded.EndsWith('/')
+            || decoded.Contains("//", StringComparison.Ordinal) || decoded.AsSpan().IndexOfAny('?', '#', '\\') >= 0
+            || decoded.Any(char.IsControl) || decoded.Split('/').Any(static part => part is "." or ".."))
+        {
             throw new CdnProviderException("CDN 对象路径无效。");
+        }
         return decoded[1..];
     }
 }

@@ -11,21 +11,14 @@ using NetPress.Localization;
 namespace NetPress.Blocks;
 
 /// <summary>从固定的 ReverbNation oEmbed 端点读取艺人或歌曲播放器。</summary>
-internal sealed partial class ReverbNationEmbedResolver : IDisposable
+internal sealed partial class ReverbNationEmbedResolver
 {
     private readonly IObjectCache _cache;
     private readonly HttpClient _client;
     private readonly IStringLocalizer _localizer;
 
-    public ReverbNationEmbedResolver(IObjectCache cache, IStringLocalizer? translator = null)
-        : this(cache, new HttpClient(new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            AutomaticDecompression = DecompressionMethods.All,
-            MaxResponseHeadersLength = 16,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-        }), translator)
+    public ReverbNationEmbedResolver(IObjectCache cache, BlocksHttpClient http, IStringLocalizer? translator = null)
+        : this(cache, http.CreateClient(), translator)
     {
     }
 
@@ -137,8 +130,6 @@ internal sealed partial class ReverbNationEmbedResolver : IDisposable
         }
         return "https://www.reverbnation.com" + address.AbsolutePath.TrimEnd('/');
     }
-
-    public void Dispose() => _client.Dispose();
 
     private readonly record struct Widget(string? Player, int Width, int Height);
 

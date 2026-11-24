@@ -106,7 +106,6 @@ public static class TransferEndpoints
 
     private static async Task<IResult> InspectAsync(IFormFile file, [FromServices] IWxrImporter? importer, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(file);
         if (importer is null)
         {
             return NotInstalled(translator);
@@ -126,7 +125,6 @@ public static class TransferEndpoints
 
     private static async Task<IResult> ImportAsync(HttpContext http, IFormFile file, [FromForm] bool? fetchAttachments, [FromForm] string? authors, [FromServices] IWxrImporter? importer, ISiteInfo site, ICurrentUser currentUser, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(file);
         if (importer is null)
         {
             return NotInstalled(translator);

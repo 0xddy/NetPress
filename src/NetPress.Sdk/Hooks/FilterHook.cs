@@ -46,5 +46,14 @@ public sealed class KeyedFilterHook<TValue, TArgs> : FilterHook<TValue, TArgs>
         return _slots.GetOrAdd(key, static (k, self) => new Slot(self, k), this);
     }
 
+    /// <summary>只读解析：若该键已建立槽位则返回该槽位，否则直接返回整体钩子而不分配新序号。</summary>
+    /// <param name="key">键。</param>
+    /// <returns>已有槽位或整体钩子。</returns>
+    public FilterHook<TValue, TArgs> Resolve(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        return _slots.GetValueOrDefault(key) ?? this;
+    }
+
     private sealed class Slot(KeyedFilterHook<TValue, TArgs> parent, string key) : FilterHook<TValue, TArgs>(parent.Name, parent, key);
 }

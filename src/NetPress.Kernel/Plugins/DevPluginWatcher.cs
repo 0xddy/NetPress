@@ -14,6 +14,7 @@ public sealed class DevPluginWatcher(ShellHost shellHost, IPluginCatalog catalog
     private readonly SemaphoreSlim _signal = new(0);
     private readonly List<FileSystemWatcher> _watchers = [];
     private long _lastChange;
+    private int _disposed;
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -74,8 +75,15 @@ public sealed class DevPluginWatcher(ShellHost shellHost, IPluginCatalog catalog
                     continue;
                 }
 
-                await catalog.RefreshAsync(stoppingToken);
-                await shellHost.ReloadAsync(shellHost.Current.Descriptor, stoppingToken);
+                try
+                {
+                    await catalog.RefreshAsync(stoppingToken);
+                    await shellHost.ReloadAsync(shellHost.Current.Descriptor, stoppingToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+                {
+                    PluginLog.DevWatchError(logger, string.Join(", ", settings.DevPaths), ex);
+                }
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -86,6 +94,11 @@ public sealed class DevPluginWatcher(ShellHost shellHost, IPluginCatalog catalog
     /// <inheritdoc />
     public override void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         foreach (var watcher in _watchers)
         {
             watcher.Dispose();
@@ -98,11 +111,22 @@ public sealed class DevPluginWatcher(ShellHost shellHost, IPluginCatalog catalog
 
     private void OnChanged(string path)
     {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
         Volatile.Write(ref _lastChange, timeProvider.GetTimestamp());
         PluginLog.DevPathChanged(logger, path);
-        if (_signal.CurrentCount == 0)
+        try
         {
-            _signal.Release();
+            if (_signal.CurrentCount == 0)
+            {
+                _signal.Release();
+            }
+        }
+        catch (ObjectDisposedException)
+        {
         }
     }
 }

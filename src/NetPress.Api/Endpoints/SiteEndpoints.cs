@@ -138,7 +138,6 @@ public static class SiteEndpoints
     /// </summary>
     private static async Task<IResult> UpdateGeneralAsync(GeneralSettingsRequest body, IGeneralSettings general, IRoleDirectory roles, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         var current = await general.GetAsync(cancellationToken);
         var adminEmail = body.AdminEmail is null ? current.AdminEmail : body.AdminEmail.Trim() is { Length: > 0 } given ? given : null;
         if (adminEmail is { Length: > 0 } && (!MailAddress.TryCreate(adminEmail, out var address) || address.Address != adminEmail))
@@ -189,7 +188,6 @@ public static class SiteEndpoints
     /// <summary>改「阅读」：静态主页要选一个已发布页面，文章页也要是已发布页面且不能和主页同一个，每页篇数 1–200。</summary>
     private static async Task<IResult> UpdateReadingAsync(ReadingSettingsRequest body, ISiteOptions options, IContentStore contents, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         var current = await options.ReadingAsync(cancellationToken);
         var mode = current.FrontPage;
         if (body.FrontPage is { Length: > 0 } given)
@@ -257,7 +255,6 @@ public static class SiteEndpoints
     /// <summary>改「讨论」：嵌套 1–10 层、每页 1–500 条、天数与链接数不能是负的；两个关键词列表整列替换（按行去空白、去空、去重）。</summary>
     private static async Task<IResult> UpdateDiscussionAsync(DiscussionSettingsRequest body, ISiteOptions options, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         var current = await options.DiscussionAsync(cancellationToken);
         var saved = current with
         {
@@ -323,7 +320,6 @@ public static class SiteEndpoints
     /// <summary>改「媒体」：六个尺寸都要在 0 到 10000 之间。</summary>
     private static async Task<IResult> UpdateMediaAsync(MediaSettingsRequest body, ISiteOptions options, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         var current = await options.MediaAsync(cancellationToken);
         var saved = current with
         {
@@ -381,7 +377,6 @@ public static class SiteEndpoints
     /// <summary>改「隐私」：<c>policyPageId</c> 要是一个存在的页面（草稿也行，同 WordPress），0 表示不设。</summary>
     private static async Task<IResult> UpdatePrivacyAsync(PrivacySettingsRequest body, ISiteOptions options, IContentStore contents, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         var current = await options.PrivacyAsync(cancellationToken);
         var pageId = body.PolicyPageId is { } given ? (given > 0 ? given : null) : current.PolicyPageId;
         if (pageId is { } id && await contents.GetAsync(id, cancellationToken) is not { Type: PageType })
@@ -533,11 +528,18 @@ public static class SiteEndpoints
     /// 两条路都按调用者的 <c>html:unfiltered</c> 能力先清洗，再以预览方式渲染（不走区块缓存、不排队资源）。
     /// </summary>
     private static async Task<IResult> RenderAsync(HttpContext http, BlockRenderRequest body, IBlockRenderer renderer, IBlockSanitizer sanitizer,
-        IRichTextSanitizer richText, ICapabilityChecker checker, CancellationToken cancellationToken)
+        IRichTextSanitizer richText, ICapabilityChecker checker, IContentTypeRegistry types, CancellationToken cancellationToken)
     {
         if (!RequestIdentity.IsAuthenticated(http.User))
         {
             return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        var capabilities = await checker.CapabilitiesAsync(http.User, cancellationToken);
+        if (!capabilities.Contains(Capabilities.SiteThemes) && !types.All.Any(type => type.ShowInAdmin &&
+            capabilities.Contains(Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Edit))))
+        {
+            return CapabilityEndpointExtensions.Forbidden([]);
         }
 
         var (context, error) = await BlockPreviewContext.ReadAsync(http, body.Context, cancellationToken);
@@ -554,7 +556,7 @@ public static class SiteEndpoints
             };
         }
 
-        var clean = new SanitizeContext(await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken)) { AllowCustomCss = true };
+        var clean = new SanitizeContext(false) { AllowCustomCss = true, DropUnsafeUrls = true };
         if (body.Context?.TemplatePartDraft is { } part)
         {
             if (part is not { Slug: { Length: > 0 and <= 240 } slug, Body: { } draft })
@@ -652,7 +654,6 @@ public static class SiteEndpoints
     private static async Task<IResult> ResolveEmbedAsync(EmbedRequest body, HttpContext http, ICapabilityChecker checker, IContentTypeRegistry types,
         IEmbedResolver resolver, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         var user = http.User;
         if (user.Identity?.IsAuthenticated != true && !user.IsSystem())
             return CapabilityEndpointExtensions.Unauthenticated();

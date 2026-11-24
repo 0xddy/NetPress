@@ -27,6 +27,9 @@ public interface IShellContextBuilder
 
     /// <summary>构建启动回退的 Shell。自定义构建器默认沿用原有的描述构建入口。</summary>
     Task<ShellContext> BuildSafeModeAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) => BuildAsync(descriptor, cancellationToken);
+
+    /// <summary>构建主题预览 Shell：不执行数据库 DDL 迁移。</summary>
+    Task<ShellContext> BuildPreviewAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) => BuildAsync(descriptor, cancellationToken);
 }
 
 /// <summary>
@@ -37,6 +40,15 @@ public interface IShellContextBuilder
 /// </summary>
 public sealed class ShellBuilder : IShellContextBuilder
 {
+    private enum ShellBuildMode
+    {
+        Live,
+        SafeMode,
+        Preview,
+    }
+
+    private static readonly InProcessLock FallbackMigrationLock = new();
+
     private static readonly Type[] DefaultForwarded =
     [
         typeof(ILoggerFactory),
@@ -110,13 +122,17 @@ public sealed class ShellBuilder : IShellContextBuilder
 
     /// <inheritdoc />
     public Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
-        BuildCoreAsync(descriptor, false, cancellationToken);
+        BuildCoreAsync(descriptor, ShellBuildMode.Live, cancellationToken);
 
     /// <inheritdoc />
     public Task<ShellContext> BuildSafeModeAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
-        BuildCoreAsync(descriptor, true, cancellationToken);
+        BuildCoreAsync(descriptor, ShellBuildMode.SafeMode, cancellationToken);
 
-    private async Task<ShellContext> BuildCoreAsync(ShellDescriptor descriptor, bool isSafeMode, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public Task<ShellContext> BuildPreviewAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
+        BuildCoreAsync(descriptor, ShellBuildMode.Preview, cancellationToken);
+
+    private async Task<ShellContext> BuildCoreAsync(ShellDescriptor descriptor, ShellBuildMode mode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         var options = _options.Value;
@@ -164,7 +180,8 @@ public sealed class ShellBuilder : IShellContextBuilder
         var final = descriptor with { Plugins = [.. plugins.Select(static p => new PluginRef(p.Context.Id, p.Context.Version))] };
         var context = new ShellBuildContext(final, [.. plugins.Select(static p => p.Context)], _host)
         {
-            IsSafeMode = isSafeMode,
+            IsSafeMode = mode == ShellBuildMode.SafeMode,
+            IsPreview = mode == ShellBuildMode.Preview,
             PluginAssemblies = [.. plugins.Select(static p => p.Loaded.Assembly)],
         };
         var hookOptions = options.Hooks;
@@ -183,7 +200,6 @@ public sealed class ShellBuilder : IShellContextBuilder
             services.AddScoped(static sp => new ShellChanges(
                 sp.GetRequiredService<ShellHost>(),
                 sp.GetRequiredService<IShellDescriptorStore>(),
-                sp.GetRequiredService<ShellBuildContext>(),
                 sp.GetRequiredService<NetPress.Kernel.Plugins.IPluginCatalog>(),
                 sp.GetRequiredService<NetPress.Themes.IThemeCatalog>(),
                 sp.GetRequiredService<ShellBuildContext>().HostServices.GetService<NetPress.Kernel.Themes.IThemeInstaller>()));
@@ -318,13 +334,13 @@ public sealed class ShellBuilder : IShellContextBuilder
 
             // 8b. 迁移：插件登记的迁移（AddPluginDbContext 等）在分布式锁里依次执行；容器建好之后才解析得到它们的 DbContext
             step = Stopwatch.GetTimestamp();
-            var migrators = provider.GetServices<NetPress.Plugins.IPluginMigrator>().ToList();
+            var migrators = mode == ShellBuildMode.Preview ? [] : provider.GetServices<NetPress.Plugins.IPluginMigrator>().ToList();
             var migrationReports = new List<PluginMigrationReport>(migrators.Count);
             if (migrators.Count > 0)
             {
                 try
                 {
-                    var migrationLock = _host.GetService<NetPress.Plugins.IDistributedLock>() ?? new InProcessLock();
+                    var migrationLock = _host.GetService<NetPress.Plugins.IDistributedLock>() ?? FallbackMigrationLock;
                     await using var migrationHandle = await migrationLock.AcquireAsync("netpress:migrations", cancellationToken);
                     foreach (var migrator in migrators)
                     {

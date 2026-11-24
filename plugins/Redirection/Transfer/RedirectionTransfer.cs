@@ -200,7 +200,8 @@ public sealed partial class RedirectionTransfer : IRedirectionTransfer
             reason = "a rule value exceeds 8,192 characters";
             malformed = true;
         }
-        else if (rule.Regex && !ValidRegex(rule.Url) || rule.Condition.Regex && !ValidRegex(rule.Condition.Value))
+        else if (rule.Regex && !ValidRegex(rule.Url, checkMixedGroups: true)
+            || rule.Condition.Regex && !ValidRegex(rule.Condition.Value, checkMixedGroups: false))
         {
             reason = "a regular expression is invalid or is not supported by .NET";
             malformed = true;
@@ -213,12 +214,15 @@ public sealed partial class RedirectionTransfer : IRedirectionTransfer
         return false;
     }
 
-    private static bool ValidRegex(string pattern)
+    private static bool ValidRegex(string pattern, bool checkMixedGroups)
     {
         try
         {
-            _ = new Regex(pattern, RegexOptions.CultureInvariant, PatternTimeout);
-            return true;
+            var expression = new Regex(Uri.UnescapeDataString(pattern), RegexOptions.CultureInvariant | RegexOptions.Singleline, PatternTimeout);
+            if (!checkMixedGroups)
+                return true;
+            var names = expression.GetGroupNames();
+            return !(names.Any(static name => !int.TryParse(name, out _)) && names.Any(static name => name != "0" && int.TryParse(name, out _)));
         }
         catch (ArgumentException)
         {

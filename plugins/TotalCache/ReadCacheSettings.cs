@@ -92,9 +92,9 @@ internal sealed class SiteReadPolicy(ReadCacheSettingsStore settings) : IPublicR
         }
 
         var variant = RequestCacheGroups.Select(http, config.Groups);
-        var vary = Vary(http, config.Groups);
         if (variant.Bypass)
             return new PublicPageCacheRule(TimeSpan.Zero);
+        var vary = Vary(http, config.Groups);
         return new PublicPageCacheRule(TimeSpan.FromSeconds(config.LifetimeSeconds), $"{config.Generation:N}:{variant.Partition}")
         {
             StoreKey = config.Storage == "memory" ? null : config.Storage,

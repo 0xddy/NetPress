@@ -33,7 +33,7 @@ public sealed partial class CoreBlockRenderer
             {
                 ContentRenderer = (tree, extra) => RenderContentAsync(tree, inherited, extra, Styles, hookAnchor: null),
             };
-            var runtime = _services.GetService<IShortcodeRuntime>() ?? new ShortcodeRuntime(BuiltinShortcodes.Default);
+            var runtime = _services.GetService<IShortcodeRuntime>() ?? ShortcodeRuntime.Default;
             var rendered = (await runtime.RenderAsync(source, context).ConfigureAwait(false)).Value;
             Tags.UnionWith(context.CacheTags);
             if (protectedRegions.Count > 0)

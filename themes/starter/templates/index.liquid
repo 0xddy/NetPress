@@ -1,8 +1,19 @@
 {% layout 'base' %}
+{% if request.is_search %}
+  <h1 class="archive-title">{{ '搜索：' | t }}{{ request.search }}</h1>
+{% elsif request.term %}
+  <h1 class="archive-title">{{ request.term.name }}</h1>
+{% elsif request.author %}
+  <h1 class="archive-title">{{ request.author.display_name }}</h1>
+{% elsif request.date %}
+  <h1 class="archive-title">{{ request.date.label }}</h1>
+{% endif %}
 {% for item in contents %}
   <article>
     <h2><a href="{{ item.url }}">{{ item.title }}</a></h2>
     <p>{{ item.excerpt }}</p>
   </article>
+{% else %}
+  <p class="empty">{{ '暂无内容。' | t }}</p>
 {% endfor %}
 {% paginate %}

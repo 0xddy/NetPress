@@ -53,7 +53,7 @@
 
 - 本批实现及验收完成，提交内容覆盖上述范围。已有 `docs/plan/33-collaboration.html` 及并行架构任务的额外工作区改动不包含在本批提交内；架构任务独立提交在 `codex/architecture-lean`，两批的分支与提交以 Git 为准。
 - 保留复用 `netpress-mysql-84` / `netpress-postgres-compat`，网络 `netpress-tt5_default`，别名 `mysql-84` / `postgres-compat`；专用卷分别为 `netpress-mysql-84-data` / `netpress-postgres-compat-data`，使用 Docker 本地存储和默认持久化设置。
-- 测试通过 `NETPRESS_TEST_MYSQL` / `NETPRESS_TEST_POSTGRES` 连接复用容器，每个夹具隔离并清理自己的数据库。删除容器时同步清理专用数据卷的规则已写入根 `agent.md`；命名卷需显式删除，共享或明确保留的卷除外。
+- 测试通过 `NETPRESS_TEST_MYSQL` / `NETPRESS_TEST_POSTGRES` 连接复用容器，每个夹具隔离并清理自己的数据库。删除容器时同步清理专用数据卷的规则已写入根 `AGENTS.md`；命名卷需显式删除，共享或明确保留的卷除外。
 - CLI 冒烟库 `np_smoke_20261118_mysql84` 和外置 `mysql-84/smoke-site` 保留供后续检查；冒烟宿主已退出，原有 5518 宿主及 WordPress 参考环境未改动。
 - 产品代码在主仓编辑，构建副本为开发容器 `/lab/work`。同步需包含新增文件并排除 `._*`；累计清单在证据根目录 `synced-files.txt`，本批文件清单为 `commit-files.txt`。构建产物在 `/lab/work/artifacts`。
 - 使用 EF CLI 时配置参数写 `--configuration Release`（`-c` 是 context）；多提供者的模型检查顺序执行，避免共用 BuildHost 复制目录产生竞争。

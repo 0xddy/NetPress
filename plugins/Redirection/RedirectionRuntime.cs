@@ -25,6 +25,8 @@ internal sealed partial class RedirectionRuntime(
     IContentStore contents, IPermalinkRouter router, IPublicRequestDispatcher dispatcher, ISiteInfo site,
     TimeProvider clock, RemotePassThrough remote, IPageRenderer renderer, ITermStore terms, IUserDirectory users, ILogger<RedirectionRuntime> logger)
 {
+    private const string SensitiveHeaderMarker = "authorization";
+    private static readonly TimeSpan RegexBudget = TimeSpan.FromMilliseconds(250);
     private HttpContext? _http;
     private RuleIndex? _index;
     private RedirectionSettings? _settings;
@@ -41,7 +43,7 @@ internal sealed partial class RedirectionRuntime(
             _http = http;
             _originalUrl = http.Request.PathBase + http.Request.Path + http.Request.QueryString;
             _index = await store.IndexAsync(ct);
-            _settings = JsonSerializer.Deserialize(_index.SettingsJson, RedirectionJson.Default.RedirectionSettings) ?? new();
+            _settings = _index.Settings;
             http.Response.OnStarting(() =>
             {
                 ApplyHeaders(http);
@@ -78,7 +80,7 @@ internal sealed partial class RedirectionRuntime(
     public async Task<RedirectDecision?> EvaluateAsync(HttpContext http, bool? is404, CancellationToken ct)
     {
         _index ??= await store.IndexAsync(ct);
-        _settings ??= JsonSerializer.Deserialize(_index.SettingsJson, RedirectionJson.Default.RedirectionSettings) ?? new();
+        _settings ??= _index.Settings;
         if (is404 is null && SiteRedirect(http, _settings.Site) is { } siteTarget)
             return new(null, "url", 301, siteTarget);
         if (is404 == true && await MigratedPermalinkAsync(http, _settings.Site, ct) is { } migrated)
@@ -87,17 +89,30 @@ internal sealed partial class RedirectionRuntime(
         var query = http.Request.QueryString.Value ?? "";
         var key = RuleValidation.SourceKey(path);
         var exact = _index.Exact.TryGetValue(key, out var found) ? found : [];
-        var candidates = exact.Concat(_index.Regex).Select(static json => JsonSerializer.Deserialize(json, RedirectionJson.Default.RedirectRule)!)
-            .OrderBy(static rule => rule.Position).ThenBy(static rule => rule.Id);
-        foreach (var rule in candidates)
+        var candidates = exact.Concat(_index.Regex)
+            .OrderBy(static entry => entry.Rule.Position).ThenBy(static entry => entry.Rule.Id);
+        var regexElapsed = TimeSpan.Zero;
+        var regexBudgetExceeded = false;
+        foreach (var entry in candidates)
         {
             ct.ThrowIfCancellationRequested();
+            var rule = entry.Rule;
+            // 与原版两阶段一致：先判定阶段与正则预算，再执行匹配与条件，避免 404 规则消耗正常请求预算。
+            if ((rule.Match == "page") != (is404 is not null))
+                continue;
+            if (rule.Regex && regexBudgetExceeded)
+                continue;
             try
             {
-                if (!UrlMatching.Match(rule, path, query, out var captures))
-                    continue;
-                // 与原版两阶段一致：普通规则先执行，404 条件仅在路由确认后执行。
-                if ((rule.Match == "page") != (is404 is not null))
+                var start = rule.Regex ? clock.GetTimestamp() : 0;
+                var matchedUrl = UrlMatching.Match(rule, entry.Pattern, path, query, out var captures);
+                if (rule.Regex)
+                {
+                    regexElapsed += clock.GetElapsedTime(start);
+                    if (regexElapsed >= RegexBudget)
+                        regexBudgetExceeded = true;
+                }
+                if (!matchedUrl)
                     continue;
                 var matched = await ConditionAsync(rule, http, is404 == true, ct);
                 var target = matched ? rule.Target : rule.UnmatchedTarget;
@@ -135,6 +150,12 @@ internal sealed partial class RedirectionRuntime(
             }
             catch (RegexMatchTimeoutException)
             {
+                if (rule.Regex)
+                {
+                    regexElapsed += TimeSpan.FromMilliseconds(50);
+                    if (regexElapsed >= RegexBudget)
+                        regexBudgetExceeded = true;
+                }
                 RegexTimeout(logger, rule.Id);
             }
         }
@@ -412,17 +433,21 @@ internal sealed partial class RedirectionRuntime(
             if (source == "REMOTE_ADDR")
                 return address;
             var candidates = http.Request.Headers[source].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (candidates.Length == 0 || candidates.Any(static value => !IPAddress.TryParse(value, out _)))
+            if (candidates.Length == 0)
                 continue;
             var selected = address;
+            var parsed = false;
             for (var index = candidates.Length - 1; index >= 0; index--)
             {
-                var candidate = IPAddress.Parse(candidates[index]);
+                if (!IPAddress.TryParse(candidates[index], out var candidate))
+                    break;
+                parsed = true;
                 selected = candidate.IsIPv4MappedToIPv6 ? candidate.MapToIPv4() : candidate;
                 if (!settings.TrustedProxies.Any(range => IpRanges.Contains(range, selected)))
                     return selected;
             }
-            return selected;
+            if (parsed)
+                return selected;
         }
         return address;
     }
@@ -434,8 +459,30 @@ internal sealed partial class RedirectionRuntime(
         return new IPAddress(bytes).ToString();
     }
 
-    public static bool SensitiveHeader(string name) => name.Contains("authorization", StringComparison.OrdinalIgnoreCase) || name.Contains("cookie", StringComparison.OrdinalIgnoreCase)
-        || name.Contains("token", StringComparison.OrdinalIgnoreCase) || name.Contains("secret", StringComparison.OrdinalIgnoreCase) || name.Contains("key", StringComparison.OrdinalIgnoreCase);
+    public static bool SensitiveHeader(string name) => name.Contains(SensitiveHeaderMarker, StringComparison.OrdinalIgnoreCase)
+        || name.Contains("cookie", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("token", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("secret", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("key", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("password", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("credential", StringComparison.OrdinalIgnoreCase);
+
+    internal static string XmlSafe(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return value;
+        foreach (var ch in value)
+        {
+            if (IsInvalidXmlChar(ch))
+                return StripInvalidXmlChars(value);
+        }
+        return value;
+    }
+
+    private static bool IsInvalidXmlChar(char ch) => ch < 0x20 && ch is not ('\t' or '\n' or '\r');
+
+    private static string StripInvalidXmlChars(string value) =>
+        string.Concat(value.Where(static ch => !IsInvalidXmlChar(ch)));
     private static string Limit(string value, int length) => value.Length <= length ? value : value[..length];
     private static Uri Absolute(HttpContext http, string target) => new(new Uri(http.Request.Scheme + "://" + http.Request.Host + "/"), target);
     private static bool SameUrl(HttpContext http, string target) => Uri.Compare(Absolute(http, target), Absolute(http, http.Request.PathBase + http.Request.Path + http.Request.QueryString), UriComponents.AbsoluteUri & ~UriComponents.Fragment, UriFormat.SafeUnescaped, StringComparison.Ordinal) == 0;

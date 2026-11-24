@@ -13,26 +13,29 @@ namespace NetPress.Data;
 /// <summary><see cref="ISettingStore"/> 的 EF 实现：一键一行 JSON；保存与删除后触发 <c>Settings.Changed.For(key)</c>。</summary>
 public sealed partial class SettingStore : ISettingStore, ISettingBatch
 {
+    private static readonly object ReadCacheKey = new();
+    private static readonly JsonElement NullValue = Parse("null");
     private readonly NetPressDbContext _db;
     private readonly IHooks _hooks;
     private readonly IHttpContextAccessor? _requests;
-    private readonly object _readCacheKey = new();
+    private readonly IDatabaseProvider? _provider;
     private List<SettingChanged>? _changes;
 
     /// <summary>创建存储。</summary>
     /// <param name="db">核心数据库上下文。</param>
     /// <param name="hooks">钩子。</param>
-    public SettingStore(NetPressDbContext db, IHooks hooks) : this(db, hooks, null)
+    public SettingStore(NetPressDbContext db, IHooks hooks) : this(db, hooks, null, null)
     {
     }
 
-    internal SettingStore(NetPressDbContext db, IHooks hooks, IHttpContextAccessor? requests)
+    internal SettingStore(NetPressDbContext db, IHooks hooks, IHttpContextAccessor? requests, IDatabaseProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(hooks);
         _db = db;
         _hooks = hooks;
         _requests = requests;
+        _provider = provider;
     }
 
     /// <summary>设置键是否合法。</summary>
@@ -74,7 +77,9 @@ public sealed partial class SettingStore : ISettingStore, ISettingBatch
 
         ClearRequestReads();
         var json = value.ValueKind == JsonValueKind.Undefined ? "null" : value.GetRawText();
+        var after = value.ValueKind == JsonValueKind.Undefined ? NullValue : value.Clone();
         var row = await _db.Settings.SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
+        var inserted = row is null;
         JsonElement? before = null;
         if (row is null)
         {
@@ -90,13 +95,29 @@ public sealed partial class SettingStore : ISettingStore, ISettingBatch
 
         try
         {
-            await _db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (inserted && _provider?.IsUniqueViolation(ex) == true)
+            {
+                // 并发首次写入撞上唯一键：分离失败的新增行，重读已存在的行完成更新。
+                _db.Entry(row).State = EntityState.Detached;
+                row = await _db.Settings.SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
+                if (row is null)
+                    throw;
+                before = Parse(row.Value);
+                row.Value = json;
+                row.Owner = owner;
+                await _db.SaveChangesAsync(cancellationToken);
+            }
         }
         finally
         {
-            _db.Entry(row).State = EntityState.Detached;
+            if (row is not null)
+                _db.Entry(row).State = EntityState.Detached;
         }
-        await ChangedAsync(new SettingChanged(key, before, Parse(json)), cancellationToken);
+        await ChangedAsync(new SettingChanged(key, before, after), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -149,19 +170,19 @@ public sealed partial class SettingStore : ISettingStore, ISettingBatch
         // 事务中的读取从数据库取值，回滚后也不会沿用事务开始前的快照。
         if (_db.Database.CurrentTransaction is not null || Transaction.Current is not null)
         {
-            http.Items.Remove(_readCacheKey);
+            http.Items.Remove(ReadCacheKey);
             return null;
         }
 
-        if (http.Items.TryGetValue(_readCacheKey, out var existing) && existing is Dictionary<string, JsonElement?> reads)
+        if (http.Items.TryGetValue(ReadCacheKey, out var existing) && existing is Dictionary<string, JsonElement?> reads)
             return reads;
 
         var snapshot = new Dictionary<string, JsonElement?>(StringComparer.Ordinal);
-        http.Items[_readCacheKey] = snapshot;
+        http.Items[ReadCacheKey] = snapshot;
         return snapshot;
     }
 
-    private void ClearRequestReads() => _requests?.HttpContext?.Items.Remove(_readCacheKey);
+    private void ClearRequestReads() => _requests?.HttpContext?.Items.Remove(ReadCacheKey);
 
     private async Task ChangedAsync(SettingChanged change, CancellationToken cancellationToken)
     {

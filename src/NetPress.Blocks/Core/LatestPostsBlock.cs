@@ -31,7 +31,7 @@ public sealed partial class LatestPostsBlock : BlockRenderer
         if (posts.Count == 0 && context.Options.Preview)
             return Html.Empty;
         var translator = PostData.Translator(context.Services);
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         var authors = new Dictionary<long, User>();
         var authorIds = posts.Where(static item => item.AuthorId.HasValue).Select(static item => item.AuthorId!.Value).Distinct().ToArray();
         if (block.GetBoolean("displayAuthor") && authorIds.Length > 0 && context.Services.GetService<IUserDirectory>() is { } users)

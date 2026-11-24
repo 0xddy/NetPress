@@ -334,8 +334,9 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         }
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(x => EF.Functions.Like(x.Content.Title, pattern, DatabaseDialect.LikeEscape) || EF.Functions.Like(x.File.FileName, pattern, DatabaseDialect.LikeEscape));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim().ToLowerInvariant()) + "%";
+            source = source.Where(x => EF.Functions.Like(ContentSearchFunctions.Fold(x.Content.Title)!, pattern, DatabaseDialect.LikeEscape)
+                || EF.Functions.Like(ContentSearchFunctions.Fold(x.File.FileName)!, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (!string.IsNullOrEmpty(query.MimePrefix))
@@ -456,7 +457,18 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             return false;
         }
 
-        foreach (var path in DeserializeVariants(variants).Values.Select(static v => v.Path).Append(item.Path).Append(item.OriginalPath).OfType<string>().Distinct(StringComparer.Ordinal))
+        var paths = DeserializeVariants(variants).Values.Select(static v => v.Path).Append(item.Path).Append(item.OriginalPath).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        await using (var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null)
+        {
+            await _db.Contents.Where(c => c.FeaturedMediaId == id).ExecuteUpdateAsync(s => s.SetProperty(static c => c.FeaturedMediaId, (long?)null), cancellationToken);
+            await _contents.DeleteAsync(id, cancellationToken);
+            if (tx is not null)
+            {
+                await tx.CommitAsync(cancellationToken);
+            }
+        }
+
+        foreach (var path in paths)
         {
             try
             {
@@ -472,8 +484,6 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             }
         }
 
-        await _db.Contents.Where(c => c.FeaturedMediaId == id).ExecuteUpdateAsync(s => s.SetProperty(static c => c.FeaturedMediaId, (long?)null), cancellationToken);
-        await _contents.DeleteAsync(id, cancellationToken);
         MediaLog.Deleted(_logger, id, item.Path);
         await _hooks.DoAsync(MediaHooks.Deleted, item, cancellationToken);
         return true;
@@ -689,6 +699,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         var result = await TransformImageAsync(item, edit.Operations, cancellationToken);
         var store = _files.GetRequired(item.Storage);
         var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
+        var createdPaths = new List<string>();
         try
         {
             var variants = new Dictionary<string, MediaVariant>(item.Variants, StringComparer.Ordinal);
@@ -705,6 +716,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
                     thumbnailPath = await WriteNewAsync(store, thumbnailPath, stream, cancellationToken);
                 }
 
+                createdPaths.Add(thumbnailPath);
                 variants[ImageSizes.Thumbnail] = new MediaVariant(thumbnailPath, thumbnail.Width, thumbnail.Height, thumbnail.MimeType);
                 KeepAnimation(row.Variants, variants);
                 row.Variants = SerializeVariants(variants);
@@ -718,13 +730,16 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
                     newPath = await WriteNewAsync(store, newPath, stream, cancellationToken, incrementEditSuffix: true);
                 }
 
+                createdPaths.Add(newPath);
                 var derived = await DeriveAsync(store, result.Content, result.MimeType, newPath, cancellationToken);
+                createdPaths.AddRange(derived.Variants.Values.Select(static v => v.Path));
                 var fresh = derived.Variants;
                 if (edit.Target == ImageEditTarget.AllButThumbnail && item.Variants.TryGetValue(ImageSizes.Thumbnail, out var oldThumbnail))
                 {
                     if (fresh.TryGetValue(ImageSizes.Thumbnail, out var replaced))
                     {
                         await TryDeleteAsync(store, replaced.Path, cancellationToken);
+                        createdPaths.Remove(replaced.Path);
                     }
 
                     fresh[ImageSizes.Thumbnail] = oldThumbnail;
@@ -742,6 +757,15 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             }
 
             await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            foreach (var createdPath in createdPaths)
+            {
+                await TryDeleteAsync(store, createdPath, CancellationToken.None);
+            }
+
+            throw;
         }
         finally
         {
@@ -867,19 +891,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             }
 
             var id = _site?.Current.TimeZone;
-            try
-            {
-                _zone = string.IsNullOrEmpty(id) ? TimeZoneInfo.Utc : TimeZoneInfo.FindSystemTimeZoneById(id);
-            }
-            catch (TimeZoneNotFoundException)
-            {
-                _zone = TimeZoneInfo.Utc;
-            }
-            catch (InvalidTimeZoneException)
-            {
-                _zone = TimeZoneInfo.Utc;
-            }
-
+            _zone = !string.IsNullOrEmpty(id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var found) ? found : TimeZoneInfo.Utc;
             return _zone;
         }
     }

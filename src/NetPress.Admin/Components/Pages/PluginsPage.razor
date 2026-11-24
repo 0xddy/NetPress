@@ -123,7 +123,7 @@
             }
             <div class="pg-plugins__meta">@Meta(row)</div>
           </td>
-          <td class="pg-plugins__col-auto">
+          <td class="@(CanAutoUpdate(row) ? "pg-plugins__col-auto" : "pg-plugins__col-auto is-empty")">
             @if (CanAutoUpdate(row))
             {
               var on = row.State?.AutoUpdate == true;
@@ -253,7 +253,7 @@
         <tr>
           <td class="np-col-check"><label class="np-sr" for="@checkId">@T["CommentList.SelectAll"].Value</label><input type="checkbox" id="@checkId" data-np-check-all="np-plugin-actions" /></td>
           <th scope="col" class="pg-plugins__col-name">@T["PluginsPanel.Plugins"].Value</th>
-          <th scope="col">@T["MenuEditor.Description"].Value</th>
+          <th scope="col" class="pg-plugins__col-desc">@T["MenuEditor.Description"].Value</th>
           <th scope="col" class="pg-plugins__col-auto">@T["PluginDetailPage.AutoUpdates"].Value</th>
         </tr>
     };

@@ -20,6 +20,10 @@ internal static partial class ModelConventions
         static value => value.Kind == DateTimeKind.Utc ? value : value.ToUniversalTime(),
         static value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
+    private static readonly ValueConverter<DateTime?, DateTime?> UtcNullableConverter = new(
+        static value => value.HasValue ? (value.Value.Kind == DateTimeKind.Utc ? value.Value : value.Value.ToUniversalTime()) : null,
+        static value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null);
+
     /// <summary>把所有列名、主键、外键、索引名转成 snake_case；表名由各实体显式指定。</summary>
     public static void UseSnakeCaseNames(this ModelBuilder modelBuilder)
     {
@@ -60,6 +64,10 @@ internal static partial class ModelConventions
                 if (property.ClrType == typeof(DateTime))
                 {
                     property.SetValueConverter(UtcConverter);
+                }
+                else if (property.ClrType == typeof(DateTime?))
+                {
+                    property.SetValueConverter(UtcNullableConverter);
                 }
             }
         }

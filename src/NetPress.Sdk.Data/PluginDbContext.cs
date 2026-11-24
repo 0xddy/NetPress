@@ -1,5 +1,8 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 
 namespace NetPress.Data;
 
@@ -43,7 +46,16 @@ public abstract partial class PluginDbContext : DbContext
     /// <summary>列名、主键 / 外键 / 索引名是否自动转成 snake_case（和核心表一致）；显式起过名的不动。默认开。</summary>
     protected virtual bool UseSnakeCaseNames => true;
 
-    /// <summary>给每个实体的表名加前缀并套命名约定；子类重写时先调用 <c>base.OnModelCreating</c>，配置完自己的实体后在末尾调一次 <see cref="ApplyConventions"/>（重复调无副作用）。</summary>
+    /// <summary>注册模型定型约定：自动为实体表名加插件前缀并套 snake_case，即使子类未在 <c>OnModelCreating</c> 末尾手动调用 <see cref="ApplyConventions"/>。</summary>
+    /// <param name="configurationBuilder">约定配置构建器。</param>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(configurationBuilder);
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Conventions.Add(_ => new PluginNamingConvention(this));
+    }
+
+    /// <summary>给每个实体的表名加前缀并套命名约定；子类重写时先调用 <c>base.OnModelCreating</c>，配置完自己的实体后可再调一次 <see cref="ApplyConventions"/>（重复调无副作用）。</summary>
     /// <param name="modelBuilder">模型构建器。</param>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -52,14 +64,20 @@ public abstract partial class PluginDbContext : DbContext
         ApplyConventions(modelBuilder);
     }
 
-    /// <summary>给模型里还没加前缀的表加上插件前缀，再把没显式起名的列、键、索引转成 snake_case（子类在 <c>OnModelCreating</c> 末尾调用，确保自己配置的实体也套上）。</summary>
+    /// <summary>给模型里还没加前缀的表加上插件前缀，再把没显式起名的列、键、索引转成 snake_case（可幂等调用）。</summary>
     /// <param name="modelBuilder">模型构建器。</param>
     protected void ApplyConventions(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
-        foreach (var entity in modelBuilder.Model.GetEntityTypes())
+        ApplyNamingConventions(modelBuilder.Model);
+    }
+
+    private void ApplyNamingConventions(IMutableModel model)
+    {
+        foreach (var entity in model.GetEntityTypes())
         {
-            if (entity.IsOwned())
+            // 与主表同表拆分的 Owned 实体不单独改名，避免多个同类型拥有属性发生列名冲突；显式映射到独立表的 Owned 实体仍套用约定
+            if (entity.IsOwned() && entity.FindAnnotation("Relational:TableName") is null)
             {
                 continue;
             }
@@ -106,6 +124,14 @@ public abstract partial class PluginDbContext : DbContext
                     index.SetDatabaseName(ToSnakeCase(name));
                 }
             }
+        }
+    }
+
+    private sealed class PluginNamingConvention(PluginDbContext owner) : IModelFinalizingConvention
+    {
+        public void ProcessModelFinalizing(IConventionModelBuilder modelBuilder, IConventionContext<IConventionModelBuilder> context)
+        {
+            owner.ApplyNamingConventions((IMutableModel)modelBuilder.Metadata);
         }
     }
 

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin;
 using NetPress.Api;
 using NetPress.Assets;
+using NetPress.Caching;
 using NetPress.Hooks;
 using NetPress.Rendering;
 using NetPress.Routing;
@@ -22,7 +23,7 @@ public sealed class QueryMonitorPlugin : Plugin
     private const string Prefix = "/api/netpress.query-monitor/v1";
     private const string Style = "np-query-monitor-style";
     private const string Module = "np-query-monitor-panel";
-    private readonly HttpContextAccessor _http = new();
+    private IHttpContextAccessor? _http;
 
     /// <inheritdoc />
     public override void ConfigureServices(IServiceCollection services, PluginContext context)
@@ -64,16 +65,22 @@ public sealed class QueryMonitorPlugin : Plugin
         shell.Assets.Style(Style, "wwwroot/panel.css");
         shell.Assets.Module(Module, "wwwroot/panel.js");
         shell.Api.Map("v1", Map);
-        shell.Hooks.On(ShellHooks.Ready, static (_, context) =>
+        shell.Hooks.On(ShellHooks.Ready, (_, context) =>
         {
+            _http = context.Services.GetService<IHttpContextAccessor>();
             context.Services.GetRequiredService<MonitorCollector>();
             return ValueTask.CompletedTask;
         }, id: "listen");
         shell.Hooks.On(RequestHooks.Authenticated, StartAsync, id: "start");
-        shell.Hooks.On(RequestHooks.Resolved, (resolved, _) =>
+        shell.Hooks.On(RequestHooks.Resolved, static (resolved, context) =>
         {
+            var http = context.Services.GetService<IHttpContextAccessor>()?.HttpContext;
+            var trace = http?.Features.Get<RequestTrace>();
+            if (trace is null)
+                return ValueTask.CompletedTask;
+            http!.Features.Get<IPageCacheFeature>()?.Exclude();
             var current = resolved.Request;
-            Current?.Add("route", current.Route.Kind.ToString(), "NetPress.Routing", "request.resolved", 0,
+            trace.Add("route", current.Route.Kind.ToString(), "NetPress.Routing", "request.resolved", 0,
                 detail: FormattableString.Invariant($"page={current.Page} · home={current.IsFrontPage} · singular={current.IsSingular} · archive={current.IsArchive} · search={current.IsSearch} · 404={current.Is404}"));
             return ValueTask.CompletedTask;
         }, id: "route");
@@ -93,18 +100,18 @@ public sealed class QueryMonitorPlugin : Plugin
             Current?.Add("template", args.Region, "NetPress.Theming", "render.region", 0);
             return html;
         }, priority: int.MaxValue, id: "template-part");
-        shell.Hooks.On(AssetHooks.Enqueue, (args, _) =>
+        shell.Hooks.On(AssetHooks.Enqueue, static (args, context) =>
         {
-            if (Current is not null)
+            if (TraceOf(context.Services) is not null)
             {
                 args.Queue.Enqueue(Style);
                 args.Queue.Enqueue(Module);
             }
             return ValueTask.CompletedTask;
         }, id: "assets");
-        shell.Hooks.FilterAsync(RenderHooks.Footer, (html, _, _) =>
+        shell.Hooks.FilterAsync(RenderHooks.Footer, static (html, _, context) =>
         {
-            var trace = Current;
+            var trace = TraceOf(context.Services);
             if (trace is null)
                 return ValueTask.FromResult(html);
             var summary = trace.Summary();
@@ -114,7 +121,10 @@ public sealed class QueryMonitorPlugin : Plugin
         }, id: "panel");
     }
 
-    private RequestTrace? Current => _http.HttpContext?.Features.Get<RequestTrace>();
+    private RequestTrace? Current => _http?.HttpContext?.Features.Get<RequestTrace>();
+
+    private static RequestTrace? TraceOf(IServiceProvider services) =>
+        services.GetService<IHttpContextAccessor>()?.HttpContext?.Features.Get<RequestTrace>();
 
     private static bool Skip(PathString path) =>
         path.StartsWithSegments(Prefix) || path.StartsWithSegments(Page) || path.StartsWithSegments("/_plugins") ||
@@ -137,6 +147,8 @@ public sealed class QueryMonitorPlugin : Plugin
         var trace = new RequestTrace(collector, access.UserId, access.Session,
             http.Request, context.Shell, services.GetRequiredService<TimeProvider>());
         http.Features.Set(trace);
+        NoStore(http);
+        http.Features.Get<IPageCacheFeature>()?.Exclude();
         collector.Memory.Start(trace);
         var abort = http.RequestAborted.UnsafeRegister(static state =>
         {
@@ -158,6 +170,8 @@ public sealed class QueryMonitorPlugin : Plugin
                     path = uri.GetComponents(UriComponents.HostAndPort | UriComponents.Path, UriFormat.UriEscaped);
                 trace.Add("route", "Redirect", "ASP.NET Core", "Location", 0, detail: path);
             }
+            if (http.Response.ContentType?.StartsWith("text/event-stream", StringComparison.OrdinalIgnoreCase) == true)
+                collector.Memory.Stop(trace);
             if (queue is not null && registry is not null && http.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
                 RecordAssets(trace, queue, registry);
             var summary = trace.Summary();

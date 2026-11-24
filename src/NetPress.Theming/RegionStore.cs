@@ -194,7 +194,7 @@ public sealed class RegionStore : IRegionStore
 
     private static string Key(string themeId, string region) => $"theme:region:{themeId}:{region}";
 
-    private static string HistoryKey(long id) => "netpress.region.history." + id.ToString(CultureInfo.InvariantCulture);
+    internal static string HistoryKey(long id) => "netpress.region.history." + id.ToString(CultureInfo.InvariantCulture);
 
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 

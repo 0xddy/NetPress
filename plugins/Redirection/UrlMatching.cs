@@ -21,14 +21,36 @@ internal static partial class UrlMatching
         return Uri.UnescapeDataString(path.Replace("%2f", "%252F", StringComparison.OrdinalIgnoreCase));
     }
 
-    public static bool Match(RedirectRule rule, string path, string query, out Match? captures)
+    public static Regex? TryBuildRegex(RedirectRule rule)
+    {
+        if (!rule.Regex)
+            return null;
+        try
+        {
+            return new Regex(Uri.UnescapeDataString(rule.Url),
+                RegexOptions.CultureInvariant | RegexOptions.Singleline | (rule.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None),
+                TimeSpan.FromMilliseconds(50));
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    public static bool Match(RedirectRule rule, string path, string query, out Match? captures) =>
+        Match(rule, null, path, query, out captures);
+
+    public static bool Match(RedirectRule rule, Regex? compiledRegex, string path, string query, out Match? captures)
     {
         captures = null;
         var comparison = rule.IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (rule.Regex)
         {
+            var regex = compiledRegex ?? TryBuildRegex(rule);
+            if (regex is null)
+                return false;
             var input = RegexInput(path, query);
-            captures = Regex.Match(input, Uri.UnescapeDataString(rule.Url), RegexOptions.CultureInvariant | RegexOptions.Singleline | (rule.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None), TimeSpan.FromMilliseconds(50));
+            captures = regex.Match(input);
             return captures.Success;
         }
         var expected = Path(rule.Url);
@@ -59,10 +81,14 @@ internal static partial class UrlMatching
     {
         if (captures is { Success: true })
         {
-            var replacement = target;
-            target = Regex.Replace(RegexInput(http.Request.Path.Value ?? "/", http.Request.QueryString.Value ?? ""),
-                Uri.UnescapeDataString(rule.Url), match => Replacement(replacement, match),
-                RegexOptions.CultureInvariant | RegexOptions.Singleline | (rule.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None), TimeSpan.FromMilliseconds(50));
+            var hasFixedAuthority = TryFixedHttpAuthority(target, out var expectedScheme, out var expectedAuthority);
+            target = Replacement(target, captures);
+            if (hasFixedAuthority && (!Uri.TryCreate(target, UriKind.Absolute, out var expanded) || expanded.UserInfo.Length > 0 ||
+                !string.Equals(expanded.Scheme, expectedScheme, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(expanded.Authority, expectedAuthority, StringComparison.OrdinalIgnoreCase)))
+            {
+                return "";
+            }
         }
         var userId = (http.User.GetUserId() ?? 0).ToString(CultureInfo.InvariantCulture);
         var login = Uri.EscapeDataString(http.User.Identity?.IsAuthenticated == true ? http.User.Identity.Name ?? "" : "");
@@ -115,6 +141,28 @@ internal static partial class UrlMatching
         if (extra.Length > 0)
             plain += (split < 0 ? "?" : plain.EndsWith('?') || plain.EndsWith('&') ? "" : "&") + string.Join('&', extra);
         return plain + fragment;
+    }
+
+    private static bool TryFixedHttpAuthority(string template, out string scheme, out string authority)
+    {
+        scheme = "";
+        authority = "";
+        int schemeLength;
+        if (template.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            schemeLength = 8;
+        else if (template.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            schemeLength = 7;
+        else
+            return false;
+
+        var rest = template.AsSpan(schemeLength);
+        var end = rest.IndexOfAny('/', '?', '#');
+        var authSpan = end < 0 ? rest : rest[..end];
+        if (authSpan.Length == 0 || authSpan.Contains('$') || authSpan.Contains('['))
+            return false;
+        scheme = template[..(schemeLength - 3)];
+        authority = authSpan.ToString();
+        return true;
     }
 
     // 与原插件的 URL 转换兼容；这里不是密码哈希或任何安全校验。

@@ -59,10 +59,14 @@ internal sealed class DeliveryAddress(ISiteInfo site, IConfiguration? configurat
         }
         if (!encoded && !mirror)
             return null;
-        if (config.Generation != Guid.Empty)
+        if (config.Generation != Guid.Empty && !HasDeliveryQuery(local))
             local = QueryHelpers.AddQueryString(local, "__np_delivery", config.Generation.ToString("N"));
         return mirror ? config.CdnOrigin + local : local;
     }
+
+    private static bool HasDeliveryQuery(string address) =>
+        address.Contains("?__np_delivery=", StringComparison.OrdinalIgnoreCase) ||
+        address.Contains("&__np_delivery=", StringComparison.OrdinalIgnoreCase);
 
     internal string? PurgePath(string address)
     {

@@ -31,14 +31,17 @@ public sealed class PluginEntryGenerator : IIncrementalGenerator
 
     private static string? GetPluginTypeName(GeneratorSyntaxContext context, CancellationToken cancellationToken)
     {
-        if (context.SemanticModel.GetDeclaredSymbol((ClassDeclarationSyntax)context.Node, cancellationToken) is not INamedTypeSymbol symbol || symbol.IsAbstract)
+        if (context.SemanticModel.GetDeclaredSymbol((ClassDeclarationSyntax)context.Node, cancellationToken) is not INamedTypeSymbol symbol
+            || symbol.IsAbstract
+            || symbol.IsGenericType
+            || symbol.DeclaredAccessibility == Accessibility.Private)
         {
             return null;
         }
 
         for (var baseType = symbol.BaseType; baseType is not null; baseType = baseType.BaseType)
         {
-            if (baseType.ToDisplayString() == PluginBaseType)
+            if (baseType.ContainingAssembly?.Name == "NetPress.Sdk" && baseType.ToDisplayString() == PluginBaseType)
             {
                 return symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             }

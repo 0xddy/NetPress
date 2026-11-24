@@ -84,7 +84,7 @@
 .pg-dash__glance { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 0; margin: 0 0 10px; padding: 0; list-style: none; }
 .pg-dash__glance a { display: inline-flex; align-items: center; gap: 5px; height: 20px; vertical-align: top; text-decoration: none; }
 .pg-dash__glance svg { flex: none; color: var(--npa-text-3); }
-.pg-dash__version { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.pg-dash__version { line-height: 1.5; }
 
 /* 动态：分块，块间细线；列表奇数行浅底，左列日期 */
 .pg-dash__block { margin: 0 -12px 6px; padding: 8px 12px 4px; border-bottom: 1px solid var(--npa-border-subtle); }

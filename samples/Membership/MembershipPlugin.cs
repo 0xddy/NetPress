@@ -60,9 +60,12 @@ public sealed class MembershipPlugin : Plugin
             _ = await roles.CreateAsync(MemberRole, "示例会员", [ReadCapability], context.CancellationToken);
         }
 
-        // 已有角色由管理员维护；重新启用不会恢复管理员主动撤销的能力。
-        var capabilities = context.Services.GetRequiredService<ICapabilityRegistry>().ForContentType(ContentType);
-        _ = await roles.GrantAsync(CoreRoles.Editor, capabilities, context.CancellationToken);
+        if (context.IsFirstActivation)
+        {
+            // 已有角色由管理员维护；重新启用不会恢复管理员主动撤销的能力。
+            var capabilities = context.Services.GetRequiredService<ICapabilityRegistry>().ForContentType(ContentType);
+            _ = await roles.GrantAsync(CoreRoles.Editor, capabilities, context.CancellationToken);
+        }
     }
 
     private static async Task<IResult> ReadAsync(HttpContext http, string slug)

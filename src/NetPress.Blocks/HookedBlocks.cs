@@ -107,14 +107,21 @@ internal static class HookedBlocks
 
     private sealed class Expander(HookIndex index, IBlockRegistry registry, IHooks? hooks, BlockRenderOptions options)
     {
+        private const int MaxDepth = 64;
+
         /// <summary>展开一列同级区块；没变化返回同一个列表。</summary>
-        public IReadOnlyList<Block> List(IReadOnlyList<Block> blocks)
+        public IReadOnlyList<Block> List(IReadOnlyList<Block> blocks, int depth = 0)
         {
+            if (depth >= MaxDepth || blocks.Count == 0)
+            {
+                return blocks;
+            }
+
             List<Block>? result = null;
             for (var i = 0; i < blocks.Count; i++)
             {
                 var block = blocks[i];
-                var expanded = Children(block);
+                var expanded = Children(block, depth);
                 var before = Hooked(block.Type, block, BlockHookPosition.Before, block.IgnoredHookedBlocks);
                 var after = Hooked(block.Type, block, BlockHookPosition.After, block.IgnoredHookedBlocks);
                 if (result is null && (before.Count > 0 || after.Count > 0 || !ReferenceEquals(expanded, block)))
@@ -140,9 +147,14 @@ internal static class HookedBlocks
         }
 
         /// <summary>展开一个区块的子区块（能放子区块的锚点里插头尾）；没变化返回同一个区块。</summary>
-        public Block Children(Block block)
+        public Block Children(Block block, int depth = 0)
         {
-            var children = List(block.Children);
+            if (depth >= MaxDepth)
+            {
+                return block;
+            }
+
+            var children = List(block.Children, depth + 1);
             if (registry.Find(block.Type) is { Content.Kind: BlockContentKind.Blocks })
             {
                 var first = Hooked(block.Type, block, BlockHookPosition.FirstChild, block.IgnoredHookedBlocks);

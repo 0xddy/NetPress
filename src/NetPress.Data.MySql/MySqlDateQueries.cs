@@ -13,6 +13,7 @@ namespace NetPress.Data.MySql;
 /// <summary>按站点实际使用的时区存入应用 TZDB 的区间，查询仍由数据库一次分桶。</summary>
 internal sealed class MySqlDateQueries
 {
+    private const int MaxCachedZones = 256;
     private readonly ConcurrentDictionary<string, bool> _prepared = new(StringComparer.Ordinal);
 
     internal async Task<IQueryable<int>> LocalDatesAsync(NetPressDbContext database, IQueryable<IContentRow> rows, string timeZone, CancellationToken cancellationToken)
@@ -23,10 +24,14 @@ internal sealed class MySqlDateQueries
         var preparedKey = connection + ":" + key;
         if (!_prepared.ContainsKey(preparedKey))
         {
-            await using var lease = await new MySqlAdvisoryLock(connection).AcquireAsync("netpress:zone:" + key, cancellationToken);
             if (!await database.Set<TimeZoneIntervalRecord>().AnyAsync(value => value.ZoneKey == key, cancellationToken))
-                await InsertIntervalsAsync(database, zone, key, cancellationToken);
-            if (database.Database.CurrentTransaction is null)
+            {
+                await using var lease = await new MySqlAdvisoryLock(connection).AcquireAsync("netpress:zone:" + key, cancellationToken);
+                if (!await database.Set<TimeZoneIntervalRecord>().AnyAsync(value => value.ZoneKey == key, cancellationToken))
+                    await InsertIntervalsAsync(database, zone, key, cancellationToken);
+            }
+
+            if (database.Database.CurrentTransaction is null && _prepared.Count < MaxCachedZones)
                 _prepared.TryAdd(preparedKey, true);
         }
         return from row in rows

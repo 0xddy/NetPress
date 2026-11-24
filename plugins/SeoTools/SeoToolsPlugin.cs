@@ -13,6 +13,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Documents;
 using NetPress.Hooks;
+using NetPress.Jobs;
 using NetPress.Media;
 using NetPress.Rendering;
 using NetPress.Routing;
@@ -110,9 +111,12 @@ public sealed class SeoToolsPlugin : Plugin
         shell.Hooks.On(BlockBindingHooks.Changed, static (change, context) =>
             InvalidateScoresAsync([BlockBindingHooks.TagFor(change.Source, change.Dependency)], context), id: "score-binding-changed");
         shell.Hooks.On(TermHooks.Saving, ValidateTermAsync, id: "validate-term-fields");
-        shell.Hooks.On(TermHooks.Saved, static (_, context) => InvalidateScoresAsync([CacheTags.Terms], context), id: "score-term-saved");
-        shell.Hooks.On(TermHooks.Deleted, static (_, context) => InvalidateScoresAsync([CacheTags.Terms], context), id: "score-term-deleted");
+        shell.Hooks.On(TermHooks.Saved, static (_, context) => InvalidateScoresAsync([CacheTags.Terms], context, immediate: false), id: "score-term-saved");
+        shell.Hooks.On(TermHooks.Deleted, static (_, context) => InvalidateScoresAsync([CacheTags.Terms], context, immediate: false), id: "score-term-deleted");
         shell.Hooks.On(SettingsHooks.Changed.For(ReadingSettings.Key), ScoreReadingSettingsAsync, id: "score-reading-settings");
+        shell.Hooks.On(UserHooks.Saved, static (_, context) => InvalidateDiscoveryCache(context), id: "discovery-user-saved");
+        shell.Hooks.On(UserHooks.Deleted, static (_, context) => InvalidateDiscoveryCache(context), id: "discovery-user-deleted");
+        shell.Hooks.On(SettingsHooks.Changed, static (_, context) => InvalidateDiscoveryCache(context), id: "discovery-settings-changed");
         shell.Hooks.FilterAsync(TermHooks.AdminFields, SelectTermFieldsAsync, id: "term-form");
         SeoTermAdmin.Configure(shell);
         shell.Hooks.Takeover(RenderHooks.Metadata, static async (args, context) => Takeover.Handled(
@@ -158,10 +162,25 @@ public sealed class SeoToolsPlugin : Plugin
         if (!deleteData)
             return;
         await using var lease = await context.Services.GetRequiredService<IDistributedLock>().AcquireAsync(SeoLinkGraph.LockName, context.CancellationToken);
+        var jobs = context.Services.GetRequiredService<IJobQueue>();
+        while (true)
+        {
+            var page = await jobs.QueryAsync(new JobQuery { PluginId = Id, Statuses = [JobStatus.Pending, JobStatus.Failed, JobStatus.Dead, JobStatus.Succeeded], PageSize = 500 }, context.CancellationToken);
+            if (page.Items.Count == 0)
+                break;
+            var removed = 0;
+            foreach (var job in page.Items)
+                removed += await jobs.DeleteAsync(job.Id, context.CancellationToken) ? 1 : 0;
+            if (removed == 0)
+                break;
+        }
         await using var db = new SeoLinkDbContext(context.Services.CreatePluginDbContextOptions<SeoLinkDbContext>(context.Plugin));
-        await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS netpress_seo_tools_link_edges", context.CancellationToken);
-        await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS netpress_seo_tools_link_sources", context.CancellationToken);
-        await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS __efmigrations_netpress_seo_tools", context.CancellationToken);
+        foreach (var table in new[] { db.TablePrefix + "link_edges", db.TablePrefix + "link_sources", PluginDbContext.MigrationsHistoryTableOf(Id) })
+        {
+#pragma warning disable EF1003 // 表名仅由插件前缀与常量表名构成，不含用户输入。
+            await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS " + table, context.CancellationToken);
+#pragma warning restore EF1003
+        }
     }
 
     private static async ValueTask QueueLinkRebuildAsync(SettingChanged _, HookContext context) =>
@@ -293,11 +312,17 @@ public sealed class SeoToolsPlugin : Plugin
                     tags.Add(CacheTags.Content(id));
             }
         }
-        return tags.Count == 0 ? ValueTask.CompletedTask : InvalidateScoresAsync(tags, context);
+        return tags.Count == 0 ? ValueTask.CompletedTask : InvalidateScoresAsync(tags, context, immediate: false);
     }
 
-    private static ValueTask InvalidateScoresAsync(IEnumerable<string> tags, HookContext context) =>
-        new(context.Services.GetRequiredService<SeoAssessmentStore>().InvalidateAsync(tags, except: null, context.CancellationToken));
+    private static ValueTask InvalidateDiscoveryCache(HookContext context)
+    {
+        context.Services.GetRequiredService<IObjectCache>().RemoveByTag(Id);
+        return ValueTask.CompletedTask;
+    }
+
+    private static ValueTask InvalidateScoresAsync(IEnumerable<string> tags, HookContext context, bool immediate = true) =>
+        new(context.Services.GetRequiredService<SeoAssessmentStore>().InvalidateAsync(tags, except: null, context.CancellationToken, immediate));
 
     private static async Task<AdminBulkResult> BulkSelectionAsync(AdminBulkContext context)
     {

@@ -88,10 +88,26 @@ public sealed class LayeredFileProvider : IFileProvider
     /// <summary>Fluid.ViewEngine 用 <c>Path.Combine</c> 拼布局路径，Windows 上会带反斜杠。</summary>
     /// <param name="subpath">路径。</param>
     /// <returns>归一化的相对路径。</returns>
-    public static string Normalize(string subpath)
+    public static string Normalize(string subpath) =>
+        (subpath ?? "").Replace('\\', '/').TrimStart('/');
+
+    /// <summary>校验归一化后的相对路径不含空段、<c>.</c>、<c>..</c> 或盘符冒号。</summary>
+    internal static bool IsSafeRelativePath(string normalized)
     {
-        var path = (subpath ?? "").Replace('\\', '/');
-        return path.StartsWith('/') ? path[1..] : path;
+        if (string.IsNullOrEmpty(normalized) || normalized.Contains(':', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (var segment in normalized.Split('/'))
+        {
+            if (segment.Length == 0 || segment is "." or "..")
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private IFileInfo Lookup(string path)

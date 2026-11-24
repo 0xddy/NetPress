@@ -8,7 +8,7 @@ public sealed class PreformattedBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         var verse = context.Block.Type == "core/verse";
-        var sanitizer = context.Services.GetService(typeof(IRichTextSanitizer)) as IRichTextSanitizer ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         var content = QuoteBlock.SanitizeCitation(context.Block.GetString("content") ?? "", sanitizer);
         var classes = verse ? "np-block-verse" : "np-block-preformatted";
         if (verse && TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align)

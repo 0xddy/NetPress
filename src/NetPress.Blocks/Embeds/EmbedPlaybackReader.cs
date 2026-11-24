@@ -7,7 +7,7 @@ using NetPress.Caching;
 namespace NetPress.Blocks;
 
 /// <summary>读取固定的 oEmbed 端点，仅保留尺寸与类型。</summary>
-internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
+internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader
 {
     private readonly IObjectCache _cache;
     private readonly HttpClient _client;
@@ -16,15 +16,8 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
     private readonly VisualEmbedResolver? _visual;
     private readonly PublicationEmbedResolver? _publication;
 
-    public EmbedPlaybackReader(IObjectCache cache, WordPressTvEmbedResolver wordPressTv, ReverbNationEmbedResolver reverbNation,
-        VisualEmbedResolver visual, PublicationEmbedResolver? publication = null) : this(cache, new HttpClient(new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            AutomaticDecompression = DecompressionMethods.All,
-            MaxResponseHeadersLength = 16,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-        }))
+    public EmbedPlaybackReader(IObjectCache cache, BlocksHttpClient http, WordPressTvEmbedResolver wordPressTv, ReverbNationEmbedResolver reverbNation,
+        VisualEmbedResolver visual, PublicationEmbedResolver? publication = null) : this(cache, http.CreateClient())
     {
         _wordPressTv = wordPressTv;
         _reverbNation = reverbNation;
@@ -147,6 +140,4 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
             int.TryParse(iframe.GetAttribute("height"), NumberStyles.None, CultureInfo.InvariantCulture, out height)
             ? (width, height) : default;
     }
-
-    public void Dispose() => _client.Dispose();
 }

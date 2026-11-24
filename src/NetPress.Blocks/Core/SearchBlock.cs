@@ -72,7 +72,7 @@ public sealed class SearchBlock : BlockRenderer
             html.Append("><form");
         html.Append(" method=\"get\" action=\"").Append(Html.Escape(action)).Append("\"><label for=\"").Append(id).Append("\" class=\"wp-block-search__label")
             .Append(showLabel ? "" : " screen-reader-text").Append('"').Append(Style(typography)).Append('>');
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var sanitizer = context.Sanitizer();
         html.Append(QuoteBlock.SanitizeCitation(label is null or "" or "0" ? fallback : label, sanitizer)).Append("</label><div class=\"wp-block-search__inside-wrapper")
             .Append(inside ? " " + string.Join(' ', borderClasses) : "").Append('"');
         double? width = context.Attrs.TryGetProperty("width", out var widthValue) && widthValue.ValueKind == JsonValueKind.Number && widthValue.TryGetDouble(out var number) ? number : null;

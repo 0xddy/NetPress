@@ -5,7 +5,7 @@
 import { flushCodeDraft } from "../code-draft";
 import { publish } from "../actions";
 import type { AppServices } from "../services";
-
+import { readStorage, writeStorage } from "../storage";
 import type { UiStore } from "../ui";
 
 const KEY = "npe.prepublish";
@@ -13,21 +13,13 @@ const KEY = "npe.prepublish";
 /** 要不要先出发布前检查（默认要）。 */
 export function prePublishEnabled(ui?: UiStore): boolean {
   if (ui) return ui.get().isPublishSidebarEnabled;
-  try {
-    return window.localStorage.getItem(KEY) !== "off";
-  } catch {
-    return true;
-  }
+  return readStorage(KEY) !== "off";
 }
 
 /** 记下偏好。 */
 export function setPrePublishEnabled(enabled: boolean, ui?: UiStore): void {
   if (ui) { ui.set({ isPublishSidebarEnabled: enabled }); return; }
-  try {
-    window.localStorage.setItem(KEY, enabled ? "on" : "off");
-  } catch {
-    // 无痕模式之类：记不住就算了
-  }
+  writeStorage(KEY, enabled ? "on" : "off");
 }
 
 /**

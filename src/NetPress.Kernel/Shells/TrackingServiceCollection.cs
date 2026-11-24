@@ -9,6 +9,21 @@ namespace NetPress.Kernel.Shells;
 /// </summary>
 internal sealed class TrackingServiceCollection(IServiceCollection inner) : IServiceCollection
 {
+    private static readonly HashSet<Type> MultiRegistrationServices =
+    [
+        typeof(NetPress.Contents.IContentCommitParticipant),
+        typeof(NetPress.Api.IExceptionProblemMapper),
+        typeof(NetPress.Plugins.IPluginMigrator),
+        typeof(NetPress.Kernel.Plugins.IPluginDataEraser),
+        typeof(NetPress.Caching.IPublicPageCachePolicy),
+        typeof(NetPress.Caching.IPublicReadCachePolicy),
+        typeof(NetPress.Caching.ISharedObjectCachePolicy),
+        typeof(NetPress.Assets.IPublicAssetTransformPolicy),
+        typeof(NetPress.Assets.IPublicDocumentTransform),
+        typeof(NetPress.Caching.IPublicResponsePolicy),
+        typeof(NetPress.Media.IPublicImageVariantPolicy),
+    ];
+
     private readonly HashSet<Type> _core = [.. inner.Select(static d => d.ServiceType)];
     private readonly Dictionary<Type, List<string>> _replacements = [];
 
@@ -32,7 +47,11 @@ internal sealed class TrackingServiceCollection(IServiceCollection inner) : ISer
         }
     }
 
-    public void Add(ServiceDescriptor item) => inner.Add(item);
+    public void Add(ServiceDescriptor item)
+    {
+        TrackImplicitOverride(item);
+        inner.Add(item);
+    }
 
     public void Clear()
     {
@@ -52,7 +71,11 @@ internal sealed class TrackingServiceCollection(IServiceCollection inner) : ISer
 
     public int IndexOf(ServiceDescriptor item) => inner.IndexOf(item);
 
-    public void Insert(int index, ServiceDescriptor item) => inner.Insert(index, item);
+    public void Insert(int index, ServiceDescriptor item)
+    {
+        TrackImplicitOverride(item);
+        inner.Insert(index, item);
+    }
 
     public bool Remove(ServiceDescriptor item)
     {
@@ -72,6 +95,18 @@ internal sealed class TrackingServiceCollection(IServiceCollection inner) : ISer
     }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    private void TrackImplicitOverride(ServiceDescriptor added)
+    {
+        if (!added.IsKeyedService
+            && added.ServiceType.IsInterface
+            && added.ServiceType.FullName is { } fullName
+            && fullName.StartsWith("NetPress.", StringComparison.Ordinal)
+            && !MultiRegistrationServices.Contains(added.ServiceType))
+        {
+            Track(added);
+        }
+    }
 
     private void Track(ServiceDescriptor removed)
     {

@@ -135,7 +135,18 @@ public static class UserEndpoints
             return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersEdit]);
         }
 
+        if (self && body.Password is { Length: > 0 })
+        {
+            return Problems.BadRequest("User.UsePOSTApiV1MePasswordToChangeYourOwn");
+        }
+
         if (body.Roles is not null && !await checker.HasAsync(http.User, Capabilities.UsersPromote, cancellationToken))
+        {
+            return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersPromote]);
+        }
+
+        if (!self && body.Password is { Length: > 0 } &&
+            await RequiresPromoteForPasswordChangeAsync(http, existing, users, checker, cancellationToken))
         {
             return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersPromote]);
         }
@@ -183,21 +194,50 @@ public static class UserEndpoints
     private static async Task<IResult> UnlockAsync(long id, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken) =>
         await users.UnlockAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound("User.UserDoesNotExist", id);
 
-    private static async Task<IResult> ResetPasswordAsync(HttpContext http, long id, PasswordResetRequest body, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ResetPasswordAsync(HttpContext http, long id, PasswordResetRequest body, IUserDirectory users, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(body);
         if (http.User.GetUserId() == id)
         {
             return Problems.BadRequest("User.UsePOSTApiV1MePasswordToChangeYourOwn");
         }
 
-        if (await users.GetAsync(id, cancellationToken) is null)
+        if (await users.GetAsync(id, cancellationToken) is not { } existing)
         {
             return Problems.NotFound("User.UserDoesNotExist", id);
         }
 
+        if (await RequiresPromoteForPasswordChangeAsync(http, existing, users, checker, cancellationToken))
+        {
+            return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersPromote]);
+        }
+
         var result = await users.SetPasswordAsync(id, body.Password, cancellationToken);
         return result.Vetoed ? Problems.Rejected(result.Messages) : Results.NoContent();
+    }
+
+    private static async Task<bool> RequiresPromoteForPasswordChangeAsync(
+        HttpContext http,
+        User target,
+        IUserDirectory users,
+        ICapabilityChecker checker,
+        CancellationToken cancellationToken)
+    {
+        if (await checker.HasAsync(http.User, Capabilities.UsersPromote, cancellationToken))
+        {
+            return false;
+        }
+
+        if (target.Roles.Contains(CoreRoles.Administrator, StringComparer.Ordinal))
+        {
+            return true;
+        }
+
+        if (http.User.GetUserId() is not { } callerId || await users.GetAsync(callerId, cancellationToken) is not { } caller)
+        {
+            return true;
+        }
+
+        return target.Roles.Any(role => !caller.Roles.Contains(role, StringComparer.Ordinal));
     }
 
     private static async Task<IResult> MeAsync(HttpContext http, ICurrentUser current, ICapabilityChecker checker, IPermalinkRouter router, CancellationToken cancellationToken)
@@ -286,11 +326,16 @@ public static class UserEndpoints
         return await tokens.RevokeAsync(id, userId, cancellationToken) ? Results.NoContent() : Problems.NotFound("User.TokenDoesNotExistOrHasBeenRevoked", id);
     }
 
-    private static async Task<IResult> LoginAsync(HttpContext http, LoginRequest body, IUserDirectory users, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> LoginAsync(HttpContext http, LoginRequest body, IUserDirectory users, AccountThrottle throttle, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(body.UserName) || string.IsNullOrEmpty(body.Password))
         {
             return Problems.BadRequest("User.AUsernameAndPasswordAreRequired");
+        }
+
+        if (!throttle.TryLogin(http.Connection.RemoteIpAddress, body.UserName))
+        {
+            return Problems.Problem(StatusCodes.Status429TooManyRequests, "AccountPages.TooManyRequestsPleaseTryAgainInAMoment", "AccountPages.TooManyRequestsPleaseTryAgainInAMoment");
         }
 
         var user = await users.CheckPasswordAsync(body.UserName, body.Password, cancellationToken);

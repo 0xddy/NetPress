@@ -45,6 +45,8 @@ public sealed class RedisCachePlugin : Plugin
     public override Task OnDeactivatingAsync(PluginLifecycleContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        // 旧 Shell 的在途操作仍留在上一代。
+        context.Services.GetRequiredService<RedisBackend>().StopRefreshing();
         return context.Services.GetRequiredService<RedisSettings>().RotateAsync(context.CancellationToken);
     }
 }

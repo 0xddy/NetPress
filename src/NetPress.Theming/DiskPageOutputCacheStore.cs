@@ -8,9 +8,9 @@ namespace NetPress.Theming;
 /// <summary>按键写入磁盘的输出缓存。临时文件和目标在同一目录，同机进程可共用一个目录。</summary>
 internal sealed partial class DiskPageOutputCacheStore(string directory, TimeProvider time, ILogger<DiskPageOutputCacheStore> logger) : IOutputCacheStore
 {
-    private const int MaximumFileBytes = 512 * 1024;
+    private const int MaximumFileBytes = 4 * 1024 * 1024;
     private const int MaximumTags = 1024;
-    private const long MaximumDirectoryBytes = 128L * 1024 * 1024;
+    private const long MaximumDirectoryBytes = 256L * 1024 * 1024;
     private static readonly EnumerationOptions EntryEnumeration = new()
     {
         RecurseSubdirectories = true,

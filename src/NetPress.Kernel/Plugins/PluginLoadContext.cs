@@ -32,7 +32,17 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
         }
 
         var path = _resolver.ResolveAssemblyToPath(assemblyName);
-        return path is null ? null : LoadFromAssemblyPath(path);
+        if (path is not null)
+        {
+            return LoadFromAssemblyPath(path);
+        }
+
+        if (assemblyName.Name is { } simple && simple.StartsWith("NetPress.", StringComparison.Ordinal))
+        {
+            throw new FileLoadException($"插件上下文拒绝加载未共享的宿主内部程序集：{simple}");
+        }
+
+        return null;
     }
 
     protected override IntPtr LoadUnmanagedDll(string unmanagedDllName)

@@ -473,10 +473,10 @@ msgstr "有效期"
 msgid "AccountPage.IHaveSavedIt"
 msgstr "我已保存"
 
-#. 如果您丢失了您的手机或是在公共电脑上登录了您的账户，您可以立即注销其他设备的登陆状态，并只保留此处的登录状态。
+#. 如果您丢失了您的手机或是在公共电脑上登录了您的账户，您可以立即注销其他设备的登录状态，并只保留此处的登录状态。
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:96
 msgid "AccountPage.IfYouLoseYourPhoneOrLeaveYourAccountLogged"
-msgstr "如果您丢失了您的手机或是在公共电脑上登录了您的账户，您可以立即注销其他设备的登陆状态，并只保留此处的登录状态。"
+msgstr "如果您丢失了您的手机或是在公共电脑上登录了您的账户，您可以立即注销其他设备的登录状态，并只保留此处的登录状态。"
 
 #. 最后使用
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:211
@@ -1179,10 +1179,10 @@ msgstr "「{0}」要选一个媒体。"
 msgid "AdminFieldForm.TypeID"
 msgstr "类型:ID"
 
-#. {0} 预览版 版本
+#. {0} 预览版
 #: src/NetPress.Admin/Components/Layout/AdminLayout.razor:45
 msgid "AdminLayout.PrereleaseVersion"
-msgstr "{0} 预览版 版本"
+msgstr "{0} 预览版"
 
 #. 立即重试
 #: src/NetPress.Admin/Components/Layout/AdminLayout.razor:14
@@ -4090,6 +4090,9 @@ msgstr "你的评论正在等待审核。"
 #: modules/NetPress.Modules.Comments/CommentsPlugin.cs:63
 msgid "CommentsPlugin.ReplyNestedTooDeep"
 msgstr "回复太深"
+
+msgid "CommentsPlugin.TooManyComments"
+msgstr "评论提交过于频繁，请稍后再试。"
 
 #. 多栏区块中的一栏。
 #: client/editor/src/schema/definitions.ts:594
@@ -29152,3 +29155,23 @@ msgstr "你的这版已自动保存。"
 #: client/editor/src/app/canvas/ConflictDialog.tsx
 msgid "ConflictDialog.BackupRetry"
 msgstr "重试备份"
+
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs
+msgid "Theming.PageFraction"
+msgstr "第 {0} / {1} 页"
+
+#: src/NetPress.Theming/FluidPageRenderer.cs
+msgid "Theming.NotFoundTitle"
+msgstr "未找到"
+
+#: src/NetPress.Theming/FluidPageRenderer.cs
+msgid "Theming.SearchTitle"
+msgstr "搜索：{0}"
+
+#: src/NetPress.Theming/FluidPageRenderer.cs
+msgid "Theming.TemplateErrorTitle"
+msgstr "模板错误"
+
+#: src/NetPress.Theming/FluidPageRenderer.cs
+msgid "Theming.TemplateErrorMessage"
+msgstr "页面模板无法渲染，已记录日志。"

@@ -51,22 +51,28 @@ public sealed class CapabilityChecker : ICapabilityChecker
         }
         else if (principal.GetUserId() is { } userId)
         {
-            var roleIds = await _db.UserRoles.AsNoTracking().Where(ur => ur.UserId == userId).Select(static ur => ur.RoleId).ToListAsync(cancellationToken);
-            if (roleIds.Count > 0)
+            var rows = await (
+                from ur in _db.UserRoles.AsNoTracking()
+                join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
+                join c in _db.RoleClaims.AsNoTracking().Where(static c => c.ClaimType == RoleRecord.CapabilityClaimType && c.ClaimValue != null)
+                    on r.Id equals c.RoleId into claims
+                from c in claims.DefaultIfEmpty()
+                where ur.UserId == userId
+                select new { RoleName = r.Name, ClaimValue = c != null ? c.ClaimValue : null })
+                .ToListAsync(cancellationToken);
+
+            if (rows.Any(static x => x.RoleName == CoreRoles.Administrator))
             {
-                var roleNames = await _db.Roles.AsNoTracking().Where(r => roleIds.Contains(r.Id)).Select(static r => r.Name!).ToListAsync(cancellationToken);
-                if (roleNames.Contains(CoreRoles.Administrator, StringComparer.Ordinal))
+                set.UnionWith(_registry.All.Select(static c => c.Name));
+            }
+            else
+            {
+                foreach (var row in rows)
                 {
-                    set.UnionWith(_registry.All.Select(static c => c.Name));
-                }
-                else
-                {
-                    var granted = await _db.RoleClaims.AsNoTracking()
-                        .Where(c => roleIds.Contains(c.RoleId) && c.ClaimType == RoleRecord.CapabilityClaimType && c.ClaimValue != null)
-                        .Select(static c => c.ClaimValue!)
-                        .Distinct()
-                        .ToListAsync(cancellationToken);
-                    set.UnionWith(granted.Where(_registry.Contains));
+                    if (row.ClaimValue is { } claim && _registry.Contains(claim))
+                    {
+                        set.Add(claim);
+                    }
                 }
             }
         }

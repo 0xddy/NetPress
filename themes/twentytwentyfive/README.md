@@ -43,7 +43,7 @@ dotnet run --project src/NetPress.Cli -- theme region reset --theme twentytwenty
 
 ## 风格与样板
 
-`styles/` 提供 23 个可选风格：8 个整体风格、8 个配色风格、7 个字体风格。现有主题设置一次保存一个变体 ID；选择另一项会替换之前的选择，不支持把任意整体、配色和字体变体叠加组合。用户全局样式仍是独立的覆盖层。
+`styles/` 提供 23 个可选风格：8 个整体风格、8 个配色风格、7 个字体风格。选择整体风格作为基础后，配色与字体风格可作为独立层单独切换叠加，互不覆盖。用户全局样式仍是独立的覆盖层。
 
 ```sh
 dotnet run --project src/NetPress.Cli -- theme variation list --theme twentytwentyfive

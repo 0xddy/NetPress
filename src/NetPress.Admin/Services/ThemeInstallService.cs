@@ -367,9 +367,10 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
             return new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Replace, FileName = fileName, Blocked = true };
         }
 
+        var allowAssembly = await admin.HasAsync(Capabilities.SitePlugins, CancellationToken.None);
         var result = string.IsNullOrWhiteSpace(pendingId)
             ? new ThemeInstallResult(false, ThemeInstallOutcome.Failed, null, null, null, null, null, [new PluginAuditFinding(PluginAuditSeverity.Error, "pending-expired", translator["ThemeInstallPage.TheOriginalUploadedFileHasExpiredPleaseGoBackAnd"].Value)])
-            : await installer.ReplaceAsync(pendingId.Trim(), CancellationToken.None);
+            : await installer.ReplaceAsync(pendingId.Trim(), allowAssembly, CancellationToken.None);
         await AuditAsync(result, "上传 " + fileName); // i18n: ignore（写进审计表的来源，按写入时的原文存）
         return Complete(new ThemeInstallView { Translator = translator, Source = ThemeInstallSource.Replace, FileName = fileName, Result = result });
     }

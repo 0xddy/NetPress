@@ -42,7 +42,9 @@ internal static class ContextualBlockTransfer
         return attrs;
     }
 
-    internal static string Export(Block block)
+    internal static string Export(Block block) => ExportObject(block).ToJsonString();
+
+    internal static JsonObject ExportObject(Block block)
     {
         var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } source
             ? JsonNode.Parse(source.GetRawText())!.AsObject() : new JsonObject();
@@ -81,7 +83,7 @@ internal static class ContextualBlockTransfer
         TextBlockTransfer.PreserveStyle(block, attrs);
         if (block.Type == "core/post-navigation-link" && block.GetString("taxonomy") is { } taxonomy)
             attrs["taxonomy"] = TaxonomyNames.Export(taxonomy);
-        return attrs.ToJsonString();
+        return attrs;
     }
 
     private static JsonObject? StyleRemainder(JsonObject source, JsonObject normalized)

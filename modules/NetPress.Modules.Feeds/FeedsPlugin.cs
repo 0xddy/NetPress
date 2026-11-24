@@ -31,7 +31,7 @@ public sealed class FeedsPlugin : Plugin
 }
 
 /// <summary>feed 路径的解析与生成。</summary>
-internal static class FeedHandler
+internal static partial class FeedHandler
 {
     internal const string RssSuffix = "/feed";
     internal const string AtomSuffix = "/feed/atom";
@@ -93,7 +93,7 @@ internal static class FeedHandler
         }
         if (target.Kind == RouteKind.Singular)
             return await CommentFeeds.HandleAsync(target, atom, context);
-        if (queryOnly)
+        if (queryOnly && queryComments)
             return Takeover.Unhandled<IResult>();
 
         if (target.Kind is not (RouteKind.FrontPage or RouteKind.Archive or RouteKind.TermArchive or RouteKind.AuthorArchive or RouteKind.Search or RouteKind.DateArchive))
@@ -145,7 +145,7 @@ internal static class FeedHandler
 
         var site = services.GetRequiredService<ISiteInfo>().Current;
         var page = await services.GetRequiredService<IContentStore>().QueryAsync(query, cancellationToken);
-        var hasProtected = page.Items.Any(static content => content.IsProtected);
+        var hasRestricted = page.Items.Any(static content => content.IsProtected || !content.IsPublished);
         var items = await ItemsAsync(page.Items, settings.FullText, site, router, services, cancellationToken);
         var updated = items.Count > 0 ? items.Max(static i => i.Updated) : services.GetRequiredService<TimeProvider>().GetUtcNow();
         var channel = new FeedChannel(
@@ -157,7 +157,9 @@ internal static class FeedHandler
             updated,
             items);
         var xml = atom ? FeedWriter.Atom(channel) : FeedWriter.Rss(channel);
-        var cacheControl = hasProtected || settings.FullText ? "private, no-store" : "public,max-age=300";
+        if (hasRestricted || settings.FullText)
+            http?.Features.Get<NetPress.Caching.IPageCacheFeature>()?.Exclude();
+        var cacheControl = hasRestricted || settings.FullText ? "private, no-store" : "public,max-age=300";
         return Takeover.Handled(StaticResult.Create(http, xml, atom ? "application/atom+xml; charset=utf-8" : "application/rss+xml; charset=utf-8", cacheControl));
     }
 
@@ -310,27 +312,13 @@ internal static class FeedHandler
             return null;
         }
 
-        var plain = new StringBuilder(text.Length);
-        var inTag = false;
-        foreach (var c in text)
-        {
-            if (c == '<')
-            {
-                inTag = true;
-            }
-            else if (c == '>')
-            {
-                inTag = false;
-            }
-            else if (!inTag)
-            {
-                plain.Append(c);
-            }
-        }
-
-        var result = WebUtility.HtmlDecode(plain.ToString()).Trim();
+        var stripped = text.Contains('<', StringComparison.Ordinal) ? HtmlTagPattern().Replace(text, "") : text;
+        var result = WebUtility.HtmlDecode(stripped).Trim();
         return result.Length == 0 ? null : result;
     }
+
+    [global::System.Text.RegularExpressions.GeneratedRegex("</?[a-zA-Z!/?][^>]*>", global::System.Text.RegularExpressions.RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial global::System.Text.RegularExpressions.Regex HtmlTagPattern();
 
     internal static void Link(StringBuilder html, string title, string href)
         => html.Append("<link rel=\"alternate\" type=\"application/rss+xml\" title=\"").Append(WebUtility.HtmlEncode(title)).Append("\" href=\"").Append(WebUtility.HtmlEncode(href)).Append("\">\n");

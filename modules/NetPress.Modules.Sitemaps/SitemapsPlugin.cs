@@ -52,7 +52,7 @@ internal static partial class SitemapHandler
             if (await VisibleAsync(services, cancellationToken))
             {
                 var site = services.GetRequiredService<ISiteInfo>().Current;
-                robots = $"User-agent: *\nDisallow: /api/\nDisallow: /account/\n\nSitemap: {site.Url}/sitemap.xml\n";
+                robots = $"User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /account/\n\nSitemap: {site.Url}/sitemap.xml\n";
             }
             else
             {
@@ -88,7 +88,13 @@ internal static partial class SitemapHandler
 
         if (ContentPattern().Match(path) is { Success: true } contentMatch)
         {
-            var page = contentMatch.Groups[2].Success ? int.Parse(contentMatch.Groups[2].Value, CultureInfo.InvariantCulture) : 1;
+            var page = 1;
+            if (contentMatch.Groups[2] is { Success: true } number &&
+                (!int.TryParse(number.Value, NumberStyles.None, CultureInfo.InvariantCulture, out page) || page < 2))
+            {
+                return Takeover.Unhandled<IResult>();
+            }
+
             var xml = await ContentAsync(contentMatch.Groups[1].Value, page, services, cancellationToken);
             return xml is null ? Takeover.Unhandled<IResult>() : Takeover.Handled(Sitemap(xml));
         }
@@ -170,6 +176,11 @@ internal static partial class SitemapHandler
 
         foreach (var content in result.Items)
         {
+            if (content.IsProtected)
+            {
+                continue;
+            }
+
             if (router.PermalinkFor(content) is { } permalink)
             {
                 Url(xml, site.Absolute(permalink), content.UpdatedAt);
@@ -219,7 +230,40 @@ internal static partial class SitemapHandler
         xml.Append("</url>\n");
     }
 
-    private static string Escape(string value) => value.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal);
+    private static string Escape(string value)
+    {
+        var sb = new StringBuilder(value.Length);
+        for (var i = 0; i < value.Length; i++)
+        {
+            var ch = value[i];
+            if (char.IsHighSurrogate(ch))
+            {
+                if (i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+                {
+                    sb.Append(ch).Append(value[i + 1]);
+                    i++;
+                }
+                continue;
+            }
+
+            if (char.IsLowSurrogate(ch) || !System.Xml.XmlConvert.IsXmlChar(ch))
+            {
+                continue;
+            }
+
+            _ = ch switch
+            {
+                '&' => sb.Append("&amp;"),
+                '<' => sb.Append("&lt;"),
+                '>' => sb.Append("&gt;"),
+                '"' => sb.Append("&quot;"),
+                '\'' => sb.Append("&apos;"),
+                _ => sb.Append(ch),
+            };
+        }
+
+        return sb.ToString();
+    }
 
     [GeneratedRegex("^/sitemap-tax-([a-z][a-z0-9_-]*)(?:/([1-9][0-9]*))?\\.xml$")]
     private static partial Regex TaxonomyPattern();

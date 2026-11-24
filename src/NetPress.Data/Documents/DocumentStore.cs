@@ -7,7 +7,7 @@ using NetPress.Documents;
 namespace NetPress.Data.Documents;
 
 /// <summary><see cref="IDocumentStoreFactory"/> 的 EF 实现（请求作用域）。</summary>
-public sealed class DocumentStoreFactory(NetPressDbContext db) : IDocumentStoreFactory
+public sealed class DocumentStoreFactory(NetPressDbContext db, IDatabaseProvider? provider = null) : IDocumentStoreFactory
 {
     /// <inheritdoc />
     public IDocumentStore<T> Create<T>(string pluginId, JsonTypeInfo<T> typeInfo, DocumentIndexes<T> indexes)
@@ -16,13 +16,13 @@ public sealed class DocumentStoreFactory(NetPressDbContext db) : IDocumentStoreF
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         ArgumentNullException.ThrowIfNull(typeInfo);
         ArgumentNullException.ThrowIfNull(indexes);
-        return new DocumentStore<T>(db, pluginId, typeInfo, indexes);
+        return new DocumentStore<T>(db, pluginId, typeInfo, indexes, provider);
     }
 }
 
 /// <summary>一个插件、一种文档的存储。</summary>
 /// <typeparam name="T">文档类型。</typeparam>
-internal sealed class DocumentStore<T>(NetPressDbContext db, string pluginId, JsonTypeInfo<T> typeInfo, DocumentIndexes<T> indexes) : IDocumentStore<T>
+internal sealed class DocumentStore<T>(NetPressDbContext db, string pluginId, JsonTypeInfo<T> typeInfo, DocumentIndexes<T> indexes, IDatabaseProvider? provider) : IDocumentStore<T>
     where T : class
 {
     private const int MaxKeyLength = 200;
@@ -48,6 +48,7 @@ internal sealed class DocumentStore<T>(NetPressDbContext db, string pluginId, Js
         var index2 = fields.Count > 1 ? Truncate(fields[1].Selector(document)) : null;
         var index3 = fields.Count > 2 ? Truncate(fields[2].Selector(document)) : null;
         var row = await db.Documents.FirstOrDefaultAsync(d => d.PluginId == pluginId && d.Collection == collection && d.Key == key, cancellationToken);
+        var inserted = row is null;
         if (row is null)
         {
             row = new DocumentRecord { PluginId = pluginId, Collection = collection, Key = key, Json = "" };
@@ -60,12 +61,28 @@ internal sealed class DocumentStore<T>(NetPressDbContext db, string pluginId, Js
         row.Index3 = index3;
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (inserted && provider?.IsUniqueViolation(ex) == true)
+            {
+                db.Entry(row).State = EntityState.Detached;
+                row = await db.Documents.FirstOrDefaultAsync(d => d.PluginId == pluginId && d.Collection == collection && d.Key == key, cancellationToken);
+                if (row is null)
+                    throw;
+                row.Json = json;
+                row.Index1 = index1;
+                row.Index2 = index2;
+                row.Index3 = index3;
+                await db.SaveChangesAsync(cancellationToken);
+            }
         }
         finally
         {
             // 每次保存重新读取数据库，避免旧快照漏写，也避免批量操作累积跟踪实体。
-            db.Entry(row).State = EntityState.Detached;
+            if (row is not null)
+                db.Entry(row).State = EntityState.Detached;
         }
     }
 

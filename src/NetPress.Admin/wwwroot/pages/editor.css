@@ -153,7 +153,7 @@
 .pg-misc strong { font-weight: var(--npa-fw-semibold); }
 .pg-misc strong[data-np-misc-label] { margin-inline-start: .25em; }
 .pg-misc__edit { display: inline; }
-.pg-misc__edit > summary { display: inline; white-space: nowrap; list-style: none; color: var(--npa-link); text-decoration: underline; cursor: pointer; }
+.pg-misc__edit > summary { display: inline; margin-inline-start: 0.35em; white-space: nowrap; list-style: none; color: var(--npa-link); text-decoration: underline; cursor: pointer; }
 .pg-misc__edit > summary::-webkit-details-marker { display: none; }
 .pg-misc__edit[open]:not(.is-closing) > summary { display: none; }
 /* 编辑面板（WordPress #post-status-select 等）：下拉整宽；下面「确定」按钮 +「取消」链接 */

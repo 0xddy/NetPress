@@ -35,7 +35,8 @@ public sealed class EventCardBlock(IContentStore contents, IPermalinkRouter rout
         }
 
         var content = await contents.GetAsync(id, context.CancellationToken).ConfigureAwait(false);
-        if (content is null || !string.Equals(content.Type, EventsPlugin.EventType, StringComparison.Ordinal))
+        if (content is null || !string.Equals(content.Type, EventsPlugin.EventType, StringComparison.Ordinal)
+            || !content.IsPublished || content.IsProtected)
         {
             return Html.Empty;
         }

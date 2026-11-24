@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Components;
+using NetPress.Kernel.Reflection;
 
 namespace NetPress.Admin.Components.Pages.UiSpec;
 
@@ -15,8 +16,6 @@ namespace NetPress.Admin.Components.Pages.UiSpec;
 /// </summary>
 internal static partial class UiParamDocs
 {
-    private static readonly ConcurrentDictionary<Assembly, IReadOnlyDictionary<string, IReadOnlyList<UiDocRun>>> Docs = new();
-
     private static readonly ConcurrentDictionary<Type, IReadOnlyList<UiParam>> Cache = new();
 
     /// <summary>某个组件的参数，按源码里的声明顺序；透传其余属性的那一个放最后。</summary>
@@ -26,7 +25,6 @@ internal static partial class UiParamDocs
 
     private static IReadOnlyList<UiParam> Build(Type component)
     {
-        var docs = Docs.GetOrAdd(component.Assembly, LoadDocs);
         var sample = TryCreate(component);
         var nullability = new NullabilityInfoContext();
         return
@@ -42,7 +40,7 @@ internal static partial class UiParamDocs
                     EnumValues(x.Property.PropertyType),
                     x.Attribute!.CaptureUnmatchedValues ? null : DefaultText(sample, x.Property),
                     x.Property.GetCustomAttribute<EditorRequiredAttribute>() is not null,
-                    docs.TryGetValue("P:" + MemberTypeName(x.Property.DeclaringType!) + "." + x.Property.Name, out var summary) ? summary : [])),
+                    XmlDocs.MemberElement(x.Property)?.Element("summary") is { } summary ? Runs(summary) : [])),
         ];
     }
 
@@ -116,37 +114,6 @@ internal static partial class UiParamDocs
         var builder = new StringBuilder(tick < 0 ? name : name[..tick]).Append('<');
         builder.AppendJoin(", ", type.GetGenericArguments().Select(static a => TypeName(a, null)));
         return builder.Append('>').ToString();
-    }
-
-    /// <summary>XML 文档里的类型名：命名空间 + 类型名，嵌套类型用点分隔。</summary>
-    private static string MemberTypeName(Type type) => (type.FullName ?? type.Name).Replace('+', '.');
-
-    private static IReadOnlyDictionary<string, IReadOnlyList<UiDocRun>> LoadDocs(Assembly assembly)
-    {
-        var map = new Dictionary<string, IReadOnlyList<UiDocRun>>(StringComparer.Ordinal);
-        var location = string.IsNullOrEmpty(assembly.Location) ? null : Path.ChangeExtension(assembly.Location, ".xml");
-        if (location is null || !File.Exists(location))
-        {
-            return map;
-        }
-
-        try
-        {
-            var document = XDocument.Load(location);
-            foreach (var member in document.Descendants("member"))
-            {
-                if (member.Attribute("name")?.Value is { } key && key.StartsWith("P:", StringComparison.Ordinal) && member.Element("summary") is { } summary)
-                {
-                    map[key] = Runs(summary);
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Xml.XmlException)
-        {
-            // 文档读不了：参数表只列名字与类型
-        }
-
-        return map;
     }
 
     /// <summary>summary 拆成一段段文字与代码：<c>&lt;c&gt;</c>、<c>&lt;see cref&gt;</c>、<c>&lt;see langword&gt;</c> 作代码，其余是文字。</summary>

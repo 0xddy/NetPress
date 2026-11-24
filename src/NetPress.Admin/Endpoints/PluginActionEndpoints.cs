@@ -54,24 +54,17 @@ public static class PluginActionEndpoints
         IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (await AdminFormGuard.ReadFormAsync(
+                http,
+                antiforgery,
+                AdminPaths.Plugins,
+                cancellationToken,
+                onExpired: submission => FailAsync(http, submission.Ajax, submission.ReturnUrl, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value, StatusCodes.Status400BadRequest, cancellationToken)) is not { } submission)
         {
-            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        var form = await http.Request.ReadFormAsync(cancellationToken);
-        var ajax = form["ajax"].ToString() == "1";
-        var returnUrl = AdminPaths.Local(form["returnUrl"].ToString()) ?? AdminPaths.Plugins;
-        try
-        {
-            await antiforgery.ValidateRequestAsync(http);
-        }
-        catch (AntiforgeryValidationException)
-        {
-            await FailAsync(http, ajax, returnUrl, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value, StatusCodes.Status400BadRequest, cancellationToken);
-            return;
-        }
+        var (form, returnUrl, ajax) = submission;
 
         if (!await checker.HasAsync(http.User, Capabilities.SitePlugins, cancellationToken))
         {
@@ -85,12 +78,13 @@ public static class PluginActionEndpoints
         var id = colon > 0 ? raw[(colon + 1)..] : "";
         if (colon < 0 && action.StartsWith(BulkPrefix, StringComparison.Ordinal))
         {
-            await BulkAsync(http, action[BulkPrefix.Length..], [.. form["ids"].Where(static v => !string.IsNullOrWhiteSpace(v)).Select(static v => v!.Trim()).Distinct(StringComparer.Ordinal)], changes, context, catalog, updater, installer, translator);
+            var ids = form["ids"].Where(static v => NetPress.Plugins.PluginId.IsValid(v?.Trim())).Select(static v => v!.Trim()).Distinct(StringComparer.Ordinal).ToArray();
+            await BulkAsync(http, action[BulkPrefix.Length..], ids, changes, context, catalog, updater, installer, translator);
             http.Response.Redirect(returnUrl);
             return;
         }
 
-        if (action != "check-updates" && string.IsNullOrWhiteSpace(id))
+        if (action != "check-updates" && !NetPress.Plugins.PluginId.IsValid(id))
         {
             await FailAsync(http, ajax, returnUrl, translator["AccountAction.UnrecognizedAction"].Value, StatusCodes.Status400BadRequest, cancellationToken);
             return;
@@ -347,9 +341,9 @@ public static class PluginActionEndpoints
     /// 勾选的插件 ID 在 <c>ids</c> 里。启用 / 停用合成一份新描述只重建一次 Shell（逐个调 <see cref="ShellChanges"/> 会拿着旧 Shell 的描述互相覆盖）；
     /// 停用时还有没勾上的已启用插件依赖它们就整批挡住。更新与删除是没有脚本时的退路：有脚本时页面照 WordPress 把勾选的逐个排进 Ajax 队列。
     /// </summary>
-    private static async Task BulkAsync(HttpContext http, string bulk, IReadOnlyList<string> ids, ShellChanges changes, ShellBuildContext context, IPluginCatalog catalog, IPluginUpdater updater, IPluginInstaller installer, IStringLocalizer translator)
+    private static async Task BulkAsync(HttpContext http, string bulk, string[] ids, ShellChanges changes, ShellBuildContext context, IPluginCatalog catalog, IPluginUpdater updater, IPluginInstaller installer, IStringLocalizer translator)
     {
-        if (ids.Count == 0)
+        if (ids.Length == 0)
         {
             AdminFlash.Error(http.Response, translator["PluginAction.SelectThePluginsYouWantToActOnFirst"].Value);
             return;
@@ -464,7 +458,7 @@ public static class PluginActionEndpoints
                     }
                 }
 
-                var skipped = ids.Count - done;
+                var skipped = ids.Length - done;
                 var text = (enabled ? translator["PluginAction.TurnedOnAutoUpdatesForPlugins", done].Value : translator["PluginAction.TurnedOffAutoUpdatesForPlugins", done].Value)
                     + (skipped > 0 ? translator["PluginAction.HaveNeverBeenActivatedSoThisCannotBeSet", skipped].Value : "");
                 AdminFlash.Set(http.Response, done > 0 ? "success" : "error", text);

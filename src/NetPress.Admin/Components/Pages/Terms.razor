@@ -402,7 +402,7 @@
     {
         <tr>
           <td class="np-col-check"><label class="np-sr" for="@checkId">@T["CommentList.SelectAll"].Value</label><input type="checkbox" id="@checkId" data-np-check-all="np-term-actions" /></td>
-          <NpSortHeader Label="@T["AuditWriter.Name"].Value" Url="@_model!.NameSortUrl" Sorted="@_model.NameSorted" class="pg-terms__col-name" />
+          <NpSortHeader Label="@T["AuditWriter.Name"].Value" Url="@_model!.NameSortUrl" Sorted="@_model.NameSorted" class="pg-list__col-title pg-terms__col-name" />
           @foreach (var column in _columns)
           {
             @if (_computed.ContainsKey(column.Id))
