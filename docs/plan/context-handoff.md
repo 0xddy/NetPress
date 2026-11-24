@@ -1,3 +1,14 @@
+# 全模块审查整改与 E2E UI 对照巡检 · 2026-11-25
+
+- **源码提交与部署基线**：代码提交 `67c3a395a8`（`main` 分支，未推送）；`5518` 实站已升级并启动 `1.0.0-preview.0.822.27` 宿主、CLI 与主题至容器目录 `/opt/netpress-runtimes/e2e-audit-67c3a395a8/`（保留原 `ObjectCache:Provider = core.redis` 开发配置），同步升级实站已安装的 `netpress.query-monitor`、`netpress.redirection` 与 `netpress.total-cache` 插件包至 `1.0.0-preview.0.822.27`。部署前数据库备份位于容器 `/lab/sites/tt5/backups/before-e2e-audit-67c3a395a8/`。
+- **完成内容**：
+  - 完成内核基座、主题与插件三轮结构性审查、过度防御代码清理及 `starter` 主题 `base.liquid` 错误标签修复。
+  - 搭建隔离 Playwright 双端（`1440×900` 桌面 + `390×844` 手机）全模块 UI 巡检，并启动 `WordPress 7.1.3 / Twenty Twenty-Five 1.5`（`8096`）实机对照：明确排除 5 项 WP 原生一致行为，集中修复并验收全部 14 组确认问题（评论/媒体/插件/个人令牌表格手机折叠与三角按钮防重叠、编辑用户与安装插件上传窄屏溢出、个人访问令牌明文框截断、站点编辑器筛选浮层隐藏与右对齐、样板分页条遮挡、沙盒预览 `iframe` 脚本拦截噪音清零、`CustomRequest` 404 正文类、双主题前台 `/account/login` 与 `/account/register` 样式、手机端顶栏 8 图标排布与命令面板聚焦样式、仪表盘逗号空格/页脚叠词/「登录状态」错别字、应用列表标题与 ClientId 列宽、编辑评论行内「编辑」间距、`netpress content create --author` 以及 Query Monitor 手机前台悬浮按钮紧凑化）。
+- **验证证据**：
+  - 前端门禁（`/lab/work`）：`pnpm --dir client lint && pnpm --dir client build && pnpm --dir client typecheck` 零错误通过；
+  - 后端与集成测试：`dotnet format --verify-no-changes --no-restore` 与 `dotnet build -c Release --no-restore` 零警告零错误通过；`db-exec` 三库全量测试 `405` 项（`394` 通过、`0` 失败、`11` 门控 E2E 跳过），`NETPRESS_E2E=1` 套件 `11 / 11` 通过；
+  - 隔离双端 UI 复验（Batch 1/2/4/5/6）零脚本报错、零文档级横向溢出、沙盒预览控制台拦截报错由 `66+34` 降至 `0`；完整台账存于会话归档 `e2e-ui-audit-ledger.md` 与 `artifacts/e2e-ui-audit/batch-{1..6}/report.json`。
+
 # 后台写入与公开缓存失效 · 2026-11-23
 
 - 5518 已部署 NetPress 和 Redirection `1.0.0-preview.0.837`，源码提交为 `0843f34`。页面缓存、公开 REST 缓存和共享对象缓存均使用 Redis。部署前数据库备份保存在开发容器的 `/operational-cache-5518-20261123/pre-deploy.*` 下，原 Redirection 包可通过 CLI 回滚。
