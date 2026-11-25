@@ -60,4 +60,26 @@ public abstract class AdminPage : ComponentBase
             http.Response.StatusCode = statusCode;
         }
     }
+
+    /// <summary>当前 GET/HEAD 请求路径不是规范路径时保留查询串执行 302 跳转。</summary>
+    /// <param name="navigation">导航管理器。</param>
+    /// <param name="canonicalPath">规范路径。</param>
+    /// <returns>已发起跳转为 <see langword="true"/>。</returns>
+    internal bool RedirectToCanonical(NavigationManager navigation, string canonicalPath)
+    {
+        if (HttpContext is not { Request.Method: var method } || (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method)))
+        {
+            return false;
+        }
+
+        var uri = new Uri(navigation.Uri);
+        var actualPath = uri.AbsolutePath.Length > 1 ? uri.AbsolutePath.TrimEnd('/') : uri.AbsolutePath;
+        if (string.Equals(actualPath, canonicalPath, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        navigation.NavigateTo(canonicalPath + uri.Query, replace: true);
+        return true;
+    }
 }

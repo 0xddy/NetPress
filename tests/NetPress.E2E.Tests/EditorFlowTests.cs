@@ -18,7 +18,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await using var session = await SignInAsync();
         var page = session.Page;
         page.SetDefaultTimeout(Timeout);
-        const string newPost = "/admin/content/post/new";
+        const string newPost = "/admin/posts/new";
         var listLink = page.Locator($".np-page-head__actions a[href='{newPost}']");
         var topbarLink = page.Locator($"#np-adminbar a.np-ab__link[href='{newPost}']");
         var loading = page.Locator("[data-np-editor-loading]");
@@ -30,7 +30,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
             await route.ContinueAsync();
         });
 
-        await page.GotoAsync("/admin/content/post");
+        await page.GotoAsync("/admin/posts");
         await page.Locator("html.np-js").WaitForAsync();
         try
         {
@@ -72,8 +72,8 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         var slug = $"editor-defaults-{suffix}";
 
         // 经典编辑器默认停用，从文章列表点「写文章」直接进入区块编辑器。
-        await page.GotoAsync("/admin/content/post");
-        await page.Locator(".np-page-head__actions a[href='/admin/content/post/new']").ClickAsync();
+        await page.GotoAsync("/admin/posts");
+        await page.Locator(".np-page-head__actions a[href='/admin/posts/new']").ClickAsync();
         await PrepareBlockEditorAsync(page);
         var formatButton = page.GetByRole(AriaRole.Button, new() { Name = "更改格式：标准" });
         await formatButton.ClickAsync();
@@ -105,7 +105,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         // 两套编辑器共享同一条形式关系。经典编辑器改选时，直到更新文章才落库。
         var postId = ContentIdOf(page.Url);
         await using var classicEditor = await ClassicEditorScope.OpenAsync(page.Context, defaultToClassic: false, allowSwitching: true);
-        await page.GotoAsync($"/admin/content/post/{postId}?editor=classic");
+        await page.GotoAsync($"/admin/posts/{postId}?editor=classic");
         var classic = page.Locator("#formatdiv");
         var quoteClassic = classic.GetByRole(AriaRole.Radio, new() { Name = "引语", Exact = true });
         if (!await quoteClassic.IsVisibleAsync())
@@ -119,7 +119,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await page.WaitForLoadStateAsync();
         using (var afterUpdate = JsonDocument.Parse(await FetchContentAsync(page, postId)))
             Assert.Equal("standard", afterUpdate.RootElement.GetProperty("format").GetString());
-        await page.GotoAsync($"/admin/content/post/{postId}?editor=block");
+        await page.GotoAsync($"/admin/posts/{postId}?editor=block");
         await Assertions.Expect(formatButton).ToBeVisibleAsync();
 
         await page.GotoAsync("/admin/settings/writing");
@@ -132,7 +132,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
             await page.ReloadAsync();
             await Assertions.Expect(setting).ToHaveValueAsync("audio");
             await CaptureViewportAsync(page, "post-formats", "writing-settings.png");
-            await page.GotoAsync("/admin/content/post/new?editor=classic");
+            await page.GotoAsync("/admin/posts/new?editor=classic");
             await Assertions.Expect(page.Locator("#post-format-audio")).ToBeCheckedAsync();
             using (var existing = JsonDocument.Parse(await FetchContentAsync(page, postId)))
                 Assert.Equal("standard", existing.RootElement.GetProperty("format").GetString());
@@ -219,7 +219,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
 
         // —— 步骤：保存草稿 ——
         await SaveDraftAsync(page);
-        Assert.Matches(@"/admin/content/post/\d+$", page.Url);
+        Assert.Matches(@"/admin/posts/\d+$", page.Url);
         var id = ContentIdOf(page.Url);
 
         // —— 步骤：重新打开：标题与段落都在，输入法的字在；REST 取回来的是服务端存下的区块树 ——
@@ -298,7 +298,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
             using var beforeTrash = JsonDocument.Parse(await FetchContentAsync(page, id));
             var confirm = await OpenTrashAsync();
             await confirm.GetByRole(AriaRole.Button, new() { Name = actionName, Exact = true }).ClickAsync();
-            await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/content/post$"));
+            await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/posts$"));
             var request = Assert.Single(writes);
             Assert.Equal("PUT", request.Method);
             using var payload = JsonDocument.Parse(request.PostData!);
@@ -311,13 +311,13 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
             Assert.Equal(savedBody, trashed.RootElement.GetProperty("body").GetRawText());
             if (attempt == 0)
             {
-                await page.GotoAsync("/admin/content/post?status=trashed");
+                await page.GotoAsync("/admin/posts?status=trashed");
                 await page.Locator($"#post-{id}").HoverAsync();
                 await page.Locator($"button[value='restore:{id}']").ClickAsync();
                 await page.WaitForLoadStateAsync();
                 using var restored = JsonDocument.Parse(await FetchContentAsync(page, id));
                 Assert.Equal("draft", restored.RootElement.GetProperty("status").GetString());
-                await page.GotoAsync($"/admin/content/post/{id}?editor=block");
+                await page.GotoAsync($"/admin/posts/{id}?editor=block");
                 await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync("文章卡重命名已保存");
             }
         }

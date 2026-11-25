@@ -202,7 +202,7 @@ public sealed partial class DashboardTests
             Assert.Equal("草稿创建成功。", json.RootElement.GetProperty("message").GetString());
             var first = json.RootElement.GetProperty("drafts")[0];
             Assert.Equal("脚本草稿", first.GetProperty("title").GetString());
-            Assert.StartsWith("/admin/content/post/", first.GetProperty("editUrl").GetString(), StringComparison.Ordinal);
+            Assert.StartsWith("/admin/posts/", first.GetProperty("editUrl").GetString(), StringComparison.Ordinal);
             Assert.Equal("正文", first.GetProperty("excerpt").GetString());
         }
 

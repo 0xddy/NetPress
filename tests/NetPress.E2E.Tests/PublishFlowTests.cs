@@ -43,11 +43,11 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         await ExpectVisibleAsync(saveDraft);
         await PublishAsync(page);
 
-        // 发布成功：底部提示条、「发布之后」面板说「已发布」、地址换成 /admin/content/post/{id}，主按钮变「保存」
+        // 发布成功：底部提示条、「发布之后」面板说「已发布」、地址换成 /admin/posts/{id}，主按钮变「保存」
         await ExpectSnackbarAsync(page, "已发布");
         await Assertions.Expect(page.Locator(".npe-publish-panel__header-title")).ToHaveTextAsync("已发布", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
         await Assertions.Expect(publish).ToHaveTextAsync("保存", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
-        Assert.Matches(@"/admin/content/post/\d+$", page.Url);
+        Assert.Matches(@"/admin/posts/\d+$", page.Url);
 
         var permalink = await PermalinkAsync(page, ContentIdOf(page.Url));
 
@@ -61,7 +61,7 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         // —— 步骤：经典编辑器代码视图写两段并发布，前台按自动分段出两个段落 ——
         await using var classicEditor = await ClassicEditorScope.OpenAsync(page.Context, defaultToClassic: true, allowSwitching: false);
         var classic = "E2E 经典 " + Guid.NewGuid().ToString("N")[..8];
-        await page.GotoAsync("/admin/content/post/new");
+        await page.GotoAsync("/admin/posts/new");
         await page.FillAsync("#np-edit-title", classic);
         await page.ClickAsync("[data-np-classic-mode=html]");
         await page.FillAsync("#np-edit-content", "第一段\n\n第二段");
@@ -69,7 +69,7 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(primary).ToHaveTextAsync("发布");
         await primary.ClickAsync();
         await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已发布");
-        Assert.Matches(@"/admin/content/post/\d+$", page.Url);
+        Assert.Matches(@"/admin/posts/\d+$", page.Url);
 
         // 已发布的「发布」框里是「预览更改」（同 WordPress）；前台地址取固定链接那一行
         await Assertions.Expect(page.Locator(".pg-publish [data-np-preview]")).ToHaveTextAsync("预览更改");
@@ -104,18 +104,18 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         await page.ClickAsync("[data-np-classic-mode=tmce]");
 
         // —— 步骤：站内点「写文章」进经典编辑器：样式表还在、工具条挂上 ——
-        await page.GotoAsync("/admin/content/post");
+        await page.GotoAsync("/admin/posts");
         // 菜单换页走 Blazor 增强导航（同一文档里换地址，没有新的 load）：轮询地址，不用 WaitForURL 等 load
-        await page.EvalOnSelectorAsync("#np-menu a[href='/admin/content/post/new']", "a => a.click()");
-        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/admin/content/post/new$"));
+        await page.EvalOnSelectorAsync("#np-menu a[href='/admin/posts/new']", "a => a.click()");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/admin/posts/new$"));
         await Assertions.Expect(page.Locator(".npc-format")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("link[href*='classic.css']")).ToHaveCountAsync(1);
 
         // —— 步骤：从一个编辑页直接点到另一个：编辑器重挂，上一页没保存的字不会跑进新页面 ——
         await page.ClickAsync(".ProseMirror");
         await page.Keyboard.TypeAsync("这段字不该跑到新页面里");
-        await page.EvalOnSelectorAsync("#np-menu a[href='/admin/content/page/new']", "a => a.click()");
-        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/admin/content/page/new$"));
+        await page.EvalOnSelectorAsync("#np-menu a[href='/admin/pages/new']", "a => a.click()");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/admin/pages/new$"));
         await Assertions.Expect(page.Locator(".npc-format")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("link[href*='classic.css']")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator("#np-edit-content")).ToHaveValueAsync("");

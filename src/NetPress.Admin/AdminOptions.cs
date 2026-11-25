@@ -64,29 +64,48 @@ public static class AdminPaths
     /// <summary>某内容类型的列表。</summary>
     /// <param name="type">类型名。</param>
     /// <returns>路径。</returns>
-    public static string ContentList(string type) => $"/admin/content/{type}";
+    public static string ContentList(string type) => type switch
+    {
+        "post" => "/admin/posts",
+        "page" => "/admin/pages",
+        NetPress.Blocks.PatternContent.Type => "/admin/patterns/manage",
+        _ => $"/admin/content/{type}",
+    };
 
     /// <summary>某内容类型的新建页。</summary>
     /// <param name="type">类型名。</param>
     /// <returns>路径。</returns>
-    public static string ContentNew(string type) => $"/admin/content/{type}/new";
+    public static string ContentNew(string type) => ContentPrefix(type) + "/new";
 
     /// <summary>某条内容的编辑页。</summary>
     /// <param name="type">类型名。</param>
     /// <param name="id">内容 ID。</param>
     /// <returns>路径。</returns>
-    public static string ContentEdit(string type, long id) => $"/admin/content/{type}/{id}";
+    public static string ContentEdit(string type, long id) => $"{ContentPrefix(type)}/{id}";
 
     /// <summary>某条内容的修订对比页（P06 / E8）。</summary>
     /// <param name="type">类型名。</param>
     /// <param name="id">内容 ID。</param>
     /// <returns>路径。</returns>
-    public static string ContentRevisions(string type, long id) => $"/admin/content/{type}/{id}/revisions";
+    public static string ContentRevisions(string type, long id) => $"{ContentPrefix(type)}/{id}/revisions";
+
+    private static string ContentPrefix(string type) => type switch
+    {
+        "post" => "/admin/posts",
+        "page" => "/admin/pages",
+        NetPress.Blocks.PatternContent.Type => "/admin/patterns",
+        _ => $"/admin/content/{type}",
+    };
 
     /// <summary>某分类法的术语页。</summary>
     /// <param name="taxonomy">分类法名。</param>
     /// <returns>路径。</returns>
-    public static string Terms(string taxonomy) => $"/admin/terms/{taxonomy}";
+    public static string Terms(string taxonomy) => taxonomy switch
+    {
+        "category" => "/admin/categories",
+        "tag" => "/admin/tags",
+        _ => $"/admin/terms/{taxonomy}",
+    };
 
     /// <summary>某个主题的模板覆盖编辑器（<c>current</c> 是当前启用的主题）。</summary>
     /// <param name="id">主题 ID。</param>
@@ -96,21 +115,23 @@ public static class AdminPaths
     /// <summary>主题的页面模板目录和预览工作区。</summary>
     /// <param name="id">主题 ID，或当前主题的别名。</param>
     /// <returns>地址。</returns>
-    public static string ThemeTemplateWorkspace(string id) => $"/admin/themes/{id}/design/templates";
+    public static string ThemeTemplateWorkspace(string id) =>
+        string.Equals(id, "current", StringComparison.Ordinal) ? "/admin/templates" : $"/admin/themes/{id}/design/templates";
 
     /// <summary>外观下的样板目录。</summary>
-    public const string PatternWorkspace = "/admin/design/patterns";
+    public const string PatternWorkspace = "/admin/patterns";
 
     /// <summary>「外观 → 区域」：主题声明的区域列表（<c>current</c> 是当前启用的主题）。</summary>
     /// <param name="id">主题 ID。</param>
     /// <returns>地址。</returns>
-    public static string Regions(string id) => $"/admin/themes/{id}/regions";
+    public static string Regions(string id) =>
+        string.Equals(id, "current", StringComparison.Ordinal) ? "/admin/regions" : $"/admin/themes/{id}/regions";
 
     /// <summary>区域编辑页（区块编辑器外壳）。</summary>
     /// <param name="id">主题 ID。</param>
     /// <param name="region">区域名。</param>
     /// <returns>地址。</returns>
-    public static string RegionEdit(string id, string region) => $"/admin/themes/{id}/regions/{Uri.EscapeDataString(region)}";
+    public static string RegionEdit(string id, string region) => Regions(id) + "/" + Uri.EscapeDataString(region);
 
     /// <summary>新建用户页。</summary>
     public const string UserNew = "/admin/users/new";
@@ -213,7 +234,62 @@ public static class AdminPaths
     /// <summary>某个主题的设置页。</summary>
     /// <param name="id">主题 ID。</param>
     /// <returns>地址。</returns>
-    public static string ThemeSettings(string id) => $"/admin/themes/{id}/settings";
+    public static string ThemeSettings(string id) =>
+        string.Equals(id, "current", StringComparison.Ordinal) ? "/admin/themes/settings" : $"/admin/themes/{id}/settings";
+
+    internal static bool IsSiteEditorPath(string uri)
+    {
+        var path = new Uri(uri).AbsolutePath;
+        return path.Equals(SiteEditor, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(SiteEditor + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static string ResolveContentType(string? routeType, string uri)
+    {
+        if (!string.IsNullOrEmpty(routeType))
+        {
+            return routeType;
+        }
+
+        var path = new Uri(uri).AbsolutePath;
+        if (path.Equals("/admin/posts", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/admin/posts/", StringComparison.OrdinalIgnoreCase))
+        {
+            return "post";
+        }
+
+        if (path.Equals("/admin/pages", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/admin/pages/", StringComparison.OrdinalIgnoreCase))
+        {
+            return "page";
+        }
+
+        if (path.Equals("/admin/patterns", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/admin/patterns/", StringComparison.OrdinalIgnoreCase))
+        {
+            return NetPress.Blocks.PatternContent.Type;
+        }
+
+        return "";
+    }
+
+    internal static string ResolveTaxonomy(string? routeTaxonomy, string uri)
+    {
+        if (!string.IsNullOrEmpty(routeTaxonomy))
+        {
+            return routeTaxonomy;
+        }
+
+        var path = new Uri(uri).AbsolutePath.TrimEnd('/');
+        if (path.Equals("/admin/categories", StringComparison.OrdinalIgnoreCase))
+        {
+            return "category";
+        }
+
+        if (path.Equals("/admin/tags", StringComparison.OrdinalIgnoreCase))
+        {
+            return "tag";
+        }
+
+        return "";
+    }
 
     /// <summary>只接受站内路径（防开放跳转）。</summary>
     /// <param name="value">候选值。</param>

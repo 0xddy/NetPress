@@ -1,4 +1,5 @@
 @* 样板目录和实际区块预览；用户样板继续由现有区块编辑器管理。 *@
+@page "/admin/patterns"
 @page "/admin/design/patterns"
 @page "/admin/site-editor/patterns"
 @inherits AdminPage
@@ -478,7 +479,7 @@
     private bool _modifiedView;
 
     private string Title => T["QueryStarter.Patterns"].Value;
-    private bool InSiteEditor => new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/') == AdminPaths.SiteEditorPatterns;
+    private bool InSiteEditor => AdminPaths.IsSiteEditorPath(Navigation.Uri);
     private int DefaultPreviewWidth => InSiteEditor && !_parts ? DefaultPatternPreviewWidth : LegacyPreviewWidth;
     private int[] PreviewWidths => _parts ? PartPreviewWidths : PatternPreviewWidths;
     private string DirectoryKind => _parts ? DirectoryViewPreferences.Parts : DirectoryViewPreferences.Patterns;
@@ -501,6 +502,11 @@
     protected override async Task OnParametersSetAsync()
     {
         _loaded = false;
+        if (!InSiteEditor && RedirectToCanonical(Navigation, AdminPaths.PatternWorkspace))
+        {
+            return;
+        }
+
         if (!await RequireAsync(InSiteEditor ? [Capabilities.SiteThemes] : Workspace.BrowseCapabilities()))
         {
             return;

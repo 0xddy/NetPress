@@ -123,11 +123,14 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
                     continue;
                 }
 
+                var applicableCount = contentTypes.All.Count(t => t.ShowInAdmin && taxonomy.AppliesTo(t));
                 entry.Children.Add(new AdminMenuEntry
                 {
                     Id = AdminMenuIds.Terms(taxonomy.Name) + ":" + type.Name,
                     Label = string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : admin.Localize(taxonomy.PluginId, taxonomy.Label),
-                    Url = AdminPaths.Terms(taxonomy.Name) + "?type=" + Uri.EscapeDataString(type.Name),
+                    Url = applicableCount <= 1
+                        ? AdminPaths.Terms(taxonomy.Name)
+                        : AdminPaths.Terms(taxonomy.Name) + "?type=" + Uri.EscapeDataString(type.Name),
                     Order = order,
                     Capabilities = [Capabilities.Terms(taxonomy.Name, Capabilities.Manage)],
                     PluginId = taxonomy.PluginId,

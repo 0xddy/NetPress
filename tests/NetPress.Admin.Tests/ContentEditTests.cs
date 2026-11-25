@@ -24,7 +24,7 @@ namespace NetPress.Admin.Tests;
 /// 可见性（置顶 / 密码 / 私密）→ 讨论框与页面默认关闭评论 → 置顶受类型限制；版本冲突 → 自动保存与恢复修订；插件声明的字段；主题声明的模板下拉。</summary>
 public sealed partial class ContentEditTests
 {
-    private const string NewPath = "/admin/content/post/new";
+    private const string NewPath = "/admin/posts/new";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -33,7 +33,7 @@ public sealed partial class ContentEditTests
     {
         const string writing = "/admin/settings/writing";
         const string account = "/admin/account";
-        const string pageNew = "/admin/content/page/new";
+        const string pageNew = "/admin/pages/new";
         const string classicMount = "data-np-module=\"@netpress/editor/classic\"";
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(ClassicEditorPlugin)], Ct);
 
@@ -63,7 +63,7 @@ public sealed partial class ContentEditTests
         Assert.Equal(pageNew + "?editor=classic", EditorData((await site.GetAsync(pageNew, site.Admin, Ct)).Body)
             .GetProperty("urls").GetProperty("classic").GetString());
         Assert.Contains(classicMount, (await site.GetAsync(pageNew + "?editor=classic", site.Admin, Ct)).Body, StringComparison.Ordinal);
-        Assert.Equal(JsonValueKind.Null, EditorData((await site.GetAsync("/admin/content/pattern/new?editor=classic", site.Admin, Ct)).Body)
+        Assert.Equal(JsonValueKind.Null, EditorData((await site.GetAsync("/admin/patterns/new?editor=classic", site.Admin, Ct)).Body)
             .GetProperty("urls").GetProperty("classic").ValueKind);
 
         var author = await site.Site.Users.FindByNameAsync("author", Ct);
@@ -98,7 +98,7 @@ public sealed partial class ContentEditTests
         var body = BlockTree.FromText("区块第一段\n区块第二段");
         var id = await SeedPostAsync(site, "区块旧稿", ContentStatus.Draft, site.Author, body);
         var original = await GetAsync(site, id);
-        var path = $"/admin/content/post/{id}";
+        var path = $"/admin/posts/{id}";
         var classicPath = path + "?editor=classic";
         var blockPath = path + "?editor=block";
         Assert.Null(await LastEditorAsync(original));
@@ -229,7 +229,7 @@ public sealed partial class ContentEditTests
         oldClassicBlock.Name = "旧稿正文块";
         var oldClassicId = await SeedPostAsync(site, "经典旧稿", ContentStatus.Draft, site.Admin, oldClassicBody);
         var oldClassic = await GetAsync(site, oldClassicId);
-        var oldClassicPath = $"/admin/content/post/{oldClassicId}";
+        var oldClassicPath = $"/admin/posts/{oldClassicId}";
         Assert.Null(await LastEditorAsync(oldClassic));
         var legacyPage = await site.GetAsync(oldClassicPath, site.Admin, Ct);
         Assert.Contains(classicMount, legacyPage.Body, StringComparison.Ordinal);
@@ -254,14 +254,14 @@ public sealed partial class ContentEditTests
         var normalDraft = await CreateRestDraftAsync("", "普通 REST 空草稿");
         Assert.True(normalDraft.Body.IsEmpty);
         Assert.Null(await LastEditorAsync(normalDraft));
-        Assert.Contains(classicMount, (await site.GetAsync($"/admin/content/post/{normalDraft.Id}", site.Author, Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains(classicMount, (await site.GetAsync($"/admin/posts/{normalDraft.Id}", site.Author, Ct)).Body, StringComparison.Ordinal);
         Assert.True(await LastEditorAsync(normalDraft));
-        Assert.Contains(classicMount, (await site.GetAsync($"/admin/content/post/{normalDraft.Id}", site.Admin, Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains(classicMount, (await site.GetAsync($"/admin/posts/{normalDraft.Id}", site.Admin, Ct)).Body, StringComparison.Ordinal);
 
         var blockDraft = await CreateRestDraftAsync("?editor=block", "标记编辑器的 REST 空草稿");
         Assert.True(blockDraft.Body.IsEmpty);
         Assert.False(await LastEditorAsync(blockDraft));
-        Assert.Equal(blockDraft.Id, EditorData((await site.GetAsync($"/admin/content/post/{blockDraft.Id}", site.Author, Ct)).Body).GetProperty("contentId").GetInt64());
+        Assert.Equal(blockDraft.Id, EditorData((await site.GetAsync($"/admin/posts/{blockDraft.Id}", site.Author, Ct)).Body).GetProperty("contentId").GetInt64());
 
         var classicNew = NewPath + "?editor=classic";
         var (newForm, newHeaders) = await FormAsync(site, classicNew, site.Admin,
@@ -336,15 +336,15 @@ public sealed partial class ContentEditTests
         var data = EditorData(blocks.Body);
         Assert.Equal("post", data.GetProperty("type").GetProperty("name").GetString());
         Assert.Equal(System.Text.Json.JsonValueKind.Null, data.GetProperty("contentId").ValueKind);
-        Assert.Equal("/admin/content/post/new?editor=classic", data.GetProperty("urls").GetProperty("classic").GetString());
-        Assert.Equal("/admin/content/post/{id}", data.GetProperty("urls").GetProperty("edit").GetString());
+        Assert.Equal("/admin/posts/new?editor=classic", data.GetProperty("urls").GetProperty("classic").GetString());
+        Assert.Equal("/admin/posts/{id}", data.GetProperty("urls").GetProperty("edit").GetString());
         Assert.True(data.GetProperty("can").GetProperty("publish").GetBoolean());
         Assert.Contains(data.GetProperty("taxonomies").EnumerateArray(), static t => t.GetProperty("name").GetString() == "category" && t.GetProperty("hierarchical").GetBoolean());
         Assert.Contains("name=\"_handler\" value=\"edit\"", blocks.Body, StringComparison.Ordinal);   // 没有脚本时仍能整表单提交
         Assert.DoesNotContain("name=\"id\"", fresh.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-autosave=", fresh.Body, StringComparison.Ordinal);
 
-        var edit = await site.GetAsync($"/admin/content/post/{seeded}", site.Admin, Ct);
+        var edit = await site.GetAsync($"/admin/posts/{seeded}", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, edit.StatusCode);
         Assert.Contains("value=\"秋日登山装备清单\"", edit.Body, StringComparison.Ordinal);
         Assert.Contains($"name=\"id\" value=\"{seeded}\"", edit.Body, StringComparison.Ordinal);
@@ -354,7 +354,7 @@ public sealed partial class ContentEditTests
         Assert.Contains("固定链接：", edit.Body, StringComparison.Ordinal);
         Assert.Contains("checked", Regex.Match(edit.Body, "<input[^>]*value=\"[0-9]+\"[^>]*name=\"terms.category\"[^>]*>|<input[^>]*name=\"terms.category\"[^>]*>").Value, StringComparison.Ordinal);
 
-        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/post/987654", site.Admin, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/posts/987654", site.Admin, Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/content/nope/new", site.Admin, Ct)).StatusCode);
 
         // —— 步骤：投稿者新建只能提交审核 ——
@@ -367,7 +367,7 @@ public sealed partial class ContentEditTests
         var submitted = await site.FormAsync(NewPath, submit, site.Contributor, submitHeaders, Ct);
         Redirected(submitted);
         var location = PathOf(submitted.Headers.Location);
-        Assert.StartsWith("/admin/content/post/", location, StringComparison.Ordinal);
+        Assert.StartsWith("/admin/posts/", location, StringComparison.Ordinal);
         var pending = await GetAsync(site, long.Parse(location[(location.LastIndexOf('/') + 1)..], CultureInfo.InvariantCulture));
         Assert.Equal(ContentStatus.Pending, pending.Status);
         Assert.Equal(site.Contributor.GetUserId(), pending.AuthorId);
@@ -387,7 +387,7 @@ public sealed partial class ContentEditTests
         Assert.NotEmpty(draft.Slug);
         Assert.Equal(2, draft.Terms[PostsPlugin.TagTaxonomy].Count);
 
-        var path = $"/admin/content/post/{id}";
+        var path = $"/admin/posts/{id}";
         // 区块新稿记住其编辑器。切到经典后，分类标签仍留在编辑页。
         var editPage = await site.GetAsync(path, site.Admin, Ct);
         Assert.Equal(id, EditorData(editPage.Body).GetProperty("contentId").GetInt64());
@@ -423,18 +423,18 @@ public sealed partial class ContentEditTests
         // —— 步骤：没有能力的人打不开也改不了 ——
         var editorsDraft = await SeedPostAsync(site, "编辑的稿", ContentStatus.Draft, site.Editor);
         Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(NewPath, site.Subscriber, Ct)).StatusCode);
-        var others = await site.GetAsync($"/admin/content/post/{editorsDraft}", site.Author, Ct);
+        var others = await site.GetAsync($"/admin/posts/{editorsDraft}", site.Author, Ct);
         Assert.Equal(StatusCodes.Status403Forbidden, others.StatusCode);
         Assert.Contains("没有权限", others.Body, StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status302Found, (await site.GetAsync(NewPath, null, Ct)).StatusCode);
 
         // —— 步骤：移到回收站后回列表，再打开是只读 ——
         var doomed = await SeedPostAsync(site, "要删的", ContentStatus.Draft, site.Admin);
-        var doomedPath = $"/admin/content/post/{doomed}";
+        var doomedPath = $"/admin/posts/{doomed}";
         var (trash, trashHeaders) = await FormAsync(site, doomedPath, site.Admin, ("action", "trash"), ("title", "要删的"));
         var trashed = await site.FormAsync(doomedPath, trash, site.Admin, trashHeaders, Ct);
         Redirected(trashed);
-        Assert.Equal("/admin/content/post", PathOf(trashed.Headers.Location));
+        Assert.Equal("/admin/posts", PathOf(trashed.Headers.Location));
         Assert.Equal("已移到回收站。", Flash(trashed).Text);
         Assert.Equal(ContentStatus.Trashed, (await GetAsync(site, doomed)).Status);
 
@@ -450,7 +450,7 @@ public sealed partial class ContentEditTests
 
         // —— 步骤：可见性公开、置顶、密码保护与私密 ——
         var id = await SeedPostAsync(site, "可见性试稿", ContentStatus.Published, site.Admin);
-        var path = $"/admin/content/post/{id}";
+        var path = $"/admin/posts/{id}";
 
         // 「发布」框的可见性（照 WordPress #visibility-radio-select）：三个单选、「公开」下面的置顶、「密码保护」下面的密码框
         var page = await site.GetAsync(path, site.Admin, Ct);
@@ -509,7 +509,7 @@ public sealed partial class ContentEditTests
 
         // —— 步骤：讨论框开关评论 ——
         var commentable = await SeedPostAsync(site, "可以评论的稿", ContentStatus.Published, site.Admin);
-        var commentablePath = $"/admin/content/post/{commentable}";
+        var commentablePath = $"/admin/posts/{commentable}";
 
         // 「讨论」框（照 WordPress #commentstatusdiv）：一个「允许评论」复选框，缺省勾上（站点「讨论」设置允许）；缺省藏起来，「显示选项」里能打开
         var discussion = await site.GetAsync(commentablePath, site.Admin, Ct);
@@ -543,7 +543,7 @@ public sealed partial class ContentEditTests
         Assert.True((await GetAsync(site, commentable)).CommentsOpen);
 
         // —— 步骤：页面有讨论框，默认关闭，勾选后可以开启 ——
-        const string pagePath = "/admin/content/page/new";
+        const string pagePath = "/admin/pages/new";
         var pageNew = await site.GetAsync(pagePath, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, pageNew.StatusCode);
         Assert.Contains("id=\"commentstatusdiv\"", pageNew.Body, StringComparison.Ordinal);
@@ -586,13 +586,13 @@ public sealed partial class ContentEditTests
         Assert.False(blockPostClosed.GetProperty("type").GetProperty("defaultCommentsOpen").GetBoolean());
 
         // —— 步骤：只用区块编辑器的类型（样板）：?editor=classic 也是区块编辑器、没有切换；选项字段按显示名出；列表多一列同步状态 ——
-        var patternNew = await site.GetAsync("/admin/content/pattern/new?editor=classic", site.Admin, Ct);
+        var patternNew = await site.GetAsync("/admin/patterns/new?editor=classic", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, patternNew.StatusCode);
         Assert.Contains("data-np-module=\"@netpress/editor\"", patternNew.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("切换到经典编辑器", patternNew.Body, StringComparison.Ordinal);
         Assert.Equal(JsonValueKind.Null, EditorData(patternNew.Body).GetProperty("type").GetProperty("defaultCommentsOpen").ValueKind);
         Assert.Contains("<option value=\"unsynced\">不同步</option>", patternNew.Body, StringComparison.Ordinal);
-        var patterns = await site.GetAsync("/admin/content/pattern", site.Admin, Ct);
+        var patterns = await site.GetAsync("/admin/patterns/manage", site.Admin, Ct);
         Assert.Contains("同步状态", patterns.Body, StringComparison.Ordinal);
         Assert.Contains("新建样板", patterns.Body, StringComparison.Ordinal);
     }
@@ -604,7 +604,7 @@ public sealed partial class ContentEditTests
 
         // —— 步骤：版本冲突弹对话框，覆盖后保存 ——
         var id = await SeedPostAsync(site, "原标题", ContentStatus.Draft, site.Admin);
-        var path = $"/admin/content/post/{id}?editor=classic";
+        var path = $"/admin/posts/{id}?editor=classic";
         var (mine, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
 
         // 别人先改了一版
@@ -630,7 +630,7 @@ public sealed partial class ContentEditTests
 
         // —— 步骤：自动保存与恢复修订 ——
         var revised = await SeedPostAsync(site, "第一版", ContentStatus.Draft, site.Admin);
-        var revisedPath = $"/admin/content/post/{revised}";
+        var revisedPath = $"/admin/posts/{revised}";
 
         var (autosave, autosaveHeaders) = await FormAsync(site, revisedPath, site.Admin, ("type", "post"), ("id", revised.ToString(CultureInfo.InvariantCulture)), ("title", "自动保存的标题"), ("mode", "text"), ("text", "自动保存的正文"));
         var response = await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, autosave, site.Admin, autosaveHeaders, Ct);
@@ -649,7 +649,7 @@ public sealed partial class ContentEditTests
         var page = await site.GetAsync(revisedPath, site.Admin, Ct);
         // 「修订版本」框（wp_list_post_revisions）：自动保存带「[自动保存]」，日期链到修订对比页；标题下提示有更新的自动保存
         Assert.Contains(" [自动保存]", page.Body, StringComparison.Ordinal);
-        Assert.Contains($"href=\"/admin/content/post/{revised}/revisions?revision=", page.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/posts/{revised}/revisions?revision=", page.Body, StringComparison.Ordinal);
         Assert.Contains("此文章存在比以下修订版本更新的自动保存。", page.Body, StringComparison.Ordinal);
         var blockPath = revisedPath + "?editor=block";
         var ownAutosave = EditorData((await site.GetAsync(blockPath, site.Admin, Ct)).Body).GetProperty("newerAutosave");
@@ -844,7 +844,7 @@ public sealed partial class ContentEditTests
     public async Task 模板是主题声明的那几项的下拉()
     {
         await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct, AdminSite.ThemesPath, "aurora");
-        const string path = "/admin/content/page/new";
+        const string path = "/admin/pages/new";
 
         // —— 步骤：页面的「页面属性」框是下拉，文章没有这一项 ——
         // aurora 的 theme.json 给 page 声明了 page-no-title，下拉是默认模板 + 无标题页面，不再是文本框
@@ -876,7 +876,7 @@ public sealed partial class ContentEditTests
         Redirected(created);
         var id = long.Parse(PathOf(created.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture);
         Assert.Equal("page-no-title", (await GetAsync(site, id)).Template);
-        var editPath = $"/admin/content/page/{id}?editor=classic";
+        var editPath = $"/admin/pages/{id}?editor=classic";
         var reopened = await site.GetAsync(editPath, site.Admin, Ct);
         Assert.Contains("<option value=\"page-no-title\" selected>无标题页面</option>", reopened.Body, StringComparison.Ordinal);
 
@@ -896,7 +896,7 @@ public sealed partial class ContentEditTests
         }
 
         // 下拉里仍列出它（文字就用那个值）并选中
-        var legacyPath = $"/admin/content/page/{legacy}";
+        var legacyPath = $"/admin/pages/{legacy}";
         var opened = await site.GetAsync(legacyPath, site.Admin, Ct);
         Assert.Contains("<option value=\"legacy-page\" selected>legacy-page</option>", opened.Body, StringComparison.Ordinal);
 
@@ -932,7 +932,7 @@ public sealed partial class ContentEditTests
             Assert.False((await contents.SaveAsync(new ContentDraft("page") { Title = "zz-grandchild", ParentId = childId }, Ct)).Vetoed);
         }
 
-        var path = $"/admin/content/page/{Id(childId)}?editor=classic";
+        var path = $"/admin/pages/{Id(childId)}?editor=classic";
         var opened = await site.GetAsync(path, site.Admin, Ct);
         Assert.Contains($"<option value=\"{Id(parentId)}\" selected>zz-parent</option>", opened.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("zz-child</option>", opened.Body, StringComparison.Ordinal);

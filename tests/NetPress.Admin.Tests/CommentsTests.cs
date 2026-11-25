@@ -51,7 +51,7 @@ public sealed partial class CommentsTests
         Assert.Contains("<p>登山杖选碳纤维还是铝合金？</p>", html, StringComparison.Ordinal);
         Assert.Contains("author显示名", html, StringComparison.Ordinal);
         Assert.DoesNotContain($"href=\"/admin/users/{site.Author.GetUserId()!.Value.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
-        Assert.Contains($"href=\"/admin/content/post/{ids.Post.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/posts/{ids.Post.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/comments?content={ids.Post.ToString(CultureInfo.InvariantCulture)}\"", html, StringComparison.Ordinal);
         Assert.Contains("秋日登山装备清单", html, StringComparison.Ordinal);
         Assert.Contains("np-comment-count__pending", html, StringComparison.Ordinal);

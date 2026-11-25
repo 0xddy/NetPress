@@ -1,4 +1,5 @@
 @* 区域画廊展示实际保存或主题缺省的区块，打开预览进入区块编辑器。 *@
+@page "/admin/regions"
 @page "/admin/themes/{Id}/regions"
 @inherits AdminPage
 @using NetPress.Blocks
@@ -22,7 +23,7 @@
 }
 <NpPageHeader Title="@T["RegionEditorPage.Area"].Value">
   <Actions>
-    <NpButton Href="@AdminPaths.ThemeSettings(Id)" Size="NpSize.Sm">@T["ThemeSettingsPage.ThemeSettings"].Value</NpButton>
+    <NpButton Href="@AdminPaths.ThemeSettings(RouteThemeId)" Size="NpSize.Sm">@T["ThemeSettingsPage.ThemeSettings"].Value</NpButton>
   </Actions>
 </NpPageHeader>
 <p class="pg-regions__intro">@T["RegionsPage.RegionsAreAreasInTheThemeLayoutWhereYouCan"].Value<strong>@_themeName</strong></p>
@@ -38,7 +39,7 @@ else
   <ul class="pg-regions__gallery">
     @foreach (var row in _rows)
     {
-      var edit = AdminPaths.RegionEdit(Id, row.Name);
+      var edit = AdminPaths.RegionEdit(RouteThemeId, row.Name);
       var label = T[row.Label].Value;
       <li class="pg-regions__card">
         <div class="pg-regions__entry">
@@ -77,18 +78,25 @@ else
 
     /// <summary>主题 ID；<c>current</c> 是当前启用的主题。</summary>
     [Parameter]
-    public string Id { get; set; } = "";
+    public string? Id { get; set; }
+
+    private string RouteThemeId => Id ?? "current";
 
     private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
 
     protected override async Task OnInitializedAsync()
     {
+        if (RedirectToCanonical(Navigation, AdminPaths.Regions(RouteThemeId)))
+        {
+            return;
+        }
+
         if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
         {
             return;
         }
 
-        _themeId = string.Equals(Id, "current", StringComparison.Ordinal) ? Admin.Descriptor.Theme ?? Id : Id;
+        _themeId = string.Equals(RouteThemeId, "current", StringComparison.Ordinal) ? Admin.Descriptor.Theme ?? RouteThemeId : RouteThemeId;
         _themeName = Catalog.Find(_themeId)?.Name ?? _themeId;
         _rows = await Regions.ListAsync(_themeId, Aborted);
         if (_rows is null)
@@ -129,6 +137,6 @@ else
             AdminFlash.Success(HttpContext.Response, T["RegionsPage.RegionRestored"].Value);
         }
 
-        Navigation.NavigateTo(AdminPaths.Regions(Id));
+        Navigation.NavigateTo(AdminPaths.Regions(RouteThemeId));
     }
 }

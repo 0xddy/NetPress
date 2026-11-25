@@ -178,7 +178,7 @@ public static class ServiceCollectionExtensions
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Appearance, Label = I18n.Mark("TypographyPanel.Appearance"), Icon = "appearance", Group = AdminMenuGroups.Appearance, Order = 10, Capabilities = [Capabilities.SiteThemes] });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes", Label = I18n.Mark("Catalog.Themes"), Url = "/admin/themes", Order = 10 });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "site-editor", Label = I18n.Mark("SiteEditor.Editor"), Url = AdminPaths.SiteEditor, Order = 15 });
-            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:settings", Label = I18n.Mark("ThemeSettingsPage.ThemeSettings"), Url = "/admin/themes/current/settings", Order = 20 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:settings", Label = I18n.Mark("ThemeSettingsPage.ThemeSettings"), Url = AdminPaths.ThemeSettings("current"), Order = 20 });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "site-editor:navigation", Label = I18n.Mark("CommandPalette.Navigation"), Url = "/admin/site-editor/navigation", Order = 30, Capabilities = [Capabilities.SiteThemes] });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:templates", Label = I18n.Mark("Rows.Templates"), Url = AdminPaths.ThemeTemplateWorkspace("current"), Order = 40 });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:regions", Label = I18n.Mark("RegionEditorPage.Area"), Url = AdminPaths.Regions("current"), Order = 50 });

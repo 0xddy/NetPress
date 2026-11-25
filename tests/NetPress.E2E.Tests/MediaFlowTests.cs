@@ -80,7 +80,7 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
             """, new { title = usageTitle, mediaId });
         await drawer.GetByRole(AriaRole.Link, new() { Name = "查看引用位置" }).ClickAsync();
         var usage = drawer.Locator("li").Filter(new() { HasText = usageTitle });
-        await Assertions.Expect(usage.GetByRole(AriaRole.Link)).ToHaveAttributeAsync("href", $"/admin/content/post/{postId}");
+        await Assertions.Expect(usage.GetByRole(AriaRole.Link)).ToHaveAttributeAsync("href", $"/admin/posts/{postId}");
         await Assertions.Expect(usage).ToContainTextAsync("特色图片");
         await Assertions.Expect(usage).ToContainTextAsync("区块位置：1.1");
         await CaptureEditorAsync(page, "media-usages", "attachment");

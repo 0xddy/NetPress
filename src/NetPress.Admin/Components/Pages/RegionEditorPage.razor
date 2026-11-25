@@ -1,6 +1,7 @@
 @* 区域编辑页（42 第 4 周，照 WordPress 站点编辑器编辑模板组件）：与内容的区块编辑页同一个外壳（@netpress/editor），
    文档栏「区域名 · 区域」，画布是这个区域的区块，右上「保存」走区域的 REST（/api/v1/admin/themes/{id}/regions/{region}）。
    没在后台存过的区域打开时是主题的缺省内容。页面只给挂载点、上下文与页面数据（script#np-editor-data）。 *@
+@page "/admin/regions/{Region}"
 @page "/admin/themes/{Id}/regions/{Region}"
 @page "/admin/site-editor/patterns/parts/{Region}"
 @inherits AdminPage
@@ -50,8 +51,15 @@
     [SupplyParameterFromQuery(Name = "siteEditorBack")]
     private string? Back { get; set; }
 
+    private bool InSiteEditor => AdminPaths.IsSiteEditorPath(Navigation.Uri);
+
     protected override async Task OnInitializedAsync()
     {
+        if (!InSiteEditor && RedirectToCanonical(Navigation, AdminPaths.RegionEdit(Id ?? "current", Region)))
+        {
+            return;
+        }
+
         var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
         if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
         {
@@ -60,7 +68,7 @@
 
         var themeId = Id is null or "current" ? Admin.Descriptor.Theme ?? "current" : Id;
         var model = await Regions.LoadAsync(themeId, Region, cancellationToken);
-        var part = model is null && Id is null ? await Parts.GetAsync(themeId, Region, cancellationToken) : null;
+        var part = model is null && InSiteEditor ? await Parts.GetAsync(themeId, Region, cancellationToken) : null;
         if (part is not null)
             model = new RegionEditModel(themeId, "", part.Slug, part.Title, null, part.Body);
         if (model is null)
@@ -76,7 +84,7 @@
             await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, cancellationToken), T,
             (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize,
             Writing.Supported("post"), (await SiteOptions.ReadingAsync(cancellationToken)).PostsPerPage);
-        if (Id is null && JsonNode.Parse(_editorData) is JsonObject data)
+        if (InSiteEditor && JsonNode.Parse(_editorData) is JsonObject data)
         {
             data["siteEditor"] = true;
             data["urls"]!["list"] = AdminPaths.PatternWorkspaceReturn(Back) ?? AdminPaths.SiteEditorPatterns + "?kind=parts";
@@ -89,6 +97,12 @@
             data["region"]!["historyPath"] = NetPress.Admin.Endpoints.TemplateWorkbenchEndpoints.PartHistoryPath(model.Region);
             data["region"]!["classicHistoryUrl"] = AdminPaths.SiteEditor + "/revisions?part=" + Uri.EscapeDataString(model.Region);
             _editorData = data.ToJsonString();
+        }
+        else if (!InSiteEditor && Id is null && JsonNode.Parse(_editorData) is JsonObject regionData)
+        {
+            regionData["urls"]!["list"] = AdminPaths.Regions("current");
+            regionData["urls"]!["edit"] = AdminPaths.RegionEdit("current", model.Region);
+            _editorData = regionData.ToJsonString();
         }
     }
 }

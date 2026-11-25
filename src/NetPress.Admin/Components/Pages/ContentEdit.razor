@@ -4,6 +4,12 @@
    字数统计，右栏「发布」「分类目录」「标签」「属性」「编辑器」「特色图片」，编辑器下面「摘要」「字段」「作者」「修订版本」。
    插件允许切换时，地址参数 ?editor=classic / ?editor=block 选择当前编辑器。
    没有 JS 也能保存（经典是一个 HTML 文本框）；npui.js 补自动保存、可视化编辑器、媒体选择器、固定链接编辑、编辑框开合与挪动、离开确认。 *@
+@page "/admin/posts/new"
+@page "/admin/posts/{Id:long}"
+@page "/admin/pages/new"
+@page "/admin/pages/{Id:long}"
+@page "/admin/patterns/new"
+@page "/admin/patterns/{Id:long}"
 @page "/admin/content/{Type}/new"
 @page "/admin/content/{Type}/{Id:long}"
 @inherits AdminPage
@@ -112,6 +118,7 @@
     private string _title = "";
     private string? _lastAction;
     private bool _canSwitch;
+    private string _type = "";
 
     /// <summary>内容类型名（显示时才翻译，登记处用 I18n.Mark 标出）。</summary>
     private string TypeLabel => Admin.Localize(_definition!.PluginId, _definition.Label);
@@ -121,7 +128,7 @@
 
     /// <summary>内容类型。</summary>
     [Parameter]
-    public string Type { get; set; } = "";
+    public string? Type { get; set; }
 
     /// <summary>内容 ID；新建没有。</summary>
     [Parameter]
@@ -152,7 +159,13 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _definition = Types.Find(Type);
+        _type = AdminPaths.ResolveContentType(Type, Navigation.Uri);
+        if (!NavigationWorkspace && RedirectToCanonical(Navigation, Id is { } canonicalId ? AdminPaths.ContentEdit(_type, canonicalId) : AdminPaths.ContentNew(_type)))
+        {
+            return;
+        }
+
+        _definition = Types.Find(_type);
         if (_definition is null || !_definition.ShowInAdmin && _definition.Name != NetPress.Blocks.NavigationContent.Type)
         {
             _definition = null;
@@ -166,7 +179,7 @@
         _title = Id is null ? NewLabel : T["ContentEdit.Edit", TypeLabel].Value;
         var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 失败时再用用户填的值重组
-        _screen = AdminScreenOptions.Read(HttpContext, "edit." + Type);
+        _screen = AdminScreenOptions.Read(HttpContext, "edit." + _type);
         _canSwitch = await Editors.CanSwitchAsync(_definition, cancellationToken);
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
         var editor = query.TryGetValue("editor", out var chosen) ? chosen.ToString() : null;
@@ -917,7 +930,7 @@
     /// <summary>WordPress 缺省藏起来的编辑框（摘要、讨论、作者）；修订版本缺省显示；字段是内容类型自己声明的，缺省显示。</summary>
     private static readonly string[] HiddenByDefault = ["postexcerpt", "commentstatusdiv", "authordiv"];
 
-    private string ScreenKey => "edit." + Type;
+    private string ScreenKey => "edit." + _type;
 
     private bool IsHidden(string box) => _screen.IsSaved ? _screen.Hidden.Contains(box) : HiddenByDefault.Contains(box, StringComparer.Ordinal);
 

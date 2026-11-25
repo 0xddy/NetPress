@@ -131,7 +131,7 @@ function appearance(rule, { extra, contentType = false } = {}) {
 function staticHomepage(frontPageId) {
   return card(t("Static homepage"),
     help(t("Manage the search appearance, social appearance and schema in the homepage editor.")),
-    row(action(t("Edit homepage"), `/admin/content/page/${encodeURIComponent(frontPageId)}`)));
+    row(action(t("Edit homepage"), `/admin/pages/${encodeURIComponent(frontPageId)}`)));
 }
 
 function specialPage(rule, description) {

@@ -1,3 +1,4 @@
+@page "/admin/templates/new"
 @page "/admin/themes/{Id}/design/templates/new"
 @page "/admin/site-editor/templates/new"
 @inherits AdminPage
@@ -164,7 +165,8 @@
     private TemplateDraftKind? _kind;
     private TemplateDraftRequest? _request;
     private IReadOnlyList<TemplateDraftTarget> _targets = [];
-    private string DirectoryPath => Id is { } id ? AdminPaths.ThemeTemplateWorkspace(id) : AdminPaths.SiteEditorTemplates;
+    private bool InSiteEditor => AdminPaths.IsSiteEditorPath(Navigation.Uri);
+    private string DirectoryPath => InSiteEditor ? AdminPaths.SiteEditorTemplates : AdminPaths.ThemeTemplateWorkspace(Id ?? "current");
     private QueryString DirectoryQuery => QueryString.Create(_directory);
     private string DirectoryUrl => DirectoryPath + DirectoryQuery;
     private string CreatePath => DirectoryPath + "/new";
@@ -180,6 +182,8 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        if (!InSiteEditor && RedirectToCanonical(Navigation, DirectoryPath + "/new"))
+            return;
         if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
             return;
         if (!Drafts.Available || Admin.Descriptor.Theme is not { } theme || (Id is { } id && id != "current" && id != theme) || HttpContext is not { } http)

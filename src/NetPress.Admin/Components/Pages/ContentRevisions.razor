@@ -2,6 +2,9 @@
    滑块与刻度、上一个 / 下一个、比较任意两个版本、作者卡片与「恢复此版本」、「已删除 | 已添加」两栏对比（revisions.js 的同等实现）。
    对比在前端算：这页只出外壳、修订列表（带作者名、「N 分 前」与日期）与挂载点；模块按需取修订正文（GET /api/v1/content/{type}/{id}/revisions/{rid}），
    恢复走 POST …/restore。地址 ?revision=ID / ?from=ID&to=ID 决定打开时指着哪一版。没有脚本时留一张能看的列表（恢复仍走编辑页）。 *@
+@page "/admin/posts/{Id:long}/revisions"
+@page "/admin/pages/{Id:long}/revisions"
+@page "/admin/patterns/{Id:long}/revisions"
 @page "/admin/content/{Type}/{Id:long}/revisions"
 @inherits AdminPage
 @using System.Globalization
@@ -69,10 +72,11 @@
     private string _context = "{}";
     private string _revisions = "[]";
     private string _nonce = "";
+    private string _type = "";
 
     /// <summary>内容类型。</summary>
     [Parameter]
-    public string Type { get; set; } = "";
+    public string? Type { get; set; }
 
     /// <summary>内容 ID。</summary>
     [Parameter]
@@ -121,7 +125,13 @@
     protected override async Task OnInitializedAsync()
     {
         _title = T["PostSummary.Revisions"].Value;
-        _definition = Types.Find(Type);
+        _type = AdminPaths.ResolveContentType(Type, Navigation.Uri);
+        if (RedirectToCanonical(Navigation, AdminPaths.ContentRevisions(_type, Id)))
+        {
+            return;
+        }
+
+        _definition = Types.Find(_type);
         if (_definition is null || !_definition.ShowInAdmin && _definition.Name != NetPress.Blocks.NavigationContent.Type || !_definition.Supports.HasFlag(ContentFeature.Revisions))
         {
             _definition = null;

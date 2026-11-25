@@ -20,6 +20,16 @@ public sealed class TurboCachePlugin : Plugin
     internal const string Purge = "turbo-cache:purge";
     internal const string AdminPath = "/admin/turbo-cache";
 
+    private static readonly (string Suffix, string Key, string Label, int Order)[] AdminSections =
+    [
+        ("", "overview", "Overview & Presets", 10),
+        ("/page-cache", "page-cache", "Page Cache", 20),
+        ("/object-cache", "object-cache", "Object & Query", 30),
+        ("/frontend", "frontend", "Frontend & CWV", 40),
+        ("/media", "media", "Media & Images", 50),
+        ("/cdn", "cdn", "CDN Acceleration", 60),
+    ];
+
     /// <inheritdoc />
     public override void ConfigureServices(IServiceCollection services, PluginContext context)
     {
@@ -50,16 +60,21 @@ public sealed class TurboCachePlugin : Plugin
         shell.Capabilities.Add(Manage, "Manage TurboCache settings", CoreRoles.Administrator);
         shell.Capabilities.Add(Purge, "Purge TurboCache entries", CoreRoles.Administrator);
 
-        shell.Admin.Pages.Module(new AdminModulePage
+        shell.Admin.Menu.Add(Id, "TurboCache", null, icon: "trend", order: 80, capability: [Manage, Purge]);
+        foreach (var (suffix, key, label, order) in AdminSections)
         {
-            Url = AdminPath,
-            Title = "TurboCache",
-            Capabilities = [Manage, Purge],
-            Module = "admin/turbo-cache.js",
-            Style = "admin/turbo-cache.css",
-            IsPluginSettings = true,
-        });
-        shell.Admin.Menu.Add(Id, "TurboCache", AdminPath, icon: "trend", order: 80, capability: [Manage, Purge]);
+            var url = AdminPath + suffix;
+            shell.Admin.Pages.Module(new AdminModulePage
+            {
+                Url = url,
+                Title = "TurboCache",
+                Capabilities = [Manage, Purge],
+                Module = "admin/turbo-cache.js",
+                Style = "admin/turbo-cache.css",
+                IsPluginSettings = suffix.Length == 0,
+            });
+            shell.Admin.Menu.AddChild(Id, Id + ":" + key, label, url, order: order, capability: [Manage, Purge]);
+        }
         shell.Admin.Commands.Add(Id + ":dashboard", "TurboCache", AdminPath, icon: "trend", group: "Tools", Manage, Purge);
 
         shell.Assets.Script(TurboDocumentOptimizer.LazyBackgroundHandle, "wwwroot/front/lazy-background.js",

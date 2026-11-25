@@ -100,7 +100,7 @@
 @code {
     /// <summary>选中的共享导航内容 ID。</summary>
     [Parameter] public long? Id { get; set; }
-    private static string Editor(Content menu) => $"/admin/content/navigation/{menu.Id}?editor=block";
+    private static string Editor(Content menu) => AdminPaths.ContentEdit(NavigationContent.Type, menu.Id) + "?editor=block";
     private RenderFragment Actions(Content menu) => @<details data-nav-actions>
         <summary role="button" aria-haspopup="menu" aria-label="@T["MoreMenu.Options"].Value">⋮</summary>
         <div class="pg-navigation-manager__actions" role="menu">

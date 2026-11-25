@@ -93,7 +93,7 @@ public abstract partial class E2EFlow(HostFixture host)
 
     /// <summary>编辑页地址的匹配式（末尾是内容 ID）。</summary>
     /// <returns>匹配式。</returns>
-    [GeneratedRegex(@"/admin/content/[a-z0-9-]+/(\d+)(?:$|[?#])")]
+    [GeneratedRegex(@"/admin/(?:posts|pages|patterns|content/[a-z0-9-]+)/(\d+)(?:$|[?#])")]
     protected static partial Regex EditUrl();
 
     /// <summary>打开新建的区块编辑页，完成空白内容的编辑准备。</summary>
@@ -101,7 +101,14 @@ public abstract partial class E2EFlow(HostFixture host)
     /// <param name="type">内容类型（缺省 <c>post</c>）。</param>
     protected static async Task OpenBlockEditorAsync(IPage page, string type = "post")
     {
-        await page.GotoAsync($"/admin/content/{type}/new?editor=block");
+        var path = type switch
+        {
+            "post" => "/admin/posts/new",
+            "page" => "/admin/pages/new",
+            "pattern" => "/admin/patterns/new",
+            _ => $"/admin/content/{type}/new",
+        };
+        await page.GotoAsync(path + "?editor=block");
         await PrepareBlockEditorAsync(page);
     }
 

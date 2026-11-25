@@ -33,6 +33,6 @@ public sealed class LoginFlowTests(HostFixture host) : E2EFlow(host)
 
         await Assertions.Expect(page.Locator("h1.np-h1")).ToHaveTextAsync("仪表盘", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
         Assert.StartsWith(Host.Url("/admin"), page.Url, StringComparison.Ordinal);
-        await Assertions.Expect(page.Locator("#np-menu a[href='/admin/content/post']").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator("#np-menu a[href='/admin/posts']").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
     }
 }

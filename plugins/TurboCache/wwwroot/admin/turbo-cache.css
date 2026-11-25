@@ -1,6 +1,7 @@
 .turbo-cache-admin,
 .turbo-cache-panels,
-.turbo-cache-panel {
+.turbo-cache-panel,
+.turbo-cache-form {
   display: grid;
   gap: var(--npa-sp-4);
   min-width: 0;
@@ -22,6 +23,61 @@
   display: none;
 }
 
+.turbo-cache-tabs {
+  margin: 0;
+  gap: 2px;
+  border-bottom: 1px solid var(--npa-border);
+}
+
+.turbo-cache-tabs .np-tabs__item {
+  position: relative;
+  padding: 10px 16px 12px;
+  color: var(--npa-text-2);
+  font-weight: var(--npa-fw-medium, 500);
+}
+
+.turbo-cache-tabs .np-tabs__item.is-current,
+.turbo-cache-tabs .np-tabs__item[aria-selected="true"],
+.turbo-cache-tabs .np-tabs__item[aria-current="page"] {
+  color: var(--npa-accent);
+  font-weight: var(--npa-fw-semibold);
+  box-shadow: none;
+}
+
+.turbo-cache-tabs .np-tabs__item.is-current::after,
+.turbo-cache-tabs .np-tabs__item[aria-selected="true"]::after,
+.turbo-cache-tabs .np-tabs__item[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: var(--npa-accent);
+  pointer-events: none;
+}
+
+.turbo-cache-field-group {
+  display: grid;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-3) var(--npa-sp-4);
+  margin: var(--npa-sp-1) 0;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-lg);
+  background: var(--npa-surface-subtle);
+  transition: border-color var(--npa-dur-2, 150ms) var(--npa-ease), background-color var(--npa-dur-2, 150ms) var(--npa-ease);
+}
+
+.turbo-cache-field-group.is-enabled {
+  border-color: var(--npa-accent);
+  background: var(--npa-accent-soft);
+}
+
+.turbo-cache-field-group .np-settings__row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
 .turbo-cache-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -30,7 +86,7 @@
 
 .turbo-cache-stat {
   border: 1px solid var(--npa-border);
-  border-radius: var(--npa-radius-md);
+  border-radius: var(--npa-r-lg);
   background: var(--npa-surface);
   padding: var(--npa-sp-3) var(--npa-sp-4);
   display: grid;
@@ -63,7 +119,7 @@
 
 .turbo-cache-preset {
   border: 1px solid var(--npa-border);
-  border-radius: var(--npa-radius-md);
+  border-radius: var(--npa-r-lg);
   background: var(--npa-surface);
   padding: var(--npa-sp-3) var(--npa-sp-4);
   display: grid;
@@ -162,6 +218,14 @@
 }
 
 @media (max-width: 782px) {
+  .turbo-cache-tabs .np-tabs__item {
+    padding: 8px 12px;
+  }
+
+  .turbo-cache-field-group {
+    padding: var(--npa-sp-3);
+  }
+
   .turbo-cache-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -477,7 +477,7 @@ public sealed partial class MediaLibraryTests
         Assert.Contains(">上传至</th>", html, StringComparison.Ordinal);
 
         // 一、挂着且能编辑那条内容：标题粗体链到编辑页，下一行「分离」（挂在批量表单上的按钮）
-        Assert.Contains($"<strong><a href=\"/admin/content/post/{Str(post)}\">秋日登山装备清单</a></strong>", html, StringComparison.Ordinal);
+        Assert.Contains($"<strong><a href=\"/admin/posts/{Str(post)}\">秋日登山装备清单</a></strong>", html, StringComparison.Ordinal);
         Assert.Contains($"value=\"detach:{Str(seeded.Image)}\" aria-label=\"从「秋日登山装备清单」分离\">分离</button>", html, StringComparison.Ordinal);
 
         // 二、没挂：「（尚未附加）」+ 打开查找浮层的「现在附加到文章或页面」
@@ -489,7 +489,7 @@ public sealed partial class MediaLibraryTests
         // 三、挂着但不能编辑那条内容（作者只能管自己上传的那张图，改不了管理员的文章）：只出标题，不链过去
         var author = await site.GetAsync("/admin/media?mode=list", site.Author, Ct);
         Assert.Contains("<strong>秋日登山装备清单</strong>", author.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain($"/admin/content/post/{Str(post)}", author.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain($"/admin/posts/{Str(post)}", author.Body, StringComparison.Ordinal);
         // 作者不能编辑父文章，列表不提供分离操作，直接提交单项或批量动作也不改变关联。
         Assert.DoesNotContain($"value=\"detach:{Str(seeded.Image)}\"", author.Body, StringComparison.Ordinal);
         var (authorToken, authorCookie) = await CsrfAsync(site, site.Author);
@@ -505,7 +505,7 @@ public sealed partial class MediaLibraryTests
         // 详情里「上传至：」（uploaded-to）：没挂的那条不出这一行，详情里也没有附加按钮
         var detail = await site.GetAsync($"/admin/media?media={Str(seeded.Image)}", site.Admin, Ct);
         Assert.Contains("<strong>上传至：</strong>", detail.Body, StringComparison.Ordinal);
-        Assert.Contains($"<a href=\"/admin/content/post/{Str(post)}\">秋日登山装备清单</a>", detail.Body, StringComparison.Ordinal);
+        Assert.Contains($"<a href=\"/admin/posts/{Str(post)}\">秋日登山装备清单</a>", detail.Body, StringComparison.Ordinal);
         var unattached = await site.GetAsync($"/admin/media?media={Str(seeded.Doc)}", site.Admin, Ct);
         Assert.DoesNotContain("上传至：", unattached.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-media-attach", unattached.Body, StringComparison.Ordinal);

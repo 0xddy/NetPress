@@ -9,8 +9,8 @@ type OpenRelatedEditor = (url: string, trigger: HTMLElement, onReturn?: () => vo
 export const RelatedEditorContext = createContext<OpenRelatedEditor | null>(null);
 
 const frameParameter = "np-related-editor";
-const contentEditorPath = /^\/admin\/content\/[a-z][a-z0-9_-]*\/[1-9][0-9]*\/?$/;
-const templateEditorPath = /^\/admin\/(?:site-editor|themes\/[a-z0-9_-]+\/design)\/templates\/edit\/?$/;
+const contentEditorPath = /^\/admin\/(?:(?:posts|pages|patterns)|content\/[a-z][a-z0-9_-]*)\/[1-9][0-9]*\/?$/;
+const templateEditorPath = /^\/admin\/(?:site-editor\/templates|templates|themes\/[a-z0-9_-]+\/design\/templates)\/edit\/?$/;
 const toolbarSelector = ".npe-header__back.is-workspace-back > button";
 
 export function relatedEditorUrl(value: string | null | undefined): string | null {

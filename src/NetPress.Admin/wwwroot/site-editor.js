@@ -1008,7 +1008,7 @@ export default function mount(root) {
       if (action === 'new') {
         const saved = await request(contentPath, 'POST', { title: fields.get('title').trim(), status: 'draft' });
         if (!Number.isSafeInteger(saved.id)) throw Error(page.dataset.writeError);
-        visit('/admin/content/page/' + saved.id + '?editor=block&siteEditorBack=' + encodeURIComponent(returnUrl()));
+        visit('/admin/pages/' + saved.id + '?editor=block&siteEditorBack=' + encodeURIComponent(returnUrl()));
       } else if (action === 'home' || action === 'posts') {
         const values = action === 'home'
           ? { frontPage: 'page', frontPageId: row.id }

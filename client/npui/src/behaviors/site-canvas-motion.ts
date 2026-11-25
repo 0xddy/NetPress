@@ -9,7 +9,7 @@ export function siteCanvasMotionActive(): boolean {
 
 function canvasMode(url: URL): "preview" | "editor" | undefined {
   if (url.pathname === "/admin/site-editor/templates/edit" ||
-    /^\/admin\/content\/page\/\d+$/.test(url.pathname) && url.searchParams.get("editor") === "block") {
+    /^\/admin\/(?:pages|content\/page)\/\d+$/.test(url.pathname) && url.searchParams.get("editor") === "block") {
     return "editor";
   }
   if (/^\/admin\/site-editor(?:\/(?:pages|templates))?$/.test(url.pathname)) return "preview";

@@ -1,4 +1,5 @@
 @* 页面模板目录和真实前台预览；源码、主题区域及样例内容沿用各自的编辑器。 *@
+@page "/admin/templates"
 @page "/admin/themes/{Id}/design/templates"
 @page "/admin/site-editor/templates"
 @inherits AdminPage
@@ -382,9 +383,9 @@
     [SupplyParameterFromQuery(Name = "path")]
     public string? SelectedPath { get; set; }
 
-    private bool InSiteEditor => Id is null;
+    private bool InSiteEditor => AdminPaths.IsSiteEditorPath(Navigation.Uri);
     private string ThemeId => Id ?? "current";
-    private string PagePath => Id is { } id ? AdminPaths.ThemeTemplateWorkspace(id) : AdminPaths.SiteEditorTemplates;
+    private string PagePath => InSiteEditor ? AdminPaths.SiteEditorTemplates : AdminPaths.ThemeTemplateWorkspace(ThemeId);
     private bool HasListCanvas => InSiteEditor && _view == "list" && _selected is null;
     private string? SelectedListPath => ListSelection is { Length: > 0 and <= 512 } ? ListSelection : null;
     private string? ResultStyle => InSiteEditor
@@ -410,6 +411,10 @@
         _sample = null;
         _canCreateTemplate = false;
         _canEditCanvas = false;
+        if (!InSiteEditor && RedirectToCanonical(Navigation, AdminPaths.ThemeTemplateWorkspace(ThemeId)))
+        {
+            return;
+        }
         if (!await RequireAsync(Capabilities.SiteThemes))
         {
             return;

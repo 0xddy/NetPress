@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Admin;
 using NetPress.Blocks;
 using NetPress.Data.Sqlite;
 using NetPress.Kernel.Plugins;
@@ -45,10 +46,35 @@ public sealed class TurboCacheScenarioTests
         var auth = ApiClient.Cookie(login, "np_auth");
         var cookie = ApiClient.Headers(("Cookie", auth));
 
-        // 1. 启用即默认满血：Balanced 预设生效
+        // 1. 启用即默认满血：Balanced 预设生效，且 6 个细分后台路由与侧栏子项已就位
         var defaults = await ApiClient.GetAsync(site, Settings, headers: cookie, cancellationToken: Ct);
         AssertSettings(defaults, enabled: true, preset: "balanced", lifetimeSeconds: 3600);
         Assert.Equal(600, ApiClient.Json(defaults).GetProperty("settings").GetProperty("swrGraceSeconds").GetInt32());
+
+        string[] expectedAdminUrls =
+        [
+            "/admin/turbo-cache",
+            "/admin/turbo-cache/page-cache",
+            "/admin/turbo-cache/object-cache",
+            "/admin/turbo-cache/frontend",
+            "/admin/turbo-cache/media",
+            "/admin/turbo-cache/cdn",
+        ];
+        var pages = site.Shell.Services.GetRequiredService<IAdminPageRegistry>();
+        foreach (var url in expectedAdminUrls)
+        {
+            var registered = pages.Find(url);
+            Assert.NotNull(registered);
+            Assert.Equal("admin/turbo-cache.js", registered.Module);
+            Assert.Equal("admin/turbo-cache.css", registered.Style);
+            Assert.Equal(url == "/admin/turbo-cache", registered.IsPluginSettings);
+        }
+
+        var menu = site.Shell.Services.GetRequiredService<IAdminMenuRegistry>();
+        var parentMenu = Assert.Single(menu.Items, static item => item.Id == "netpress.turbo-cache");
+        Assert.Null(parentMenu.Url);
+        Assert.True(menu.Children.TryGetValue("netpress.turbo-cache", out var subMenus));
+        Assert.Equal(expectedAdminUrls, subMenus.OrderBy(static item => item.Order).Select(static item => item.Url).ToArray());
 
         // 2. 权限与 CSRF 防护
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "PUT", Settings, new { lifetimeSeconds = 120 }, cancellationToken: Ct)).StatusCode);
@@ -62,6 +88,48 @@ public sealed class TurboCacheScenarioTests
         var admin = ApiClient.Headers(
             ("Cookie", auth + "; " + ApiClient.Cookie(csrf, "np_csrf")),
             ("X-CSRF-Token", ApiClient.Json(csrf).GetProperty("token").GetString()!));
+
+        // 2b. 分组设置与 CDN 同组配置持久化，且跨分组增量保存不互相覆盖
+        var cdnSaved = await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdnEnabled = true,
+            cdnOrigin = "https://cdn.example.com",
+            cdnIncludeThemes = true,
+            cdnIncludePlugins = false,
+            cdnIncludeMedia = true,
+        }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, cdnSaved.StatusCode);
+
+        var fineSaved = await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            browserMaxAgeSeconds = 900,
+            assetMaxAgeSeconds = 86400,
+            objectLifetimeSeconds = 240,
+            readLifetimeSeconds = 120,
+            lazyEagerCount = 3,
+            minifyInlineCss = true,
+            minifyInlineJs = true,
+        }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, fineSaved.StatusCode);
+        var fineJson = ApiClient.Json(fineSaved).GetProperty("settings");
+        Assert.True(fineJson.GetProperty("cdnEnabled").GetBoolean());
+        Assert.Equal("https://cdn.example.com", fineJson.GetProperty("cdnOrigin").GetString());
+        Assert.False(fineJson.GetProperty("cdnIncludePlugins").GetBoolean());
+        Assert.Equal(900, fineJson.GetProperty("browserMaxAgeSeconds").GetInt32());
+        Assert.Equal(86400, fineJson.GetProperty("assetMaxAgeSeconds").GetInt32());
+        Assert.Equal(240, fineJson.GetProperty("objectLifetimeSeconds").GetInt32());
+        Assert.Equal(120, fineJson.GetProperty("readLifetimeSeconds").GetInt32());
+        Assert.Equal(3, fineJson.GetProperty("lazyEagerCount").GetInt32());
+        Assert.True(fineJson.GetProperty("minifyInlineCss").GetBoolean());
+        Assert.True(fineJson.GetProperty("minifyInlineJs").GetBoolean());
+
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdnEnabled = false,
+            cdnOrigin = "",
+            cdnIncludePlugins = true,
+        }, headers: admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", ApiPrefix + "/preset/balanced", new { }, headers: admin, cancellationToken: Ct)).StatusCode);
 
         // 3. 首次冷渲染触发 Auto-LCP、Early Hints、Lazy 与 Speculation Rules；二次请求从 Pre-Shell L0 直接命中且 0 重渲染
         var first = await AssertHitAsync(Article, "缓存原文");

@@ -306,7 +306,13 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         ["title"] = content.Title,
         ["status"] = content.Status,
         ["url"] = content.IsPublished ? router.PermalinkFor(content) : null,
-        ["editUrl"] = string.Create(CultureInfo.InvariantCulture, $"/admin/content/{content.Type}/{content.Id}"),
+        ["editUrl"] = content.Type switch
+        {
+            "post" => string.Create(CultureInfo.InvariantCulture, $"/admin/posts/{content.Id}"),
+            "page" => string.Create(CultureInfo.InvariantCulture, $"/admin/pages/{content.Id}"),
+            "pattern" => string.Create(CultureInfo.InvariantCulture, $"/admin/patterns/{content.Id}"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"/admin/content/{content.Type}/{content.Id}"),
+        },
         ["seoTitle"] = content.Fields.GetText(SeoFields.Title) ?? "",
         ["description"] = content.Fields.GetText(SeoFields.Description) ?? "",
         ["keyphrase"] = content.Fields.GetText(SeoFields.Keyphrase) ?? "",

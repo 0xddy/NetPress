@@ -3,6 +3,9 @@ import { ApiError, apiFetch, createLocalizer, pluginApi } from "@netpress/editor
 const localizer = createLocalizer("netpress.turbo-cache");
 const t = (message, ...args) => localizer.sprintf(localizer.__(message), ...args);
 
+const BASE_PATH = "/admin/turbo-cache";
+const PLUGIN_MENU_ID = "netpress.turbo-cache";
+
 function node(tag, className, text) {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -36,6 +39,28 @@ function formatBytes(bytes) {
   return `${val >= 10 || idx === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[idx]}`;
 }
 
+function checkInput(id, checked) {
+  const input = node("input");
+  input.type = "checkbox";
+  input.id = id;
+  input.checked = Boolean(checked);
+  return input;
+}
+
+function numberInput(id, value, min, max) {
+  const input = node("input", "np-input turbo-cache-number");
+  input.type = "number";
+  input.id = id;
+  input.min = String(min);
+  input.max = String(max);
+  input.value = String(value);
+  return input;
+}
+
+function linesValue(textarea) {
+  return textarea.value.split("\n").map((s) => s.trim()).filter(Boolean);
+}
+
 function switchRow(labelText, input, helpText) {
   const row = node("div", "np-settings__row");
   const label = node("label", "np-settings__label", labelText);
@@ -61,74 +86,135 @@ function controlRow(labelText, control, helpText) {
   return row;
 }
 
+function settingsCard(title, disabled, rows) {
+  const card = node("section", "np-card");
+  const head = node("div", "np-card__head");
+  head.append(node("h2", "np-card__title", title));
+  const cardBody = node("div", "np-card__body");
+  const fs = node("fieldset", "np-fieldset np-settings");
+  fs.disabled = disabled;
+  fs.append(...rows);
+  cardBody.append(fs);
+  card.append(head, cardBody);
+  return { card, fs };
+}
+
+function tabFromPath(pathname) {
+  const normalized = (pathname || BASE_PATH).split(/[?#]/)[0].replace(/\/+$/, "");
+  if (normalized === `${BASE_PATH}/page-cache`) return "page-cache";
+  if (normalized === `${BASE_PATH}/object-cache`) return "object-cache";
+  if (normalized === `${BASE_PATH}/frontend`) return "frontend";
+  if (normalized === `${BASE_PATH}/media`) return "media";
+  if (normalized === `${BASE_PATH}/cdn`) return "cdn";
+  return "overview";
+}
+
 export default function mount(el, ctx) {
   const controller = new AbortController();
   const { signal } = controller;
   const apiBase = pluginApi(ctx, ctx.page);
   const root = node("div", "turbo-cache-admin");
 
-  const tabs = node("nav", "np-tabs");
+  const tabs = node("nav", "np-tabs turbo-cache-tabs");
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", t("TurboCache sections"));
-  const tabOverview = node("button", "np-tabs__item", t("Overview & Presets"));
-  const tabCache = node("button", "np-tabs__item", t("Cache & Engine"));
-  const tabOptimize = node("button", "np-tabs__item", t("Frontend & Media"));
-  const tabDefs = [
-    ["overview", tabOverview],
-    ["cache", tabCache],
-    ["optimize", tabOptimize],
+
+  const tabSpecs = [
+    ["overview", "", t("Overview & Presets")],
+    ["page-cache", "/page-cache", t("Page Cache")],
+    ["object-cache", "/object-cache", t("Object & Query")],
+    ["frontend", "/frontend", t("Frontend & CWV")],
+    ["media", "/media", t("Media & Images")],
+    ["cdn", "/cdn", t("CDN Acceleration")],
   ];
-  const panelOverview = node("div", "turbo-cache-panel");
-  const panelCache = node("div", "turbo-cache-panel");
-  const panelOptimize = node("div", "turbo-cache-panel");
-  const panelMap = { overview: panelOverview, cache: panelCache, optimize: panelOptimize };
 
-  for (const [key, btn] of tabDefs) {
-    btn.type = "button";
-    btn.id = `tc-tab-${key}`;
-    btn.dataset.tab = key;
-    btn.setAttribute("role", "tab");
-    btn.setAttribute("aria-controls", `tc-panel-${key}`);
-    tabs.append(btn);
+  const tabDefs = [];
+  const panelMap = {};
+  const body = node("div", "turbo-cache-panels");
 
-    const panel = panelMap[key];
+  for (const [key, suffix, label] of tabSpecs) {
+    const link = node("a", "np-tabs__item", label);
+    link.id = `tc-tab-${key}`;
+    link.href = BASE_PATH + suffix;
+    link.dataset.tab = key;
+    link.dataset.enhanceNav = "false";
+    link.setAttribute("role", "tab");
+    link.setAttribute("aria-controls", `tc-panel-${key}`);
+    tabs.append(link);
+
+    const panel = node("div", "turbo-cache-panel");
     panel.id = `tc-panel-${key}`;
     panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", btn.id);
+    panel.setAttribute("aria-labelledby", link.id);
+    panelMap[key] = panel;
+    body.append(panel);
+    tabDefs.push({ key, suffix, el: link });
   }
 
-  const body = node("div", "turbo-cache-panels");
-  body.append(panelOverview, panelCache, panelOptimize);
   const statusBanner = node("div");
   statusBanner.setAttribute("aria-live", "polite");
   root.append(tabs, statusBanner, body);
-  el.append(root);
+  el.replaceChildren(root);
 
-  let activeTab = "overview";
+  let activeTab = tabFromPath(window.location.pathname || ctx.page?.url);
   let state = { overview: null, settingsView: null };
 
-  function syncTabs() {
-    for (const [key, btn] of tabDefs) {
-      const selected = key === activeTab;
-      btn.setAttribute("aria-selected", selected ? "true" : "false");
-      btn.tabIndex = selected ? 0 : -1;
-      if (selected) btn.setAttribute("aria-current", "page");
-      else btn.removeAttribute("aria-current");
-      panelMap[key].hidden = !selected;
+  function syncSidebar(key) {
+    const parent = document.querySelector(`#np-menu li[data-np-nav="${PLUGIN_MENU_ID}"]`);
+    if (!parent) return;
+    const items = parent.querySelectorAll(":scope > .np-menu__sub > li[data-np-nav]");
+    const targetNav = `${PLUGIN_MENU_ID}:${key}`;
+    for (const item of items) {
+      const current = item.getAttribute("data-np-nav") === targetNav;
+      item.classList.toggle("is-current", current);
+      const anchor = item.querySelector(":scope > a");
+      if (anchor) {
+        if (current) anchor.setAttribute("aria-current", "page");
+        else anchor.removeAttribute("aria-current");
+      }
     }
   }
 
-  function setTab(next) {
-    if (next === activeTab) return;
+  function syncTabs() {
+    for (const { key, el: tabEl } of tabDefs) {
+      const selected = key === activeTab;
+      tabEl.classList.toggle("is-current", selected);
+      tabEl.setAttribute("aria-selected", selected ? "true" : "false");
+      tabEl.tabIndex = selected ? 0 : -1;
+      if (selected) tabEl.setAttribute("aria-current", "page");
+      else tabEl.removeAttribute("aria-current");
+      panelMap[key].hidden = !selected;
+    }
+    syncSidebar(activeTab);
+  }
+
+  function setTab(next, { pushHistory = true } = {}) {
+    const def = tabDefs.find((d) => d.key === next);
+    if (!def) return;
+    if (next === activeTab) {
+      syncTabs();
+      return;
+    }
     activeTab = next;
+    if (pushHistory) {
+      const targetUrl = BASE_PATH + def.suffix;
+      if (window.location.pathname.replace(/\/+$/, "") !== targetUrl) {
+        window.history.pushState({ npTurboTab: next }, "", targetUrl);
+      }
+    }
     syncTabs();
   }
 
-  for (const [key, btn] of tabDefs) {
-    btn.addEventListener("click", () => setTab(key));
+  for (const { key, el: tabEl } of tabDefs) {
+    tabEl.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      setTab(key, { pushHistory: true });
+    }, { signal });
   }
+
   tabs.addEventListener("keydown", (event) => {
-    const idx = tabDefs.findIndex(([, b]) => b === event.target);
+    const idx = tabDefs.findIndex((d) => d.el === event.target);
     if (idx < 0) return;
     let next = idx;
     if (event.key === "ArrowRight") next = (idx + 1) % tabDefs.length;
@@ -137,10 +223,19 @@ export default function mount(el, ctx) {
     else if (event.key === "End") next = tabDefs.length - 1;
     else return;
     event.preventDefault();
-    const [key, btn] = tabDefs[next];
-    setTab(key);
-    btn.focus();
-  });
+    const target = tabDefs[next];
+    setTab(target.key, { pushHistory: true });
+    target.el.focus();
+  }, { signal });
+
+  window.addEventListener("np:app-popstate", (event) => {
+    if (signal.aborted || !root.isConnected) return;
+    const normalized = window.location.pathname.replace(/\/+$/, "");
+    const matched = tabDefs.find((d) => (BASE_PATH + d.suffix) === normalized);
+    if (!matched) return;
+    event.preventDefault();
+    setTab(matched.key, { pushHistory: false });
+  }, { signal });
 
   async function request(path, method = "GET", payload = undefined) {
     if (!apiBase) throw new ApiError(t("The TurboCache API is unavailable."), 0);
@@ -151,6 +246,9 @@ export default function mount(el, ctx) {
   }
 
   async function loadAll(preserveBanner = false) {
+    if (!state.overview && !state.settingsView) {
+      panelMap[activeTab].replaceChildren(node("div", "np-inline-alert np-inline-alert--info", t("Loading TurboCache telemetry…")));
+    }
     try {
       const [overview, settingsView] = await Promise.all([
         request("/overview"),
@@ -167,10 +265,39 @@ export default function mount(el, ctx) {
 
   function render() {
     if (!state.overview || !state.settingsView) return;
-    renderOverview(panelOverview);
-    renderCacheSettings(panelCache);
-    renderOptimizeSettings(panelOptimize);
+    renderOverview(panelMap.overview);
+    renderPageCache(panelMap["page-cache"]);
+    renderObjectCache(panelMap["object-cache"]);
+    renderFrontend(panelMap.frontend);
+    renderMedia(panelMap.media);
+    renderCdn(panelMap.cdn);
     syncTabs();
+  }
+
+  function wireSettingsForm(target, cards, saveLabel, buildPayload, successMsg, failMsg) {
+    const form = node("form", "turbo-cache-form");
+    const bar = node("div", "np-savebar");
+    const saveBtn = button(saveLabel, true, "submit");
+    saveBtn.disabled = !state.settingsView.canConfigure;
+    bar.append(saveBtn);
+    form.append(...cards, bar);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = buildPayload();
+      if (!payload) return;
+      saveBtn.disabled = true;
+      try {
+        const updated = await request("/settings", "PUT", payload);
+        state.settingsView = updated;
+        feedback(statusBanner, successMsg, "success");
+        await loadAll(true);
+      } catch (err) {
+        feedback(statusBanner, failMsg, "danger", err?.message ?? "");
+      } finally {
+        saveBtn.disabled = !state.settingsView.canConfigure;
+      }
+    });
+    target.replaceChildren(form);
   }
 
   function renderOverview(target) {
@@ -334,19 +461,11 @@ export default function mount(el, ctx) {
     target.replaceChildren(...panels);
   }
 
-  function renderCacheSettings(target) {
-    const { settings, availableStorage, objectProvider, canConfigure } = state.settingsView;
-    const card = node("section", "np-card");
-    const head = node("div", "np-card__head");
-    head.append(node("h2", "np-card__title", t("Page, Object & Storage Settings")));
-    const cardBody = node("div", "np-card__body");
-
-    const form = node("form");
-    const fs = node("fieldset", "np-fieldset np-settings");
-    fs.disabled = !canConfigure;
-
-    const enabled = node("input"); enabled.type = "checkbox"; enabled.id = "tc-enabled"; enabled.checked = settings.enabled;
-    const storage = node("select", "np-select"); storage.id = "tc-storage";
+  function renderPageCache(target) {
+    const { settings, availableStorage, canConfigure } = state.settingsView;
+    const enabled = checkInput("tc-enabled", settings.enabled);
+    const storage = node("select", "np-select");
+    storage.id = "tc-storage";
     for (const s of new Set(["memory", "disk", "redis", "memcached", ...availableStorage])) {
       const opt = node("option", "", availableStorage.includes(s) ? s : t("{0} (unavailable)", s));
       opt.value = s;
@@ -355,88 +474,115 @@ export default function mount(el, ctx) {
     }
     storage.value = settings.storage;
 
-    const lifetime = node("input", "np-input turbo-cache-number"); lifetime.type = "number"; lifetime.id = "tc-life"; lifetime.min = "1"; lifetime.max = "86400"; lifetime.value = String(settings.lifetimeSeconds);
-    const swr = node("input", "np-input turbo-cache-number"); swr.type = "number"; swr.id = "tc-swr"; swr.min = "0"; swr.max = "86400"; swr.value = String(settings.swrGraceSeconds);
-    const maxMem = node("input", "np-input turbo-cache-number"); maxMem.type = "number"; maxMem.id = "tc-mem"; maxMem.min = "8"; maxMem.max = "1024"; maxMem.value = String(settings.maxMemoryMb);
-    const archives = node("input"); archives.type = "checkbox"; archives.id = "tc-archives"; archives.checked = Boolean(settings.cacheArchives);
-    const autoWarm = node("input"); autoWarm.type = "checkbox"; autoWarm.id = "tc-autowarm"; autoWarm.checked = settings.autoWarmOnSave;
-    const schedWarm = node("input"); schedWarm.type = "checkbox"; schedWarm.id = "tc-schedwarm"; schedWarm.checked = settings.scheduledWarmEnabled;
-    const excluded = node("textarea", "np-textarea"); excluded.id = "tc-excluded"; excluded.rows = 3; excluded.value = (settings.excludedPaths || []).join("\n");
+    const lifetime = numberInput("tc-life", settings.lifetimeSeconds, 1, 86400);
+    const swr = numberInput("tc-swr", settings.swrGraceSeconds, 0, 86400);
+    const maxMem = numberInput("tc-mem", settings.maxMemoryMb, 8, 1024);
+    const archives = checkInput("tc-archives", settings.cacheArchives);
+    const excluded = node("textarea", "np-textarea");
+    excluded.id = "tc-excluded";
+    excluded.rows = 3;
+    excluded.value = (settings.excludedPaths || []).join("\n");
 
-    const objEnabled = node("input"); objEnabled.type = "checkbox"; objEnabled.id = "tc-obj"; objEnabled.checked = settings.objectCacheEnabled;
-    const restEnabled = node("input"); restEnabled.type = "checkbox"; restEnabled.id = "tc-rest"; restEnabled.checked = settings.restCacheEnabled;
-    const queryEnabled = node("input"); queryEnabled.type = "checkbox"; queryEnabled.id = "tc-query"; queryEnabled.checked = settings.queryCacheEnabled;
-    const fragEnabled = node("input"); fragEnabled.type = "checkbox"; fragEnabled.id = "tc-frag"; fragEnabled.checked = settings.fragmentCacheEnabled;
+    const autoWarm = checkInput("tc-autowarm", settings.autoWarmOnSave);
+    const schedWarm = checkInput("tc-schedwarm", settings.scheduledWarmEnabled);
+    const br = checkInput("tc-br", settings.precompressBrotli);
+    const gz = checkInput("tc-gz", settings.precompressGzip);
+    const browserMaxAge = numberInput("tc-browser-age", settings.browserMaxAgeSeconds, 0, 86400);
+    const assetMaxAge = numberInput("tc-asset-age", settings.assetMaxAgeSeconds, 0, 31536000);
 
-    fs.append(
+    const engineCard = settingsCard(t("Page Cache & Storage Engine"), !canConfigure, [
       switchRow(t("Enable TurboCache"), enabled),
       controlRow(t("Backing Storage (L1)"), storage, t("L0 memory is always active on this node; L1 enables cross-node persistence.")),
       controlRow(t("Fresh Lifetime (seconds)"), lifetime),
       controlRow(t("SWR Grace Window (seconds)"), swr, t("Serve stale immediately while refreshing in background (0 disables SWR).")),
       controlRow(t("L0 Memory Budget (MB)"), maxMem),
       switchRow(t("Cache Archive Pages"), archives),
+      controlRow(t("Excluded Paths"), excluded, t("One per line, supports /exact and /prefix/*.")),
+    ]).card;
+
+    const deliveryCard = settingsCard(t("Warmup, Pre-compression & Browser Headers"), !canConfigure, [
       switchRow(t("Auto-Warm After Save"), autoWarm),
       switchRow(t("Hourly Full-Site Warmup"), schedWarm),
-      controlRow(t("Excluded Paths"), excluded, t("One per line, supports /exact and /prefix/*.")),
+      switchRow(t("Pre-compress Brotli"), br),
+      switchRow(t("Pre-compress Gzip"), gz),
+      controlRow(t("Browser Document Max-Age (seconds)"), browserMaxAge, t("Cache-Control max-age for cached HTML documents (0 disables browser caching).")),
+      controlRow(t("Browser Asset Max-Age (seconds)"), assetMaxAge, t("Cache-Control max-age for immutable theme, plugin, and media responses.")),
+    ]).card;
+
+    wireSettingsForm(
+      target,
+      [engineCard, deliveryCard],
+      t("Save Page Cache Settings"),
+      () => ({
+        enabled: enabled.checked,
+        storage: storage.value,
+        lifetimeSeconds: Number(lifetime.value),
+        swrGraceSeconds: Number(swr.value),
+        maxMemoryMb: Number(maxMem.value),
+        cacheArchives: archives.checked,
+        excludedPaths: linesValue(excluded),
+        autoWarmOnSave: autoWarm.checked,
+        scheduledWarmEnabled: schedWarm.checked,
+        precompressBrotli: br.checked,
+        precompressGzip: gz.checked,
+        browserMaxAgeSeconds: Number(browserMaxAge.value),
+        assetMaxAgeSeconds: Number(assetMaxAge.value),
+      }),
+      t("Page cache settings saved."),
+      t("Failed to save settings."),
+    );
+  }
+
+  function renderObjectCache(target) {
+    const { settings, objectProvider, canConfigure } = state.settingsView;
+    const objEnabled = checkInput("tc-obj", settings.objectCacheEnabled);
+    const objLifetime = numberInput("tc-obj-life", settings.objectLifetimeSeconds, 1, 86400);
+    const restEnabled = checkInput("tc-rest", settings.restCacheEnabled);
+    const queryEnabled = checkInput("tc-query", settings.queryCacheEnabled);
+    const fragEnabled = checkInput("tc-frag", settings.fragmentCacheEnabled);
+    const readLifetime = numberInput("tc-read-life", settings.readLifetimeSeconds, 1, 86400);
+    const excludedQuery = node("textarea", "np-textarea");
+    excludedQuery.id = "tc-excluded-query";
+    excludedQuery.rows = 3;
+    excludedQuery.value = (settings.excludedQueryPaths || []).join("\n");
+
+    const objectCard = settingsCard(t("Shared Object Cache"), !canConfigure, [
       switchRow(t("Shared Object Cache"), objEnabled, objectProvider ? t("Connected provider: {0}", objectProvider) : t("No external Redis/Memcached configured; falls back gracefully.")),
+      controlRow(t("Object Cache Lifetime (seconds)"), objLifetime, t("Default TTL for site-shared object cache entries.")),
+    ]).card;
+
+    const readCard = settingsCard(t("Public Read & Query Cache"), !canConfigure, [
       switchRow(t("Cache Public REST API"), restEnabled),
       switchRow(t("Cache Public DB Queries"), queryEnabled),
       switchRow(t("Cache Liquid Fragments"), fragEnabled),
+      controlRow(t("Read & Query Lifetime (seconds)"), readLifetime, t("TTL for cached REST API, public query, and Liquid fragment responses.")),
+      controlRow(t("Excluded Query Paths"), excludedQuery, t("One per line, supports /exact and /prefix/* for public query cache bypass.")),
+    ]).card;
+
+    wireSettingsForm(
+      target,
+      [objectCard, readCard],
+      t("Save Object & Query Settings"),
+      () => ({
+        objectCacheEnabled: objEnabled.checked,
+        objectLifetimeSeconds: Number(objLifetime.value),
+        restCacheEnabled: restEnabled.checked,
+        queryCacheEnabled: queryEnabled.checked,
+        fragmentCacheEnabled: fragEnabled.checked,
+        readLifetimeSeconds: Number(readLifetime.value),
+        excludedQueryPaths: linesValue(excludedQuery),
+      }),
+      t("Object and query cache settings saved."),
+      t("Failed to save settings."),
     );
-
-    const saveBtn = button(t("Save Cache Settings"), true, "submit");
-    const bar = node("div", "np-savebar");
-    bar.append(saveBtn);
-    form.append(fs, bar);
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      try {
-        const updated = await request("/settings", "PUT", {
-          enabled: enabled.checked,
-          storage: storage.value,
-          lifetimeSeconds: Number(lifetime.value),
-          swrGraceSeconds: Number(swr.value),
-          maxMemoryMb: Number(maxMem.value),
-          cacheArchives: archives.checked,
-          autoWarmOnSave: autoWarm.checked,
-          scheduledWarmEnabled: schedWarm.checked,
-          excludedPaths: excluded.value.split("\n").map((s) => s.trim()).filter(Boolean),
-          objectCacheEnabled: objEnabled.checked,
-          restCacheEnabled: restEnabled.checked,
-          queryCacheEnabled: queryEnabled.checked,
-          fragmentCacheEnabled: fragEnabled.checked,
-        });
-        state.settingsView = updated;
-        feedback(statusBanner, t("TurboCache engine settings saved."), "success");
-        await loadAll(true);
-      } catch (err) {
-        feedback(statusBanner, t("Failed to save settings."), "danger", err?.message ?? "");
-      }
-    });
-
-    cardBody.append(form);
-    card.append(head, cardBody);
-    target.replaceChildren(card);
   }
 
-  function renderOptimizeSettings(target) {
+  function renderFrontend(target) {
     const { settings, canConfigure } = state.settingsView;
-    const card = node("section", "np-card");
-    const head = node("div", "np-card__head");
-    head.append(node("h2", "np-card__title", t("Core Web Vitals, Media & Modern CDN")));
-    const cardBody = node("div", "np-card__body");
-
-    const form = node("form");
-    const fs = node("fieldset", "np-fieldset np-settings");
-    fs.disabled = !canConfigure;
-
-    const br = node("input"); br.type = "checkbox"; br.id = "tc-br"; br.checked = settings.precompressBrotli;
-    const gz = node("input"); gz.type = "checkbox"; gz.id = "tc-gz"; gz.checked = settings.precompressGzip;
-    const lcp = node("input"); lcp.type = "checkbox"; lcp.id = "tc-lcp"; lcp.checked = settings.autoLcpBoost;
-    const hints = node("input"); hints.type = "checkbox"; hints.id = "tc-hints"; hints.checked = settings.earlyHints;
-    const lazy = node("input"); lazy.type = "checkbox"; lazy.id = "tc-lazy"; lazy.checked = settings.lazyImages;
-    const lazyBg = node("input"); lazyBg.type = "checkbox"; lazyBg.id = "tc-lazybg"; lazyBg.checked = settings.lazyBackgrounds;
-    const spec = node("select", "np-select"); spec.id = "tc-spec";
+    const lcp = checkInput("tc-lcp", settings.autoLcpBoost);
+    const hints = checkInput("tc-hints", settings.earlyHints);
+    const spec = node("select", "np-select");
+    spec.id = "tc-spec";
     for (const [val, label] of [["off", t("Off")], ["prefetch", t("Prefetch on Hover (Balanced)")], ["prerender", t("Prerender Instant Navigation (Extreme)")]]) {
       const opt = node("option", "", label);
       opt.value = val;
@@ -444,73 +590,186 @@ export default function mount(el, ctx) {
     }
     spec.value = settings.speculationMode;
 
-    const minCss = node("input"); minCss.type = "checkbox"; minCss.id = "tc-mincss"; minCss.checked = settings.minifyCss;
-    const minJs = node("input"); minJs.type = "checkbox"; minJs.id = "tc-minjs"; minJs.checked = settings.minifyJs;
-    const minHtml = node("input"); minHtml.type = "checkbox"; minHtml.id = "tc-minhtml"; minHtml.checked = settings.minifyHtml;
-    const webp = node("input"); webp.type = "checkbox"; webp.id = "tc-webp"; webp.checked = settings.webpEnabled;
-    const avif = node("input"); avif.type = "checkbox"; avif.id = "tc-avif"; avif.checked = settings.avifEnabled;
-    const quality = node("input", "np-input turbo-cache-number"); quality.type = "number"; quality.id = "tc-quality"; quality.min = "40"; quality.max = "100"; quality.value = String(settings.imageQuality);
-    const cdnEnabled = node("input"); cdnEnabled.type = "checkbox"; cdnEnabled.id = "tc-cdnon"; cdnEnabled.checked = settings.cdnEnabled;
-    const cdnOrigin = node("input", "np-input"); cdnOrigin.type = "url"; cdnOrigin.id = "tc-cdnorigin"; cdnOrigin.placeholder = "https://cdn.example.com"; cdnOrigin.value = settings.cdnOrigin || "";
+    const minCss = checkInput("tc-mincss", settings.minifyCss);
+    const minJs = checkInput("tc-minjs", settings.minifyJs);
+    const minHtml = checkInput("tc-minhtml", settings.minifyHtml);
+    const minInlineCss = checkInput("tc-min-icss", settings.minifyInlineCss);
+    const minInlineJs = checkInput("tc-min-ijs", settings.minifyInlineJs);
 
-    fs.append(
-      switchRow(t("Pre-compress Brotli"), br),
-      switchRow(t("Pre-compress Gzip"), gz),
+    const cwvCard = settingsCard(t("Core Web Vitals & Navigation"), !canConfigure, [
       switchRow(t("Auto-LCP Hero Boost"), lcp, t("Preload first hero image with fetchpriority=high.")),
       switchRow(t("Emit Link Early Hints"), hints),
-      switchRow(t("Lazy-load Below-the-Fold Images"), lazy),
-      switchRow(t("Defer Inline Background Images"), lazyBg),
       controlRow(t("Speculation Rules Navigation"), spec),
+    ]).card;
+
+    const minifyCard = settingsCard(t("Asset & HTML Minification"), !canConfigure, [
       switchRow(t("Minify Local CSS"), minCss),
       switchRow(t("Minify Classic JS"), minJs),
       switchRow(t("Minify HTML Document"), minHtml),
+      switchRow(t("Minify Inline CSS"), minInlineCss),
+      switchRow(t("Minify Inline JS"), minInlineJs),
+    ]).card;
+
+    wireSettingsForm(
+      target,
+      [cwvCard, minifyCard],
+      t("Save Frontend Settings"),
+      () => ({
+        autoLcpBoost: lcp.checked,
+        earlyHints: hints.checked,
+        speculationMode: spec.value,
+        minifyCss: minCss.checked,
+        minifyJs: minJs.checked,
+        minifyHtml: minHtml.checked,
+        minifyInlineCss: minInlineCss.checked,
+        minifyInlineJs: minInlineJs.checked,
+      }),
+      t("Frontend optimization settings saved."),
+      t("Failed to save optimization settings."),
+    );
+  }
+
+  function renderMedia(target) {
+    const { settings, canConfigure } = state.settingsView;
+    const lazy = checkInput("tc-lazy", settings.lazyImages);
+    const lazyEager = numberInput("tc-lazy-eager", settings.lazyEagerCount, 0, 12);
+    const lazyBg = checkInput("tc-lazybg", settings.lazyBackgrounds);
+    const lazyExclusions = node("textarea", "np-textarea");
+    lazyExclusions.id = "tc-lazy-excl";
+    lazyExclusions.rows = 3;
+    lazyExclusions.value = (settings.lazyExclusions || []).join("\n");
+
+    const webp = checkInput("tc-webp", settings.webpEnabled);
+    const avif = checkInput("tc-avif", settings.avifEnabled);
+    const quality = numberInput("tc-quality", settings.imageQuality, 40, 100);
+
+    const lazyCard = settingsCard(t("Image & Background Lazy Loading"), !canConfigure, [
+      switchRow(t("Lazy-load Below-the-Fold Images"), lazy),
+      controlRow(t("Eager Above-the-Fold Images"), lazyEager, t("Keep the first N images eager (0-12) to protect LCP.")),
+      switchRow(t("Defer Inline Background Images"), lazyBg),
+      controlRow(t("Lazy-Load Exclusions"), lazyExclusions, t("One keyword per line; matches src, srcset, style, class, or id.")),
+    ]).card;
+
+    const formatCard = settingsCard(t("Modern Image Formats"), !canConfigure, [
       switchRow(t("Negotiate WebP Images"), webp),
       switchRow(t("Negotiate AVIF Images"), avif),
       controlRow(t("Image Quality (40-100)"), quality),
-      switchRow(t("Rewrite Static Assets to CDN"), cdnEnabled),
-      controlRow(t("CDN Origin URL"), cdnOrigin),
-    );
+    ]).card;
 
-    const saveBtn = button(t("Save Optimization Settings"), true, "submit");
-    const bar = node("div", "np-savebar");
-    bar.append(saveBtn);
-    form.append(fs, bar);
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
+    wireSettingsForm(
+      target,
+      [lazyCard, formatCard],
+      t("Save Media Settings"),
+      () => ({
+        lazyImages: lazy.checked,
+        lazyEagerCount: Number(lazyEager.value),
+        lazyBackgrounds: lazyBg.checked,
+        lazyExclusions: linesValue(lazyExclusions),
+        webpEnabled: webp.checked,
+        avifEnabled: avif.checked,
+        imageQuality: Number(quality.value),
+      }),
+      t("Media optimization settings saved."),
+      t("Failed to save optimization settings."),
+    );
+  }
+
+  function renderCdn(target) {
+    const { settings, cloudflareTokenConfigured, canConfigure, canPurge } = state.settingsView;
+    const cdnEnabled = checkInput("tc-cdnon", settings.cdnEnabled);
+    const cdnOrigin = node("input", "np-input");
+    cdnOrigin.type = "url";
+    cdnOrigin.id = "tc-cdnorigin";
+    cdnOrigin.placeholder = "https://cdn.example.com";
+    cdnOrigin.value = settings.cdnOrigin || "";
+
+    const cdnGroup = node("div", cdnEnabled.checked ? "turbo-cache-field-group is-enabled" : "turbo-cache-field-group");
+    cdnGroup.append(
+      switchRow(t("Enable CDN Domain Rewrite"), cdnEnabled, t("Rewrite eligible static asset URLs in cached HTML pages to your CDN domain.")),
+      controlRow(t("CDN Domain"), cdnOrigin, t("Include https:// (e.g. https://cdn.example.com). Leave empty to keep origin URLs.")),
+    );
+    cdnEnabled.addEventListener("change", () => {
+      cdnGroup.classList.toggle("is-enabled", cdnEnabled.checked);
+    });
+
+    const cdnThemes = checkInput("tc-cdn-themes", settings.cdnIncludeThemes);
+    const cdnPlugins = checkInput("tc-cdn-plugins", settings.cdnIncludePlugins);
+    const cdnMedia = checkInput("tc-cdn-media", settings.cdnIncludeMedia);
+
+    const cdnCard = settingsCard(t("CDN Domain Rewrite"), !canConfigure, [
+      cdnGroup,
+      switchRow(t("Rewrite Theme Assets"), cdnThemes, t("Serve theme assets under /_themes/* from CDN.")),
+      switchRow(t("Rewrite Plugin & Built-in Assets"), cdnPlugins, t("Serve plugin and admin public assets under /_plugins/* and /_content/* from CDN.")),
+      switchRow(t("Rewrite Media Library Files"), cdnMedia, t("Serve uploaded images and media assets under /media/* from CDN.")),
+    ]).card;
+
+    const cfZone = node("input", "np-input");
+    cfZone.type = "text";
+    cfZone.id = "tc-cf-zone";
+    cfZone.placeholder = "023e105f4ecef8ad9ca31a8372d0c353";
+    cfZone.value = settings.cloudflareZoneId || "";
+
+    const cfHelp = cloudflareTokenConfigured
+      ? t("Deployment token detected via TurboCache:Cloudflare:ApiToken.")
+      : t("Set TurboCache:Cloudflare:ApiToken in host configuration to enable Cloudflare edge purging.");
+    const cfPurgeBtn = button(t("Purge Cloudflare Edge"));
+    const updateCfButton = () => {
+      cfPurgeBtn.disabled = !canPurge || !cloudflareTokenConfigured || cfZone.value.trim().length === 0;
+    };
+    updateCfButton();
+    cfZone.addEventListener("input", updateCfButton);
+
+    cfPurgeBtn.addEventListener("click", async () => {
+      const zoneId = cfZone.value.trim();
+      if (!zoneId) return;
+      cfPurgeBtn.disabled = true;
       try {
-        const updated = await request("/settings", "PUT", {
-          precompressBrotli: br.checked,
-          precompressGzip: gz.checked,
-          autoLcpBoost: lcp.checked,
-          earlyHints: hints.checked,
-          lazyImages: lazy.checked,
-          lazyBackgrounds: lazyBg.checked,
-          speculationMode: spec.value,
-          minifyCss: minCss.checked,
-          minifyJs: minJs.checked,
-          minifyHtml: minHtml.checked,
-          minifyInlineCss: minHtml.checked,
-          minifyInlineJs: minHtml.checked,
-          webpEnabled: webp.checked,
-          avifEnabled: avif.checked,
-          imageQuality: Number(quality.value),
-          cdnEnabled: cdnEnabled.checked,
-          cdnOrigin: cdnOrigin.value.trim(),
-        });
-        state.settingsView = updated;
-        feedback(statusBanner, t("Optimization settings saved."), "success");
+        if (canConfigure && zoneId !== (settings.cloudflareZoneId || "").trim()) {
+          state.settingsView = await request("/settings", "PUT", { preset: settings.preset, cloudflareZoneId: zoneId });
+        }
+        const res = await request("/cdn/purge", "POST", {});
+        feedback(statusBanner, res.message || t("Cloudflare cache purge accepted."), "success");
         await loadAll(true);
       } catch (err) {
-        feedback(statusBanner, t("Failed to save optimization settings."), "danger", err?.message ?? "");
+        feedback(statusBanner, t("Cloudflare purge failed."), "danger", err?.message ?? "");
+      } finally {
+        updateCfButton();
       }
     });
 
-    cardBody.append(form);
-    card.append(head, cardBody);
-    target.replaceChildren(card);
+    const cfRow = node("div", "turbo-cache-actions");
+    cfRow.append(cfPurgeBtn);
+    const cfCard = settingsCard(t("Cloudflare Edge Purge"), !canConfigure, [
+      controlRow(t("Cloudflare Zone ID"), cfZone, cfHelp),
+    ]).card;
+    cfCard.querySelector(".np-card__body").append(cfRow);
+
+    wireSettingsForm(
+      target,
+      [cdnCard, cfCard],
+      t("Save CDN Settings"),
+      () => {
+        const origin = cdnOrigin.value.trim();
+        if (cdnEnabled.checked && !origin) {
+          feedback(statusBanner, t("Please enter a CDN domain before enabling CDN rewrite."), "warning");
+          cdnOrigin.focus();
+          return null;
+        }
+        return {
+          cdnEnabled: cdnEnabled.checked,
+          cdnOrigin: origin,
+          cdnIncludeThemes: cdnThemes.checked,
+          cdnIncludePlugins: cdnPlugins.checked,
+          cdnIncludeMedia: cdnMedia.checked,
+          cloudflareZoneId: cfZone.value.trim(),
+        };
+      },
+      t("CDN settings saved."),
+      t("Failed to save CDN settings."),
+    );
   }
 
   syncTabs();
   loadAll();
-  return { dispose: () => controller.abort() };
+  return () => controller.abort();
 }

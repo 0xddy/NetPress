@@ -22,7 +22,7 @@ declare global {
   }
 }
 
-const patternPath = /^\/admin\/content\/pattern\/[1-9][0-9]*$/;
+const patternPath = /^\/admin\/(?:patterns|content\/pattern)\/[1-9][0-9]*$/;
 
 export function relatedPatternPath(url: URL): string | null {
   const path = url.pathname.replace(/\/$/, "");

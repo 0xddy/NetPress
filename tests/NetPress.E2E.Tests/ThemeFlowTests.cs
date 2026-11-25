@@ -73,7 +73,7 @@ public sealed class ThemeFlowTests(HostFixture host) : E2EFlow(host)
         // 普通设置页未修改也可提交；脚本初始化和提交成功后，保存按钮都保留原文案及可用状态。
         foreach (var tab in new[] { "options", "variation", "styles" })
         {
-            await page.GotoAsync("/admin/themes/current/settings?tab=" + tab);
+            await page.GotoAsync("/admin/themes/settings?tab=" + tab);
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             var save = page.GetByRole(AriaRole.Button, new() { Name = "保存更改", Exact = true });
             await Assertions.Expect(save).ToBeVisibleAsync();

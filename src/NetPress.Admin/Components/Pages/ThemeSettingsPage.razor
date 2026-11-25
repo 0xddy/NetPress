@@ -5,6 +5,7 @@
    「重置为默认」是 ?reset=1 的危险确认，清空这个主题存的设置（区域内容不动）。
    保存按钮沿用普通设置页的常显提交方式，未修改及保存后仍显示可用的「保存更改」；
    改了没存就切标签、点别处或关页面，先问「离开这个页面，您所做的更改将丢失。」。 *@
+@page "/admin/themes/settings"
 @page "/admin/themes/{Id}/settings"
 @page "/admin/site-editor/styles"
 @inherits AdminPage
@@ -41,9 +42,9 @@
   <Actions>
     @if (m.Regions.Count > 0)
     {
-      <NpButton Href="@AdminPaths.Regions(_themeId)" Size="NpSize.Sm" Variant="NpVariant.Primary">@T["ThemeSettingsPage.EditWithTheBlockEditor"].Value</NpButton>
+      <NpButton Href="@AdminPaths.Regions(RouteThemeId)" Size="NpSize.Sm" Variant="NpVariant.Primary">@T["ThemeSettingsPage.EditWithTheBlockEditor"].Value</NpButton>
     }
-    <NpButton Href="@AdminPaths.ThemeTemplateWorkspace(_themeId)" Size="NpSize.Sm">@T["Rows.Templates"].Value</NpButton>
+    <NpButton Href="@AdminPaths.ThemeTemplateWorkspace(RouteThemeId)" Size="NpSize.Sm">@T["Rows.Templates"].Value</NpButton>
     @if (m.Active)
     {
       <NpButton Href="@AdminPaths.PatternWorkspace" Size="NpSize.Sm">@T["PatternWorkspace.Browse"].Value</NpButton>
@@ -174,7 +175,7 @@ else
     }
     else
     {
-      <p><NpButton Href="@AdminPaths.Regions(_themeId)" Variant="NpVariant.Primary">@T["ThemeSettingsPage.EditWithTheBlockEditor"].Value</NpButton></p>
+      <p><NpButton Href="@AdminPaths.Regions(RouteThemeId)" Variant="NpVariant.Primary">@T["ThemeSettingsPage.EditWithTheBlockEditor"].Value</NpButton></p>
       <details open="@(_rejectedForm?.ContainsKey(ThemeSettingsService.RegionOpField) == true)">
         <summary>@T["MoreMenu.Options"].Value</summary>
         <form method="post" @formname="region" @onsubmit="SaveRegionAsync" data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-ts">
@@ -205,7 +206,7 @@ else
                 }
                 <textarea class="np-textarea" id="@textId" name="@field" rows="4" aria-label="@(T["ThemeSettingsPage.PlainTextContentOf", T[region.Label].Value].Value)">@Submitted(field, null)</textarea>
                 <span class="pg-ts__region-actions">
-                  <NpButton Href="@AdminPaths.RegionEdit(_themeId, region.Name)" Size="NpSize.Sm" Variant="NpVariant.Primary" data-enhance-nav="false">@T["ThemeSettingsPage.EditWithTheBlockEditor"].Value</NpButton>
+                  <NpButton Href="@AdminPaths.RegionEdit(RouteThemeId, region.Name)" Size="NpSize.Sm" Variant="NpVariant.Primary" data-enhance-nav="false">@T["ThemeSettingsPage.EditWithTheBlockEditor"].Value</NpButton>
                   <NpButton Type="submit" Size="NpSize.Sm" name="@ThemeSettingsService.RegionOpField" value="@("save:" + region.Name)">@T["ThemeSettingsPage.Insert"].Value</NpButton>
                   <NpButton Type="submit" Size="NpSize.Sm" Variant="NpVariant.DangerQuiet" Disabled="@(region.Count == 0)"
                             name="@ThemeSettingsService.RegionOpField" value="@("clear:" + region.Name)"
@@ -260,13 +261,20 @@ else
     [Parameter]
     public string? Id { get; set; }
 
-    private bool InSiteEditor => Id is null;
+    private bool InSiteEditor => AdminPaths.IsSiteEditorPath(Navigation.Uri);
+
+    private string RouteThemeId => Id ?? "current";
 
     private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
 
     protected override async Task OnInitializedAsync()
     {
         _title = T["ThemeSettingsPage.ThemeSettings"].Value;
+        if (!InSiteEditor && RedirectToCanonical(Navigation, AdminPaths.ThemeSettings(RouteThemeId)))
+        {
+            return;
+        }
+
         if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
         {
             return;

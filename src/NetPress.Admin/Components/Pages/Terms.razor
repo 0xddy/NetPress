@@ -3,6 +3,8 @@
    行操作 编辑 | 删除 | 查看，默认分类没有勾选框也没有「删除」），表格下面一段说明默认分类。
    点「编辑」进编辑态 ?edit={id}，照 WordPress term.php 换成整页 form-table（「更新」+「删除」）。
    左栏表单、行上的删除与批量删除都提交到 /admin/_actions/terms；删除按钮与批量控件用 form 属性挂到隐藏的 POST 表单上，避免和搜索的 GET 表单嵌套。 *@
+@page "/admin/categories"
+@page "/admin/tags"
 @page "/admin/terms/{Taxonomy}"
 @inherits AdminPage
 @using NetPress.Contents.Taxonomies
@@ -305,17 +307,24 @@
     private readonly List<EditorPanel> _panels = [];
     private readonly Dictionary<string, IReadOnlyDictionary<long, string>> _computed = new(StringComparer.Ordinal);
     private string _nonce = "";
+    private string _taxonomy = "";
 
     private sealed record EditorPanel(string PluginId, string Title, IReadOnlyList<FieldDefinition> Fields,
         string? Module, string? Style, string? Context);
 
     /// <summary>分类法名。</summary>
     [Parameter]
-    public string Taxonomy { get; set; } = "";
+    public string? Taxonomy { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
-        _definition = Taxonomies.Find(Taxonomy);
+        _taxonomy = AdminPaths.ResolveTaxonomy(Taxonomy, Navigation.Uri);
+        if (RedirectToCanonical(Navigation, AdminPaths.Terms(_taxonomy)))
+        {
+            return;
+        }
+
+        _definition = Taxonomies.Find(_taxonomy);
         if (_definition is null)
         {
             Navigation.NotFound();
@@ -383,7 +392,7 @@
         }
     }
 
-    private string ScreenKey => "terms." + Taxonomy;
+    private string ScreenKey => "terms." + _taxonomy;
 
     private IReadOnlyList<(string Id, string Label)> ToggleColumns => _model is null ? [] : [.. _model.Columns.Select(c => (c.Id, c.Label))];
 

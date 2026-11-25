@@ -1,3 +1,4 @@
+@page "/admin/templates/edit"
 @page "/admin/themes/{Id}/design/templates/edit"
 @page "/admin/site-editor/templates/edit"
 @inherits AdminPage
@@ -52,12 +53,15 @@
     protected override async Task OnParametersSetAsync()
     {
         _title = null;
+        var siteEditor = AdminPaths.IsSiteEditorPath(Navigation.Uri);
+        var route = siteEditor ? AdminPaths.SiteEditorTemplates : AdminPaths.ThemeTemplateWorkspace(Id ?? "current");
+        if (!siteEditor && RedirectToCanonical(Navigation, route + "/edit"))
+            return;
         if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
             return;
 
         var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
         var theme = Admin.Descriptor.Theme;
-        var siteEditor = Id is null;
         if (theme is null || (Id is { } id && id != "current" && id != theme) || TemplatePath is not { Length: > 0 and <= 240 } path ||
             Services.GetService(typeof(IVisualTemplateStore)) is not IVisualTemplateStore visuals)
         {
@@ -79,7 +83,6 @@
         var entry = (await Workspace.ListAsync(theme, ct))?.FirstOrDefault(item => item.File.Path == path);
         _title = snapshot.Document.Title ?? entry?.Title ?? Path.GetFileNameWithoutExtension(path);
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
-        var route = Id is { } requested ? AdminPaths.ThemeTemplateWorkspace(requested) : AdminPaths.SiteEditorTemplates;
         var pathQuery = QueryString.Create("path", path);
         _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, ct);
         var media = await SiteOptions.MediaAsync(ct);

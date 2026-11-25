@@ -43,16 +43,16 @@ public sealed partial class AdminShellTests
         Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
         Assert.Equal("/admin/login?returnUrl=%2Fadmin", response.Headers.Location.ToString());
 
-        var deep = await site.GetAsync("/admin/content/post?status=pending", cancellationToken: Ct);
+        var deep = await site.GetAsync("/admin/posts?status=pending", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status302Found, deep.StatusCode);
-        Assert.Equal("/admin/login?returnUrl=" + Uri.EscapeDataString("/admin/content/post?status=pending"), deep.Headers.Location.ToString());
+        Assert.Equal("/admin/login?returnUrl=" + Uri.EscapeDataString("/admin/posts?status=pending"), deep.Headers.Location.ToString());
 
         // —— 步骤：登录页是静态表单提交到账户端点并能回显错误 ——
-        var page = await site.GetAsync("/admin/login?returnUrl=%2Fadmin%2Fcontent%2Fpost", cancellationToken: Ct);
+        var page = await site.GetAsync("/admin/login?returnUrl=%2Fadmin%2Fposts", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         Assert.Contains("action=\"/account/login\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"failureUrl\" value=\"/admin/login\"", page.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"returnUrl\" value=\"/admin/content/post\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"returnUrl\" value=\"/admin/posts\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"__RequestVerificationToken\"", page.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("np-banner--danger", page.Body, StringComparison.Ordinal);
         Assert.Contains("<html lang=\"zh-CN\"", page.Body, StringComparison.Ordinal);
@@ -101,6 +101,31 @@ public sealed partial class AdminShellTests
         Assert.Equal(StatusCodes.Status302Found, logout.StatusCode);
         Assert.Equal("/admin/login", logout.Headers.Location.ToString());
 
+        // —— 步骤：旧后台路径保留 302 兼容重定向与查询串，且新路径正确点亮侧栏 ——
+        foreach (var (legacy, canonical) in new (string Legacy, string Canonical)[]
+        {
+            ("/admin/content/post?status=pending", "/admin/posts?status=pending"),
+            ("/admin/content/post/new", "/admin/posts/new"),
+            ("/admin/content/page", "/admin/pages"),
+            ("/admin/content/pattern", "/admin/patterns/manage"),
+            ("/admin/design/patterns?source=theme", "/admin/patterns?source=theme"),
+            ("/admin/terms/category", "/admin/categories"),
+            ("/admin/terms/tag?q=a", "/admin/tags?q=a"),
+            ("/admin/themes/current/settings?tab=styles", "/admin/themes/settings?tab=styles"),
+            ("/admin/themes/current/design/templates?view=table", "/admin/templates?view=table"),
+            ("/admin/themes/current/regions", "/admin/regions"),
+        })
+        {
+            var redirect = await site.GetAsync(legacy, site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status302Found, redirect.StatusCode);
+            Assert.EndsWith(canonical, redirect.Headers.Location.ToString(), StringComparison.Ordinal);
+        }
+
+        var categories = await site.GetAsync("/admin/categories", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, categories.StatusCode);
+        Assert.Matches("<li class=\"np-menu__top has-sub is-current\" data-np-nav=\"content:post\"", categories.Body);
+        Assert.Matches("<li class=\"is-current\" data-np-nav=\"terms:category:post\">\\s*<a href=\"/admin/categories\" aria-current=\"page\"", categories.Body);
+
         // —— 步骤：后台下没有的地址返回后台的找不到页 ——
         var missing = await site.GetAsync("/admin/no/such/page", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status404NotFound, missing.StatusCode);
@@ -144,8 +169,8 @@ public sealed partial class AdminShellTests
 
         // 管理栏：站点名、「新建」下拉里有文章与页面、「您好，显示名」、注销表单带回跳
         Assert.Contains("<span class=\"np-ab__label\">新建</span>", html, StringComparison.Ordinal);
-        Assert.Contains("href=\"/admin/content/post/new\"", html, StringComparison.Ordinal);
-        Assert.Contains("href=\"/admin/content/page/new\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/posts/new\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/pages/new\"", html, StringComparison.Ordinal);
         Assert.Contains("admin显示名", html, StringComparison.Ordinal);
         Assert.Contains("action=\"/account/logout\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"returnUrl\" value=\"/admin/login\"", html, StringComparison.Ordinal);
@@ -181,7 +206,7 @@ public sealed partial class AdminShellTests
         Assert.Contains("data-np-nav=\"users:applications\"", authorHtml, StringComparison.Ordinal);
         // 没有站点健康状态小工具；新建菜单只有文章
         Assert.DoesNotContain("站点健康状态", authorHtml, StringComparison.Ordinal);
-        Assert.DoesNotContain("href=\"/admin/content/page/new\"", authorHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/admin/pages/new\"", authorHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("\"id\":\"plugins:check-updates\"", authorHtml, StringComparison.Ordinal);
 
         // 订阅者：仪表盘、个人资料与应用。
