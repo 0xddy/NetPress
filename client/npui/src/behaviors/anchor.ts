@@ -10,9 +10,16 @@ const GAP = 6;
 /** 离视口边的最小留白。 */
 const EDGE = 8;
 
+/** 悬浮触发浮层的打开/关闭延迟（ms）。 */
+const HOVER_OPEN_DELAY = 120;
+const HOVER_CLOSE_DELAY = 180;
+
 const PANEL = "[popover][data-np-anchor]";
 const MENU = ".np-dropdown[data-np-menu-keys]";
 const open = new Set<HTMLElement>();
+const hoverOpened = new WeakSet<HTMLElement>();
+const openTimers = new WeakMap<HTMLElement, number>();
+const closeTimers = new WeakMap<HTMLElement, number>();
 const dynamicPanelSize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver((entries) => {
   for (const { target } of entries) {
     if (target instanceof HTMLElement && target.isConnected && target.matches(":popover-open")) {
@@ -29,6 +36,10 @@ export function init(): void {
     document.addEventListener("beforetoggle", onBeforeToggle, true);
     document.addEventListener("toggle", onToggle, true);
     document.addEventListener("keydown", onMenuKey);
+    document.addEventListener("pointerover", onHoverOver);
+    document.addEventListener("pointerout", onHoverOut);
+    document.addEventListener("click", onHoverClick, true);
+    document.addEventListener("blazor:enhancedload", closeHoverPanels);
     window.addEventListener("resize", repositionAll, { passive: true });
     window.addEventListener("scroll", repositionAll, { passive: true, capture: true });
   }
@@ -81,8 +92,121 @@ function positionOpenPanel(panel: HTMLElement, focusLast = false): void {
 
 function forget(panel: HTMLElement): void {
   open.delete(panel);
+  hoverOpened.delete(panel);
+  clearTimer(openTimers, panel);
+  clearTimer(closeTimers, panel);
   dynamicPanelSize?.unobserve(panel);
   delete panel.dataset["placement"];
+}
+
+function clearTimer(timers: WeakMap<HTMLElement, number>, panel: HTMLElement): void {
+  const id = timers.get(panel);
+  if (id !== undefined) {
+    window.clearTimeout(id);
+    timers.delete(panel);
+  }
+}
+
+function hoverTarget(target: EventTarget | null): { panel: HTMLElement; fromTrigger: boolean } | null {
+  const insidePanel = closestFrom(target, `${PANEL}[data-np-hover]`);
+  if (insidePanel !== null) {
+    return { panel: insidePanel, fromTrigger: false };
+  }
+
+  const trigger = closestFrom(target, "button[popovertarget]:not([popovertargetaction='hide'])");
+  if (trigger === null) {
+    return null;
+  }
+
+  const id = trigger.getAttribute("popovertarget") ?? "";
+  const targetPanel = id.length > 0 ? document.getElementById(id) : null;
+  if (targetPanel !== null && targetPanel.matches(`${PANEL}[data-np-hover]`)) {
+    return { panel: targetPanel, fromTrigger: true };
+  }
+
+  return null;
+}
+
+function onHoverOver(event: Event): void {
+  if (event instanceof PointerEvent && event.pointerType === "touch") {
+    return;
+  }
+
+  const hit = hoverTarget(event.target);
+  if (hit === null) {
+    return;
+  }
+
+  clearTimer(closeTimers, hit.panel);
+  if (!hit.fromTrigger || hit.panel.matches(":popover-open")) {
+    return;
+  }
+
+  clearTimer(openTimers, hit.panel);
+  const timer = window.setTimeout(() => {
+    openTimers.delete(hit.panel);
+    if (hit.panel.isConnected && !hit.panel.matches(":popover-open")) {
+      hoverOpened.add(hit.panel);
+      hit.panel.showPopover();
+    }
+  }, HOVER_OPEN_DELAY);
+  openTimers.set(hit.panel, timer);
+}
+
+function onHoverOut(event: Event): void {
+  if (event instanceof PointerEvent && event.pointerType === "touch") {
+    return;
+  }
+
+  const hit = hoverTarget(event.target);
+  if (hit === null) {
+    return;
+  }
+
+  const related = event instanceof MouseEvent ? event.relatedTarget : null;
+  if (hoverTarget(related)?.panel === hit.panel) {
+    return;
+  }
+
+  clearTimer(openTimers, hit.panel);
+  if (!hoverOpened.has(hit.panel) || !hit.panel.matches(":popover-open")) {
+    return;
+  }
+
+  clearTimer(closeTimers, hit.panel);
+  const timer = window.setTimeout(() => {
+    closeTimers.delete(hit.panel);
+    if (hit.panel.isConnected && hoverOpened.has(hit.panel) && hit.panel.matches(":popover-open")) {
+      hit.panel.hidePopover();
+    }
+  }, HOVER_CLOSE_DELAY);
+  closeTimers.set(hit.panel, timer);
+}
+
+function onHoverClick(event: MouseEvent): void {
+  const hit = hoverTarget(event.target);
+  if (hit === null || !hit.fromTrigger) {
+    return;
+  }
+
+  clearTimer(openTimers, hit.panel);
+  clearTimer(closeTimers, hit.panel);
+  if (hoverOpened.has(hit.panel) && hit.panel.matches(":popover-open")) {
+    // 悬浮状态下点击触发按钮转为固定打开，避免刚悬浮打开就被原生切换关掉。
+    event.preventDefault();
+    hoverOpened.delete(hit.panel);
+  }
+}
+
+function closeHoverPanels(): void {
+  for (const panel of document.querySelectorAll<HTMLElement>(`${PANEL}[data-np-hover]`)) {
+    clearTimer(openTimers, panel);
+    clearTimer(closeTimers, panel);
+    if (hoverOpened.has(panel) && panel.matches(":popover-open")) {
+      panel.hidePopover();
+    }
+    hoverOpened.delete(panel);
+  }
 }
 
 function repositionAll(): void {

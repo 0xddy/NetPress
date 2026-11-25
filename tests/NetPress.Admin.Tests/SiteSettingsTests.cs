@@ -1,12 +1,10 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin.Services;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
 using NetPress.Sites;
-using NetPress.Testing;
 
 namespace NetPress.Admin.Tests;
 
@@ -40,8 +38,11 @@ public sealed partial class SiteSettingsTests
         Assert.Matches("<input[^>]*name=\"urlFromRequest\"[^>]*checked", html);
         Assert.Contains("多域名模式：跟随当前请求域名（Host）", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-site-url-help-btn\"", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"np-site-url-help\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-site-url-mode-help\"", html, StringComparison.Ordinal);
+        Assert.Matches("<div[^>]*id=\"np-site-url-mode-help\"[^>]*data-np-hover", html);
         Assert.Contains("proxy_set_header Host $host;", html, StringComparison.Ordinal);
+        Assert.Contains("ASPNETCORE_FORWARDEDHEADERS_ENABLED=true", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("NetPress:Site:UrlFromRequest", html, StringComparison.Ordinal);
 
         // 管理员电子邮箱（WordPress options-general.php 里紧跟站点地址）：没设过时填第一个管理员的邮箱
         Assert.Contains("管理员电子邮箱", html, StringComparison.Ordinal);
@@ -161,24 +162,6 @@ public sealed partial class SiteSettingsTests
         Assert.Null(site.Site.Services.GetRequiredService<ISiteInfo>().Current.Description);
         Assert.True((await GeneralAsync(site)).UrlFromRequest);
         Assert.True(site.Site.Services.GetRequiredService<ISiteInfo>().Current.UrlFromRequest);
-
-        // 部署配置显式设置 NetPress:Site:UrlFromRequest 时，快照强制采用配置值并标记锁定
-        await using var lockedFixture = new ShellFixture();
-        var lockedConfig = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["NetPress:Site:UrlFromRequest"] = "false",
-        }).Build();
-        await using var lockedSite = await lockedFixture.CreateSiteAsync(
-            new TestSiteOptions { Configuration = lockedConfig }, [typeof(PostsPlugin)], cancellationToken: Ct);
-        await using (var lockedScope = lockedSite.CreateScope())
-        {
-            var settingsService = lockedScope.ServiceProvider.GetRequiredService<SiteSettingsService>();
-            Assert.True(settingsService.UrlFromRequestLocked);
-            var input = await settingsService.CurrentAsync(Ct);
-            Assert.False(input.UrlFromRequest);
-            await settingsService.SaveAsync(input with { UrlFromRequest = true }, Ct);
-            Assert.False(lockedSite.Services.GetRequiredService<ISiteInfo>().Current.UrlFromRequest);
-        }
     }
 
     [Fact]

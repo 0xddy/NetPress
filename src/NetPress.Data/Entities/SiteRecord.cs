@@ -21,7 +21,7 @@ public sealed class SiteRecord : ITimestamped, IVersioned
     /// <summary>站点图标的图片附件 ID。</summary>
     public long? IconId { get; set; }
 
-    /// <summary>主域名的完整基址（如 <c>https://example.com</c>）。默认就是模板的 <c>site.url</c>；部署配置打开 <c>NetPress:Site:UrlFromRequest</c> 后，有请求时 <c>site.url</c> 随请求，这里只给无请求的场景（邮件、任务、命令行）和 canonical / 站点地图 / Feed 用。</summary>
+    /// <summary>主域名的完整基址（如 <c>https://example.com</c>）。用于无请求场景（邮件、后台任务、命令行）、OAuth Issuer，以及后台常规设置关闭多域名模式时的默认地址。</summary>
     public required string PrimaryUrl { get; set; }
 
     /// <summary>区域性，如 <c>zh-CN</c>。</summary>

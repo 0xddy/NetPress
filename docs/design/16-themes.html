@@ -195,7 +195,7 @@
 <h3>模板能看到什么</h3>
 <div class="tbl-wrap"><table>
   <tr><th>变量</th><th>内容</th></tr>
-  <tr><td><code>site</code></td><td>名称、描述、URL、语言、时区、Logo。<code>site.url</code> 是本次渲染上下文的基址，默认开启「多域名模式」（跟随请求 Host）：有请求时取请求的协议 + 主机名（经反向代理转发头处理，不校验），同一站点绑定多个域名时访客在哪个域名就得到哪个；没有请求时（邮件、后台任务、命令行）或在后台常规设置中关闭该开关后，取站点设置里的主域名。部署配置 <code>NetPress:Site:UrlFromRequest</code>（环境变量 <code>NetPress__Site__UrlFromRequest</code>）显式指定布尔值时可覆盖并锁定后台开关。开启多域名模式时，SEO（canonical / <code>og:url</code>）、站点地图、Feed 与公开站点 API 也同步跟随请求 Host；站点标题与 Logo 区块主页链接输出相对路径 <code>/</code>，关闭时回退主域名。</td></tr>
+  <tr><td><code>site</code></td><td>名称、描述、URL、语言、时区、Logo。<code>site.url</code> 是本次渲染上下文的基址，默认开启「多域名模式」（跟随请求 Host）：有请求时取请求的协议 + 主机名（经反向代理转发头处理，不校验），同一站点绑定多个域名时访客在哪个域名就得到哪个；没有请求时（邮件、后台任务、命令行）或在后台常规设置中关闭该开关后，取站点设置里的主域名。开启多域名模式时，SEO（canonical / <code>og:url</code>）、站点地图、Feed 与公开站点 API 也同步跟随请求 Host；站点标题与 Logo 区块主页链接输出相对路径 <code>/</code>，关闭时回退主域名。</td></tr>
   <tr><td><code>request</code></td><td>当前 URL、页码、条件标志（<code>is_singular</code>、<code>is_archive</code>、<code>is_search</code>、<code>is_404</code>……）、<code>body_class</code></td></tr>
   <tr><td><code>content</code> / <code>contents</code></td><td>单页时的当前内容 / 列表页的内容集合与分页信息</td></tr>
   <tr><td><code>term</code> / <code>author</code></td><td>术语归档、作者归档时的对象</td></tr>

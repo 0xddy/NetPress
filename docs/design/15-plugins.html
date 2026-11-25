@@ -130,6 +130,7 @@
   <li>插件入口负责装配，后台、API、命令行和任务按需调用同一套用例服务。供应商协议和客户端封装在适配器中。扩展宿主行为遵循<a href="14-hooks.html#public-hook-design">公共钩子与过滤器的设计</a>。</li>
   <li>插件对宿主的依赖经由 <code>NetPress.Sdk</code> 单向建立，有自建表等数据层需求时再引用 <code>NetPress.Sdk.Data</code>。升级保持公开契约、已有设置和数据向后兼容，并在公开 API 文档中说明契约及版本要求。清单的 <code>requires.netpress</code> 声明实际支持的最低宿主版本。</li>
   <li>可重复执行的写入和回调应保持幂等。用站点场景验证插件涉及的启用、停用、升级和回滚行为，以及依赖故障时的处理结果和可见诊断。</li>
+  <li><strong>多域名与站点 URL 契约：</strong>系统默认开启「多域名模式：跟随请求 Host」（<code>GeneralSettings.UrlFromRequest = true</code>，可在后台常规设置切换）。插件产生公开访问输出（前台页面、SEO、站点地图、Feed、公开 API）时应使用 <code>ISiteInfo.Current.ForPublic()</code>、<code>PublicUrl</code> 或 <code>PublicAbsolute(path)</code>，并在缓存含绝对 URL 的公开输出时实时读取 <code>ISiteInfo.Current.UrlFromRequest</code> 且按 <code>Scheme://Host</code> 隔离缓存键；认证 Issuer、邮件、后台任务与主域名管理等内部或无请求场景仍使用 <code>ISiteInfo.Current.Url</code>。</li>
 </ul>
 
 <h2>加载与隔离</h2>

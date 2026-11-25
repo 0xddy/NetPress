@@ -36,16 +36,3 @@ public sealed class ThemingOptions
     /// <summary>主题预览 cookie 的有效期，默认 1 小时。</summary>
     public TimeSpan PreviewLifetime { get; set; } = TimeSpan.FromHours(1);
 }
-
-/// <summary>站点 URL 的部署选项，绑定配置节 <c>NetPress:Site</c>（20「单站点与多域名」）；配置存在时覆盖并锁定后台开关。</summary>
-public sealed class SiteOptions
-{
-    /// <summary>配置节名。</summary>
-    public const string SectionName = "NetPress:Site";
-
-    /// <summary>
-    /// 模板里的 <c>site.url</c> 与公开输出地址是否随请求的协议与主机名（不校验）。默认开启；
-    /// 后台常规设置可切换，在部署配置中显式指定时强制锁定。打开时反向代理必须限制域名。
-    /// </summary>
-    public bool UrlFromRequest { get; set; } = true;
-}

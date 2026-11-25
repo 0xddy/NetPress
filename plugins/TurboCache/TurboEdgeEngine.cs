@@ -6,7 +6,6 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Net.Http.Headers;
@@ -32,7 +31,6 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
     private readonly ISiteInfo? _siteInfo;
     private readonly TimeProvider _clock;
     private readonly ILogger<TurboEdgeEngine> _logger;
-    private readonly bool _configuredUrlFromRequest;
 
     private readonly ConcurrentDictionary<string, TurboSlot> _slots = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _tagIndex = new(StringComparer.Ordinal);
@@ -67,7 +65,6 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
         IPublicOutputRevision revision,
         IPublicPageWarmer warmer,
         TimeProvider clock,
-        IConfiguration configuration,
         ILogger<TurboEdgeEngine> logger,
         ISiteInfo? siteInfo = null)
     {
@@ -77,7 +74,6 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
         _siteInfo = siteInfo;
         _clock = clock;
         _logger = logger;
-        _configuredUrlFromRequest = configuration.GetValue("NetPress:Site:UrlFromRequest", true);
     }
 
     public void Configure(TurboConfiguration config) => _snapshot.Current = config;
@@ -507,7 +503,7 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
             return false;
 
         partition = Uri.EscapeDataString(TurboPresets.BuildPartition(config, variant.Partition));
-        var urlFromRequest = _siteInfo?.Current.UrlFromRequest ?? _configuredUrlFromRequest;
+        var urlFromRequest = _siteInfo?.Current.UrlFromRequest ?? true;
         var origin = urlFromRequest ? $"{req.Scheme}://{req.Host}" : "";
         var culture = _siteInfo?.Current.Locale is { Length: > 0 } locale ? locale : CultureInfo.CurrentUICulture.Name;
         key = BuildKey(partition, req.PathBase.ToString(), req.Path.ToString(), origin, culture);

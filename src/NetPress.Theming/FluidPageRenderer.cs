@@ -49,7 +49,6 @@ public sealed partial class FluidPageRenderer : IPageRenderer
     private readonly IMenuStore _menus;
     private readonly ContentViewFactory _views;
     private readonly SiteSnapshotProvider _site;
-    private readonly IOptions<SiteOptions> _siteOptions;
     private readonly IOptions<ThemingOptions> _themingOptions;
     private readonly IAssetRegistry _assets;
     private readonly AssetQueue _queue;
@@ -66,7 +65,6 @@ public sealed partial class FluidPageRenderer : IPageRenderer
     /// <param name="menus">菜单存储。</param>
     /// <param name="views">内容视图工厂。</param>
     /// <param name="site">站点快照。</param>
-    /// <param name="siteOptions">站点选项。</param>
     /// <param name="themingOptions">主题子系统选项（CSP 头）。</param>
     /// <param name="assets">资源注册表。</param>
     /// <param name="queue">本次请求的资源队列。</param>
@@ -82,7 +80,6 @@ public sealed partial class FluidPageRenderer : IPageRenderer
         IMenuStore menus,
         ContentViewFactory views,
         SiteSnapshotProvider site,
-        IOptions<SiteOptions> siteOptions,
         IOptions<ThemingOptions> themingOptions,
         IAssetRegistry assets,
         AssetQueue queue,
@@ -98,7 +95,6 @@ public sealed partial class FluidPageRenderer : IPageRenderer
         ArgumentNullException.ThrowIfNull(menus);
         ArgumentNullException.ThrowIfNull(views);
         ArgumentNullException.ThrowIfNull(site);
-        ArgumentNullException.ThrowIfNull(siteOptions);
         ArgumentNullException.ThrowIfNull(themingOptions);
         ArgumentNullException.ThrowIfNull(assets);
         ArgumentNullException.ThrowIfNull(queue);
@@ -112,7 +108,6 @@ public sealed partial class FluidPageRenderer : IPageRenderer
         _menus = menus;
         _views = views;
         _site = site;
-        _siteOptions = siteOptions;
         _themingOptions = themingOptions;
         _assets = assets;
         _queue = queue;

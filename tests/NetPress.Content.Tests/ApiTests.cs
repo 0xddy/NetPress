@@ -751,7 +751,7 @@ public sealed class ResourceApiTests
 
         var disabledHost = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/general", new { urlFromRequest = false }, users.Admin, cancellationToken: Ct));
         Assert.False(disabledHost.GetProperty("urlFromRequest").GetBoolean());
-        Assert.False(disabledHost.GetProperty("urlFromRequestLocked").GetBoolean());
+        Assert.False(disabledHost.TryGetProperty("urlFromRequestLocked", out _));
         var fixedSite = ApiClient.Json(await ApiClient.SendAsync(site, "GET", "/api/v1/settings/site", headers: ApiClient.Headers(("Host", "mirror.example.test")), cancellationToken: Ct));
         Assert.Equal("https://new.example.com", fixedSite.GetProperty("url").GetString());
         Assert.False(fixedSite.GetProperty("urlFromRequest").GetBoolean());

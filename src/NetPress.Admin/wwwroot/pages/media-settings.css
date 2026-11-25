@@ -344,7 +344,6 @@ html.np-modal-open { overflow: hidden; }
 .pg-site__url-mode-row .np-check { margin: 0; }
 .pg-site__help-btn { color: var(--npa-text-subtle); }
 .pg-site__help-btn:hover { color: var(--npa-accent); }
-.pg-site__url-locked { margin: 4px 0 0; }
 .pg-site__help-popover { width: min(440px, calc(100vw - 16px)); }
 .pg-site__help-desc { margin: 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
 .pg-site__code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-medium); color: var(--npa-text-heading); }

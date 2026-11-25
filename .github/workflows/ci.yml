@@ -6,6 +6,10 @@ on:
     tags: ["v*"]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 env:
   CI: "true"
   DOTNET_NOLOGO: "true"
@@ -13,66 +17,8 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
 
 jobs:
-  dotnet:
-    name: .NET：检查、构建、测试、打包
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: netpress-ci
-          MYSQL_ROOT_HOST: "%"
-          MYSQL_INITDB_SKIP_TZINFO: "1"
-        ports:
-          - 3306/tcp
-        options: >-
-          --health-cmd "mysql --protocol=TCP -h 127.0.0.1 -uroot -pnetpress-ci -e 'SELECT 1'"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # MinVer 需要完整历史与标签
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-
-      - name: 还原
-        run: dotnet restore
-
-      - name: 格式与代码风格检查
-        run: dotnet format --verify-no-changes --no-restore
-
-      - name: 构建（警告即错误）
-        run: dotnet build -c Release --no-restore
-
-      - name: 测试（单元、快照、架构、集成：PostgreSQL + SQLite + MySQL）
-        env:
-          NETPRESS_TEST_MYSQL: Server=127.0.0.1;Port=${{ job.services.mysql.ports[3306] }};User=root;Password=netpress-ci;SslMode=Disabled
-        run: dotnet test -c Release --no-build --report-trx --results-directory artifacts/test-results
-
-      - name: 打包（SDK、插件 SDK、模板、内置模块、命令行）
-        run: dotnet pack -c Release --no-build -o artifacts/packages
-
-      - name: 验证 dotnet new 模板生成的插件可编译
-        shell: pwsh
-        run: ./eng/verify-template.ps1 -Configuration Release -PackagesDir artifacts/packages -SkipPack
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: test-results
-          path: artifacts/test-results
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: packages
-          path: artifacts/packages/*.nupkg
-
   frontend:
-    name: 前端：lint、类型检查、构建
+    name: 前端：lint、构建、类型检查
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -92,8 +38,99 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-      - run: pnpm typecheck
       - run: pnpm build
+      - run: pnpm typecheck
+
+      - name: 打包前端构建产物供 .NET 复用
+        working-directory: .
+        run: tar -czf /tmp/client-assets.tar.gz src/NetPress.UI/wwwroot src/NetPress.Admin/wwwroot/editor
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client-assets
+          path: /tmp/client-assets.tar.gz
+          retention-days: 1
+
+  dotnet:
+    name: .NET：检查、构建、测试、打包
+    needs: frontend
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: netpress-ci
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_INITDB_SKIP_TZINFO: "1"
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysql --protocol=TCP -h 127.0.0.1 -uroot -pnetpress-ci -e 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: netpress-ci
+          POSTGRES_DB: postgres
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # MinVer 需要完整历史与标签
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-assets
+          path: /tmp
+
+      - name: 解压前端构建产物
+        run: tar -xzf /tmp/client-assets.tar.gz
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: 还原
+        run: dotnet restore
+
+      - name: 格式与代码风格检查
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: 构建（警告即错误）
+        run: dotnet build -c Release --no-restore
+
+      - name: 测试（架构、单元、快照、三库集成：SQLite / PostgreSQL / MySQL）
+        env:
+          NETPRESS_TEST_MYSQL: Server=127.0.0.1;Port=${{ job.services.mysql.ports[3306] }};User=root;Password=netpress-ci;SslMode=Disabled
+          NETPRESS_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=postgres;Username=postgres;Password=netpress-ci
+        run: dotnet test -c Release --no-build --max-parallel-test-modules 1 --report-trx --results-directory artifacts/test-results
+
+      - name: 打包（SDK、插件 SDK、模板、内置模块、命令行）
+        run: dotnet pack -c Release --no-restore -o artifacts/packages
+
+      - name: 验证 dotnet new 模板生成的插件可编译
+        shell: pwsh
+        run: ./eng/verify-template.ps1 -Configuration Release -PackagesDir artifacts/packages -SkipPack
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: artifacts/test-results
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/packages/*.nupkg
 
   docker:
     name: 容器镜像：构建并验证状态页与首页
@@ -106,7 +143,7 @@ jobs:
 
       - name: 运行并访问首页
         run: |
-          docker run -d --name netpress -p 8080:8080 netpress:ci
+          docker run -d --name netpress -p 8080:8080 -e Host__ExposeStatusPage=true netpress:ci
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:8080/health >/dev/null 2>&1; then break; fi
             sleep 1

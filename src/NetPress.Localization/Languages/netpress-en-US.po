@@ -17484,10 +17484,10 @@ msgstr "When enabled, frontend pages, SEO tags, sitemaps, feeds, and the public 
 msgid "SiteSettingsPage.MultiDomainHelpLabel"
 msgstr "View multi-domain reverse proxy configuration"
 
-#. 安全提示：请在 Nginx 配置 default_server 拒绝未绑定域名以防 Host 头伪造；容器部署请设置 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true；如需运维锁定此开关，可配置 NetPress:Site:UrlFromRequest（环境变量 NetPress__Site__UrlFromRequest）。
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:125
+#. 安全提示：请在 Nginx 配置 default_server 拒绝未绑定域名以防 Host 头伪造；Docker 部署在 HTTPS 反代后请设 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true 以识别 https 协议。
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:121
 msgid "SiteSettingsPage.MultiDomainHelpNote"
-msgstr "Security note: configure default_server in Nginx to reject unknown Host headers; set ASPNETCORE_FORWARDEDHEADERS_ENABLED=true in containers. Set NetPress:Site:UrlFromRequest (or env NetPress__Site__UrlFromRequest) to lock this option."
+msgstr "Security note: configure default_server in Nginx to reject unknown Host headers; when running in Docker behind an HTTPS reverse proxy, set ASPNETCORE_FORWARDEDHEADERS_ENABLED=true so https is detected."
 
 #. 多域名反向代理配置
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:109
@@ -17528,11 +17528,6 @@ msgstr "Site Language"
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:71
 msgid "SiteSettingsPage.TimeFormat"
 msgstr "Time Format"
-
-#. 已由部署配置 NetPress:Site:UrlFromRequest 锁定。
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:106
-msgid "SiteSettingsPage.UrlFromRequestLockedByConfig"
-msgstr "Locked by deployment configuration NetPress:Site:UrlFromRequest."
 
 #. 用于管理事项，例如评论审核通知。
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:54

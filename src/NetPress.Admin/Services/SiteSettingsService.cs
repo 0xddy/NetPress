@@ -91,9 +91,6 @@ public sealed class SiteSettingsService(
     /// <summary>日期 / 时间格式单选里「自定义」那一项的值（同 WordPress 的 <c>\c\u\s\t\o\m</c>）。</summary>
     public const string Custom = "custom";
 
-    /// <summary>多域名模式是否已由部署配置（如 <c>NetPress:Site:UrlFromRequest</c>）锁定。</summary>
-    public bool UrlFromRequestLocked => snapshots.Current.UrlFromRequestLocked;
-
     /// <summary>当前已保存的值；管理员邮箱没设过时填第一个管理员的邮箱。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>页面上的值。</returns>
@@ -116,7 +113,7 @@ public sealed class SiteSettingsService(
         {
             IconId = current.IconId ?? 0,
             PreviousIconId = current.IconId ?? 0,
-            UrlFromRequest = current.UrlFromRequestLocked ? current.UrlFromRequest : settings.UrlFromRequest,
+            UrlFromRequest = settings.UrlFromRequest,
         };
     }
 
@@ -219,7 +216,7 @@ public sealed class SiteSettingsService(
                 DateFormat = input.DateFormat,
                 TimeFormat = input.TimeFormat,
                 WeekStart = input.WeekStart,
-                UrlFromRequest = snapshots.Current.UrlFromRequestLocked ? existingGeneral.UrlFromRequest : input.UrlFromRequest,
+                UrlFromRequest = input.UrlFromRequest,
             },
             cancellationToken);
         await snapshots.RefreshAfterSaveAsync();

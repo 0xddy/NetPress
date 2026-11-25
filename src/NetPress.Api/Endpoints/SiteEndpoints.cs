@@ -134,14 +134,14 @@ public static class SiteEndpoints
             UrlFromRequest = current.UrlFromRequest,
         };
 
-    private static async Task<IResult> GetGeneralAsync(IGeneralSettings general, SiteSnapshotProvider site, CancellationToken cancellationToken) =>
-        Results.Ok(Mapped(await general.GetAsync(cancellationToken), site.Current));
+    private static async Task<IResult> GetGeneralAsync(IGeneralSettings general, CancellationToken cancellationToken) =>
+        Results.Ok(Mapped(await general.GetAsync(cancellationToken)));
 
     /// <summary>
     /// 改常规设置：只改给了的字段，校验与后台常规选项页一致——角色要存在、日期与时间格式要能用来写时间、<c>weekStart</c> 是 0–6；
     /// 管理员邮箱给空串表示不单独指定（通知发给第一个管理员）。
     /// </summary>
-    private static async Task<IResult> UpdateGeneralAsync(GeneralSettingsRequest body, IGeneralSettings general, SiteSnapshotProvider site, IRoleDirectory roles, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateGeneralAsync(GeneralSettingsRequest body, IGeneralSettings general, IRoleDirectory roles, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var current = await general.GetAsync(cancellationToken);
         var adminEmail = body.AdminEmail is null ? current.AdminEmail : body.AdminEmail.Trim() is { Length: > 0 } given ? given : null;
@@ -174,10 +174,6 @@ public static class SiteEndpoints
             return Problems.BadRequest("Site.WeekStartsOnMustBe", ["weekStart"]);
         }
 
-        var urlFromRequest = site.Current.UrlFromRequestLocked
-            ? current.UrlFromRequest
-            : body.UrlFromRequest ?? current.UrlFromRequest;
-
         var saved = current with
         {
             AdminEmail = adminEmail,
@@ -186,10 +182,10 @@ public static class SiteEndpoints
             DateFormat = dateFormat,
             TimeFormat = timeFormat,
             WeekStart = (DayOfWeek)weekStart,
-            UrlFromRequest = urlFromRequest,
+            UrlFromRequest = body.UrlFromRequest ?? current.UrlFromRequest,
         };
         await general.SaveAsync(saved, cancellationToken);
-        return Results.Ok(Mapped(saved, site.Current));
+        return Results.Ok(Mapped(saved));
     }
 
     private static async Task<IResult> GetReadingAsync(ISiteOptions options, CancellationToken cancellationToken) =>
@@ -444,11 +440,10 @@ public static class SiteEndpoints
         new(settings.ThumbnailWidth, settings.ThumbnailHeight, settings.ThumbnailCrop, settings.MediumWidth, settings.MediumHeight, settings.LargeWidth, settings.LargeHeight, settings.OrganizeByDate, settings.ImageDefaultAlign, settings.ImageDefaultLink, settings.ImageDefaultSize)
         { AttachmentPagesEnabled = settings.AttachmentPagesEnabled };
 
-    private static GeneralSettingsResponse Mapped(GeneralSettings settings, SiteSnapshot snapshot) =>
+    private static GeneralSettingsResponse Mapped(GeneralSettings settings) =>
         new(settings.AdminEmail, settings.Membership, settings.DefaultRole, settings.DateFormat, settings.TimeFormat, (int)settings.WeekStart)
         {
-            UrlFromRequest = snapshot.UrlFromRequestLocked ? snapshot.UrlFromRequest : settings.UrlFromRequest,
-            UrlFromRequestLocked = snapshot.UrlFromRequestLocked,
+            UrlFromRequest = settings.UrlFromRequest,
         };
 
     private static bool IsValidFormat(string? format) => GeneralSettings.IsValidFormat(format);

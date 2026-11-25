@@ -18,20 +18,32 @@ internal sealed class ContentQueryDatabase(IDatabaseProvider provider, string? c
     public IDatabaseProvider Provider { get; } = provider;
     public string? ConnectionString { get; } = connectionString;
 
-    /// <summary>缺省使用 SQLite，保留各场景的 PostgreSQL 开关，并支持独立运行 MySQL 用例。</summary>
-    public static async Task<ContentQueryDatabase> CreateAsync(bool mysql, string postgresSwitch, IInterceptor capture, CancellationToken cancellationToken)
-    {
-        if (mysql)
-            return await CreateMySqlAsync(capture, cancellationToken);
+    /// <summary>按引擎名称创建内容查询测试库：SQLite 使用进程内临时库，PostgreSQL / MySQL 复用外部测试实例。</summary>
+    public static async Task<ContentQueryDatabase> CreateForEngineAsync(string engine, CancellationToken cancellationToken, IInterceptor? capture = null) =>
+        engine switch
+        {
+            "sqlite" => new ContentQueryDatabase(
+                capture is null ? new SqliteDatabaseProvider() : new CaptureProvider<SqliteDatabaseProvider>(new SqliteDatabaseProvider(), capture),
+                null),
+            "postgresql" or "postgres" => await CreateExternalPostgreSqlAsync(cancellationToken, capture),
+            "mysql" => await CreateMySqlAsync(capture, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "不支持的数据库引擎"),
+        };
 
-        if (Environment.GetEnvironmentVariable(postgresSwitch) != "1")
-            return new ContentQueryDatabase(new CaptureProvider<SqliteDatabaseProvider>(new SqliteDatabaseProvider(), capture), null);
+    /// <summary>仅当显式开启 <paramref name="switchVariable"/>=1 时提供 PostgreSQL 测试库；优先复用 <c>NETPRESS_TEST_POSTGRES</c>。</summary>
+    public static async Task<ContentQueryDatabase?> CreateOptionalPostgreSqlAsync(string switchVariable, CancellationToken cancellationToken)
+    {
+        if (Environment.GetEnvironmentVariable(switchVariable) != "1")
+            return null;
+
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("NETPRESS_TEST_POSTGRES")))
+            return await CreateExternalPostgreSqlAsync(cancellationToken);
 
         var container = new PostgreSqlBuilder("postgres:17-alpine").Build();
         try
         {
             await container.StartAsync(cancellationToken);
-            return new ContentQueryDatabase(new CaptureProvider<PostgreSqlDatabaseProvider>(new PostgreSqlDatabaseProvider(), capture), container.GetConnectionString(), container.DisposeAsync);
+            return new ContentQueryDatabase(new PostgreSqlDatabaseProvider(), container.GetConnectionString(), container.DisposeAsync);
         }
         catch
         {
@@ -66,7 +78,7 @@ internal sealed class ContentQueryDatabase(IDatabaseProvider provider, string? c
         }
     }
 
-    private static async Task<ContentQueryDatabase> CreateMySqlAsync(IInterceptor capture, CancellationToken cancellationToken)
+    private static async Task<ContentQueryDatabase> CreateMySqlAsync(IInterceptor? capture, CancellationToken cancellationToken)
     {
         var connectionString = Environment.GetEnvironmentVariable("NETPRESS_TEST_MYSQL");
         Assert.SkipUnless(!string.IsNullOrWhiteSpace(connectionString), "设 NETPRESS_TEST_MYSQL 才运行 MySQL 内容查询场景");
@@ -74,7 +86,10 @@ internal sealed class ContentQueryDatabase(IDatabaseProvider provider, string? c
         var connection = new MySqlConnectionStringBuilder(connectionString!) { Pooling = false, Database = "" };
         var server = connection.ConnectionString;
         connection.Database = databaseName;
-        var database = new ContentQueryDatabase(new MySqlCaptureProvider(new MySqlDatabaseProvider(), capture), connection.ConnectionString,
+        IDatabaseProvider provider = capture is null
+            ? new MySqlDatabaseProvider()
+            : new MySqlCaptureProvider(new MySqlDatabaseProvider(), capture);
+        var database = new ContentQueryDatabase(provider, connection.ConnectionString,
             () => DropMySqlAsync(server, databaseName));
 
         await using var admin = new MySqlConnection(server);

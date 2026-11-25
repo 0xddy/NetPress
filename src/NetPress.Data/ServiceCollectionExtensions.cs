@@ -86,7 +86,7 @@ public static class ServiceCollectionExtensions
                 ReplicaQuery.Register(shell, provider, replica, replicaTimeout);
             if (provider is IContentIdReservation contentIds)
                 shell.AddSingleton(contentIds);
-            shell.AddSingleton(sp => new SiteSnapshotProvider(sp.GetRequiredService<IServiceScopeFactory>(), configuration ?? sp.GetService<IConfiguration>()));
+            shell.AddSingleton(static sp => new SiteSnapshotProvider(sp.GetRequiredService<IServiceScopeFactory>()));
             shell.AddScoped<PublicReadCache>();
             shell.AddScoped<Caching.IPublicReadCache>(static sp => sp.GetRequiredService<PublicReadCache>());
             shell.AddSingleton<DefaultTermSeeder>();

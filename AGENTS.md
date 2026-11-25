@@ -41,6 +41,10 @@
   - 界面文案源语言为简体中文，禁止在代码中写死未本地化的中文；改文案后执行 `netpress i18n extract` 更新 `netpress.pot` 并补齐 `src/NetPress.Localization/Languages/netpress-en-US.po`（`LocalizationTests` 会校验）。
   - 改动 SDK 钩子或 XML 注释后执行 `netpress docs reference` 同步 `docs/reference/`。
 - **插件开发与 WordPress 移植**：优先复用现有 SDK，公共钩子表达通用宿主行为，业务与供应商细节留在插件内部（见 [公共钩子设计](docs/design/14-hooks.html#public-hook-design)、[插件开发标准](docs/design/15-plugins.html#plugin-development-standard)）。从 WordPress 复刻或移植插件按 [WordPress 插件复刻与移植手册](docs/guide/wordpress-plugin-porting.md) 执行勘察、台账与验收。
+- **多域名与站点 URL 契约（主题与插件）**：系统默认开启「多域名模式：跟随请求 Host」（`GeneralSettings.UrlFromRequest = true`，可在后台常规设置切换，见 [20-crosscutting.html](docs/design/20-crosscutting.html)）：
+  - **主题与前端区块**：站内导航、Logo、站点标题与静态资源链接优先输出相对路径（如 `/`、`/_themes/*`、`/media/*`）；需要绝对基址时在模板使用 `site.url`，禁止硬编码数据库主域名。
+  - **插件与模块公开输出**（前台页面、SEO / `canonical` / `og:url`、Sitemap、Feed、公开站点 API）：必须使用 `ISiteInfo.Current.ForPublic()`、`PublicUrl` 或 `PublicAbsolute(path)`；缓存含绝对 URL 的公开输出时，必须实时读取 `ISiteInfo.Current.UrlFromRequest`（禁止构造时一次性缓存）并按协议 + Host（`Scheme://Host`）隔离缓存键，避免跨域名串缓存。
+  - **内部与无请求场景**：OAuth Issuer、域名别名重定向目标、账号邮件、后台任务、WXR 迁移与后台主域名设置表单继续读取 `ISiteInfo.Current.Url`（数据库主域名 `PrimaryUrl`），防止 Host 头注入或重定向死循环。
 
 ### 前端与编辑器（`client/`）
 

@@ -646,9 +646,6 @@ public sealed record GeneralSettingsResponse(string? AdminEmail, bool Membership
 {
     /// <summary>多域名模式：公开输出地址是否跟随当前请求域名。</summary>
     public bool UrlFromRequest { get; init; } = true;
-
-    /// <summary>是否由部署配置（如 <c>NetPress:Site:UrlFromRequest</c>）锁定。</summary>
-    public bool UrlFromRequestLocked { get; init; }
 }
 
 /// <summary>改常规设置；只改给了的字段（<see langword="null"/> 表示不动）。</summary>

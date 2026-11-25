@@ -9,13 +9,11 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Data;
-using NetPress.Data.PostgreSql;
 using NetPress.Media;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Modules.Seo;
 using NetPress.Settings;
-using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
@@ -31,9 +29,7 @@ public sealed class SiteOptionsTests
     public async Task 首页路由与SEO共用阅读设置且写入和回滚后读取当前值(string engine)
     {
         var reads = new ReadingSettingsReads();
-        await using var database = engine == "postgresql"
-            ? await ContentQueryDatabase.CreateExternalPostgreSqlAsync(Ct, reads)
-            : await ContentQueryDatabase.CreateAsync(engine == "mysql", "NETPRESS_READING_SETTINGS_POSTGRES", reads, Ct);
+        await using var database = await ContentQueryDatabase.CreateForEngineAsync(engine, Ct, reads);
         await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin)], cancellationToken: Ct);
 
@@ -350,12 +346,8 @@ public sealed class SiteOptionsTests
     [Fact]
     public async Task 页面讨论升级关闭旧页并保留评论且新页默认关闭()
     {
-        var postgres = Environment.GetEnvironmentVariable("NETPRESS_PAGE_DISCUSSION_POSTGRES") == "1";
-        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
-        if (container is not null)
-            await container.StartAsync(Ct);
-
-        await using var factory = new SiteFactory(postgres ? new PostgreSqlDatabaseProvider() : null, container?.GetConnectionString());
+        await using var postgres = await ContentQueryDatabase.CreateOptionalPostgreSqlAsync("NETPRESS_PAGE_DISCUSSION_POSTGRES", Ct);
+        await using var factory = new SiteFactory(postgres?.Provider, postgres?.ConnectionString);
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
 
         Content legacyOpen;

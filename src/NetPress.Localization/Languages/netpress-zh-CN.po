@@ -17484,10 +17484,10 @@ msgstr "开启后，前台页面、SEO、站点地图、Feed 与公开站点 API
 msgid "SiteSettingsPage.MultiDomainHelpLabel"
 msgstr "查看多域名反代配置说明"
 
-#. 安全提示：请在 Nginx 配置 default_server 拒绝未绑定域名以防 Host 头伪造；容器部署请设置 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true；如需运维锁定此开关，可配置 NetPress:Site:UrlFromRequest（环境变量 NetPress__Site__UrlFromRequest）。
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:125
+#. 安全提示：请在 Nginx 配置 default_server 拒绝未绑定域名以防 Host 头伪造；Docker 部署在 HTTPS 反代后请设 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true 以识别 https 协议。
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:121
 msgid "SiteSettingsPage.MultiDomainHelpNote"
-msgstr "安全提示：请在 Nginx 配置 default_server 拒绝未绑定域名以防 Host 头伪造；容器部署请设置 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true；如需运维锁定此开关，可配置 NetPress:Site:UrlFromRequest（环境变量 NetPress__Site__UrlFromRequest）。"
+msgstr "安全提示：请在 Nginx 配置 default_server 拒绝未绑定域名以防 Host 头伪造；Docker 部署在 HTTPS 反代后请设 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true 以识别 https 协议。"
 
 #. 多域名反向代理配置
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:109
@@ -17528,11 +17528,6 @@ msgstr "站点语言"
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:71
 msgid "SiteSettingsPage.TimeFormat"
 msgstr "时间格式"
-
-#. 已由部署配置 NetPress:Site:UrlFromRequest 锁定。
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:106
-msgid "SiteSettingsPage.UrlFromRequestLockedByConfig"
-msgstr "已由部署配置 NetPress:Site:UrlFromRequest 锁定。"
 
 #. 用于管理事项，例如评论审核通知。
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:54

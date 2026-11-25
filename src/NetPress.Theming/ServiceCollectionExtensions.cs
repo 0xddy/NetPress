@@ -34,7 +34,7 @@ public static class ServiceCollectionExtensions
 {
     /// <summary>注册主题目录（宿主级）、每个 Shell 的主题运行时与 Liquid 页面渲染器，以及主题静态资源的管线。</summary>
     /// <param name="services">服务集合。</param>
-    /// <param name="configuration">配置；给出时绑定 <c>Themes</c> 与 <c>NetPress:Site</c> 两节。</param>
+    /// <param name="configuration">配置；给出时绑定 <c>Themes</c> 节。</param>
     /// <returns>同一个服务集合。</returns>
     public static IServiceCollection AddNetPressTheming(this IServiceCollection services, IConfiguration? configuration = null)
         => AddNetPressTheming(services, configuration, null);
@@ -48,11 +48,9 @@ public static class ServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddOptions<ThemingOptions>();
-        services.AddOptions<SiteOptions>();
         if (configuration is not null)
         {
             services.Configure<ThemingOptions>(configuration.GetSection(ThemingOptions.SectionName));
-            services.Configure<SiteOptions>(configuration.GetSection(SiteOptions.SectionName));
         }
 
         var paths = configuration?.GetValue<bool>("Caching:Pages:Enabled") == true
@@ -73,7 +71,6 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<ThemeShellLease>();
             shell.AddSingleton<IThemeScreenshots, ThemeScreenshots>();
             shell.AddSingleton(host.GetRequiredService<IOptions<ThemingOptions>>());
-            shell.AddSingleton(host.GetRequiredService<IOptions<SiteOptions>>());
             shell.AddSingleton(shellServices => CreateRuntime(shellServices, context));
             shell.AddSingleton<ITemplateValidator>(static shellServices => new TemplateValidator(shellServices.GetRequiredService<ThemeRuntime>()));
             shell.AddSingleton<Blocks.IBlockTemplateRenderer, LiquidBlockTemplateRenderer>();

@@ -1,3 +1,12 @@
+# 多域名默认跟随请求 Host、设置弹窗修复与工程参数整理 · 2026-11-25
+
+- **核心改动**：
+  - **多域名模式默认跟随请求 Host**（基线 `c77e5a9` + 本批收尾）：`GeneralSettings.UrlFromRequest` 默认 `true`，新增 `ISiteInfo.Current.ForPublic()` / `PublicUrl` / `PublicAbsolute(path)`，覆盖主题 `site.url`、站点标题/Logo 主页相对链接 `/`、SEO（`canonical` / `og:url`）、站点地图、Feed、公开站点 API 及页面/TurboCache 缓存键；同步将多域名与缓存键契约写入 [AGENTS.md](../../AGENTS.md) 与 [15-plugins.html](../design/15-plugins.html)。
+  - **后台「常规选项」多域名 `?` 弹窗与开关简化**：在 `client/npui/src/behaviors/anchor.ts` 为 `[popover][data-np-anchor][data-np-hover]` 增加通用悬浮打开与点击固定行为，修正弹窗 ID 碰撞（`np-site-url-mode-help`）；按方案 A 彻底移除冗余的 `NetPress:Site:UrlFromRequest` 启动配置覆盖、`UrlFromRequestLocked` 与 `SiteOptions`，仅保留后台开关与精简后的反代安全提示（含 Docker HTTPS 反代的 `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` 提示）。
+  - **测试、编译与 CI 参数整理**：在 `Directory.Packages.props` 清理 15 个未引用的 `PackageVersion` 条目；在 `tests/NetPress.Content.Tests/ContentQueryDatabase.cs` 统一 `CreateForEngineAsync` / `CreateOptionalPostgreSqlAsync` 夹具接口；在 `.github/workflows/ci.yml` 补充 `concurrency`、`frontend → dotnet` 构建产物复用（修正 `build` 先于 `typecheck`）、PostgreSQL 服务容器、`--max-parallel-test-modules 1` 与容器冒烟 `Host__ExposeStatusPage=true`；精简重写 [README.md](../../README.md)。
+- **5518 预览站**：已使用 `-p:MinVerVersionOverride=1.0.0-preview.0.822.33` 更新 `/opt/netpress-runtimes/turbocache-work/` 宿主、CLI 与 `netpress.turbo-cache 1.0.0-preview.0.822.33`（保留 `ObjectCache:Provider = core.redis`），`/health` 返回 `Healthy`。
+- **完整门禁结果**：`pnpm --dir client lint && pnpm --dir client build && pnpm --dir client typecheck`、`dotnet restore && dotnet format --verify-no-changes --no-restore && dotnet build -c Release --no-restore`、`db-exec` 三库全量 `dotnet test -c Release --no-build --max-parallel-test-modules 1 --report-trx` 与整库 `dotnet pack -c Release --no-restore`（47 个包）均零警告零错误通过；已在 `main` 分支提交。
+
 # NetPress Pre-Shell 极速引擎与原生 TurboCache 插件重构 · 2026-11-25
 
 - **源码与部署状态**：基于 `main`（基线提交 `67c3a395a8`，本批已完成验收并准备提交至 `main`，未推送）；`5518` 实站（`/lab/sites/tt5`）已升级并运行 `/opt/netpress-runtimes/turbocache-work/` 宿主、CLI 与主题（保留部署前数据库备份于 `/lab/sites/tt5/backups/before-turbocache-*`），已停用并卸载旧移植插件 `netpress.total-cache`，安装并启用原生重构包 `netpress.turbo-cache`（`1.0.0-preview.0.822.28`，重打包 SHA-256 `c9f7b35601ce443871ef81df1e6284351d07dbe28f3e2e3c47816f80ac314e5d`）。

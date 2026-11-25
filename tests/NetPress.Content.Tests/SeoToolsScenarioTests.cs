@@ -304,9 +304,8 @@ public sealed class SeoToolsScenarioTests
     [InlineData("postgres")]
     public async Task 保存草稿预览全量筛选与旧内容回填共用评分(string provider)
     {
-        await using var database = provider == "postgres"
-            ? await ContentQueryDatabase.CreateExternalPostgreSqlAsync(Ct)
-            : await ContentQueryDatabase.CreateAsync(provider == "mysql", "NETPRESS_SEO_SCORE_SQLITE", new AssessmentInterceptor(), Ct);
+        await using var database = await ContentQueryDatabase.CreateForEngineAsync(
+            provider, Ct, provider == "postgres" ? null : new AssessmentInterceptor());
         await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
         TypePluginSource.Entry[] builtins = [typeof(PostsPlugin)];
         TypePluginSource.Entry[] enabled = [.. builtins, new(typeof(SeoToolsPlugin), Origin: PluginOrigin.Development)];
