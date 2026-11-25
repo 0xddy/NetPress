@@ -119,7 +119,7 @@ jobs:
 
       - name: 验证 dotnet new 模板生成的插件可编译
         shell: pwsh
-        run: ./eng/verify-template.ps1 -Configuration Release -PackagesDir artifacts/packages -SkipPack
+        run: ./build/verify-template.ps1 -Configuration Release -PackagesDir artifacts/packages -SkipPack
 
       - uses: actions/upload-artifact@v4
         if: always()

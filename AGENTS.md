@@ -30,7 +30,7 @@
 ### C#、SDK 与架构
 
 - **注释、提交与编译**：使用简体中文 XML 注释与简体中文提交信息；`TreatWarningsAsErrors=true`，Release 构建零警告；遵循 `.editorconfig` 与 `dotnet format`。`NetPress.Sdk*` 与 `NetPress.Testing` 强制开启 `CS1591`。
-- **禁用 API（`RS0030`，清单见 [eng/BannedSymbols.txt](eng/BannedSymbols.txt)）**：
+- **禁用 API（`RS0030`，清单见 [build/BannedSymbols.txt](build/BannedSymbols.txt)）**：
   - 时间一律使用 `TimeProvider`（禁止 `DateTime`/`DateTimeOffset` 的 `Now`、`UtcNow`、`Today`）。
   - 异步一律使用 `await` / `Task.Delay` / `TimeProvider`（禁止 `Task.Result`、`Task.Wait`、`GetAwaiter()`、`Thread.Sleep`）。
   - 插件程序集只能由内核 `AssemblyLoadContext` 加载（禁止 `Assembly.LoadFrom`/`LoadFile`/`Load(byte[])`）。
@@ -89,7 +89,7 @@
      `CI=true pnpm --dir client install --frozen-lockfile`（按需）→ `pnpm --dir client lint` → `pnpm --dir client build` → `pnpm --dir client typecheck`。
   2. **格式与编译**：`dotnet format --verify-no-changes --no-restore` 与 `dotnet build -c Release --no-restore`（零警告零错误）。
   3. **后端测试**：通过 `bash eng/dev/reuse.sh db-exec dotnet test -c Release --no-build --max-parallel-test-modules 1` 覆盖三库集成与全部常规套件；重大交付/基座批次同时验证 Debug 配置，涉及前后台交互主流程时开启 `NETPRESS_E2E=1` 验证 Chromium 流程。
-  4. **打包与冒烟**（涉及 CLI / 宿主 / SDK / 插件发布时）：执行 `dotnet pack -c Release`、模板验证（`./eng/verify-template.ps1`）及命令行与真实宿主冒烟。
+  4. **打包与冒烟**（涉及 CLI / 宿主 / SDK / 插件发布时）：执行 `dotnet pack -c Release`、模板验证（`./build/verify-template.ps1`）及命令行与真实宿主冒烟。
   5. 若门禁发现产品问题，集中返修后复跑失败与受影响项并记录最终冻结版本结果；纯截图/采集问题仅补采。
 
 ### 收尾与接续记录

@@ -8,8 +8,8 @@
     <File Path="Dockerfile" />
     <File Path="global.json" />
     <File Path="README.md" />
-    <File Path="eng/BannedSymbols.txt" />
-    <File Path="eng/verify-template.ps1" />
+    <File Path="build/BannedSymbols.txt" />
+    <File Path="build/verify-template.ps1" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/NetPress.Sdk/NetPress.Sdk.csproj" />
@@ -76,9 +76,6 @@
     <Project Path="plugins/RedisCache/NetPress.Plugins.RedisCache.csproj" />
     <Project Path="plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj" />
     <Project Path="plugins/Redirection/Contracts/NetPress.Plugins.Redirection.Contracts.csproj" />
-  </Folder>
-  <Folder Name="/benchmarks/">
-    <Project Path="benchmarks/NetPress.Benchmarks/NetPress.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NetPress.Architecture.Tests/NetPress.Architecture.Tests.csproj" />

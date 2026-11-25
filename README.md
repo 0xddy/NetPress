@@ -193,10 +193,7 @@ dotnet run --project src/NetPress.Host
 dotnet test -c Release --max-parallel-test-modules 1
 ```
 
-更多架构设计、插件开发与开发容器规范见：
-- 技术设计文档：[docs/index.html](docs/index.html)
-- 开发容器脚本：[eng/dev/README.md](eng/dev/README.md)
-- 仓库开发规范：[AGENTS.md](AGENTS.md)
+其他参考：[global.json](global.json) · [AGENTS.md](AGENTS.md)
 
 </details>
 
