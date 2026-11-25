@@ -51,7 +51,7 @@ internal static partial class SitemapHandler
             string robots;
             if (await VisibleAsync(services, cancellationToken))
             {
-                var site = services.GetRequiredService<ISiteInfo>().Current;
+                var site = services.GetRequiredService<ISiteInfo>().Current.ForPublic();
                 robots = $"User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /account/\n\nSitemap: {site.Url}/sitemap.xml\n";
             }
             else
@@ -114,14 +114,14 @@ internal static partial class SitemapHandler
 
     private static async ValueTask<IEnumerable<TaxonomyDefinition>> PublicTaxonomiesAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var site = services.GetRequiredService<ISiteInfo>().Current.ForPublic();
         var include = await services.GetRequiredService<IHooks>().ApplyAsync(SitemapHooks.IncludeTaxonomies, true, site, cancellationToken);
         return include ? services.GetRequiredService<ITaxonomyRegistry>().All.Where(static t => t.IsPublic && t.Archive is not null) : [];
     }
 
     private static async Task<string> IndexAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var site = services.GetRequiredService<ISiteInfo>().Current.ForPublic();
         var contents = services.GetRequiredService<IContentStore>();
         var xml = new StringBuilder(Declaration).Append("<sitemapindex xmlns=\"").Append(Namespace).Append("\">\n");
         foreach (var type in PublicTypes(services))
@@ -159,7 +159,7 @@ internal static partial class SitemapHandler
             return null;
         }
 
-        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var site = services.GetRequiredService<ISiteInfo>().Current.ForPublic();
         var router = services.GetRequiredService<IPermalinkRouter>();
         var result = await services.GetRequiredService<IContentStore>().QueryAsync(ContentQuery.For(type.Name).WithStatus(ContentStatus.Published).OrderBy(ContentOrder.UpdatedDescending).Paged(page, PageSize), cancellationToken);
         if (page > 1 && result.Items.Count == 0)
@@ -200,7 +200,7 @@ internal static partial class SitemapHandler
             return null;
         }
 
-        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var site = services.GetRequiredService<ISiteInfo>().Current.ForPublic();
         var router = services.GetRequiredService<IPermalinkRouter>();
         var terms = services.GetRequiredService<ITermStore>();
         var result = await terms.QueryAsync(TaxonomyQuery(taxonomy.Name).Paged(page, TermQuery.MaxPageSize), cancellationToken);

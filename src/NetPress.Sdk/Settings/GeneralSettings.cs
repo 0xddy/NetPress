@@ -27,6 +27,9 @@ public sealed record GeneralSettings
     /// <summary>一周从哪天开始（0 = 周日 … 6 = 周六；缺省周一）。</summary>
     public DayOfWeek WeekStart { get; init; } = DayOfWeek.Monday;
 
+    /// <summary>多域名模式：有 HTTP 请求时，前台页面、SEO、站点地图、Feed 与公开站点 API 的地址跟随当前请求域名（无请求时回退主域名）。默认开启。</summary>
+    public bool UrlFromRequest { get; init; } = true;
+
     /// <summary>日期格式的预设（显示名在界面里算）。</summary>
     public static readonly IReadOnlyList<string> DateFormats = ["yyyy年M月d日", "MMMM d, yyyy", "yyyy-MM-dd", "MM/dd/yyyy", "dd/MM/yyyy", "dd.MM.yyyy"];
 

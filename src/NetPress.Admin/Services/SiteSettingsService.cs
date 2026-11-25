@@ -41,6 +41,9 @@ public sealed record SiteSettingsInput(
 
     /// <summary>打开表单时的图标，用于并发检测。</summary>
     public long PreviousIconId { get; init; }
+
+    /// <summary>多域名模式：有 HTTP 请求时公开输出地址是否跟随当前请求域名。</summary>
+    public bool UrlFromRequest { get; init; } = true;
 }
 
 /// <summary>日期 / 时间格式的一个预设：格式串与按当前时间的预览。</summary>
@@ -88,17 +91,20 @@ public sealed class SiteSettingsService(
     /// <summary>日期 / 时间格式单选里「自定义」那一项的值（同 WordPress 的 <c>\c\u\s\t\o\m</c>）。</summary>
     public const string Custom = "custom";
 
+    /// <summary>多域名模式是否已由部署配置（如 <c>NetPress:Site:UrlFromRequest</c>）锁定。</summary>
+    public bool UrlFromRequestLocked => snapshots.Current.UrlFromRequestLocked;
+
     /// <summary>当前已保存的值；管理员邮箱没设过时填第一个管理员的邮箱。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>页面上的值。</returns>
     public async Task<SiteSettingsInput> CurrentAsync(CancellationToken cancellationToken = default)
     {
-        var current = site.Current;
+        var current = snapshots.Current;
         var settings = await general.GetAsync(cancellationToken);
         return new SiteSettingsInput(
             current.Name,
             current.Description,
-            current.Url,
+            current.PrimaryUrl,
             settings.AdminEmail ?? await FirstAdminEmailAsync(cancellationToken),
             settings.Membership,
             settings.DefaultRole,
@@ -110,6 +116,7 @@ public sealed class SiteSettingsService(
         {
             IconId = current.IconId ?? 0,
             PreviousIconId = current.IconId ?? 0,
+            UrlFromRequest = current.UrlFromRequestLocked ? current.UrlFromRequest : settings.UrlFromRequest,
         };
     }
 
@@ -164,6 +171,7 @@ public sealed class SiteSettingsService(
         {
             IconId = ReadIcon(form, "iconId", current.IconId),
             PreviousIconId = ReadIcon(form, "previousIconId", current.PreviousIconId),
+            UrlFromRequest = form.ContainsKey("urlFromRequest"),
         };
     }
 
@@ -201,8 +209,9 @@ public sealed class SiteSettingsService(
             }
             cache.RemoveByTag(CacheTags.Shell);
         }
+        var existingGeneral = await general.GetAsync(cancellationToken);
         await general.SaveAsync(
-            (await general.GetAsync(cancellationToken)) with
+            existingGeneral with
             {
                 AdminEmail = input.AdminEmail.Length == 0 ? null : input.AdminEmail,
                 Membership = input.Membership,
@@ -210,6 +219,7 @@ public sealed class SiteSettingsService(
                 DateFormat = input.DateFormat,
                 TimeFormat = input.TimeFormat,
                 WeekStart = input.WeekStart,
+                UrlFromRequest = snapshots.Current.UrlFromRequestLocked ? existingGeneral.UrlFromRequest : input.UrlFromRequest,
             },
             cancellationToken);
         await snapshots.RefreshAfterSaveAsync();

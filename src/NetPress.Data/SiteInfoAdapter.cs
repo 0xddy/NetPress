@@ -11,10 +11,24 @@ internal sealed class SiteInfoAdapter(SiteSnapshotProvider snapshots, IHttpConte
         get
         {
             var site = snapshots.Current;
+            var http = requests?.HttpContext;
+            var publicUrl = site.UrlFromRequest && http?.Request.Host.HasValue == true && !string.IsNullOrWhiteSpace(http.Request.Scheme)
+                ? $"{http.Request.Scheme}://{http.Request.Host.Value}"
+                : site.PrimaryUrl;
             // 管理端可预览名称、Logo 等展示设置，站点身份取自安装记录。
-            if (requests?.HttpContext?.Features.Get<SiteInfo>() is { } preview)
-                return preview with { Uid = site.Uid };
-            return new SiteInfo(site.Name, site.Description, site.PrimaryUrl, site.Locale, site.TimeZone) { Uid = site.Uid, LogoId = site.LogoId, IconId = site.IconId };
+            if (http?.Features.Get<SiteInfo>() is { } preview)
+            {
+                return preview with { Uid = site.Uid, PublicUrl = publicUrl, UrlFromRequest = site.UrlFromRequest };
+            }
+
+            return new SiteInfo(site.Name, site.Description, site.PrimaryUrl, site.Locale, site.TimeZone)
+            {
+                Uid = site.Uid,
+                LogoId = site.LogoId,
+                IconId = site.IconId,
+                PublicUrl = publicUrl,
+                UrlFromRequest = site.UrlFromRequest,
+            };
         }
     }
 }

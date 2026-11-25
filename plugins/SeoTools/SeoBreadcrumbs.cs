@@ -16,7 +16,7 @@ internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalink
 {
     public async Task<IReadOnlyList<SeoCrumb>> ForAsync(SeoPage page, SeoSettings settings, CancellationToken cancellationToken)
     {
-        var site = sites.Current;
+        var site = sites.Current.ForPublic();
         if (page.Preview || page.Home || page.Content is { IsProtected: true } or { IsPublished: false })
             return [];
 

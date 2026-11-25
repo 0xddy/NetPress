@@ -743,7 +743,19 @@ public sealed class ResourceApiTests
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/site", new { name = "新名字", url = "https://new.example.com", locale = "zh-CN", timeZone = "Asia/Shanghai" }, users.Admin, cancellationToken: Ct)).StatusCode);
         var settings = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/settings/site", cancellationToken: Ct));
         Assert.Equal("新名字", settings.GetProperty("name").GetString());
-        Assert.Equal("https://new.example.com", settings.GetProperty("url").GetString());
+        Assert.Equal("https://new.example.com", settings.GetProperty("primaryUrl").GetString());
+        Assert.True(settings.GetProperty("urlFromRequest").GetBoolean());
+        var mirrorSite = ApiClient.Json(await ApiClient.SendAsync(site, "GET", "/api/v1/settings/site", headers: ApiClient.Headers(("Host", "mirror.example.test")), cancellationToken: Ct));
+        Assert.Equal("http://mirror.example.test", mirrorSite.GetProperty("url").GetString());
+        Assert.Equal("https://new.example.com", mirrorSite.GetProperty("primaryUrl").GetString());
+
+        var disabledHost = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/general", new { urlFromRequest = false }, users.Admin, cancellationToken: Ct));
+        Assert.False(disabledHost.GetProperty("urlFromRequest").GetBoolean());
+        Assert.False(disabledHost.GetProperty("urlFromRequestLocked").GetBoolean());
+        var fixedSite = ApiClient.Json(await ApiClient.SendAsync(site, "GET", "/api/v1/settings/site", headers: ApiClient.Headers(("Host", "mirror.example.test")), cancellationToken: Ct));
+        Assert.Equal("https://new.example.com", fixedSite.GetProperty("url").GetString());
+        Assert.False(fixedSite.GetProperty("urlFromRequest").GetBoolean());
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/general", new { urlFromRequest = true }, users.Admin, cancellationToken: Ct)).StatusCode);
 
         // 站点身份在多个区块间共用；只提交勾选字段，不会覆盖其它编辑器刚改过的副标题。
         const string identity = "/api/v1/settings/site/identity";

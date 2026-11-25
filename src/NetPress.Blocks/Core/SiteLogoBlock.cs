@@ -30,7 +30,7 @@ public sealed class SiteLogoBlock : BlockRenderer
         var link = block.GetBoolean("isLink", fallback: true);
         if (link)
         {
-            html.Append("<a class=\"custom-logo-link\" rel=\"home\" href=\"").Append(Html.Escape(site.Absolute("/"))).Append('"');
+            html.Append("<a class=\"custom-logo-link\" rel=\"home\" href=\"").Append(Html.Escape(SiteIdentityBlock.HomeHref(context.Services, site))).Append('"');
             if (context.Context.GetValueOrDefault("siteFrontPage") is true && !context.Options.Preview)
                 html.Append(" aria-current=\"page\"");
             if (block.GetString("linkTarget") == "_blank")

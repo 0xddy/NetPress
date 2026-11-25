@@ -22,7 +22,7 @@ internal static partial class SeoFeed
         if (string.IsNullOrWhiteSpace(settings.RssBefore) && string.IsNullOrWhiteSpace(settings.RssAfter))
             return entry;
 
-        var site = ctx.Services.GetRequiredService<ISiteInfo>().Current;
+        var site = ctx.Services.GetRequiredService<ISiteInfo>().Current.ForPublic();
         var router = ctx.Services.GetRequiredService<IPermalinkRouter>();
         var siteName = SeoText.Plain(settings.SiteName) ?? SeoText.Plain(site.Name);
         var author = SeoText.Plain(args.Author);

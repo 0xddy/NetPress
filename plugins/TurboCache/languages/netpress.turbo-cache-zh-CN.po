@@ -36,6 +36,18 @@ msgid "Page Cache"
 msgstr "页面缓存"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "/_plugins/*, /_content/*"
+msgstr "/_plugins/*, /_content/*"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "/_themes/*"
+msgstr "/_themes/*"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "/media/*"
+msgstr "/media/*"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Active"
 msgstr "已开启"
 
@@ -56,6 +68,10 @@ msgid "Auto-Warm After Save"
 msgstr "保存内容后自动预热"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Auto-trigger when clicking Purge All Caches."
+msgstr "点击「一键清空全部缓存」时自动触发。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Backing Storage (L1)"
 msgstr "持久化存储（L1）"
 
@@ -68,6 +84,10 @@ msgid "Bandwidth Saved"
 msgstr "已节省带宽"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Bearer Token (Optional)"
+msgstr "Bearer Token（可选）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Browser Asset Max-Age (seconds)"
 msgstr "静态资源浏览器缓存（秒）"
 
@@ -76,12 +96,32 @@ msgid "Browser Document Max-Age (seconds)"
 msgstr "页面文档浏览器缓存（秒）"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Bunny API Key"
+msgstr "Bunny API Key"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Bunny.net"
+msgstr "Bunny.net"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "CDN API Token / Key"
+msgstr "CDN API 令牌 / 密钥"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "CDN Domain"
 msgstr "CDN 域名"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "CDN Domain Rewrite"
-msgstr "CDN 域名替换"
+msgid "CDN Provider"
+msgstr "CDN 服务商"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "CDN edge purge accepted."
+msgstr "已提交 CDN 边缘缓存清理请求。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "CDN edge purge failed."
+msgstr "CDN 边缘缓存清理失败。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "CDN settings saved."
@@ -112,20 +152,16 @@ msgid "Cache-Control max-age for immutable theme, plugin, and media responses."
 msgstr "主题、插件静态资源及媒体文件返回给浏览器的 Cache-Control max-age。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Cloudflare Edge Purge"
-msgstr "Cloudflare 边缘缓存清理"
+msgid "Clear saved API token"
+msgstr "清除已保存令牌"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Cloudflare Zone ID"
-msgstr "Cloudflare Zone ID"
+msgid "Cloudflare"
+msgstr "Cloudflare"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Cloudflare cache purge accepted."
-msgstr "已提交 Cloudflare 边缘缓存清理请求。"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Cloudflare purge failed."
-msgstr "Cloudflare 边缘缓存清理失败。"
+msgid "Cloudflare API Token"
+msgstr "Cloudflare API Token"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Connected provider: {0}"
@@ -144,6 +180,10 @@ msgid "Current"
 msgstr "当前"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Custom Webhook"
+msgstr "自定义 Webhook"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Default TTL for site-shared object cache entries."
 msgstr "站内共享对象缓存条目的默认有效期。"
 
@@ -152,8 +192,8 @@ msgid "Defer Inline Background Images"
 msgstr "延迟内联背景图"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Deployment token detected via TurboCache:Cloudflare:ApiToken."
-msgstr "已检测到部署配置中的令牌 TurboCache:Cloudflare:ApiToken。"
+msgid "Disabled"
+msgstr "不启用"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Eager Above-the-Fold Images"
@@ -162,6 +202,10 @@ msgstr "首屏即时加载图片数量"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Early Hints"
 msgstr "Early Hints 预载头"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Edge Cache Purge (Optional)"
+msgstr "边缘缓存清理（可选）"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Edge Engine Telemetry"
@@ -178,6 +222,18 @@ msgstr "开启 CDN 域名替换"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Enable TurboCache"
 msgstr "启用 TurboCache"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Enter Bunny Account API Key"
+msgstr "请输入 Bunny 账户 API Key"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Enter Cloudflare API Token"
+msgstr "请输入 Cloudflare API Token"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Enter Fastly API Token"
+msgstr "请输入 Fastly API Token"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Excluded Paths"
@@ -208,6 +264,14 @@ msgid "Failed to save settings."
 msgstr "保存缓存设置失败。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Fastly"
+msgstr "Fastly"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Fastly API Token"
+msgstr "Fastly API Token"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Fresh Lifetime (seconds)"
 msgstr "新鲜有效期（秒）"
 
@@ -236,8 +300,8 @@ msgid "Image Quality (40-100)"
 msgstr "图片压缩质量（40-100）"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Include https:// (e.g. https://cdn.example.com). Leave empty to keep origin URLs."
-msgstr "请填写完整协议与域名（如 https://cdn.example.com），留空则保留源站地址。"
+msgid "Independent of static URL rewrite; purges CDN edge nodes."
+msgstr "独立于上方域名替换，用于清理 CDN 节点缓存。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Inspect"
@@ -276,12 +340,24 @@ msgid "Live URL Cache Inspector"
 msgstr "URL 实时缓存透视器"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Loaded from host config; enter a value to override."
+msgstr "已使用部署配置令牌，填写可覆盖。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Loading TurboCache telemetry…"
 msgstr "正在加载 TurboCache 运行数据…"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Manual Purge"
+msgstr "手动清理"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Maximum Core Web Vitals: Prerender Speculation, HTML/Inline minification, deferred background images, aggressive SWR."
 msgstr "极致前端性能：Prerender 悬停预渲染、HTML/内联代码精简、延迟背景图与更长 SWR 宽限。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Media Library Files"
+msgstr "媒体库文件"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Media optimization settings saved."
@@ -348,16 +424,24 @@ msgid "One keyword per line; matches src, srcset, style, class, or id."
 msgstr "每行一个关键词，自动匹配元素的 src、srcset、style、class 或 id。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "One per line, supports /exact and /prefix/*."
-msgstr "每行一条规则，支持 /exact 与 /prefix/*。"
+msgid "One per line for Purge Selected."
+msgstr "每行一条，供「清理指定项」使用。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "One per line, supports /exact and /prefix/* for public query cache bypass."
 msgstr "每行一条规则，支持 /exact 与 /prefix/*，命中路径将跳过公开查询缓存。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "One per line, supports /exact and /prefix/*."
+msgstr "每行一条规则，支持 /exact 与 /prefix/*。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "One-Click Optimization Presets"
 msgstr "三档一键优化预设"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Optional Authorization Bearer token"
+msgstr "可选，作为 Authorization: Bearer 令牌发送"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "P95 {0} µs · P99 {1} µs"
@@ -378,6 +462,10 @@ msgstr "已暂停"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Please enter a CDN domain before enabling CDN rewrite."
 msgstr "请先填写 CDN 域名，再开启 CDN 域名替换。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Plugin & Built-in Assets"
+msgstr "插件与内置资源"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Pre-compress Brotli"
@@ -412,16 +500,32 @@ msgid "Prerender Instant Navigation (Extreme)"
 msgstr "悬停预渲染 Prerender 0ms 瞬开（极限）"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Provider Resource ID"
+msgstr "服务商资源 ID"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Public Read & Query Cache"
 msgstr "公开读取与查询缓存"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pull Zone ID"
+msgstr "Pull Zone ID"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pull-origin rewrite with ?_tcv= versioning; no API key required."
+msgstr "通用回源加速，自动带 ?_tcv= 版本指纹，无需密钥。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Purge All Caches"
 msgstr "一键清空全部缓存"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Purge Cloudflare Edge"
-msgstr "清理 Cloudflare 边缘缓存"
+msgid "Purge All Edge"
+msgstr "清理全站边缘"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Purge Selected"
+msgstr "清理指定项"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Purge failed."
@@ -440,6 +544,10 @@ msgid "Read & Query Lifetime (seconds)"
 msgstr "读取与查询有效期（秒）"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Receives JSON POST purge requests."
+msgstr "接收 JSON POST 清理请求。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Recent Invalidations"
 msgstr "最近精准失效记录"
 
@@ -450,22 +558,6 @@ msgstr "刷新指标"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Revision"
 msgstr "数据版本"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Rewrite Media Library Files"
-msgstr "替换媒体库资源"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Rewrite Plugin & Built-in Assets"
-msgstr "替换插件与内置资源"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Rewrite Theme Assets"
-msgstr "替换主题静态资源"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Rewrite eligible static asset URLs in cached HTML pages to your CDN domain."
-msgstr "将缓存 HTML 页面内符合条件的静态资源地址重写为你的 CDN 域名。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "SWR Grace Window (seconds)"
@@ -500,28 +592,20 @@ msgid "Save Page Cache Settings"
 msgstr "保存页面缓存设置"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Security token is missing. Reload the page and try again."
-msgstr "缺少安全令牌，请刷新页面后重试。"
+msgid "Saved encrypted; leave blank to keep."
+msgstr "已加密保存，留空保持不变。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Serve plugin and admin public assets under /_plugins/* and /_content/* from CDN."
-msgstr "通过 CDN 分发 /_plugins/* 与 /_content/* 下的插件及内置公开静态资源。"
+msgid "Security token is missing. Reload the page and try again."
+msgstr "缺少安全令牌，请刷新页面后重试。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Serve stale immediately while refreshing in background (0 disables SWR)."
 msgstr "条目过期或文案编辑时先 0ms 返回旧版并后台异步刷新（0 为关闭）。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Serve theme assets under /_themes/* from CDN."
-msgstr "通过 CDN 分发 /_themes/* 下的主题样式、脚本与图片。"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Serve uploaded images and media assets under /media/* from CDN."
-msgstr "通过 CDN 分发 /media/* 下的媒体库上传图片与附件资源。"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Set TurboCache:Cloudflare:ApiToken in host configuration to enable Cloudflare edge purging."
-msgstr "请在宿主部署配置中设置 TurboCache:Cloudflare:ApiToken 以启用 Cloudflare 边缘清理。"
+msgid "Service ID"
+msgstr "Service ID"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Shared Object Cache"
@@ -532,6 +616,10 @@ msgid "Site relative URL path"
 msgstr "站内相对路径"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Specific Paths or URLs (Optional)"
+msgstr "指定清理路径或 URL（可选）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Speculation Rules Navigation"
 msgstr "Speculation Rules 站内瞬开"
 
@@ -540,8 +628,20 @@ msgid "Stale (SWR eligible)"
 msgstr "已过期（SWR 后台刷新中）"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Static Asset CDN"
+msgstr "静态资源 CDN"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Status"
 msgstr "缓存状态"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Stored encrypted; never shown again."
+msgstr "加密保存且不回显。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Sync Purge on Clear All"
+msgstr "全站清缓存时同步清理"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "TTL for cached REST API, public query, and Liquid fragment responses."
@@ -556,24 +656,44 @@ msgid "The TurboCache API is unavailable."
 msgstr "TurboCache API 当前不可用。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Theme Assets"
+msgstr "主题资源"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "TurboCache sections"
 msgstr "TurboCache 功能导航"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Use https:// (e.g. https://cdn.example.com). Leave blank for origin."
+msgstr "以 https:// 开头，留空则走源站。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Warm Site Now"
 msgstr "立即全站预热"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Warmup, Pre-compression & Browser Headers"
-msgstr "预热、预压缩与浏览器缓存"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Warmup failed."
 msgstr "站内预热失败。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Warmup, Pre-compression & Browser Headers"
+msgstr "预热、预压缩与浏览器缓存"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Webhook URL"
+msgstr "Webhook 地址"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Zero-risk full acceleration: L0 pre-compressed cache, SWR, Auto-LCP, Early Hints, Prefetch Speculation, AVIF/WebP, CSS/JS minification."
 msgstr "零兼容风险全速模式：L0 预压缩缓存、SWR、Auto-LCP、Early Hints、Prefetch 预取、AVIF/WebP 与 CSS/JS 精简。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Zone ID"
+msgstr "Zone ID"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "{0} (unavailable)"
+msgstr "{0}（未配置）"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "{0} ({1}) · {2} slots"
@@ -582,7 +702,3 @@ msgstr "{0} ({1}) · 淘汰 {2} 槽位"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "{0} L0 hits · {1} 304"
 msgstr "{0} 次 L0 命中 · {1} 次 304"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "{0} (unavailable)"
-msgstr "{0}（未配置）"

@@ -86,7 +86,7 @@ public static class ServiceCollectionExtensions
                 ReplicaQuery.Register(shell, provider, replica, replicaTimeout);
             if (provider is IContentIdReservation contentIds)
                 shell.AddSingleton(contentIds);
-            shell.AddSingleton<SiteSnapshotProvider>();
+            shell.AddSingleton(sp => new SiteSnapshotProvider(sp.GetRequiredService<IServiceScopeFactory>(), configuration ?? sp.GetService<IConfiguration>()));
             shell.AddScoped<PublicReadCache>();
             shell.AddScoped<Caching.IPublicReadCache>(static sp => sp.GetRequiredService<PublicReadCache>());
             shell.AddSingleton<DefaultTermSeeder>();
@@ -99,7 +99,11 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<IHooks>(), sp.GetService<IHttpContextAccessor>(), sp.GetService<IDatabaseProvider>()));
             shell.AddScoped<Settings.ISettingStore>(static sp => sp.GetRequiredService<SettingStore>());
             shell.AddScoped<Settings.ISettingBatch>(static sp => sp.GetRequiredService<SettingStore>());
-            shell.AddScoped<Settings.IGeneralSettings, GeneralSettingsStore>();
+            shell.AddScoped<Settings.IGeneralSettings>(static sp => new GeneralSettingsStore(
+                sp.GetRequiredService<Settings.ISettingStore>(),
+                sp.GetService<Sites.ISiteInfo>(),
+                sp.GetService<SiteSnapshotProvider>(),
+                sp.GetService<Caching.IObjectCache>()));
             shell.AddScoped<Settings.ISiteOptions, SiteOptionsStore>();
             shell.AddSingleton<Audit.IAuditLog, AuditLog>();
             shell.AddSingleton<IPluginDatabase>(_ => new PluginDatabase(provider, connectionString, writeTracker));

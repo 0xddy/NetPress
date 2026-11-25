@@ -27,7 +27,7 @@
   <li><strong>查询缓存</strong>：<code>IContentStore.QueryAsync</code> 按「查询规格 + 当前用户」的哈希缓存一页结果，标签为 <code>contents</code>、涉及的类型（没指定类型就是 <code>type:*</code>）、术语与作者，TTL 2 分钟；保存 / 删除某类型的内容让该类型与 <code>type:*</code> 失效，术语变动让 <code>terms</code>（和成员关系变了时的 <code>contents</code>）失效。<code>ContentQuery.NoCache</code> 绕过（后台任务、依赖请求状态的表达式钩子）。</li>
   <li><strong>整页缓存只服务匿名请求</strong>；登录用户、带预览 cookie 的请求绕过。表单等个性化片段用“缓存外”区块延迟加载。</li>
   <li><strong>Shell 切换</strong>时清除 <code>shell</code> 标签（模板、区块定义可能都变了）。</li>
-  <li><strong>整页缓存的键按需包含主机名</strong>：默认 <code>site.url</code> 固定为主域名，各域名渲染结果相同，键里不放主机名；打开 <code>NetPress:Site:UrlFromRequest</code> 后页面里的链接随请求域名变化（<a href="16-themes.html">16</a> 的 <code>site.url</code>），键才包含主机名，各域名各存一份。</li>
+  <li><strong>整页缓存的键按需包含主机名</strong>：默认开启多域名模式（<code>UrlFromRequest</code>），页面与接口里的链接随请求域名变化（<a href="16-themes.html">16</a> 的 <code>site.url</code>），键里包含协议与主机名，各域名各存一份；在后台常规设置或部署配置关闭后，键里不再包含主机名。</li>
   <li>缓存中的临时对象可通过 <code>GetOrCreateAsync</code> 重新生成。需要跨缓存中断保留的业务值使用持久数据服务。<a href="21-object-cache.html#sdk">对象缓存调用契约</a></li>
 </ul>
 
@@ -130,7 +130,7 @@
 <h2>单站点与多域名</h2>
 <ul>
   <li><strong>不做多站点、站群、多租户</strong>：一个实例一个站点，需要多个站就部署多个实例（2026-10-22 定，理由见 <a href="../plan/31-decisions.html">31</a> D5）。数据表没有站点维度，Shell 只负责插件启停，没有站点解析中间件。</li>
-  <li><strong>一个站点多个域名</strong>：站点设置里只有一个“主域名”，默认所有链接都用它（<code>site.url</code> 固定），从别的域名访问也一样。需要“访客在哪个域名就按哪个域名渲染”时，在部署配置里打开 <code>NetPress:Site:UrlFromRequest</code>，此时 <code>site.url</code> 随请求、不校验主机名，主域名只留给无请求的场景和 canonical / 站点地图 / Feed（类比 WordPress 在 <code>wp-config.php</code> 里用 <code>HTTP_HOST</code> 改写 <code>WP_HOME</code>）。默认不随请求，也就默认不受 Host 头注入影响（重置密码邮件之类的链接不会被伪造的主机名带偏）。</li>
+  <li><strong>一个站点多个域名</strong>：站点设置里只有一个“主域名”，常规设置里默认开启「多域名模式：跟随当前请求域名（Host）」，有请求时前台页面 <code>site.url</code>、canonical / <code>og:url</code>、站点地图、Feed 与公开站点 API 跟随请求域名，站点标题/Logo 链接使用相对路径 <code>/</code>，无请求场景（邮件、后台任务、命令行）及 OAuth Issuer 仍使用主域名。若需固定主域名或由运维强制锁定，可在后台常规设置取消勾选，或通过部署配置 <code>NetPress:Site:UrlFromRequest</code>（环境变量 <code>NetPress__Site__UrlFromRequest</code>）显式指定（配置存在时锁定后台开关）。开启多域名模式时，Nginx 等反向代理必须通过 <code>default_server</code> 限制允许域名，防止 Host 头伪造。</li>
 </ul>
 
 <h2>安全</h2>

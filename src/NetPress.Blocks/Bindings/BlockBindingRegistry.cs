@@ -298,7 +298,7 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
         {
             "title" => BlockBindingValue.Text(site.Name),
             "tagline" => BlockBindingValue.Text(site.Description ?? ""),
-            "url" => BlockBindingValue.Text(site.Url),
+            "url" => BlockBindingValue.Text(site.PublicUrl),
             _ => null,
         };
     }

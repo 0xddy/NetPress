@@ -32,7 +32,7 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
     private readonly ISiteInfo? _siteInfo;
     private readonly TimeProvider _clock;
     private readonly ILogger<TurboEdgeEngine> _logger;
-    private readonly bool _urlFromRequest;
+    private readonly bool _configuredUrlFromRequest;
 
     private readonly ConcurrentDictionary<string, TurboSlot> _slots = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _tagIndex = new(StringComparer.Ordinal);
@@ -77,7 +77,7 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
         _siteInfo = siteInfo;
         _clock = clock;
         _logger = logger;
-        _urlFromRequest = configuration.GetValue<bool>("NetPress:Site:UrlFromRequest");
+        _configuredUrlFromRequest = configuration.GetValue("NetPress:Site:UrlFromRequest", true);
     }
 
     public void Configure(TurboConfiguration config) => _snapshot.Current = config;
@@ -507,7 +507,8 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
             return false;
 
         partition = Uri.EscapeDataString(TurboPresets.BuildPartition(config, variant.Partition));
-        var origin = _urlFromRequest ? $"{req.Scheme}://{req.Host}" : "";
+        var urlFromRequest = _siteInfo?.Current.UrlFromRequest ?? _configuredUrlFromRequest;
+        var origin = urlFromRequest ? $"{req.Scheme}://{req.Host}" : "";
         var culture = _siteInfo?.Current.Locale is { Length: > 0 } locale ? locale : CultureInfo.CurrentUICulture.Name;
         key = BuildKey(partition, req.PathBase.ToString(), req.Path.ToString(), origin, culture);
         return true;

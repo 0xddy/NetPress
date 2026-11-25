@@ -42,7 +42,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
     public async Task<PageMetadata?> ForContentAsync(Content content, int page, CancellationToken cancellationToken)
     {
         var reading = await options.ReadingAsync(cancellationToken);
-        return CreateContentPage(content, page, reading, sites.Current) is { } target ? await BuildAsync(target, cancellationToken) : null;
+        return CreateContentPage(content, page, reading, sites.Current.ForPublic()) is { } target ? await BuildAsync(target, cancellationToken) : null;
     }
 
     /// <summary>为公开分片生成与前台相同的 Schema 节点。</summary>
@@ -87,7 +87,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
     private async Task<PageMetadata> BuildAsync(SeoPage page, CancellationToken cancellationToken)
     {
         var settings = await store.GetAsync(cancellationToken);
-        var site = sites.Current;
+        var site = sites.Current.ForPublic();
         var visible = (await options.ReadingAsync(cancellationToken)).SearchEngineVisible;
         if (page.Preview || page.Content is { IsPublished: false } or { IsProtected: true } || page.Route.Kind == RouteKind.Custom
             || (page.Attachment is not null && http.HttpContext?.Response.Headers["X-Robots-Tag"].ToString().Contains("noindex", StringComparison.OrdinalIgnoreCase) == true))

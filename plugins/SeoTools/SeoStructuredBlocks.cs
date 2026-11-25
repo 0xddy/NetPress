@@ -136,7 +136,7 @@ internal sealed class SeoStructuredBlockRenderer : BlockRenderer
         }
         else
         {
-            var site = context.Services.GetRequiredService<ISiteInfo>().Current;
+            var site = context.Services.GetRequiredService<ISiteInfo>().Current.ForPublic();
             if (SeoText.Plain(context.Block.GetString("heading")) is { } title)
                 html.Append("<h2>").Append(Html.Escape(title)).Append("</h2>");
             if (SeoStructuredBlocks.EstimatedMinutes(context.Block) is { } minutes)

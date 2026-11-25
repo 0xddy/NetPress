@@ -315,7 +315,7 @@ internal static class SeoApi
     {
         var visible = (await options.ReadingAsync(cancellationToken)).SearchEngineVisible;
         var settings = await store.GetAsync(cancellationToken);
-        return Results.Json(new JsonObject { ["rules"] = settings.RobotsRules, ["version"] = settings.Version, ["text"] = SeoDiscovery.Robots(sites.Current, settings, visible) });
+        return Results.Json(new JsonObject { ["rules"] = settings.RobotsRules, ["version"] = settings.Version, ["text"] = SeoDiscovery.Robots(sites.Current.ForPublic(), settings, visible) });
     }
 
     private static async Task<IResult> HeadAsync(long? id, string? url, SeoStore store, SeoMetadata metadata, IContentStore contents,
@@ -340,10 +340,16 @@ internal static class SeoApi
     private static async Task<(Content? Content, int Page)> FindPublicAsync(string? url, IContentStore contents, SiteInfo site,
         IPermalinkRouter router, ISiteOptions options, CancellationToken cancellationToken)
     {
-        if (SeoText.Url(site, url) is not { } address || !Uri.TryCreate(site.Url, UriKind.Absolute, out var home))
+        var publicSite = site.ForPublic();
+        if (SeoText.Url(publicSite, url) is not { } address)
             return default;
         var target = new Uri(address);
-        if (!string.Equals(target.GetLeftPart(UriPartial.Authority), home.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
+        var authority = target.GetLeftPart(UriPartial.Authority);
+        var matchesPublic = Uri.TryCreate(publicSite.Url, UriKind.Absolute, out var publicHome)
+            && string.Equals(authority, publicHome.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+        var matchesPrimary = Uri.TryCreate(site.Url, UriKind.Absolute, out var primaryHome)
+            && string.Equals(authority, primaryHome.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+        if (!matchesPublic && !matchesPrimary)
             return default;
         var query = new QueryCollection(QueryHelpers.ParseQuery(target.Query));
         var route = router.Match(target.AbsolutePath, query);

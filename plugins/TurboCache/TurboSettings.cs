@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -63,6 +64,12 @@ internal sealed record TurboConfiguration
     public bool CdnIncludeThemes { get; set; } = true;
     public bool CdnIncludePlugins { get; set; } = true;
     public bool CdnIncludeMedia { get; set; } = true;
+    public string CdnProvider { get; set; } = "none";
+    public string CdnResourceId { get; set; } = "";
+    public string CdnWebhookUrl { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ProtectedCdnApiToken { get; set; }
+    public bool CdnAutoPurgeOnClear { get; set; }
     public string CloudflareZoneId { get; set; } = "";
 
     public Guid Generation { get; set; } = DefaultGeneration;
@@ -210,6 +217,12 @@ internal sealed record TurboSettingsEdit
     public bool? CdnIncludeThemes { get; set; }
     public bool? CdnIncludePlugins { get; set; }
     public bool? CdnIncludeMedia { get; set; }
+    public string? CdnProvider { get; set; }
+    public string? CdnResourceId { get; set; }
+    public string? CdnWebhookUrl { get; set; }
+    public string? CdnApiToken { get; set; }
+    public bool? ClearCdnApiToken { get; set; }
+    public bool? CdnAutoPurgeOnClear { get; set; }
     public string? CloudflareZoneId { get; set; }
 }
 
@@ -219,6 +232,9 @@ internal sealed record TurboSettingsView
     public required string[] AvailableStorage { get; init; }
     public string? ObjectProvider { get; init; }
     public required string[] ObjectGroups { get; init; }
+    public required bool CdnTokenSaved { get; init; }
+    public required bool CdnTokenFromConfig { get; init; }
+    public required bool CdnTokenConfigured { get; init; }
     public required bool CloudflareTokenConfigured { get; init; }
     public required bool CanConfigure { get; init; }
     public required bool CanPurge { get; init; }
@@ -241,12 +257,17 @@ internal sealed partial class TurboSettingsStore(
     ISettingStore settings,
     IDistributedLock writeLock,
     IServiceProvider services,
+    IDataProtectionProvider protection,
     TurboSettingsSnapshot snapshot,
     TurboEdgeEngine edge,
     ILogger<TurboSettingsStore> logger,
     IEnumerable<CacheStoreRegistration<IOutputCacheStore>> stores)
 {
     internal const string Key = TurboCachePlugin.Id + ".settings";
+    internal const string CdnTokenPurpose = TurboCachePlugin.Id + ".cdn-token.v1";
+
+    internal static string NormalizeCdnProvider(string? provider) =>
+        string.IsNullOrWhiteSpace(provider) ? "none" : provider.Trim().ToLowerInvariant();
 
     public async ValueTask<TurboConfiguration> ReadAsync(CancellationToken cancellationToken)
     {
@@ -278,6 +299,29 @@ internal sealed partial class TurboSettingsStore(
         await using var lease = await writeLock.AcquireAsync(Key, cancellationToken);
         var previous = await settings.GetAsync(Key, TurboCacheJson.Default.TurboConfiguration, cancellationToken)
             ?? TurboPresets.Create("balanced");
+
+        var prevProvider = NormalizeCdnProvider(previous.CdnProvider);
+        var nextProvider = edit.CdnProvider is null ? prevProvider : NormalizeCdnProvider(edit.CdnProvider);
+        var providerChanged = !string.Equals(nextProvider, prevProvider, StringComparison.Ordinal);
+
+        var nextResourceId = edit.CdnResourceId is { } rid
+            ? rid.Trim()
+            : (nextProvider == "cloudflare" && edit.CloudflareZoneId is { } cfz ? cfz.Trim() : previous.CdnResourceId);
+        var nextWebhookUrl = edit.CdnWebhookUrl is { } wh ? wh.Trim() : previous.CdnWebhookUrl;
+
+        var nextProtectedToken = previous.ProtectedCdnApiToken;
+        if (!string.IsNullOrWhiteSpace(edit.CdnApiToken))
+        {
+            nextProtectedToken = protection.CreateProtector(CdnTokenPurpose).Protect(edit.CdnApiToken.Trim());
+        }
+        else if (edit.ClearCdnApiToken == true || providerChanged)
+        {
+            nextProtectedToken = null;
+        }
+
+        var nextCloudflareZoneId = nextProvider == "cloudflare"
+            ? nextResourceId
+            : (edit.CloudflareZoneId?.Trim() ?? previous.CloudflareZoneId);
 
         var next = previous with
         {
@@ -320,11 +364,16 @@ internal sealed partial class TurboSettingsStore(
             ObjectLifetimeSeconds = edit.ObjectLifetimeSeconds ?? previous.ObjectLifetimeSeconds,
             NonPersistentObjectGroups = edit.NonPersistentObjectGroups ?? previous.NonPersistentObjectGroups,
             CdnEnabled = edit.CdnEnabled ?? previous.CdnEnabled,
-            CdnOrigin = edit.CdnOrigin ?? previous.CdnOrigin,
+            CdnOrigin = edit.CdnOrigin?.Trim() ?? previous.CdnOrigin,
             CdnIncludeThemes = edit.CdnIncludeThemes ?? previous.CdnIncludeThemes,
             CdnIncludePlugins = edit.CdnIncludePlugins ?? previous.CdnIncludePlugins,
             CdnIncludeMedia = edit.CdnIncludeMedia ?? previous.CdnIncludeMedia,
-            CloudflareZoneId = edit.CloudflareZoneId ?? previous.CloudflareZoneId,
+            CdnProvider = nextProvider,
+            CdnResourceId = nextResourceId,
+            CdnWebhookUrl = nextWebhookUrl,
+            ProtectedCdnApiToken = nextProtectedToken,
+            CdnAutoPurgeOnClear = edit.CdnAutoPurgeOnClear ?? previous.CdnAutoPurgeOnClear,
+            CloudflareZoneId = nextCloudflareZoneId,
             Generation = Guid.NewGuid(),
         };
 
@@ -438,6 +487,12 @@ internal sealed record TurboCdnPurgeRequest(string[]? Paths);
 
 internal sealed record TurboCdnPurgeView(bool Accepted, string Target, string Message);
 
+internal sealed record TurboCloudflarePurgeAll([property: JsonPropertyName("purge_everything")] bool PurgeEverything);
+
+internal sealed record TurboCloudflarePurgeFiles(string[] Files);
+
+internal sealed record TurboWebhookPurgePayload(string Action, string Mode, string SiteUrl, string[] Paths, string[] Urls);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, IgnoreReadOnlyProperties = true)]
 [JsonSerializable(typeof(TurboConfiguration))]
 [JsonSerializable(typeof(TurboSettingsEdit))]
@@ -447,4 +502,7 @@ internal sealed record TurboCdnPurgeView(bool Accepted, string Target, string Me
 [JsonSerializable(typeof(TurboWarmResultView))]
 [JsonSerializable(typeof(TurboCdnPurgeRequest))]
 [JsonSerializable(typeof(TurboCdnPurgeView))]
+[JsonSerializable(typeof(TurboCloudflarePurgeAll))]
+[JsonSerializable(typeof(TurboCloudflarePurgeFiles))]
+[JsonSerializable(typeof(TurboWebhookPurgePayload))]
 internal sealed partial class TurboCacheJson : JsonSerializerContext;

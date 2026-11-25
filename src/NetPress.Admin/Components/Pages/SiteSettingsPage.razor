@@ -92,7 +92,41 @@
       </NpSettingsRow>
     }
     <NpSettingsRow For="np-site-url" Label="@T["SiteSettingsPage.SiteAddressURL"].Value">
-      <NpInput Id="np-site-url" Name="url" Type="url" Value="@input.Url" Error="@Error("url")" Help="@T["SiteSettingsPage.AllLinksPointToItTheSwitchThatFollowsThe"].Value" MaxLength="300" Required Mono />
+      <NpInput Id="np-site-url" Name="url" Type="url" Value="@input.Url" Error="@Error("url")" Help="@T["SiteSettingsPage.PrimaryUrlHelp"].Value" MaxLength="300" Required Mono />
+      <div class="pg-site__url-mode">
+        <div class="pg-site__url-mode-row">
+          <NpCheckbox Id="np-site-url-from-request" Name="urlFromRequest" Value="@input.UrlFromRequest" Disabled="@_urlFromRequestLocked" Text="@T["SiteSettingsPage.FollowRequestHost"].Value" />
+          <button type="button" id="np-site-url-help-btn" class="np-icon-btn np-icon-btn--sm pg-site__help-btn"
+                  popovertarget="np-site-url-help" aria-haspopup="dialog" aria-label="@T["SiteSettingsPage.MultiDomainHelpLabel"].Value">
+            <NpIcon Name="help" Size="16" />
+          </button>
+        </div>
+        @if (_urlFromRequestLocked)
+        {
+          <p class="np-help pg-site__url-locked">@T["SiteSettingsPage.UrlFromRequestLockedByConfig"].Value</p>
+        }
+        <div id="np-site-url-help" class="np-popover pg-site__help-popover" popover data-np-anchor="np-site-url-help-btn"
+             role="dialog" aria-label="@T["SiteSettingsPage.MultiDomainHelpTitle"].Value">
+          <div class="np-popover__head">
+            <strong>@T["SiteSettingsPage.MultiDomainHelpTitle"].Value</strong>
+            <button type="button" class="np-icon-btn np-icon-btn--sm" popovertarget="np-site-url-help" popovertargetaction="hide"
+                    aria-label="@T["SiteSettingsPage.MultiDomainHelpClose"].Value">
+              <NpIcon Name="close" Size="16" />
+            </button>
+          </div>
+          <div class="np-popover__body">
+            <p class="pg-site__help-desc">@T["SiteSettingsPage.MultiDomainHelpIntro"].Value</p>
+            <div class="pg-site__code-head">
+              <span>@T["SiteSettingsPage.MultiDomainNginxLabel"].Value</span>
+              <button type="button" class="np-btn np-btn--sm" data-np-copy="" data-np-copy-target="np-site-nginx-snippet">@T["SiteSettingsPage.MultiDomainCopy"].Value</button>
+            </div>
+            <pre class="pg-site__code" id="np-site-nginx-snippet">proxy_set_header Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;</pre>
+            <p class="np-help pg-site__help-note">@T["SiteSettingsPage.MultiDomainHelpNote"].Value</p>
+          </div>
+        </div>
+      </div>
     </NpSettingsRow>
     <NpSettingsRow For="np-site-admin-email" Label="@T["SiteSettingsPage.AdministrationEmailAddress"].Value">
       <NpInput Id="np-site-admin-email" Name="adminEmail" Type="email" Value="@input.AdminEmail" Error="@Error("adminEmail")" Help="@T["SiteSettingsPage.UsedForAdministrativePurposesSuchAsCommentModerationNotifications"].Value" MaxLength="200" />
@@ -133,6 +167,7 @@
     private IReadOnlyList<NpOption> _roles = [];
     private IReadOnlyDictionary<string, string> _errors = NoErrors;
     private bool _canChooseIcon;
+    private bool _urlFromRequestLocked;
     private string? _iconUrl;
 
     protected override async Task OnInitializedAsync()
@@ -147,6 +182,7 @@
         _input = await Settings.CurrentAsync(cancellationToken);
         _roles = await Settings.Roles(cancellationToken);
         _canChooseIcon = await Admin.HasAsync(Capabilities.MediaUpload, cancellationToken);
+        _urlFromRequestLocked = Settings.UrlFromRequestLocked;
         await ReadIconPreviewAsync(_input.IconId, cancellationToken);
     }
 
@@ -162,6 +198,8 @@
         var input = SiteSettingsService.Read(form, _input);
         if (!_canChooseIcon)
             input = input with { IconId = _input.IconId, PreviousIconId = _input.PreviousIconId };
+        if (_urlFromRequestLocked)
+            input = input with { UrlFromRequest = _input.UrlFromRequest };
         _input = input;
         await ReadIconPreviewAsync(input.IconId, cancellationToken);
         if (form["action"].ToString() == Preview)

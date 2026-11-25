@@ -36,6 +36,18 @@ msgid "Page Cache"
 msgstr "Page Cache"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "/_plugins/*, /_content/*"
+msgstr "/_plugins/*, /_content/*"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "/_themes/*"
+msgstr "/_themes/*"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "/media/*"
+msgstr "/media/*"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Active"
 msgstr "Active"
 
@@ -56,6 +68,10 @@ msgid "Auto-Warm After Save"
 msgstr "Auto-Warm After Save"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Auto-trigger when clicking Purge All Caches."
+msgstr "Auto-trigger when clicking Purge All Caches."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Backing Storage (L1)"
 msgstr "Backing Storage (L1)"
 
@@ -68,6 +84,10 @@ msgid "Bandwidth Saved"
 msgstr "Bandwidth Saved"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Bearer Token (Optional)"
+msgstr "Bearer Token (Optional)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Browser Asset Max-Age (seconds)"
 msgstr "Browser Asset Max-Age (seconds)"
 
@@ -76,12 +96,32 @@ msgid "Browser Document Max-Age (seconds)"
 msgstr "Browser Document Max-Age (seconds)"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Bunny API Key"
+msgstr "Bunny API Key"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Bunny.net"
+msgstr "Bunny.net"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "CDN API Token / Key"
+msgstr "CDN API Token / Key"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "CDN Domain"
 msgstr "CDN Domain"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "CDN Domain Rewrite"
-msgstr "CDN Domain Rewrite"
+msgid "CDN Provider"
+msgstr "CDN Provider"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "CDN edge purge accepted."
+msgstr "CDN edge purge accepted."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "CDN edge purge failed."
+msgstr "CDN edge purge failed."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "CDN settings saved."
@@ -112,20 +152,16 @@ msgid "Cache-Control max-age for immutable theme, plugin, and media responses."
 msgstr "Cache-Control max-age for immutable theme, plugin, and media responses."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Cloudflare Edge Purge"
-msgstr "Cloudflare Edge Purge"
+msgid "Clear saved API token"
+msgstr "Clear saved API token"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Cloudflare Zone ID"
-msgstr "Cloudflare Zone ID"
+msgid "Cloudflare"
+msgstr "Cloudflare"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Cloudflare cache purge accepted."
-msgstr "Cloudflare cache purge accepted."
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Cloudflare purge failed."
-msgstr "Cloudflare purge failed."
+msgid "Cloudflare API Token"
+msgstr "Cloudflare API Token"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Connected provider: {0}"
@@ -144,6 +180,10 @@ msgid "Current"
 msgstr "Current"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Custom Webhook"
+msgstr "Custom Webhook"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Default TTL for site-shared object cache entries."
 msgstr "Default TTL for site-shared object cache entries."
 
@@ -152,8 +192,8 @@ msgid "Defer Inline Background Images"
 msgstr "Defer Inline Background Images"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Deployment token detected via TurboCache:Cloudflare:ApiToken."
-msgstr "Deployment token detected via TurboCache:Cloudflare:ApiToken."
+msgid "Disabled"
+msgstr "Disabled"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Eager Above-the-Fold Images"
@@ -162,6 +202,10 @@ msgstr "Eager Above-the-Fold Images"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Early Hints"
 msgstr "Early Hints"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Edge Cache Purge (Optional)"
+msgstr "Edge Cache Purge (Optional)"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Edge Engine Telemetry"
@@ -178,6 +222,18 @@ msgstr "Enable CDN Domain Rewrite"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Enable TurboCache"
 msgstr "Enable TurboCache"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Enter Bunny Account API Key"
+msgstr "Enter Bunny Account API Key"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Enter Cloudflare API Token"
+msgstr "Enter Cloudflare API Token"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Enter Fastly API Token"
+msgstr "Enter Fastly API Token"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Excluded Paths"
@@ -208,6 +264,14 @@ msgid "Failed to save settings."
 msgstr "Failed to save settings."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Fastly"
+msgstr "Fastly"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Fastly API Token"
+msgstr "Fastly API Token"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Fresh Lifetime (seconds)"
 msgstr "Fresh Lifetime (seconds)"
 
@@ -236,8 +300,8 @@ msgid "Image Quality (40-100)"
 msgstr "Image Quality (40-100)"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Include https:// (e.g. https://cdn.example.com). Leave empty to keep origin URLs."
-msgstr "Include https:// (e.g. https://cdn.example.com). Leave empty to keep origin URLs."
+msgid "Independent of static URL rewrite; purges CDN edge nodes."
+msgstr "Independent of static URL rewrite; purges CDN edge nodes."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Inspect"
@@ -276,12 +340,24 @@ msgid "Live URL Cache Inspector"
 msgstr "Live URL Cache Inspector"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Loaded from host config; enter a value to override."
+msgstr "Loaded from host config; enter a value to override."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Loading TurboCache telemetry…"
 msgstr "Loading TurboCache telemetry…"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Manual Purge"
+msgstr "Manual Purge"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Maximum Core Web Vitals: Prerender Speculation, HTML/Inline minification, deferred background images, aggressive SWR."
 msgstr "Maximum Core Web Vitals: Prerender Speculation, HTML/Inline minification, deferred background images, aggressive SWR."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Media Library Files"
+msgstr "Media Library Files"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Media optimization settings saved."
@@ -348,16 +424,24 @@ msgid "One keyword per line; matches src, srcset, style, class, or id."
 msgstr "One keyword per line; matches src, srcset, style, class, or id."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "One per line, supports /exact and /prefix/*."
-msgstr "One per line, supports /exact and /prefix/*."
+msgid "One per line for Purge Selected."
+msgstr "One per line for Purge Selected."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "One per line, supports /exact and /prefix/* for public query cache bypass."
 msgstr "One per line, supports /exact and /prefix/* for public query cache bypass."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "One per line, supports /exact and /prefix/*."
+msgstr "One per line, supports /exact and /prefix/*."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "One-Click Optimization Presets"
 msgstr "One-Click Optimization Presets"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Optional Authorization Bearer token"
+msgstr "Optional Authorization Bearer token"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "P95 {0} µs · P99 {1} µs"
@@ -378,6 +462,10 @@ msgstr "Paused"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Please enter a CDN domain before enabling CDN rewrite."
 msgstr "Please enter a CDN domain before enabling CDN rewrite."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Plugin & Built-in Assets"
+msgstr "Plugin & Built-in Assets"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Pre-compress Brotli"
@@ -412,16 +500,32 @@ msgid "Prerender Instant Navigation (Extreme)"
 msgstr "Prerender Instant Navigation (Extreme)"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Provider Resource ID"
+msgstr "Provider Resource ID"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Public Read & Query Cache"
 msgstr "Public Read & Query Cache"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pull Zone ID"
+msgstr "Pull Zone ID"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pull-origin rewrite with ?_tcv= versioning; no API key required."
+msgstr "Pull-origin rewrite with ?_tcv= versioning; no API key required."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Purge All Caches"
 msgstr "Purge All Caches"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Purge Cloudflare Edge"
-msgstr "Purge Cloudflare Edge"
+msgid "Purge All Edge"
+msgstr "Purge All Edge"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Purge Selected"
+msgstr "Purge Selected"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Purge failed."
@@ -440,6 +544,10 @@ msgid "Read & Query Lifetime (seconds)"
 msgstr "Read & Query Lifetime (seconds)"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Receives JSON POST purge requests."
+msgstr "Receives JSON POST purge requests."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Recent Invalidations"
 msgstr "Recent Invalidations"
 
@@ -450,22 +558,6 @@ msgstr "Refresh Metrics"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Revision"
 msgstr "Revision"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Rewrite Media Library Files"
-msgstr "Rewrite Media Library Files"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Rewrite Plugin & Built-in Assets"
-msgstr "Rewrite Plugin & Built-in Assets"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Rewrite Theme Assets"
-msgstr "Rewrite Theme Assets"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Rewrite eligible static asset URLs in cached HTML pages to your CDN domain."
-msgstr "Rewrite eligible static asset URLs in cached HTML pages to your CDN domain."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "SWR Grace Window (seconds)"
@@ -500,28 +592,20 @@ msgid "Save Page Cache Settings"
 msgstr "Save Page Cache Settings"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Security token is missing. Reload the page and try again."
-msgstr "Security token is missing. Reload the page and try again."
+msgid "Saved encrypted; leave blank to keep."
+msgstr "Saved encrypted; leave blank to keep."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Serve plugin and admin public assets under /_plugins/* and /_content/* from CDN."
-msgstr "Serve plugin and admin public assets under /_plugins/* and /_content/* from CDN."
+msgid "Security token is missing. Reload the page and try again."
+msgstr "Security token is missing. Reload the page and try again."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Serve stale immediately while refreshing in background (0 disables SWR)."
 msgstr "Serve stale immediately while refreshing in background (0 disables SWR)."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Serve theme assets under /_themes/* from CDN."
-msgstr "Serve theme assets under /_themes/* from CDN."
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Serve uploaded images and media assets under /media/* from CDN."
-msgstr "Serve uploaded images and media assets under /media/* from CDN."
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Set TurboCache:Cloudflare:ApiToken in host configuration to enable Cloudflare edge purging."
-msgstr "Set TurboCache:Cloudflare:ApiToken in host configuration to enable Cloudflare edge purging."
+msgid "Service ID"
+msgstr "Service ID"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Shared Object Cache"
@@ -532,6 +616,10 @@ msgid "Site relative URL path"
 msgstr "Site relative URL path"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Specific Paths or URLs (Optional)"
+msgstr "Specific Paths or URLs (Optional)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Speculation Rules Navigation"
 msgstr "Speculation Rules Navigation"
 
@@ -540,8 +628,20 @@ msgid "Stale (SWR eligible)"
 msgstr "Stale (SWR eligible)"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Static Asset CDN"
+msgstr "Static Asset CDN"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Status"
 msgstr "Status"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Stored encrypted; never shown again."
+msgstr "Stored encrypted; never shown again."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Sync Purge on Clear All"
+msgstr "Sync Purge on Clear All"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "TTL for cached REST API, public query, and Liquid fragment responses."
@@ -556,24 +656,44 @@ msgid "The TurboCache API is unavailable."
 msgstr "The TurboCache API is unavailable."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Theme Assets"
+msgstr "Theme Assets"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "TurboCache sections"
 msgstr "TurboCache sections"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Use https:// (e.g. https://cdn.example.com). Leave blank for origin."
+msgstr "Use https:// (e.g. https://cdn.example.com). Leave blank for origin."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Warm Site Now"
 msgstr "Warm Site Now"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "Warmup, Pre-compression & Browser Headers"
-msgstr "Warmup, Pre-compression & Browser Headers"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Warmup failed."
 msgstr "Warmup failed."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Warmup, Pre-compression & Browser Headers"
+msgstr "Warmup, Pre-compression & Browser Headers"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Webhook URL"
+msgstr "Webhook URL"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "Zero-risk full acceleration: L0 pre-compressed cache, SWR, Auto-LCP, Early Hints, Prefetch Speculation, AVIF/WebP, CSS/JS minification."
 msgstr "Zero-risk full acceleration: L0 pre-compressed cache, SWR, Auto-LCP, Early Hints, Prefetch Speculation, AVIF/WebP, CSS/JS minification."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Zone ID"
+msgstr "Zone ID"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "{0} (unavailable)"
+msgstr "{0} (unavailable)"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "{0} ({1}) · {2} slots"
@@ -582,7 +702,3 @@ msgstr "{0} ({1}) · {2} slots"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "{0} L0 hits · {1} 304"
 msgstr "{0} L0 hits · {1} 304"
-
-#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
-msgid "{0} (unavailable)"
-msgstr "{0} (unavailable)"

@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using NetPress.Caching;
 using NetPress.Data;
@@ -87,8 +86,8 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
                 await next(http);
                 return;
             }
-            var fromHost = services.GetRequiredService<IOptions<SiteOptions>>().Value.UrlFromRequest;
             var site = services.GetRequiredService<SiteSnapshotProvider>().Current;
+            var fromHost = site.UrlFromRequest;
             if (shared is not null && site.Uid == Guid.Empty)
             {
                 await next(http);

@@ -1,8 +1,11 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
+using NetPress.Settings;
 
 namespace NetPress.Data;
 
@@ -47,6 +50,12 @@ public sealed record SiteSnapshot
     /// <summary>IANA 时区。</summary>
     public required string TimeZone { get; init; }
 
+    /// <summary>多域名模式：有 HTTP 请求时公开输出的基址是否跟随当前请求域名。</summary>
+    public bool UrlFromRequest { get; init; } = true;
+
+    /// <summary>是否由部署配置（如 <c>NetPress:Site:UrlFromRequest</c>）强制锁定。</summary>
+    public bool UrlFromRequestLocked { get; init; }
+
     /// <summary>由站点行构造。</summary>
     /// <param name="site">站点行。</param>
     /// <returns>快照。</returns>
@@ -69,9 +78,9 @@ public sealed record SiteSnapshot
 }
 
 /// <summary>每个 Shell 一份的站点快照持有者：延迟从库里读一次（库还没迁移时给默认值）。</summary>
-public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
+public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes, IConfiguration? configuration = null)
 {
-    private Lazy<SiteSnapshot> _snapshot = new(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
+    private Lazy<SiteSnapshot> _snapshot = new(() => Load(scopes, configuration), LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>当前快照。</summary>
     public SiteSnapshot Current => _snapshot.Value;
@@ -82,7 +91,7 @@ public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
     /// <summary>设置改过之后重新读。</summary>
     public void Refresh()
     {
-        _snapshot = new Lazy<SiteSnapshot>(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
+        _snapshot = new Lazy<SiteSnapshot>(() => Load(scopes, configuration), LazyThreadSafetyMode.ExecutionAndPublication);
         Refreshed?.Invoke();
     }
 
@@ -95,19 +104,57 @@ public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
             await hooks.DoAsync(BlockBindingHooks.Changed, new BlockBindingChanged(BlockBindingSources.Site), CancellationToken.None);
     }
 
-    private static SiteSnapshot Load(IServiceScopeFactory scopes)
+    private static SiteSnapshot Load(IServiceScopeFactory scopes, IConfiguration? configuration)
     {
+        var configured = ReadUrlFromRequestOverride(configuration);
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         try
         {
             var site = db.Sites.AsNoTracking().OrderBy(static s => s.Id).FirstOrDefault();
-            return site is null ? SiteSnapshot.Default : SiteSnapshot.From(site);
+            var snapshot = site is null ? SiteSnapshot.Default : SiteSnapshot.From(site);
+            if (configured is { } lockedValue)
+            {
+                return snapshot with { UrlFromRequest = lockedValue, UrlFromRequestLocked = true };
+            }
+
+            var rawGeneral = db.Settings.AsNoTracking()
+                .Where(static s => s.Key == GeneralSettings.Key)
+                .Select(static s => s.Value)
+                .FirstOrDefault();
+            var urlFromRequest = ReadUrlFromRequestSetting(rawGeneral);
+            return snapshot with { UrlFromRequest = urlFromRequest, UrlFromRequestLocked = false };
         }
         catch (System.Data.Common.DbException)
         {
             // 还没迁移（没有表）：按未安装处理
-            return SiteSnapshot.Default;
+            return configured is { } lockedValue
+                ? SiteSnapshot.Default with { UrlFromRequest = lockedValue, UrlFromRequestLocked = true }
+                : SiteSnapshot.Default;
+        }
+    }
+
+    private static bool? ReadUrlFromRequestOverride(IConfiguration? configuration)
+    {
+        var raw = configuration?["NetPress:Site:UrlFromRequest"];
+        return !string.IsNullOrWhiteSpace(raw) && bool.TryParse(raw, out var value) ? value : null;
+    }
+
+    private static bool ReadUrlFromRequestSetting(string? rawGeneral)
+    {
+        if (string.IsNullOrWhiteSpace(rawGeneral))
+        {
+            return true;
+        }
+
+        try
+        {
+            var json = JsonSerializer.Deserialize(rawGeneral, GeneralSettingsJsonContext.Default.GeneralSettingsJson);
+            return json?.UrlFromRequest ?? true;
+        }
+        catch (JsonException)
+        {
+            return true;
         }
     }
 }

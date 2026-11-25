@@ -27,7 +27,7 @@ internal static partial class SeoHead
     {
         var services = context.Services;
         var cancellationToken = context.CancellationToken;
-        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var site = services.GetRequiredService<ISiteInfo>().Current.ForPublic();
         var settings = await services.GetRequiredService<ISettingStore>().GetAsync(SeoSettings.Key, SeoJsonContext.Default.SeoSettings, cancellationToken) ?? new SeoSettings();
         var router = services.GetRequiredService<IPermalinkRouter>();
         var html = new StringBuilder();

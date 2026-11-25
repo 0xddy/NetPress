@@ -143,7 +143,7 @@ internal static partial class FeedHandler
                 break;
         }
 
-        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var site = services.GetRequiredService<ISiteInfo>().Current.ForPublic();
         var page = await services.GetRequiredService<IContentStore>().QueryAsync(query, cancellationToken);
         var hasRestricted = page.Items.Any(static content => content.IsProtected || !content.IsPublished);
         var items = await ItemsAsync(page.Items, settings.FullText, site, router, services, cancellationToken);
@@ -169,7 +169,7 @@ internal static partial class FeedHandler
     /// <returns>HTML。</returns>
     public static async ValueTask<string> HeadLinksAsync(IRequestContext request, HookContext context)
     {
-        var site = context.Services.GetRequiredService<ISiteInfo>().Current;
+        var site = context.Services.GetRequiredService<ISiteInfo>().Current.ForPublic();
         var router = context.Services.GetRequiredService<IPermalinkRouter>();
         var html = new StringBuilder();
         Link(html, $"{site.Name} » Feed", RssSuffix);

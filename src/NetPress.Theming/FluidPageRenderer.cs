@@ -368,7 +368,7 @@ public sealed partial class FluidPageRenderer : IPageRenderer
         var site = _site.Current;
         if (http.Features.Get<NetPress.Sites.SiteInfo>() is { } identity)
             site = site with { Name = identity.Name, Description = identity.Description, LogoId = identity.LogoId, IconId = identity.IconId };
-        var baseUrl = _siteOptions.Value.UrlFromRequest && http.Request.Host.HasValue
+        var baseUrl = site.UrlFromRequest && http.Request.Host.HasValue && !string.IsNullOrWhiteSpace(http.Request.Scheme)
             ? $"{http.Request.Scheme}://{http.Request.Host.Value}"
             : site.PrimaryUrl;
 
@@ -590,6 +590,10 @@ public sealed partial class FluidPageRenderer : IPageRenderer
         // 术语语境只在菜单里有术语项时才算
         var terms = resolved.Values.Any(static items => HasTermItem(items)) ? await MenuTermContextAsync(request, cancellationToken) : null;
         var home = _site.Current.PrimaryUrl.TrimEnd('/');
+        var requestBase = _site.Current.UrlFromRequest
+            && _services.GetService<IHttpContextAccessor>()?.HttpContext is { Request: { Host.HasValue: true, Scheme: { Length: > 0 } scheme } req }
+            ? $"{scheme}://{req.Host.Value}"
+            : null;
         var result = new Dictionary<string, IReadOnlyList<MenuItemView>>(StringComparer.Ordinal);
         foreach (var (location, items) in resolved)
         {
@@ -605,7 +609,9 @@ public sealed partial class FluidPageRenderer : IPageRenderer
             var isHome = kind switch
             {
                 MenuItemKinds.Content => frontPageId is { } front && item.Item.TargetId == front,
-                MenuItemKinds.Url => item.Url is { } link && (link.TrimEnd('/').Length == 0 || (home.Length > 0 && string.Equals(link.TrimEnd('/'), home, StringComparison.OrdinalIgnoreCase))),
+                MenuItemKinds.Url => item.Url is { } link && (link.TrimEnd('/').Length == 0
+                    || (home.Length > 0 && string.Equals(link.TrimEnd('/'), home, StringComparison.OrdinalIgnoreCase))
+                    || (requestBase is not null && string.Equals(link.TrimEnd('/'), requestBase, StringComparison.OrdinalIgnoreCase))),
                 _ => false,
             };
 

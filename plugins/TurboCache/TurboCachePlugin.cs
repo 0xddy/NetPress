@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NetPress.Admin;
 using NetPress.Assets;
 using NetPress.Caching;
@@ -40,6 +41,7 @@ public sealed class TurboCachePlugin : Plugin
 
         services.AddScoped<TurboSettingsStore>();
         services.AddScoped<TurboWarmer>();
+        services.TryAddSingleton<ITurboCdnHttpSender, TurboCdnHttpSender>();
         services.AddScoped<TurboCdnService>();
 
         services.AddScoped<IPublicPageCachePolicy, TurboPagePolicy>();

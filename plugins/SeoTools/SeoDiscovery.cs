@@ -64,7 +64,7 @@ internal static class SeoDiscovery
         }
 
         var reading = services.GetService<ISiteOptions>() is { } options ? await options.ReadingAsync(token) : new ReadingSettings();
-        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var site = services.GetRequiredService<ISiteInfo>().Current.ForPublic();
         var cache = services.GetService<IObjectCache>();
         var cachePrefix = FormattableString.Invariant($"seo:discovery:v1:{site.Url}|{settings.Version}|{reading.SearchEngineVisible}|{reading.FrontPage}|{reading.FrontPageId}|");
         if (schema)

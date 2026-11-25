@@ -10,4 +10,7 @@
     <Content Include="wwwroot/**" Exclude="wwwroot/**/._*" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
     <Content Include="languages/**" Exclude="languages/**/._*" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="languages/" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetPress.Content.Tests" />
+  </ItemGroup>
 </Project>

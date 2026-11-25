@@ -586,7 +586,14 @@ public sealed class MenuItemWriteRequest
 }
 
 /// <summary>站点设置。</summary>
-public sealed record SiteSettingsResponse(string Name, string? Description, string Url, string Locale, string TimeZone, bool IsInstalled, long LogoId, long IconId);
+public sealed record SiteSettingsResponse(string Name, string? Description, string Url, string Locale, string TimeZone, bool IsInstalled, long LogoId, long IconId)
+{
+    /// <summary>数据库保存的主域名基址。</summary>
+    public string PrimaryUrl { get; init; } = Url;
+
+    /// <summary>是否开启多域名模式（跟随当前请求域名）。</summary>
+    public bool UrlFromRequest { get; init; }
+}
 
 /// <summary>编辑器只提交被修改的站点字段及其原值。空串表示清空，未提交的字段不改。</summary>
 public sealed class SiteIdentityRequest
@@ -635,7 +642,14 @@ public sealed class SiteSettingsRequest
 /// <param name="DateFormat">日期格式（.NET 格式串）。</param>
 /// <param name="TimeFormat">时间格式。</param>
 /// <param name="WeekStart">一周开始于（0 = 周日 … 6 = 周六）。</param>
-public sealed record GeneralSettingsResponse(string? AdminEmail, bool Membership, string DefaultRole, string DateFormat, string TimeFormat, int WeekStart);
+public sealed record GeneralSettingsResponse(string? AdminEmail, bool Membership, string DefaultRole, string DateFormat, string TimeFormat, int WeekStart)
+{
+    /// <summary>多域名模式：公开输出地址是否跟随当前请求域名。</summary>
+    public bool UrlFromRequest { get; init; } = true;
+
+    /// <summary>是否由部署配置（如 <c>NetPress:Site:UrlFromRequest</c>）锁定。</summary>
+    public bool UrlFromRequestLocked { get; init; }
+}
 
 /// <summary>改常规设置；只改给了的字段（<see langword="null"/> 表示不动）。</summary>
 public sealed class GeneralSettingsRequest
@@ -657,6 +671,9 @@ public sealed class GeneralSettingsRequest
 
     /// <summary>一周开始于（0–6）。</summary>
     public int? WeekStart { get; set; }
+
+    /// <summary>多域名模式：公开输出地址是否跟随当前请求域名。</summary>
+    public bool? UrlFromRequest { get; set; }
 }
 
 /// <summary>「阅读」设置。</summary>

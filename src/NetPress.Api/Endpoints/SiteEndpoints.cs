@@ -14,6 +14,7 @@ using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Routing;
 using NetPress.Settings;
+using NetPress.Sites;
 using NetPress.Themes;
 using NetPress.Users;
 
@@ -82,13 +83,10 @@ public static class SiteEndpoints
         api.MapGet("/search", SearchAsync).WithTags("搜索").WithName("Search").WithSummary("跨公开类型搜索已发布内容：q、page、pageSize；suggestions=true 返回最多20条无摘要的文章链接建议，允许空词");  // i18n: ignore
     }
 
-    private static IResult GetSite(SiteSnapshotProvider site)
-    {
-        var current = site.Current;
-        return Results.Ok(new SiteSettingsResponse(current.Name, current.Description, current.PrimaryUrl, current.Locale, current.TimeZone, current.IsInstalled, current.LogoId ?? 0, current.IconId ?? 0));
-    }
+    private static IResult GetSite(SiteSnapshotProvider site, ISiteInfo siteInfo) =>
+        Results.Ok(SiteResponse(site.Current, siteInfo));
 
-    private static async Task<IResult> UpdateIdentityAsync(SiteIdentityRequest body, SiteStore store, SiteSnapshotProvider site, IObjectCache cache, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateIdentityAsync(SiteIdentityRequest body, SiteStore store, SiteSnapshotProvider site, ISiteInfo siteInfo, IObjectCache cache, CancellationToken cancellationToken)
     {
         if ((body.Name is null && body.Description is null && body.LogoId is null && body.IconId is null) ||
             (body.LogoId is null) != (body.PreviousLogoId is null) || (body.IconId is null) != (body.PreviousIconId is null) ||
@@ -106,10 +104,10 @@ public static class SiteEndpoints
             return Results.Conflict();
         await site.RefreshAfterSaveAsync();
         cache.RemoveByTag(CacheTags.Shell);
-        return GetSite(site);
+        return Results.Ok(SiteResponse(site.Current, siteInfo));
     }
 
-    private static async Task<IResult> UpdateSiteAsync(SiteSettingsRequest body, SiteStore store, SiteSnapshotProvider site, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateSiteAsync(SiteSettingsRequest body, SiteStore store, SiteSnapshotProvider site, ISiteInfo siteInfo, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var current = site.Current;
         var url = body.Url ?? current.PrimaryUrl;
@@ -126,17 +124,24 @@ public static class SiteEndpoints
 
         var saved = await store.SaveAsync(body.Name ?? current.Name, url, body.Locale ?? current.Locale, timeZone, body.Description ?? current.Description, cancellationToken);
         await site.RefreshAfterSaveAsync();
-        return Results.Ok(new SiteSettingsResponse(saved.Name, saved.Description, saved.PrimaryUrl, saved.Locale, saved.TimeZone, saved.IsInstalled, saved.LogoId ?? 0, saved.IconId ?? 0));
+        return Results.Ok(SiteResponse(site.Current, siteInfo));
     }
 
-    private static async Task<IResult> GetGeneralAsync(IGeneralSettings general, CancellationToken cancellationToken) =>
-        Results.Ok(Mapped(await general.GetAsync(cancellationToken)));
+    private static SiteSettingsResponse SiteResponse(SiteSnapshot current, ISiteInfo siteInfo) =>
+        new(current.Name, current.Description, siteInfo.Current.PublicUrl, current.Locale, current.TimeZone, current.IsInstalled, current.LogoId ?? 0, current.IconId ?? 0)
+        {
+            PrimaryUrl = current.PrimaryUrl,
+            UrlFromRequest = current.UrlFromRequest,
+        };
+
+    private static async Task<IResult> GetGeneralAsync(IGeneralSettings general, SiteSnapshotProvider site, CancellationToken cancellationToken) =>
+        Results.Ok(Mapped(await general.GetAsync(cancellationToken), site.Current));
 
     /// <summary>
     /// 改常规设置：只改给了的字段，校验与后台常规选项页一致——角色要存在、日期与时间格式要能用来写时间、<c>weekStart</c> 是 0–6；
     /// 管理员邮箱给空串表示不单独指定（通知发给第一个管理员）。
     /// </summary>
-    private static async Task<IResult> UpdateGeneralAsync(GeneralSettingsRequest body, IGeneralSettings general, IRoleDirectory roles, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateGeneralAsync(GeneralSettingsRequest body, IGeneralSettings general, SiteSnapshotProvider site, IRoleDirectory roles, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var current = await general.GetAsync(cancellationToken);
         var adminEmail = body.AdminEmail is null ? current.AdminEmail : body.AdminEmail.Trim() is { Length: > 0 } given ? given : null;
@@ -169,6 +174,10 @@ public static class SiteEndpoints
             return Problems.BadRequest("Site.WeekStartsOnMustBe", ["weekStart"]);
         }
 
+        var urlFromRequest = site.Current.UrlFromRequestLocked
+            ? current.UrlFromRequest
+            : body.UrlFromRequest ?? current.UrlFromRequest;
+
         var saved = current with
         {
             AdminEmail = adminEmail,
@@ -177,9 +186,10 @@ public static class SiteEndpoints
             DateFormat = dateFormat,
             TimeFormat = timeFormat,
             WeekStart = (DayOfWeek)weekStart,
+            UrlFromRequest = urlFromRequest,
         };
         await general.SaveAsync(saved, cancellationToken);
-        return Results.Ok(Mapped(saved));
+        return Results.Ok(Mapped(saved, site.Current));
     }
 
     private static async Task<IResult> GetReadingAsync(ISiteOptions options, CancellationToken cancellationToken) =>
@@ -434,8 +444,12 @@ public static class SiteEndpoints
         new(settings.ThumbnailWidth, settings.ThumbnailHeight, settings.ThumbnailCrop, settings.MediumWidth, settings.MediumHeight, settings.LargeWidth, settings.LargeHeight, settings.OrganizeByDate, settings.ImageDefaultAlign, settings.ImageDefaultLink, settings.ImageDefaultSize)
         { AttachmentPagesEnabled = settings.AttachmentPagesEnabled };
 
-    private static GeneralSettingsResponse Mapped(GeneralSettings settings) =>
-        new(settings.AdminEmail, settings.Membership, settings.DefaultRole, settings.DateFormat, settings.TimeFormat, (int)settings.WeekStart);
+    private static GeneralSettingsResponse Mapped(GeneralSettings settings, SiteSnapshot snapshot) =>
+        new(settings.AdminEmail, settings.Membership, settings.DefaultRole, settings.DateFormat, settings.TimeFormat, (int)settings.WeekStart)
+        {
+            UrlFromRequest = snapshot.UrlFromRequestLocked ? snapshot.UrlFromRequest : settings.UrlFromRequest,
+            UrlFromRequestLocked = snapshot.UrlFromRequestLocked,
+        };
 
     private static bool IsValidFormat(string? format) => GeneralSettings.IsValidFormat(format);
 

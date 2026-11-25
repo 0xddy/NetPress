@@ -488,6 +488,22 @@ public sealed class ThemingTests
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(HelloHooksPlugin)], cancellationToken: Ct);
         await SeedAsync(site, "测试站");
 
+        // 默认多域名模式下，canonical 跟随当前请求 Host；关闭后固定输出主域名。
+        var mirrorResponse = await site.SendAsync(new TestRequest("/hello-world") { Headers = ApiClient.Headers(("Host", "mirror.example.test")) }, Ct);
+        Assert.Equal(200, mirrorResponse.StatusCode);
+        Assert.Contains("<link rel=\"canonical\" href=\"http://mirror.example.test/hello-world\">", mirrorResponse.Body, StringComparison.Ordinal);
+        await using (var scope = site.CreateScope())
+        {
+            var general = scope.ServiceProvider.GetRequiredService<NetPress.Settings.IGeneralSettings>();
+            await general.SaveAsync((await general.GetAsync(Ct)) with { UrlFromRequest = false }, Ct);
+            var blocks = scope.ServiceProvider.GetRequiredService<NetPress.Blocks.IBlockRenderer>();
+            var titleTree = new BlockTree { Blocks = [new Block { Type = "core/site-title" }] };
+            Assert.Contains("href=\"https://example.test/\"", (await blocks.RenderAsync(titleTree, cancellationToken: Ct)).Value, StringComparison.Ordinal);
+            await general.SaveAsync((await general.GetAsync(Ct)) with { UrlFromRequest = true }, Ct);
+            Assert.Contains("href=\"/\"", (await blocks.RenderAsync(titleTree, cancellationToken: Ct)).Value, StringComparison.Ordinal);
+            await general.SaveAsync((await general.GetAsync(Ct)) with { UrlFromRequest = false }, Ct);
+        }
+
         var response = await site.SendAsync("/hello-world", Ct);
 
         Assert.Equal(200, response.StatusCode);

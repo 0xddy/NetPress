@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Sites;
 
@@ -29,7 +30,7 @@ public sealed class SiteIdentityBlock : BlockRenderer
         {
             var target = block.GetString("linkTarget");
             var current = !context.Options.Preview && context.Context.GetValueOrDefault("siteFrontPage") is true ? " aria-current=\"page\"" : "";
-            text = $"<a href=\"{Html.Escape(site.Absolute("/"))}\" target=\"{Html.Escape(string.IsNullOrEmpty(target) ? "_self" : target)}\" rel=\"home\"{current}>{text}</a>";
+            text = $"<a href=\"{Html.Escape(HomeHref(context.Services, site))}\" target=\"{Html.Escape(string.IsNullOrEmpty(target) ? "_self" : target)}\" rel=\"home\"{current}>{text}</a>";
         }
         var level = Math.Clamp(block.GetInt32("level", title ? 1 : 0), 0, 6);
         var tag = level == 0 ? "p" : "h" + level.ToString(CultureInfo.InvariantCulture);
@@ -39,4 +40,8 @@ public sealed class SiteIdentityBlock : BlockRenderer
             css += " has-text-align-" + align;
         return ValueTask.FromResult(new Html($"<{tag}{context.Wrapper(css)}>{text}</{tag}>\n"));
     }
+
+    internal static string HomeHref(IServiceProvider services, SiteInfo site) => site.UrlFromRequest
+        ? (services.GetService<IHttpContextAccessor>()?.HttpContext?.Request.PathBase.Value?.TrimEnd('/') ?? "") + "/"
+        : site.Absolute("/");
 }

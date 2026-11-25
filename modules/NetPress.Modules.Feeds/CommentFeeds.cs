@@ -39,7 +39,7 @@ internal static class CommentFeeds
             return Takeover.Unhandled<IResult>();
 
         var token = context.CancellationToken;
-        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var site = services.GetRequiredService<ISiteInfo>().Current.ForPublic();
         var router = services.GetRequiredService<IPermalinkRouter>();
         var contents = services.GetRequiredService<IContentStore>();
         var types = services.GetRequiredService<IContentTypeRegistry>();

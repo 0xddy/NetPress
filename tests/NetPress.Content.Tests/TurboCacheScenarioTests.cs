@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
+using System.Net;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.OutputCaching;
@@ -33,9 +35,13 @@ public sealed class TurboCacheScenarioTests
     [Fact]
     public async Task 默认启用入口极速缓存_预压缩304_防击穿SWR_精准失效_前端优化与停用()
     {
+        var cdnSender = new RecordingCdnHttpSender();
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync(
-            [typeof(PostsPlugin), typeof(TurboCachePlugin), typeof(PageCacheProbePlugin), typeof(ScenarioPlugin)], cancellationToken: Ct);
+            [typeof(PostsPlugin), typeof(TurboCachePlugin), typeof(PageCacheProbePlugin), typeof(ScenarioPlugin)],
+            null, null, null, true, Ct,
+            hostServices: services => services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(
+                (shell, _) => shell.AddSingleton<ITurboCdnHttpSender>(cdnSender))));
         var control = site.Shell.Services.GetRequiredService<ScenarioControl>();
         var users = await TestUsers.CreateAsync(site, Ct);
         var post = await SeedAsync(site, "缓存原文");
@@ -128,6 +134,98 @@ public sealed class TurboCacheScenarioTests
             cdnEnabled = false,
             cdnOrigin = "",
             cdnIncludePlugins = true,
+        }, headers: admin, cancellationToken: Ct)).StatusCode);
+
+        // 2c. CDN 服务商边缘清理配置、加密凭据脱敏、跨厂商切换清令牌与全站清空联动
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Settings,
+            new { cdnProvider = "invalid-cdn" }, headers: admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Settings,
+            new { cdnProvider = "webhook", cdnWebhookUrl = "http://insecure.example.com/purge" }, headers: admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Settings,
+            new { cdnProvider = "cloudflare", cdnApiToken = "cf-secret", clearCdnApiToken = true }, headers: admin, cancellationToken: Ct)).StatusCode);
+
+        var cfSaved = await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdnProvider = "cloudflare",
+            cdnResourceId = "zone-123",
+            cdnApiToken = "cf-secret-token",
+        }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, cfSaved.StatusCode);
+        Assert.DoesNotContain("cf-secret-token", cfSaved.Body, StringComparison.Ordinal);
+        var cfJson = ApiClient.Json(cfSaved);
+        Assert.True(cfJson.GetProperty("cdnTokenSaved").GetBoolean());
+        Assert.True(cfJson.GetProperty("cdnTokenConfigured").GetBoolean());
+        Assert.False(cfJson.GetProperty("settings").TryGetProperty("protectedCdnApiToken", out _));
+
+        var cfAllPurge = await ApiClient.SendAsync(site, "POST", ApiPrefix + "/cdn/purge", new { }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, cfAllPurge.StatusCode);
+        var cfAllReq = Assert.Single(cdnSender.Requests);
+        Assert.Equal("https://api.cloudflare.com/client/v4/zones/zone-123/purge_cache", cfAllReq.Url);
+        Assert.Equal("Bearer cf-secret-token", cfAllReq.Headers["Authorization"]);
+        Assert.Contains("\"purge_everything\":true", cfAllReq.Body, StringComparison.Ordinal);
+
+        var cfUrlPurge = await ApiClient.SendAsync(site, "POST", ApiPrefix + "/cdn/purge", new { paths = new[] { Article } }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, cfUrlPurge.StatusCode);
+        Assert.Equal(2, cdnSender.Requests.Count);
+        Assert.Contains(Article, cdnSender.Requests[1].Body, StringComparison.Ordinal);
+
+        var bunnySwitch = await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdnProvider = "bunny",
+            cdnResourceId = "98765",
+        }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, bunnySwitch.StatusCode);
+        Assert.False(ApiClient.Json(bunnySwitch).GetProperty("cdnTokenSaved").GetBoolean());
+        Assert.False(ApiClient.Json(bunnySwitch).GetProperty("cdnTokenConfigured").GetBoolean());
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", ApiPrefix + "/cdn/purge", new { }, headers: admin, cancellationToken: Ct)).StatusCode);
+
+        var bunnyReady = await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdnProvider = "bunny",
+            cdnResourceId = "98765",
+            cdnApiToken = "bunny-key-xyz",
+        }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, bunnyReady.StatusCode);
+        var bunnyPurge = await ApiClient.SendAsync(site, "POST", ApiPrefix + "/cdn/purge", new { }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, bunnyPurge.StatusCode);
+        var bunnyReq = cdnSender.Requests[^1];
+        Assert.Equal("https://api.bunny.net/pullzone/98765/purgeCache", bunnyReq.Url);
+        Assert.Equal("bunny-key-xyz", bunnyReq.Headers["AccessKey"]);
+
+        var webhookSaved = await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdnProvider = "webhook",
+            cdnWebhookUrl = "https://hooks.example.com/purge",
+            cdnApiToken = "wh-token-999",
+            cdnAutoPurgeOnClear = true,
+        }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, webhookSaved.StatusCode);
+        var beforeAuto = cdnSender.Requests.Count;
+        await PurgeAsync();
+        Assert.Equal(beforeAuto + 1, cdnSender.Requests.Count);
+        var whReq = cdnSender.Requests[^1];
+        Assert.Equal("https://hooks.example.com/purge", whReq.Url);
+        Assert.Equal("Bearer wh-token-999", whReq.Headers["Authorization"]);
+        using (var whDoc = JsonDocument.Parse(whReq.Body))
+        {
+            Assert.Equal("purge", whDoc.RootElement.GetProperty("action").GetString());
+            Assert.Equal("all", whDoc.RootElement.GetProperty("mode").GetString());
+        }
+
+        var clearedToken = await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdnProvider = "webhook",
+            clearCdnApiToken = true,
+            cdnAutoPurgeOnClear = false,
+        }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, clearedToken.StatusCode);
+        Assert.False(ApiClient.Json(clearedToken).GetProperty("cdnTokenSaved").GetBoolean());
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdnProvider = "none",
+            cdnResourceId = "",
+            cdnWebhookUrl = "",
+            cloudflareZoneId = "",
         }, headers: admin, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", ApiPrefix + "/preset/balanced", new { }, headers: admin, cancellationToken: Ct)).StatusCode);
 
@@ -230,6 +328,22 @@ public sealed class TurboCacheScenarioTests
 
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Settings,
             new { requestGroups = Array.Empty<object>(), swrGraceSeconds = 0 }, headers: admin, cancellationToken: Ct)).StatusCode);
+
+        // 7b. 默认多域名模式下，不同请求 Host 在 L0 按域隔离且关闭开关后自动失效回退主域名（注意 extreme 预设开启了 HTML 压缩，属性引号可能被去掉）
+        var domainAResponse = await PageAsync(Article, ApiClient.Headers(("Host", "domain-a.example.test")));
+        var domainBResponse = await PageAsync(Article, ApiClient.Headers(("Host", "domain-b.example.test")));
+        Assert.Matches("<link\\b[^>]*href=\"?http://domain-a\\.example\\.test/cache-fixture\"?", domainAResponse.Body);
+        Assert.Matches("<link\\b[^>]*href=\"?http://domain-b\\.example\\.test/cache-fixture\"?", domainBResponse.Body);
+        var domainAHit = await SendRawAsync(site, Article, ("Host", "domain-a.example.test"));
+        Assert.Equal("HIT-L0; raw", domainAHit.Headers["X-Turbo-Cache"].ToString());
+        Assert.Contains("http://domain-a.example.test/cache-fixture", Encoding.UTF8.GetString(domainAHit.RawBytes), StringComparison.Ordinal);
+
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/general",
+            new { urlFromRequest = false }, headers: admin, cancellationToken: Ct)).StatusCode);
+        var fixedHostAfterToggle = await PageAsync(Article, ApiClient.Headers(("Host", "domain-a.example.test")));
+        Assert.DoesNotContain("domain-a.example.test", fixedHostAfterToggle.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/general",
+            new { urlFromRequest = true }, headers: admin, cancellationToken: Ct)).StatusCode);
 
         var directEdit = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{post.Id}",
             new { title = "缓存新文" }, headers: admin, cancellationToken: Ct);
@@ -506,6 +620,23 @@ public sealed class TurboCacheScenarioTests
         Assert.True(start >= 0, "页面必须含实际渲染标记。");
         start += prefix.Length;
         return response.Body[start..response.Body.IndexOf('"', start)];
+    }
+
+    private sealed class RecordingCdnHttpSender : ITurboCdnHttpSender
+    {
+        public List<RecordedRequest> Requests { get; } = [];
+
+        public async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var header in request.Headers)
+                headers[header.Key] = string.Join(", ", header.Value);
+            var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+            Requests.Add(new RecordedRequest(request.Method.Method, request.RequestUri?.AbsoluteUri ?? "", headers, body));
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"success\":true}") };
+        }
+
+        public sealed record RecordedRequest(string Method, string Url, Dictionary<string, string> Headers, string Body);
     }
 
     private sealed class EmptyBodyFeature : IHttpRequestBodyDetectionFeature

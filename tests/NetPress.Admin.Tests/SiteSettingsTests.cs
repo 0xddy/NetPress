@@ -1,10 +1,12 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin.Services;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
 using NetPress.Sites;
+using NetPress.Testing;
 
 namespace NetPress.Admin.Tests;
 
@@ -33,7 +35,13 @@ public sealed partial class SiteSettingsTests
         Assert.Contains($"name=\"name\" value=\"{current.Name}\"", html, StringComparison.Ordinal);
         Assert.Contains($"name=\"url\" value=\"{current.Url}\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"description\"", html, StringComparison.Ordinal);
-        Assert.Contains("随请求域名的开关在部署配置里", html, StringComparison.Ordinal);
+        Assert.Contains("主域名，用于邮件、后台任务及关闭多域名模式时的默认地址。", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"urlFromRequest\"", html, StringComparison.Ordinal);
+        Assert.Matches("<input[^>]*name=\"urlFromRequest\"[^>]*checked", html);
+        Assert.Contains("多域名模式：跟随当前请求域名（Host）", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-site-url-help-btn\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-site-url-help\"", html, StringComparison.Ordinal);
+        Assert.Contains("proxy_set_header Host $host;", html, StringComparison.Ordinal);
 
         // 管理员电子邮箱（WordPress options-general.php 里紧跟站点地址）：没设过时填第一个管理员的邮箱
         Assert.Contains("管理员电子邮箱", html, StringComparison.Ordinal);
@@ -136,18 +144,41 @@ public sealed partial class SiteSettingsTests
         Assert.Equal("https://shanhai.example.com", saved.Url);
         Assert.Equal("zh-TW", saved.Locale);
         Assert.Equal("Asia/Tokyo", saved.TimeZone);
+        Assert.False((await GeneralAsync(site)).UrlFromRequest);
+        Assert.False(saved.UrlFromRequest);
 
-        // 回到页面：新值在；同 WordPress 的 p.submit，只有「保存更改」，没有「上次保存」
+        // 回到页面：新值在；未勾选的多域名开关回显为未选；同 WordPress 的 p.submit，只有「保存更改」，没有「上次保存」
         var again = await site.GetAsync(Path, site.Admin, Ct);
         Assert.Contains("name=\"name\" value=\"山海笔记\"", again.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"走过的山，记下的路\"", again.Body, StringComparison.Ordinal);
         Assert.Matches("<option value=\"Asia/Tokyo\"[^>]*selected", again.Body);
+        Assert.DoesNotMatch("<input[^>]*name=\"urlFromRequest\"[^>]*checked", again.Body);
         Assert.DoesNotContain("上次保存", again.Body, StringComparison.Ordinal);
 
-        // 副标题可以清空
-        var cleared = await PostAsync(site, ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("locale", "zh-TW"), ("timeZone", "Asia/Tokyo"));
+        // 副标题可以清空，并重新开启多域名模式
+        var cleared = await PostAsync(site, ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("locale", "zh-TW"), ("timeZone", "Asia/Tokyo"), ("urlFromRequest", "on"));
         Assert.Equal(StatusCodes.Status302Found, cleared.StatusCode);
         Assert.Null(site.Site.Services.GetRequiredService<ISiteInfo>().Current.Description);
+        Assert.True((await GeneralAsync(site)).UrlFromRequest);
+        Assert.True(site.Site.Services.GetRequiredService<ISiteInfo>().Current.UrlFromRequest);
+
+        // 部署配置显式设置 NetPress:Site:UrlFromRequest 时，快照强制采用配置值并标记锁定
+        await using var lockedFixture = new ShellFixture();
+        var lockedConfig = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["NetPress:Site:UrlFromRequest"] = "false",
+        }).Build();
+        await using var lockedSite = await lockedFixture.CreateSiteAsync(
+            new TestSiteOptions { Configuration = lockedConfig }, [typeof(PostsPlugin)], cancellationToken: Ct);
+        await using (var lockedScope = lockedSite.CreateScope())
+        {
+            var settingsService = lockedScope.ServiceProvider.GetRequiredService<SiteSettingsService>();
+            Assert.True(settingsService.UrlFromRequestLocked);
+            var input = await settingsService.CurrentAsync(Ct);
+            Assert.False(input.UrlFromRequest);
+            await settingsService.SaveAsync(input with { UrlFromRequest = true }, Ct);
+            Assert.False(lockedSite.Services.GetRequiredService<ISiteInfo>().Current.UrlFromRequest);
+        }
     }
 
     [Fact]

@@ -70,7 +70,7 @@ function switchRow(labelText, input, helpText) {
   input.className = "np-switch__input";
   wrap.append(input, node("span", "np-switch__track"));
   ctrl.append(wrap);
-  if (helpText) ctrl.append(node("p", "np-help", helpText));
+  if (helpText !== undefined) ctrl.append(node("p", "np-help", helpText));
   row.append(label, ctrl);
   return row;
 }
@@ -81,7 +81,7 @@ function controlRow(labelText, control, helpText) {
   label.htmlFor = control.id;
   const ctrl = node("div", "np-settings__control");
   ctrl.append(control);
-  if (helpText) ctrl.append(node("p", "np-help", helpText));
+  if (helpText !== undefined) ctrl.append(node("p", "np-help", helpText));
   row.append(label, ctrl);
   return row;
 }
@@ -675,7 +675,9 @@ export default function mount(el, ctx) {
   }
 
   function renderCdn(target) {
-    const { settings, cloudflareTokenConfigured, canConfigure, canPurge } = state.settingsView;
+    const { settings, cdnTokenSaved, cdnTokenFromConfig, cdnTokenConfigured, cloudflareTokenConfigured, canConfigure, canPurge } = state.settingsView;
+    const savedProvider = settings.cdnProvider || "none";
+
     const cdnEnabled = checkInput("tc-cdnon", settings.cdnEnabled);
     const cdnOrigin = node("input", "np-input");
     cdnOrigin.type = "url";
@@ -685,8 +687,8 @@ export default function mount(el, ctx) {
 
     const cdnGroup = node("div", cdnEnabled.checked ? "turbo-cache-field-group is-enabled" : "turbo-cache-field-group");
     cdnGroup.append(
-      switchRow(t("Enable CDN Domain Rewrite"), cdnEnabled, t("Rewrite eligible static asset URLs in cached HTML pages to your CDN domain.")),
-      controlRow(t("CDN Domain"), cdnOrigin, t("Include https:// (e.g. https://cdn.example.com). Leave empty to keep origin URLs.")),
+      switchRow(t("Enable CDN Domain Rewrite"), cdnEnabled, t("Pull-origin rewrite with ?_tcv= versioning; no API key required.")),
+      controlRow(t("CDN Domain"), cdnOrigin, t("Use https:// (e.g. https://cdn.example.com). Leave blank for origin.")),
     );
     cdnEnabled.addEventListener("change", () => {
       cdnGroup.classList.toggle("is-enabled", cdnEnabled.checked);
@@ -696,74 +698,279 @@ export default function mount(el, ctx) {
     const cdnPlugins = checkInput("tc-cdn-plugins", settings.cdnIncludePlugins);
     const cdnMedia = checkInput("tc-cdn-media", settings.cdnIncludeMedia);
 
-    const cdnCard = settingsCard(t("CDN Domain Rewrite"), !canConfigure, [
+    const cdnCard = settingsCard(t("Static Asset CDN"), !canConfigure, [
       cdnGroup,
-      switchRow(t("Rewrite Theme Assets"), cdnThemes, t("Serve theme assets under /_themes/* from CDN.")),
-      switchRow(t("Rewrite Plugin & Built-in Assets"), cdnPlugins, t("Serve plugin and admin public assets under /_plugins/* and /_content/* from CDN.")),
-      switchRow(t("Rewrite Media Library Files"), cdnMedia, t("Serve uploaded images and media assets under /media/* from CDN.")),
+      switchRow(t("Theme Assets"), cdnThemes, t("/_themes/*")),
+      switchRow(t("Plugin & Built-in Assets"), cdnPlugins, t("/_plugins/*, /_content/*")),
+      switchRow(t("Media Library Files"), cdnMedia, t("/media/*")),
     ]).card;
 
-    const cfZone = node("input", "np-input");
-    cfZone.type = "text";
-    cfZone.id = "tc-cf-zone";
-    cfZone.placeholder = "023e105f4ecef8ad9ca31a8372d0c353";
-    cfZone.value = settings.cloudflareZoneId || "";
+    const providerSelect = node("select", "np-select");
+    providerSelect.id = "tc-cdn-provider";
+    const providerOptions = [
+      ["none", t("Disabled")],
+      ["cloudflare", t("Cloudflare")],
+      ["bunny", t("Bunny.net")],
+      ["fastly", t("Fastly")],
+      ["webhook", t("Custom Webhook")],
+    ];
+    for (const [val, label] of providerOptions) {
+      const opt = node("option", "", label);
+      opt.value = val;
+      providerSelect.append(opt);
+    }
+    providerSelect.value = providerOptions.some(([val]) => val === savedProvider) ? savedProvider : "none";
 
-    const cfHelp = cloudflareTokenConfigured
-      ? t("Deployment token detected via TurboCache:Cloudflare:ApiToken.")
-      : t("Set TurboCache:Cloudflare:ApiToken in host configuration to enable Cloudflare edge purging.");
-    const cfPurgeBtn = button(t("Purge Cloudflare Edge"));
-    const updateCfButton = () => {
-      cfPurgeBtn.disabled = !canPurge || !cloudflareTokenConfigured || cfZone.value.trim().length === 0;
+    const resourceInput = node("input", "np-input");
+    resourceInput.type = "text";
+    resourceInput.id = "tc-cdn-resource";
+    resourceInput.spellcheck = false;
+    resourceInput.autocapitalize = "none";
+    resourceInput.value = settings.cdnResourceId || (savedProvider === "cloudflare" ? settings.cloudflareZoneId || "" : "");
+
+    const resourceRow = controlRow(t("Provider Resource ID"), resourceInput, "");
+    const resourceLabel = resourceRow.querySelector(".np-settings__label");
+    const resourceHelp = resourceRow.querySelector(".np-help");
+
+    const webhookInput = node("input", "np-input");
+    webhookInput.type = "url";
+    webhookInput.id = "tc-cdn-webhook";
+    webhookInput.placeholder = "https://hooks.example.com/cdn-purge";
+    webhookInput.value = settings.cdnWebhookUrl || "";
+    const webhookRow = controlRow(t("Webhook URL"), webhookInput, t("Receives JSON POST purge requests."));
+
+    const tokenInput = node("input", "np-input");
+    tokenInput.type = "password";
+    tokenInput.id = "tc-cdn-token";
+    tokenInput.autocomplete = "new-password";
+    tokenInput.spellcheck = false;
+
+    const clearTokenInput = checkInput("tc-cdn-clear-token", false);
+    const clearTokenWrap = node("label", "np-check turbo-cache-inline-check");
+    clearTokenWrap.append(clearTokenInput, node("span", "np-check__text", t("Clear saved API token")));
+
+    const tokenRow = controlRow(t("CDN API Token / Key"), tokenInput, "");
+    const tokenLabel = tokenRow.querySelector(".np-settings__label");
+    const tokenHelp = tokenRow.querySelector(".np-help");
+    tokenRow.querySelector(".np-settings__control").append(clearTokenWrap);
+
+    const autoPurgeInput = checkInput("tc-cdn-autopurge", settings.cdnAutoPurgeOnClear);
+    const autoPurgeRow = switchRow(t("Sync Purge on Clear All"), autoPurgeInput, t("Auto-trigger when clicking Purge All Caches."));
+
+    const providerFields = node("div");
+    providerFields.append(resourceRow, webhookRow, tokenRow, autoPurgeRow);
+
+    const toolBox = node("div", "turbo-cache-tool-box");
+    toolBox.append(node("h3", "turbo-cache-tool-box__title", t("Manual Purge")));
+
+    const purgeField = node("div", "turbo-cache-tool-box__field");
+    const purgeLabel = node("label", "np-label", t("Specific Paths or URLs (Optional)"));
+    purgeLabel.htmlFor = "tc-cdn-purge-paths";
+    const purgePathsInput = node("textarea", "np-textarea");
+    purgePathsInput.id = "tc-cdn-purge-paths";
+    purgePathsInput.rows = 3;
+    purgePathsInput.placeholder = "/post-1\n/media/hero.jpg";
+    purgeField.append(
+      purgeLabel,
+      purgePathsInput,
+      node("p", "np-help", t("One per line for Purge Selected.")),
+    );
+
+    const purgeAllBtn = button(t("Purge All Edge"));
+    purgeAllBtn.id = "tc-cdn-purge-all";
+    const purgeSelectedBtn = button(t("Purge Selected"));
+    purgeSelectedBtn.id = "tc-cdn-purge-selected";
+    const purgeActions = node("div", "turbo-cache-actions");
+    purgeActions.append(purgeAllBtn, purgeSelectedBtn);
+    const purgeResult = node("div");
+    purgeResult.id = "tc-cdn-purge-result";
+    purgeResult.setAttribute("aria-live", "polite");
+    toolBox.append(purgeField, purgeActions, purgeResult);
+
+    const providerMeta = {
+      cloudflare: {
+        resourceLabel: t("Zone ID"),
+        resourcePlaceholder: "023e105f4ecef8ad9ca31a8372d0c353",
+        resourceHelp: "",
+        tokenLabel: t("Cloudflare API Token"),
+        tokenPlaceholder: t("Enter Cloudflare API Token"),
+      },
+      bunny: {
+        resourceLabel: t("Pull Zone ID"),
+        resourcePlaceholder: "123456",
+        resourceHelp: "",
+        tokenLabel: t("Bunny API Key"),
+        tokenPlaceholder: t("Enter Bunny Account API Key"),
+      },
+      fastly: {
+        resourceLabel: t("Service ID"),
+        resourcePlaceholder: "SU1Z0isxP7zK3f2k9example",
+        resourceHelp: "",
+        tokenLabel: t("Fastly API Token"),
+        tokenPlaceholder: t("Enter Fastly API Token"),
+      },
+      webhook: {
+        tokenLabel: t("Bearer Token (Optional)"),
+        tokenPlaceholder: t("Optional Authorization Bearer token"),
+      },
     };
-    updateCfButton();
-    cfZone.addEventListener("input", updateCfButton);
 
-    cfPurgeBtn.addEventListener("click", async () => {
-      const zoneId = cfZone.value.trim();
-      if (!zoneId) return;
-      cfPurgeBtn.disabled = true;
-      try {
-        if (canConfigure && zoneId !== (settings.cloudflareZoneId || "").trim()) {
-          state.settingsView = await request("/settings", "PUT", { preset: settings.preset, cloudflareZoneId: zoneId });
-        }
-        const res = await request("/cdn/purge", "POST", {});
-        feedback(statusBanner, res.message || t("Cloudflare cache purge accepted."), "success");
-        await loadAll(true);
-      } catch (err) {
-        feedback(statusBanner, t("Cloudflare purge failed."), "danger", err?.message ?? "");
-      } finally {
-        updateCfButton();
+    let purgePending = false;
+    function syncProviderUi() {
+      const provider = providerSelect.value;
+      const isNone = provider === "none";
+      const isWebhook = provider === "webhook";
+      providerFields.hidden = isNone;
+      toolBox.hidden = isNone;
+      if (isNone) return;
+
+      const meta = providerMeta[provider];
+      resourceRow.hidden = isWebhook;
+      webhookRow.hidden = !isWebhook;
+      if (!isWebhook) {
+        resourceLabel.textContent = meta.resourceLabel;
+        resourceInput.placeholder = meta.resourcePlaceholder;
+        resourceHelp.textContent = meta.resourceHelp;
+        resourceHelp.hidden = !meta.resourceHelp;
       }
-    });
 
-    const cfRow = node("div", "turbo-cache-actions");
-    cfRow.append(cfPurgeBtn);
-    const cfCard = settingsCard(t("Cloudflare Edge Purge"), !canConfigure, [
-      controlRow(t("Cloudflare Zone ID"), cfZone, cfHelp),
+      tokenLabel.textContent = meta.tokenLabel;
+      tokenInput.placeholder = meta.tokenPlaceholder;
+
+      const sameAsSaved = provider === savedProvider;
+      const hasSavedHere = sameAsSaved && cdnTokenSaved;
+      clearTokenWrap.hidden = !hasSavedHere;
+      if (!hasSavedHere) clearTokenInput.checked = false;
+      tokenInput.disabled = !canConfigure || clearTokenInput.checked;
+
+      const hasConfigHere = (sameAsSaved && cdnTokenFromConfig) || (provider === "cloudflare" && cloudflareTokenConfigured && !cdnTokenSaved);
+      if (hasSavedHere && !clearTokenInput.checked) {
+        tokenHelp.textContent = t("Saved encrypted; leave blank to keep.");
+      } else if (hasConfigHere) {
+        tokenHelp.textContent = t("Loaded from host config; enter a value to override.");
+      } else {
+        tokenHelp.textContent = t("Stored encrypted; never shown again.");
+      }
+
+      const hasTarget = isWebhook ? webhookInput.value.trim().length > 0 : resourceInput.value.trim().length > 0;
+      const hasEffectiveToken = isWebhook
+        || tokenInput.value.trim().length > 0
+        || (hasSavedHere && !clearTokenInput.checked)
+        || (sameAsSaved && cdnTokenConfigured && !clearTokenInput.checked)
+        || (provider === "cloudflare" && cloudflareTokenConfigured);
+      const canRun = !purgePending && canPurge && hasTarget && hasEffectiveToken;
+      purgeAllBtn.disabled = !canRun;
+      purgeSelectedBtn.disabled = !canRun || linesValue(purgePathsInput).length === 0;
+    }
+
+    function buildProviderPayload() {
+      const provider = providerSelect.value;
+      const payload = {
+        cdnProvider: provider,
+        cdnAutoPurgeOnClear: autoPurgeInput.checked,
+      };
+      if (provider !== "none") {
+        if (provider === "webhook") {
+          payload.cdnWebhookUrl = webhookInput.value.trim();
+        } else {
+          payload.cdnResourceId = resourceInput.value.trim();
+        }
+        if (provider === savedProvider && clearTokenInput.checked) {
+          payload.clearCdnApiToken = true;
+        } else if (!clearTokenInput.checked && tokenInput.value.trim()) {
+          payload.cdnApiToken = tokenInput.value.trim();
+        }
+        if (provider === "cloudflare") {
+          payload.cloudflareZoneId = resourceInput.value.trim();
+        }
+      }
+      return payload;
+    }
+
+    function buildCdnPayload() {
+      const origin = cdnOrigin.value.trim();
+      if (cdnEnabled.checked && !origin) {
+        feedback(statusBanner, t("Please enter a CDN domain before enabling CDN rewrite."), "warning");
+        cdnOrigin.focus();
+        return null;
+      }
+      return {
+        cdnEnabled: cdnEnabled.checked,
+        cdnOrigin: origin,
+        cdnIncludeThemes: cdnThemes.checked,
+        cdnIncludePlugins: cdnPlugins.checked,
+        cdnIncludeMedia: cdnMedia.checked,
+        ...buildProviderPayload(),
+      };
+    }
+
+    function hasUnsavedProviderChanges() {
+      const provider = providerSelect.value;
+      if (provider !== savedProvider) return true;
+      if (provider !== "none" && provider !== "webhook" && resourceInput.value.trim() !== (settings.cdnResourceId || "")) return true;
+      if (provider === "webhook" && webhookInput.value.trim() !== (settings.cdnWebhookUrl || "")) return true;
+      if (autoPurgeInput.checked !== Boolean(settings.cdnAutoPurgeOnClear)) return true;
+      if (clearTokenInput.checked || tokenInput.value.trim().length > 0) return true;
+      return false;
+    }
+
+    async function runEdgePurge(selectedOnly) {
+      const paths = selectedOnly ? linesValue(purgePathsInput) : [];
+      if (selectedOnly && paths.length === 0) return;
+      purgePending = true;
+      syncProviderUi();
+      const shouldSave = canConfigure && hasUnsavedProviderChanges();
+      try {
+        if (shouldSave) {
+          state.settingsView = await request("/settings", "PUT", { preset: settings.preset, ...buildProviderPayload() });
+        }
+        const res = await request("/cdn/purge", "POST", selectedOnly ? { paths } : {});
+        const msg = res.message || t("CDN edge purge accepted.");
+        if (shouldSave) {
+          await loadAll(true);
+        }
+        const resultHost = document.getElementById("tc-cdn-purge-result");
+        if (resultHost) feedback(resultHost, msg, "success");
+        feedback(statusBanner, msg, "success");
+      } catch (err) {
+        const msg = err?.message || "";
+        const resultHost = document.getElementById("tc-cdn-purge-result") || purgeResult;
+        feedback(resultHost, t("CDN edge purge failed."), "danger", msg);
+        feedback(statusBanner, t("CDN edge purge failed."), "danger", msg);
+      } finally {
+        purgePending = false;
+        syncProviderUi();
+      }
+    }
+
+    providerSelect.addEventListener("change", () => {
+      tokenInput.value = "";
+      clearTokenInput.checked = false;
+      purgeResult.replaceChildren();
+      syncProviderUi();
+    });
+    clearTokenInput.addEventListener("change", () => {
+      if (clearTokenInput.checked) tokenInput.value = "";
+      syncProviderUi();
+    });
+    for (const inputEl of [resourceInput, webhookInput, tokenInput, purgePathsInput]) {
+      inputEl.addEventListener("input", syncProviderUi);
+    }
+    purgeAllBtn.addEventListener("click", () => runEdgePurge(false));
+    purgeSelectedBtn.addEventListener("click", () => runEdgePurge(true));
+    syncProviderUi();
+
+    const toolCard = settingsCard(t("Edge Cache Purge (Optional)"), !canConfigure, [
+      controlRow(t("CDN Provider"), providerSelect, t("Independent of static URL rewrite; purges CDN edge nodes.")),
+      providerFields,
     ]).card;
-    cfCard.querySelector(".np-card__body").append(cfRow);
+    toolCard.querySelector(".np-card__body").append(toolBox);
 
     wireSettingsForm(
       target,
-      [cdnCard, cfCard],
+      [cdnCard, toolCard],
       t("Save CDN Settings"),
-      () => {
-        const origin = cdnOrigin.value.trim();
-        if (cdnEnabled.checked && !origin) {
-          feedback(statusBanner, t("Please enter a CDN domain before enabling CDN rewrite."), "warning");
-          cdnOrigin.focus();
-          return null;
-        }
-        return {
-          cdnEnabled: cdnEnabled.checked,
-          cdnOrigin: origin,
-          cdnIncludeThemes: cdnThemes.checked,
-          cdnIncludePlugins: cdnPlugins.checked,
-          cdnIncludeMedia: cdnMedia.checked,
-          cloudflareZoneId: cfZone.value.trim(),
-        };
-      },
+      buildCdnPayload,
       t("CDN settings saved."),
       t("Failed to save CDN settings."),
     );

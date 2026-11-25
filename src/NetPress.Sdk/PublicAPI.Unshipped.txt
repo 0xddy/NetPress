@@ -109,10 +109,16 @@ NetPress.Media.MediaQuery.Ids.get -> System.Collections.Generic.IReadOnlyList<lo
 NetPress.Media.MediaQuery.Ids.init -> void
 NetPress.Contents.Taxonomies.ITermStore.PublishedCountsAsync(string! taxonomy, bool includeDescendants = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<long, int>!>!
 static NetPress.Blocks.BlockCss.Length(string? value) -> string?
+NetPress.Sites.SiteInfo.ForPublic() -> NetPress.Sites.SiteInfo!
 NetPress.Sites.SiteInfo.IconId.get -> long?
 NetPress.Sites.SiteInfo.IconId.init -> void
 NetPress.Sites.SiteInfo.LogoId.get -> long?
 NetPress.Sites.SiteInfo.LogoId.init -> void
+NetPress.Sites.SiteInfo.PublicAbsolute(string! path) -> string!
+NetPress.Sites.SiteInfo.PublicUrl.get -> string!
+NetPress.Sites.SiteInfo.PublicUrl.init -> void
+NetPress.Sites.SiteInfo.UrlFromRequest.get -> bool
+NetPress.Sites.SiteInfo.UrlFromRequest.init -> void
 NetPress.Contents.IContentStore.CountRevisionsAsync(long contentId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 NetPress.Documents.DocumentEntry<T>
 NetPress.Documents.DocumentEntry<T>.Collection.get -> string!
@@ -1573,6 +1579,8 @@ NetPress.Settings.GeneralSettings.Membership.get -> bool
 NetPress.Settings.GeneralSettings.Membership.init -> void
 NetPress.Settings.GeneralSettings.TimeFormat.get -> string!
 NetPress.Settings.GeneralSettings.TimeFormat.init -> void
+NetPress.Settings.GeneralSettings.UrlFromRequest.get -> bool
+NetPress.Settings.GeneralSettings.UrlFromRequest.init -> void
 NetPress.Settings.GeneralSettings.WeekStart.get -> System.DayOfWeek
 NetPress.Settings.GeneralSettings.WeekStart.init -> void
 NetPress.Settings.IGeneralSettings

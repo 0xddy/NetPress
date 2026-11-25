@@ -17416,11 +17416,6 @@ msgstr "<a href=\"{0}\">关于日期和时间格式的文档</a>。"
 msgid "SiteSettingsPage.AdministrationEmailAddress"
 msgstr "管理员电子邮箱"
 
-#. 所有链接都指向它；随请求域名的开关在部署配置里。
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:51
-msgid "SiteSettingsPage.AllLinksPointToItTheSwitchThatFollowsThe"
-msgstr "所有链接都指向它；随请求域名的开关在部署配置里。"
-
 #. 任何人都可以注册
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:57
 msgid "SiteSettingsPage.AnyoneCanRegister"
@@ -17441,6 +17436,11 @@ msgstr "{0}（自定义）"
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:162
 msgid "SiteSettingsPage.DateFormat"
 msgstr "日期格式"
+
+#. 多域名模式：跟随当前请求域名（Host）
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:99
+msgid "SiteSettingsPage.FollowRequestHost"
+msgstr "多域名模式：跟随当前请求域名（Host）"
 
 #. 常规选项
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:14
@@ -17464,6 +17464,41 @@ msgstr "当地时间为 {0}。"
 msgid "SiteSettingsPage.Membership"
 msgstr "成员资格"
 
+#. 复制
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:120
+msgid "SiteSettingsPage.MultiDomainCopy"
+msgstr "复制"
+
+#. 关闭
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:112
+msgid "SiteSettingsPage.MultiDomainHelpClose"
+msgstr "关闭"
+
+#. 开启后，前台页面、SEO、站点地图、Feed 与公开站点 API 的地址自动跟随当前请求域名；邮件与后台任务仍使用主域名。
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:117
+msgid "SiteSettingsPage.MultiDomainHelpIntro"
+msgstr "开启后，前台页面、SEO、站点地图、Feed 与公开站点 API 的地址自动跟随当前请求域名；邮件与后台任务仍使用主域名。"
+
+#. 查看多域名反代配置说明
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:101
+msgid "SiteSettingsPage.MultiDomainHelpLabel"
+msgstr "查看多域名反代配置说明"
+
+#. 安全提示：请在 Nginx 配置 default_server 拒绝未绑定域名以防 Host 头伪造；容器部署请设置 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true；如需运维锁定此开关，可配置 NetPress:Site:UrlFromRequest（环境变量 NetPress__Site__UrlFromRequest）。
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:125
+msgid "SiteSettingsPage.MultiDomainHelpNote"
+msgstr "安全提示：请在 Nginx 配置 default_server 拒绝未绑定域名以防 Host 头伪造；容器部署请设置 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true；如需运维锁定此开关，可配置 NetPress:Site:UrlFromRequest（环境变量 NetPress__Site__UrlFromRequest）。"
+
+#. 多域名反向代理配置
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:109
+msgid "SiteSettingsPage.MultiDomainHelpTitle"
+msgstr "多域名反向代理配置"
+
+#. Nginx 反向代理示例
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:119
+msgid "SiteSettingsPage.MultiDomainNginxLabel"
+msgstr "Nginx 反向代理示例"
+
 #. 新用户默认角色
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:59
 msgid "SiteSettingsPage.NewUserDefaultRole"
@@ -17473,6 +17508,11 @@ msgstr "新用户默认角色"
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:155
 msgid "SiteSettingsPage.Preview"
 msgstr "预览："
+
+#. 主域名，用于邮件、后台任务及关闭多域名模式时的默认地址。
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:95
+msgid "SiteSettingsPage.PrimaryUrlHelp"
+msgstr "主域名，用于邮件、后台任务及关闭多域名模式时的默认地址。"
 
 #. 站点地址（URL）
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:50
@@ -17488,6 +17528,11 @@ msgstr "站点语言"
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:71
 msgid "SiteSettingsPage.TimeFormat"
 msgstr "时间格式"
+
+#. 已由部署配置 NetPress:Site:UrlFromRequest 锁定。
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:106
+msgid "SiteSettingsPage.UrlFromRequestLockedByConfig"
+msgstr "已由部署配置 NetPress:Site:UrlFromRequest 锁定。"
 
 #. 用于管理事项，例如评论审核通知。
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:54

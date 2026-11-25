@@ -295,20 +295,31 @@ public sealed class AssetTests(ITestOutputHelper output)
         Assert.Equal(200, (await site.SendAsync("/hello-world", Ct)).StatusCode);
         Assert.Equal(beforeHit + 1, RenderCount());
 
+        // 默认开启多域名模式：不同请求 Host 分别渲染并独立命中缓存；关闭后缓存立即失效且回退主域名。
         var alias = new TestRequest("/hello-world") { Headers = ApiClient.Headers(("Host", "alias.example.test")) };
-        var fixedOrigin = await site.SendAsync(alias, Ct);
-        Assert.Equal(beforeHit + 1, RenderCount());
-        Assert.DoesNotContain("alias.example.test", fixedOrigin.Body, StringComparison.Ordinal);
-        var urlOptions = site.Shell.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<NetPress.Theming.SiteOptions>>().Value;
-        urlOptions.UrlFromRequest = true;
         var aliasPage = await site.SendAsync(alias, Ct);
+        Assert.Equal(beforeHit + 2, RenderCount());
         Assert.Contains("http://alias.example.test/hello-world", aliasPage.Body, StringComparison.Ordinal);
         var localPage = await site.SendAsync("/hello-world", Ct);
         Assert.Contains("http://localhost/hello-world", localPage.Body, StringComparison.Ordinal);
         var separateOrigins = RenderCount();
         Assert.Contains("http://alias.example.test/hello-world", (await site.SendAsync(alias, Ct)).Body, StringComparison.Ordinal);
         Assert.Equal(separateOrigins, RenderCount());
-        urlOptions.UrlFromRequest = false;
+
+        await using (var scope = site.CreateScope())
+        {
+            var general = scope.ServiceProvider.GetRequiredService<NetPress.Settings.IGeneralSettings>();
+            await general.SaveAsync((await general.GetAsync(Ct)) with { UrlFromRequest = false }, Ct);
+        }
+        var fixedOrigin = await site.SendAsync(alias, Ct);
+        Assert.Equal(separateOrigins + 1, RenderCount());
+        Assert.DoesNotContain("alias.example.test", fixedOrigin.Body, StringComparison.Ordinal);
+
+        await using (var scope = site.CreateScope())
+        {
+            var general = scope.ServiceProvider.GetRequiredService<NetPress.Settings.IGeneralSettings>();
+            await general.SaveAsync((await general.GetAsync(Ct)) with { UrlFromRequest = true }, Ct);
+        }
 
         // 外部连接直接提交正文且不修改 Version，不通过站内失效钩子。
         await using (var scope = site.CreateScope())

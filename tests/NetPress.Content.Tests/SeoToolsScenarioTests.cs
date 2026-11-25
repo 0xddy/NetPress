@@ -97,6 +97,22 @@ public sealed class SeoToolsScenarioTests
             Fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["seo_description"] = Text("private SEO text") },
         }, Ct)).Content!;
 
+        var mirrorHeaders = ApiClient.Headers(("Host", "mirror.seo.test"));
+        using (var mirrorHtml = new HtmlParser().ParseDocument((await site.SendAsync(new TestRequest("/public-guide") { Headers = mirrorHeaders }, Ct)).Body))
+        {
+            Assert.Equal("http://mirror.seo.test/public-guide", Assert.Single(mirrorHtml.QuerySelectorAll("head link[rel=canonical]")).GetAttribute("href"));
+        }
+        Assert.Contains("http://mirror.seo.test/public-guide", (await site.SendAsync(new TestRequest("/post-sitemap.xml") { Headers = mirrorHeaders }, Ct)).Body, StringComparison.Ordinal);
+        var mirrorHead = await site.SendAsync(new TestRequest(Api + "/head?url=" + Uri.EscapeDataString("http://mirror.seo.test/public-guide")) { Headers = mirrorHeaders }, Ct);
+        Assert.Equal(StatusCodes.Status200OK, mirrorHead.StatusCode);
+        Assert.Equal("http://mirror.seo.test/public-guide", JsonNode.Parse(mirrorHead.Body)!["canonical"]!.GetValue<string>());
+
+        await using (var scope = site.CreateScope())
+        {
+            var general = scope.ServiceProvider.GetRequiredService<NetPress.Settings.IGeneralSettings>();
+            await general.SaveAsync((await general.GetAsync(Ct)) with { UrlFromRequest = false }, Ct);
+        }
+
         using (var html = new HtmlParser().ParseDocument((await site.SendAsync("/public-guide", Ct)).Body))
         {
             Assert.Equal("A custom title - SEO Workshop", Assert.Single(html.QuerySelectorAll("head title")).TextContent);
@@ -186,6 +202,7 @@ public sealed class SeoToolsScenarioTests
         Assert.Contains("public-guide", (await site.SendAsync("/post-sitemap.xml", Ct)).Body, StringComparison.Ordinal);
         var applied = await ApiClient.SendAsync(site, "POST", Api + "/import", new { format = "wxr", content = wxr, token }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, applied.StatusCode);
+
         using (var html = new HtmlParser().ParseDocument((await site.SendAsync("/public-guide", Ct)).Body))
         {
             Assert.Null(html.QuerySelector("head link[rel=canonical]"));

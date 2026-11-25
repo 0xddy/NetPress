@@ -339,6 +339,17 @@ html.np-modal-open { overflow: hidden; }
 }
 
 /* ── 常规选项（options-general.php）与声明式设置页（options-*.php）：标题下直接是 .form-table，没有卡片 ── */
+.pg-site__url-mode { margin-top: 8px; }
+.pg-site__url-mode-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pg-site__url-mode-row .np-check { margin: 0; }
+.pg-site__help-btn { color: var(--npa-text-subtle); }
+.pg-site__help-btn:hover { color: var(--npa-accent); }
+.pg-site__url-locked { margin: 4px 0 0; }
+.pg-site__help-popover { width: min(440px, calc(100vw - 16px)); }
+.pg-site__help-desc { margin: 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
+.pg-site__code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--npa-fs-sm); font-weight: var(--npa-fw-medium); color: var(--npa-text-heading); }
+.pg-site__code { margin: 0; padding: 10px 12px; border: 1px solid var(--npa-border-subtle); border-radius: var(--npa-r-sm); background: var(--npa-code-bg); font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); line-height: 1.5; overflow-x: auto; white-space: pre; }
+.pg-site__help-note { margin: 0; }
 .pg-site__time { margin: 8px 0 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
 .pg-site__now { padding: 3px 5px 2px; background: var(--npa-code-bg); font-family: var(--npa-font-mono); font-size: var(--npa-fs-md); }
 /* 常规选项的格式单选：示例占 10em，代码和自定义输入框共用第二列。 */

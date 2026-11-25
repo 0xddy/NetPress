@@ -34,6 +34,15 @@ public sealed class ModuleTests
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin)], cancellationToken: Ct);
         await SeedAsync(site);
 
+        // —— 步骤：默认多域名模式下，SEO 输出跟随当前请求域名；关闭后回退固定主域名 ——
+        var mirrorHeaders = ApiClient.Headers(("Host", "mirror.example.test"));
+        var mirrorFront = (await site.SendAsync(new TestRequest("/") { Headers = mirrorHeaders }, Ct)).Body;
+        Assert.Contains("<meta property=\"og:url\" content=\"http://mirror.example.test/\">", mirrorFront, StringComparison.Ordinal);
+        var mirrorPost = (await site.SendAsync(new TestRequest("/hello-world") { Headers = mirrorHeaders }, Ct)).Body;
+        Assert.Contains("<meta property=\"og:url\" content=\"http://mirror.example.test/hello-world\">", mirrorPost, StringComparison.Ordinal);
+
+        await SetUrlFromRequestAsync(site, false);
+
         // —— 步骤：首页出 WebSite 结构化数据、单页出 Article，搜索与 404 出 robots noindex ——
         var front = (await site.SendAsync("/", Ct)).Body;
         Assert.Contains($"<meta property=\"og:site_name\" content=\"{SiteName}\">", front, StringComparison.Ordinal);
@@ -114,6 +123,16 @@ public sealed class ModuleTests
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(FeedsPlugin), typeof(SitemapsPlugin)], cancellationToken: Ct);
         var (openPostId, closedPostId) = await SeedAsync(site);
+
+        // 默认多域名模式下，robots.txt、站点地图与 Feed 跟随请求 Host。
+        var mirrorHeaders = ApiClient.Headers(("Host", "mirror.example.test"));
+        Assert.Contains("Sitemap: http://mirror.example.test/sitemap.xml", (await site.SendAsync(new TestRequest("/robots.txt") { Headers = mirrorHeaders }, Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains("<loc>http://mirror.example.test/sitemap-post.xml</loc>", (await site.SendAsync(new TestRequest("/sitemap.xml") { Headers = mirrorHeaders }, Ct)).Body, StringComparison.Ordinal);
+        var mirrorFeed = (await site.SendAsync(new TestRequest("/feed") { Headers = mirrorHeaders }, Ct)).Body;
+        Assert.Contains("<atom:link href=\"http://mirror.example.test/feed\" rel=\"self\"", mirrorFeed, StringComparison.Ordinal);
+        Assert.Contains("<guid isPermaLink=\"true\">http://mirror.example.test/hello-world</guid>", mirrorFeed, StringComparison.Ordinal);
+
+        await SetUrlFromRequestAsync(site, false);
         await VerifyCommentFeedsAsync(site, openPostId, closedPostId);
 
         // —— 步骤：首页发现文章和评论订阅，术语归档再加一条本列表的订阅 ——
@@ -237,6 +256,7 @@ public sealed class ModuleTests
         await using var bulkFactory = new SiteFactory();
         await using var bulk = await bulkFactory.CreateAsync([typeof(PostsPlugin), typeof(SitemapsPlugin)], cancellationToken: Ct);
         await bulk.HostServices.GetRequiredService<SiteStore>().SaveAsync(SiteName, BaseUrl, "zh-CN", "Asia/Shanghai", cancellationToken: Ct);
+        await SetUrlFromRequestAsync(bulk, false);
         await using (var scope = bulk.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
@@ -462,6 +482,14 @@ public sealed class ModuleTests
         }, Ct);
         _ = await contents.SaveAsync(new ContentDraft(PostsPlugin.PostType) { Title = "Draft Post", Slug = "draft-post", Status = ContentStatus.Draft }, Ct);
         return (open.Content!.Id, closed.Content!.Id);
+    }
+
+    /// <summary>切换「多域名模式：跟随请求 Host」。</summary>
+    private static async Task SetUrlFromRequestAsync(TestSite site, bool enabled)
+    {
+        await using var scope = site.CreateScope();
+        var general = scope.ServiceProvider.GetRequiredService<IGeneralSettings>();
+        await general.SaveAsync((await general.GetAsync(Ct)) with { UrlFromRequest = enabled }, Ct);
     }
 
     /// <summary>改「阅读」设置里的「对搜索引擎的可见性」。</summary>

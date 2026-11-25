@@ -109,9 +109,17 @@ internal static class TurboApi
         return BuildSettingsResult(updated, settings, cdn, objectControl, groups, canConfigure: true, canPurge);
     }
 
-    private static async Task<IResult> PurgeAsync(TurboSettingsStore settings, CancellationToken cancellationToken)
+    private static async Task<IResult> PurgeAsync(
+        TurboSettingsStore settings,
+        TurboCdnService cdn,
+        CancellationToken cancellationToken)
     {
-        await settings.PurgeAllAsync(cancellationToken);
+        var updated = await settings.PurgeAllAsync(cancellationToken);
+        if (updated.CdnAutoPurgeOnClear && !string.Equals(updated.CdnProvider, "none", StringComparison.Ordinal))
+        {
+            _ = await cdn.PurgeAsync(updated, null, cancellationToken);
+        }
+
         return Results.NoContent();
     }
 
@@ -151,7 +159,7 @@ internal static class TurboApi
         }
 
         var config = await settings.ReadAsync(http.RequestAborted);
-        var result = await cdn.PurgeCloudflareAsync(config, payload?.Paths, http.RequestAborted);
+        var result = await cdn.PurgeAsync(config, payload?.Paths, http.RequestAborted);
         return result.Accepted
             ? Results.Json(result, TurboCacheJson.Default.TurboCdnPurgeView)
             : Results.BadRequest(result);
@@ -164,17 +172,33 @@ internal static class TurboApi
         ISharedObjectCacheControl? objectControl,
         IEnumerable<IObjectCacheGroup> groups,
         bool canConfigure,
-        bool canPurge) =>
-        Results.Json(new TurboSettingsView
+        bool canPurge)
+    {
+        var provider = TurboSettingsStore.NormalizeCdnProvider(config.CdnProvider);
+        var tokenSaved = !string.IsNullOrWhiteSpace(config.ProtectedCdnApiToken);
+        var tokenFromConfig = cdn.HasDeploymentToken(provider);
+        var tokenConfigured = tokenSaved || tokenFromConfig;
+        var safeConfig = config with
         {
-            Settings = config,
+            CdnProvider = provider,
+            CdnResourceId = TurboCdnService.EffectiveResourceId(config),
+            ProtectedCdnApiToken = null,
+        };
+
+        return Results.Json(new TurboSettingsView
+        {
+            Settings = safeConfig,
             AvailableStorage = settings.AvailableStorage(),
             ObjectProvider = objectControl?.Provider,
             ObjectGroups = [.. groups.Where(static g => g.Scope == ObjectCacheScope.SiteShared).Select(static g => g.Id).Order(StringComparer.Ordinal)],
-            CloudflareTokenConfigured = cdn.IsCloudflareTokenConfigured,
+            CdnTokenSaved = tokenSaved,
+            CdnTokenFromConfig = tokenFromConfig,
+            CdnTokenConfigured = tokenConfigured,
+            CloudflareTokenConfigured = cdn.HasDeploymentToken("cloudflare") || (provider == "cloudflare" && tokenSaved),
             CanConfigure = canConfigure,
             CanPurge = canPurge,
         }, TurboCacheJson.Default.TurboSettingsView);
+    }
 
     private static async Task<bool> HasAnyAccessAsync(HttpContext http, ICapabilityChecker capabilities) =>
         await capabilities.HasAsync(http.User, TurboCachePlugin.Manage, http.RequestAborted)
@@ -211,13 +235,47 @@ internal static class TurboApi
             return false;
 
         if (edit.CdnOrigin is { Length: > 0 } origin
-            && (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)
-                || (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
-                || uri.UserInfo.Length > 0))
+            && !IsAllowedExternalOrigin(origin))
+        {
+            return false;
+        }
+
+        if (edit.CdnProvider is { } provider && !TurboCdnService.IsSupportedProvider(provider))
+            return false;
+
+        if (edit.CdnResourceId is { } resourceId && !IsValidResourceId(resourceId))
+            return false;
+
+        if (edit.CloudflareZoneId is { } zoneId && !IsValidResourceId(zoneId))
+            return false;
+
+        if (edit.CdnApiToken is { } token && (token.Length > 4096 || token.Any(char.IsControl)))
+            return false;
+
+        if (edit.ClearCdnApiToken == true && !string.IsNullOrWhiteSpace(edit.CdnApiToken))
+            return false;
+
+        if (edit.CdnWebhookUrl is { Length: > 0 } webhook
+            && (webhook.Length > 2048 || !IsAllowedExternalOrigin(webhook)))
         {
             return false;
         }
 
         return true;
+    }
+
+    private static bool IsAllowedExternalOrigin(string value)
+    {
+        var trimmed = value.Trim();
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
+            && uri.UserInfo.Length == 0;
+    }
+
+    private static bool IsValidResourceId(string value)
+    {
+        var trimmed = value.Trim();
+        return trimmed.Length <= 128
+            && !trimmed.Any(static c => char.IsControl(c) || char.IsWhiteSpace(c) || c is '/' or '?' or '#' or '&');
     }
 }
