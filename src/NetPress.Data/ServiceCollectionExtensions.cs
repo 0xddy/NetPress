@@ -106,7 +106,7 @@ public static class ServiceCollectionExtensions
                 sp.GetService<Caching.IObjectCache>()));
             shell.AddScoped<Settings.ISiteOptions, SiteOptionsStore>();
             shell.AddSingleton<Audit.IAuditLog, AuditLog>();
-            shell.AddSingleton<IPluginDatabase>(_ => new PluginDatabase(provider, connectionString, writeTracker));
+            shell.AddSingleton<IPluginDatabase>(_ => new PluginDatabase(provider, connectionString, writeTracker, replica));
             shell.AddScoped<NetPress.Documents.IDocumentStoreFactory>(static sp =>
                 new DocumentStoreFactory(sp.GetRequiredService<NetPressDbContext>(), sp.GetService<IDatabaseProvider>()));
         }));

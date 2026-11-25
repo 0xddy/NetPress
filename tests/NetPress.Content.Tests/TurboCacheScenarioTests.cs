@@ -1,22 +1,36 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin;
+using NetPress.Api;
 using NetPress.Blocks;
+using NetPress.Caching;
+using NetPress.Data;
+using NetPress.Data.Entities;
 using NetPress.Data.Sqlite;
+using NetPress.Hooks;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Modules.Posts;
 using NetPress.Plugins.TurboCache;
 using NetPress.Rendering;
+using NetPress.Routing;
 using NetPress.Testing;
+using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
@@ -552,6 +566,207 @@ public sealed class TurboCacheScenarioTests
         }
     }
 
+    [Fact]
+    public async Task 插件公开页直通TurboCache_纯排除库零抖动_双层驱逐在途防回填_只读库限流与可选鉴权缓存()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Identity:AuthCacheSeconds"] = "30",
+            ["Api:RateLimits:WindowSeconds"] = "60",
+            ["Api:RateLimits:WritePermitLimit"] = "2",
+        }).Build();
+
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync(
+            [typeof(PostsPlugin), typeof(TurboCachePlugin), typeof(PageCacheProbePlugin), typeof(ForumEchoPlugin)],
+            null, null, null, true, Ct, configuration: configuration);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        _ = await SeedAsync(site, "社区旁路文章");
+
+        await using (var seedScope = site.CreateScope())
+        {
+            var db = seedScope.ServiceProvider.GetRequiredService<ForumEchoDbContext>();
+            await db.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync(Ct);
+            db.Topics.AddRange(
+                new ForumTopicRecord { Id = 1, Title = "初版主题" },
+                new ForumTopicRecord { Id = 2, Title = "相邻主题" });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var control = site.Shell.Services.GetRequiredService<ForumEchoControl>();
+        var revision = site.Shell.Services.GetRequiredService<IPublicOutputRevision>();
+        var invalidator = site.Shell.Services.GetRequiredService<IPublicPageCacheInvalidator>();
+
+        var login = await ApiClient.SendAsync(site, "POST", "/api/v1/account/login",
+            new { userName = "admin", password = TestUsers.Password }, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, login.StatusCode);
+        var authCookie = ApiClient.Cookie(login, "np_auth");
+        var authHeaders = ApiClient.Headers(("Cookie", authCookie));
+
+        // 0. 显式开启 Identity:AuthCacheSeconds=30：首次 1 条鉴权 SQL，次请求 0 条
+        using (var counter = AuthSqlCounter.Begin())
+        {
+            var firstAuthed = await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: authHeaders, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, firstAuthed.StatusCode);
+            Assert.Equal(1, counter.Count);
+
+            counter.Reset();
+            var secondAuthed = await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: authHeaders, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, secondAuthed.StatusCode);
+            Assert.Equal(0, counter.Count);
+        }
+
+        // 1. 插件声明 Cacheable=true 的公开页直通 L2 + TurboCache L0，查询串 / Cacheable=false / 登录态安全回源
+        var topic1Miss = await SendRawAsync(site, "/forum/topic/1");
+        Assert.Equal(StatusCodes.Status200OK, topic1Miss.StatusCode);
+        Assert.Contains("data-forum-marker=\"初版主题\"", Encoding.UTF8.GetString(topic1Miss.RawBytes), StringComparison.Ordinal);
+        Assert.Equal(1, control.TopicRenderCount);
+
+        var topic1Hit = await SendRawAsync(site, "/forum/topic/1");
+        Assert.Equal(StatusCodes.Status200OK, topic1Hit.StatusCode);
+        Assert.StartsWith("HIT-L0;", topic1Hit.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+        Assert.Contains("data-forum-marker=\"初版主题\"", Encoding.UTF8.GetString(topic1Hit.RawBytes), StringComparison.Ordinal);
+        Assert.Equal(1, control.TopicRenderCount);
+
+        var topic2Miss = await SendRawAsync(site, "/forum/topic/2");
+        Assert.Equal(StatusCodes.Status200OK, topic2Miss.StatusCode);
+        var articleMiss = await SendRawAsync(site, Article);
+        Assert.Equal(StatusCodes.Status200OK, articleMiss.StatusCode);
+
+        var withQuery1 = await SendRawAsync(site, "/forum/topic/1", queryString: "?page=2");
+        var withQuery2 = await SendRawAsync(site, "/forum/topic/1", queryString: "?page=2");
+        Assert.Equal(StatusCodes.Status200OK, withQuery1.StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, withQuery2.StatusCode);
+        Assert.Equal(4, control.TopicRenderCount);
+
+        var priv1 = await SendRawAsync(site, "/forum/private");
+        var priv2 = await SendRawAsync(site, "/forum/private");
+        Assert.Equal(StatusCodes.Status200OK, priv1.StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, priv2.StatusCode);
+        Assert.Equal(2, control.PrivateRenderCount);
+
+        // 调用 renderer 前设置自定义响应头的页面不得被 L2/L0 静默剥离响应头
+        var noIndex1 = await SendRawAsync(site, "/forum/noindex");
+        var noIndex2 = await SendRawAsync(site, "/forum/noindex");
+        Assert.Equal("noindex", noIndex1.Headers["X-Robots-Tag"].ToString());
+        Assert.Equal("noindex", noIndex2.Headers["X-Robots-Tag"].ToString());
+        Assert.DoesNotContain("HIT-L0", noIndex2.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+
+        var authedTopic = await SendRawAsync(site, "/forum/topic/1", ("Cookie", authCookie));
+        Assert.Equal(StatusCodes.Status200OK, authedTopic.StatusCode);
+        Assert.DoesNotContain("HIT-L0", authedTopic.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+        Assert.Equal(5, control.TopicRenderCount);
+
+        // 2. 纯排除表插件上下文写入：不推进公开输出修订，也不抖动 LocalWriteSequence
+        var seqBefore = revision.LocalWriteSequence;
+        var revBefore = (await revision.ReadAsync(Ct)).Revision;
+        await using (var writeScope = site.CreateScope())
+        {
+            var db = writeScope.ServiceProvider.GetRequiredService<ForumEchoDbContext>();
+            var topic = await db.Topics.SingleAsync(static item => item.Id == 1, Ct);
+            topic.Title = "新回复版本";
+            await db.SaveChangesAsync(Ct);
+        }
+        Assert.Equal(seqBefore, revision.LocalWriteSequence);
+        Assert.Equal(revBefore, (await revision.ReadAsync(Ct)).Revision);
+
+        var topic2StillHot = await SendRawAsync(site, "/forum/topic/2");
+        Assert.StartsWith("HIT-L0;", topic2StillHot.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+        var articleStillHot = await SendRawAsync(site, Article);
+        Assert.StartsWith("HIT-L0;", articleStillHot.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+
+        // 3. IPublicPageCacheInvalidator 按标签双层精准驱逐 L2 + L0，不影响相邻页
+        await invalidator.InvalidateByTagAsync("forum:topic:1", Ct);
+        var topic2Unaffected = await SendRawAsync(site, "/forum/topic/2");
+        Assert.StartsWith("HIT-L0;", topic2Unaffected.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+
+        var topic1Refreshed = await SendRawAsync(site, "/forum/topic/1");
+        Assert.Contains("data-forum-marker=\"新回复版本\"", Encoding.UTF8.GetString(topic1Refreshed.RawBytes), StringComparison.Ordinal);
+        var topic1HotAgain = await SendRawAsync(site, "/forum/topic/1");
+        Assert.StartsWith("HIT-L0;", topic1HotAgain.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+        Assert.Contains("data-forum-marker=\"新回复版本\"", Encoding.UTF8.GetString(topic1HotAgain.RawBytes), StringComparison.Ordinal);
+
+        // 4. 在途写栅栏：旧渲染途中发生写库 + 标签失效，旧渲染落盘不得污染 L2 或 L0
+        await invalidator.InvalidateByTagAsync("forum:topic:1", Ct);
+        var pause = control.PauseNextTopicRender();
+        var inflightTask = SendRawAsync(site, "/forum/topic/1");
+        await pause.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        await using (var raceScope = site.CreateScope())
+        {
+            var db = raceScope.ServiceProvider.GetRequiredService<ForumEchoDbContext>();
+            var topic = await db.Topics.SingleAsync(static item => item.Id == 1, Ct);
+            topic.Title = "并发后终版";
+            await db.SaveChangesAsync(Ct);
+        }
+        await invalidator.InvalidateByTagAsync("forum:topic:1", Ct);
+        pause.Resume.TrySetResult();
+
+        var inflightResult = await inflightTask;
+        Assert.Contains("data-forum-marker=\"新回复版本\"", Encoding.UTF8.GetString(inflightResult.RawBytes), StringComparison.Ordinal);
+
+        var afterRace = await SendRawAsync(site, "/forum/topic/1");
+        Assert.Contains("data-forum-marker=\"并发后终版\"", Encoding.UTF8.GetString(afterRace.RawBytes), StringComparison.Ordinal);
+
+        // 5. TurboCache 后台整站清空也能通过策略默认标签一并清掉插件缓存页
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "POST", Purge, user: users.Admin, cancellationToken: Ct)).StatusCode);
+        var afterPurge = await SendRawAsync(site, "/forum/topic/1");
+        Assert.DoesNotContain("HIT-L0", afterPurge.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+
+        // 6. 插件只读副本 DbContext（无追踪查询 + 强约束禁止写入）与通用 API 限流（429 + Retry-After）
+        await using (var readScope = site.CreateScope())
+        {
+            var readDb = readScope.ServiceProvider.GetRequiredService<ForumEchoReadOnlyDbContext>();
+            Assert.Equal(QueryTrackingBehavior.NoTracking, readDb.ChangeTracker.QueryTrackingBehavior);
+            var latest = await readDb.Topics.SingleAsync(static item => item.Id == 1, Ct);
+            Assert.Equal("并发后终版", latest.Title);
+            Assert.Empty(readDb.ChangeTracker.Entries());
+
+            readDb.Topics.Add(new ForumTopicRecord { Id = 999, Title = "非法写入" });
+            await Assert.ThrowsAsync<InvalidOperationException>(() => readDb.SaveChangesAsync(Ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                readDb.Topics.Where(static item => item.Id == 1).ExecuteUpdateAsync(s => s.SetProperty(static item => item.Title, "非法批量写"), Ct));
+        }
+
+        var pingPath = $"/api/{control.PluginId}/v1/ping";
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, pingPath, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, pingPath, cancellationToken: Ct)).StatusCode);
+        var limited = await ApiClient.GetAsync(site, pingPath, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, limited.StatusCode);
+        Assert.False(string.IsNullOrWhiteSpace(limited.Headers.RetryAfter.ToString()));
+
+        // 7. 直接通过 UserManager 更换安全戳（同后台「注销其他会话」）与改密均可本节点零窗口撤权（401）
+        await using (var stampScope = site.CreateScope())
+        {
+            var userManager = stampScope.ServiceProvider.GetRequiredService<UserManager<UserRecord>>();
+            var account = await userManager.FindByNameAsync("admin");
+            Assert.NotNull(account);
+            var stamped = await userManager.UpdateSecurityStampAsync(account);
+            Assert.True(stamped.Succeeded);
+        }
+
+        Assert.Equal(StatusCodes.Status401Unauthorized,
+            (await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: authHeaders, cancellationToken: Ct)).StatusCode);
+
+        var relogin = await ApiClient.SendAsync(site, "POST", "/api/v1/account/login",
+            new { userName = "admin", password = TestUsers.Password }, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, relogin.StatusCode);
+        var freshHeaders = ApiClient.Headers(("Cookie", ApiClient.Cookie(relogin, "np_auth")));
+        Assert.Equal(StatusCodes.Status200OK,
+            (await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: freshHeaders, cancellationToken: Ct)).StatusCode);
+
+        await using (var revokeScope = site.CreateScope())
+        {
+            var directory = revokeScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var adminId = users.Admin.GetUserId()!.Value;
+            var changed = await directory.SetPasswordAsync(adminId, "NewPass!999", Ct);
+            Assert.NotNull(changed.User);
+        }
+
+        var revoked = await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: freshHeaders, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status401Unauthorized, revoked.StatusCode);
+    }
+
     private static async Task<Content> SeedAsync(TestSite site, string title)
     {
         await using var scope = site.CreateScope();
@@ -566,8 +781,12 @@ public sealed class TurboCacheScenarioTests
         return Assert.IsType<Content>(saved.Content);
     }
 
+    private static Task<(int StatusCode, byte[] RawBytes, IHeaderDictionary Headers)> SendRawAsync(
+        TestSite site, string path, params (string Name, string Value)[] headers) =>
+        SendRawAsync(site, path, queryString: null, headers);
+
     private static async Task<(int StatusCode, byte[] RawBytes, IHeaderDictionary Headers)> SendRawAsync(
-        TestSite site, string path, params (string Name, string Value)[] headers)
+        TestSite site, string path, string? queryString, params (string Name, string Value)[] headers)
     {
         var context = new DefaultHttpContext { RequestServices = site.HostServices, RequestAborted = Ct };
         context.Features.Set<IHttpRequestBodyDetectionFeature>(new EmptyBodyFeature());
@@ -575,6 +794,8 @@ public sealed class TurboCacheScenarioTests
         context.Request.Scheme = "http";
         context.Request.Host = new HostString("localhost");
         context.Request.Path = path;
+        if (!string.IsNullOrEmpty(queryString))
+            context.Request.QueryString = new QueryString(queryString);
         foreach (var (name, value) in headers)
             context.Request.Headers[name] = value;
 
@@ -710,6 +931,235 @@ public sealed class TurboCacheScenarioTests
                     _entries.TryRemove(entry.Key, out _);
             }
             return ValueTask.CompletedTask;
+        }
+    }
+
+    public sealed class ForumTopicRecord
+    {
+        public long Id { get; set; }
+
+        public string Title { get; set; } = "";
+    }
+
+    public sealed class ForumEchoDbContext(DbContextOptions<ForumEchoDbContext> options) : PluginDbContext(options)
+    {
+        public DbSet<ForumTopicRecord> Topics => Set<ForumTopicRecord>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<ForumTopicRecord>(entity =>
+            {
+                entity.ToTable("plugin_forum_topics");
+                entity.HasKey(static item => item.Id);
+                entity.ExcludeFromPublicOutputRevision();
+            });
+        }
+    }
+
+    public sealed class ForumEchoReadOnlyDbContext(DbContextOptions<ForumEchoReadOnlyDbContext> options) : PluginDbContext(options)
+    {
+        public DbSet<ForumTopicRecord> Topics => Set<ForumTopicRecord>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<ForumTopicRecord>(entity =>
+            {
+                entity.ToTable("plugin_forum_topics");
+                entity.HasKey(static item => item.Id);
+                entity.ExcludeFromPublicOutputRevision();
+            });
+        }
+    }
+
+    public sealed class ForumEchoControl
+    {
+        private int _topicRenderCount;
+        private int _privateRenderCount;
+        private RenderPause? _pause;
+
+        public string PluginId { get; set; } = "";
+
+        public int TopicRenderCount => Volatile.Read(ref _topicRenderCount);
+
+        public int PrivateRenderCount => Volatile.Read(ref _privateRenderCount);
+
+        public void IncrementTopicRender() => Interlocked.Increment(ref _topicRenderCount);
+
+        public void IncrementPrivateRender() => Interlocked.Increment(ref _privateRenderCount);
+
+        internal RenderPause PauseNextTopicRender()
+        {
+            var pause = new RenderPause();
+            Interlocked.Exchange(ref _pause, pause);
+            return pause;
+        }
+
+        internal RenderPause? TakePause() => Interlocked.Exchange(ref _pause, null);
+    }
+
+    /// <summary>模拟社区/论坛插件：自定义表全排除、公开页直通 TurboCache、只读副本上下文与通用限流端点。</summary>
+    public sealed class ForumEchoPlugin : Plugin
+    {
+        public override void ConfigureServices(IServiceCollection services, PluginContext context)
+        {
+            services.AddSingleton(new ForumEchoControl { PluginId = context.Id });
+            services.AddPluginDbContext<ForumEchoDbContext>(context);
+            services.AddPluginReadOnlyDbContext<ForumEchoReadOnlyDbContext>(context);
+        }
+
+        public override void Configure(IShellBuilder shell)
+        {
+            shell.Api.Map("v1", static group =>
+            {
+                group.MapGet("/ping", static () => Results.Ok(new { ok = true }))
+                    .RequireRateLimit(ApiRateLimitPolicies.Write);
+            });
+
+            shell.Hooks.Takeover(RequestHooks.Starting, static (http, _) =>
+            {
+                var path = http.Request.Path.Value ?? "";
+                if (path.StartsWith("/forum/topic/", StringComparison.Ordinal)
+                    && long.TryParse(path["/forum/topic/".Length..], out var topicId))
+                {
+                    return ValueTask.FromResult(Takeover.Handled<IResult>(new ForumTopicResult(topicId)));
+                }
+
+                if (string.Equals(path, "/forum/private", StringComparison.Ordinal))
+                {
+                    return ValueTask.FromResult(Takeover.Handled<IResult>(new ForumPrivateResult()));
+                }
+
+                if (string.Equals(path, "/forum/noindex", StringComparison.Ordinal))
+                {
+                    return ValueTask.FromResult(Takeover.Handled<IResult>(new ForumNoIndexResult()));
+                }
+
+                return ValueTask.FromResult(Takeover.Unhandled<IResult>());
+            }, id: "forum-pages");
+
+            shell.Hooks.FilterAsync(RenderHooks.Footer, static (html, _, context) =>
+            {
+                var http = context.Services.GetService<IHttpContextAccessor>()?.HttpContext;
+                if (http?.Items.TryGetValue("forum.marker", out var marker) == true && marker is string text)
+                {
+                    return ValueTask.FromResult(new Html(html.Value + $"<div data-forum-marker=\"{text}\"></div>"));
+                }
+
+                return ValueTask.FromResult(html);
+            }, id: "forum-marker");
+        }
+
+        private sealed class ForumTopicResult(long topicId) : IResult
+        {
+            public async Task ExecuteAsync(HttpContext httpContext)
+            {
+                var services = httpContext.RequestServices;
+                var control = services.GetRequiredService<ForumEchoControl>();
+                var renderer = services.GetRequiredService<IPageRenderer>();
+                // 需回填共享公开页面缓存的渲染从主库无追踪读取，避免受只读副本复制延迟影响。
+                var primaryDb = services.GetRequiredService<ForumEchoDbContext>();
+                var topic = await primaryDb.Topics.AsNoTracking().SingleOrDefaultAsync(item => item.Id == topicId, httpContext.RequestAborted);
+                var title = topic?.Title ?? "missing";
+                if (control.TakePause() is { } pause)
+                {
+                    pause.Entered.TrySetResult();
+                    await pause.Resume.Task.WaitAsync(httpContext.RequestAborted);
+                }
+
+                httpContext.Items["forum.marker"] = title;
+                control.IncrementTopicRender();
+                await renderer.RenderCustomPageAsync(
+                    httpContext,
+                    "index",
+                    new Dictionary<string, object?>(StringComparer.Ordinal) { ["topicTitle"] = title },
+                    new PageRenderOptions
+                    {
+                        Cacheable = true,
+                        CacheTags = [$"forum:topic:{topicId}", "forum:all"],
+                    },
+                    httpContext.RequestAborted);
+            }
+        }
+
+        private sealed class ForumPrivateResult : IResult
+        {
+            public Task ExecuteAsync(HttpContext httpContext)
+            {
+                var services = httpContext.RequestServices;
+                var control = services.GetRequiredService<ForumEchoControl>();
+                var renderer = services.GetRequiredService<IPageRenderer>();
+                httpContext.Items["forum.marker"] = "private";
+                control.IncrementPrivateRender();
+                return renderer.RenderCustomPageAsync(
+                    httpContext,
+                    "index",
+                    new Dictionary<string, object?>(StringComparer.Ordinal),
+                    new PageRenderOptions { Cacheable = false },
+                    httpContext.RequestAborted);
+            }
+        }
+
+        private sealed class ForumNoIndexResult : IResult
+        {
+            public Task ExecuteAsync(HttpContext httpContext)
+            {
+                var renderer = httpContext.RequestServices.GetRequiredService<IPageRenderer>();
+                httpContext.Response.Headers["X-Robots-Tag"] = "noindex";
+                httpContext.Items["forum.marker"] = "noindex";
+                return renderer.RenderCustomPageAsync(
+                    httpContext,
+                    "index",
+                    new Dictionary<string, object?>(StringComparer.Ordinal),
+                    new PageRenderOptions { Cacheable = true, CacheTags = ["forum:noindex"] },
+                    httpContext.RequestAborted);
+            }
+        }
+    }
+
+    private sealed class AuthSqlCounter : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
+    {
+        private readonly List<IDisposable> _subscriptions = [];
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public static AuthSqlCounter Begin()
+        {
+            var counter = new AuthSqlCounter();
+            counter._subscriptions.Add(DiagnosticListener.AllListeners.Subscribe(counter));
+            return counter;
+        }
+
+        public void Reset() => Interlocked.Exchange(ref _count, 0);
+
+        public void OnNext(DiagnosticListener value)
+        {
+            if (string.Equals(value.Name, DbLoggerCategory.Name, StringComparison.Ordinal))
+            {
+                _subscriptions.Add(value.Subscribe(this));
+            }
+        }
+
+        public void OnNext(KeyValuePair<string, object?> value)
+        {
+            if (string.Equals(value.Key, RelationalEventId.CommandExecuting.Name, StringComparison.Ordinal)
+                && value.Value is CommandEventData data
+                && data.Command.CommandText.Contains("users", StringComparison.OrdinalIgnoreCase))
+            {
+                Interlocked.Increment(ref _count);
+            }
+        }
+
+        public void OnError(Exception error) { }
+
+        public void OnCompleted() { }
+
+        public void Dispose()
+        {
+            foreach (var sub in _subscriptions)
+                sub.Dispose();
         }
     }
 }

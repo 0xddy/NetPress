@@ -1,6 +1,7 @@
 #nullable enable
 NetPress.Data.IPluginDatabase
 NetPress.Data.IPluginDatabase.Configure(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder! options, string! pluginId, System.Reflection.Assembly! migrationsAssembly) -> void
+NetPress.Data.IPluginDatabase.ConfigureReadOnly(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder! options, string! pluginId, System.Reflection.Assembly! migrationsAssembly) -> void
 NetPress.Data.IPluginDatabase.MigrateAsync(Microsoft.EntityFrameworkCore.DbContext! database, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 NetPress.Data.PluginColumnTypes
 NetPress.Data.PluginDbContext.ApplyConventions(Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> void
@@ -17,8 +18,10 @@ NetPress.Data.PluginDbContextOptionsExtension.PluginDbContextOptionsExtension(st
 NetPress.Data.PluginDbContextOptionsExtension.PluginId.get -> string!
 NetPress.Data.PluginDbContextOptionsExtension.Validate(Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptions! options) -> void
 NetPress.Data.PluginDbContextServiceCollectionExtensions
+NetPress.Data.PublicOutputRevisionModelBuilderExtensions
 const NetPress.Data.PluginColumnTypes.PostgreSqlProvider = "Npgsql.EntityFrameworkCore.PostgreSQL" -> string!
 const NetPress.Data.PluginColumnTypes.MySqlProvider = "MySql.EntityFrameworkCore" -> string!
+const NetPress.Data.PublicOutputRevisionModelBuilderExtensions.ExcludeAnnotation = "NetPress:ExcludeFromPublicOutputRevision" -> string!
 override NetPress.Data.PluginDbContext.ConfigureConventions(Microsoft.EntityFrameworkCore.ModelConfigurationBuilder! configurationBuilder) -> void
 override NetPress.Data.PluginDbContext.OnModelCreating(Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> void
 static NetPress.Data.PluginColumnTypes.AddIdentity(this Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder! migrationBuilder, string! table, string! column = "id") -> void
@@ -33,5 +36,10 @@ static NetPress.Data.PluginDbContext.MigrationsHistoryTableOf(string! pluginId) 
 static NetPress.Data.PluginDbContext.TablePrefixOf(string! pluginId) -> string!
 static NetPress.Data.PluginDbContext.ToSnakeCase(string! name) -> string!
 static NetPress.Data.PluginDbContextServiceCollectionExtensions.AddPluginDbContext<TContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, NetPress.PluginContext! plugin) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static NetPress.Data.PluginDbContextServiceCollectionExtensions.AddPluginReadOnlyDbContext<TContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, NetPress.PluginContext! plugin) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static NetPress.Data.PluginDbContextServiceCollectionExtensions.CreatePluginDbContextOptions<TContext>(this System.IServiceProvider! services, NetPress.PluginContext! plugin) -> Microsoft.EntityFrameworkCore.DbContextOptions<TContext!>!
+static NetPress.Data.PublicOutputRevisionModelBuilderExtensions.ExcludeFromPublicOutputRevision(this Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder! entityTypeBuilder) -> Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder!
+static NetPress.Data.PublicOutputRevisionModelBuilderExtensions.ExcludeFromPublicOutputRevision(this Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder! propertyBuilder) -> Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder!
+static NetPress.Data.PublicOutputRevisionModelBuilderExtensions.ExcludeFromPublicOutputRevision<TEntity>(this Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity!>! entityTypeBuilder) -> Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity!>!
+static NetPress.Data.PublicOutputRevisionModelBuilderExtensions.ExcludeFromPublicOutputRevision<TProperty>(this Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<TProperty>! propertyBuilder) -> Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<TProperty>!
 virtual NetPress.Data.PluginDbContext.UseSnakeCaseNames.get -> bool

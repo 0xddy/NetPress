@@ -274,6 +274,8 @@ public sealed class RoleClaimsTransformation : IClaimsTransformation
 
     private readonly NetPressDbContext _db;
 
+    internal RequestAuthContext? AuthContext { get; set; }
+
     /// <summary>创建转换。</summary>
     /// <param name="db">核心数据库上下文。</param>
     public RoleClaimsTransformation(NetPressDbContext db)
@@ -291,10 +293,12 @@ public sealed class RoleClaimsTransformation : IClaimsTransformation
             return principal;
         }
 
-        var roles = await _db.UserRoles.AsNoTracking()
-            .Where(ur => ur.UserId == userId)
-            .Join(_db.Roles.AsNoTracking(), static ur => ur.RoleId, static r => r.Id, static (_, r) => r.Name!)
-            .ToListAsync();
+        IReadOnlyList<string> roles = AuthContext is { } authContext
+            ? (await authContext.GetAsync(userId)).Roles
+            : await _db.UserRoles.AsNoTracking()
+                .Where(ur => ur.UserId == userId)
+                .Join(_db.Roles.AsNoTracking(), static ur => ur.RoleId, static r => r.Id, static (_, r) => r.Name!)
+                .ToListAsync();
         var clone = principal.Clone();
         var identity = (ClaimsIdentity)clone.Identity!;
         foreach (var existing in identity.FindAll(identity.RoleClaimType).ToList())

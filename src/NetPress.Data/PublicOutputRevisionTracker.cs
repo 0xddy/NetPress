@@ -1,5 +1,8 @@
 using System.Data.Common;
+using System.Runtime.CompilerServices;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata;
 using NetPress.Caching;
 
 namespace NetPress.Data;
@@ -14,6 +17,16 @@ public sealed class LocalDatabaseWriteTracker
 
     /// <summary>标记发生了一次可能影响公开输出的数据库写入。</summary>
     public void NotifyWrite() => Interlocked.Increment(ref _sequence);
+}
+
+internal static class PublicOutputWriteFilter
+{
+    private static readonly ConditionalWeakTable<IModel, StrongBox<bool>> TrackedModels = new();
+
+    /// <summary>仅当上下文模型中存在至少一张参与公开输出修订追踪的表时，其写入才需要提示入口极速缓存。</summary>
+    public static bool ShouldNotify(DbContext? context) =>
+        context is null || TrackedModels.GetValue(context.Model, _ => new StrongBox<bool>(
+            PublicOutputRevisionTables.Enumerate(context).Any(static item => item.Tracked))).Value;
 }
 
 internal sealed class WriteTrackingCommandInterceptor(LocalDatabaseWriteTracker tracker) : DbCommandInterceptor
@@ -56,8 +69,9 @@ internal sealed class WriteTrackingCommandInterceptor(LocalDatabaseWriteTracker 
 
     private void TrackIfMutating(CommandExecutedEventData eventData)
     {
-        if (eventData.CommandSource is CommandSource.SaveChanges or CommandSource.ExecuteUpdate
-            or CommandSource.ExecuteDelete or CommandSource.ExecuteSqlRaw)
+        if (eventData.CommandSource == CommandSource.ExecuteSqlRaw
+            || (eventData.CommandSource is CommandSource.SaveChanges or CommandSource.ExecuteUpdate or CommandSource.ExecuteDelete
+                && PublicOutputWriteFilter.ShouldNotify(eventData.Context)))
         {
             tracker.NotifyWrite();
         }
@@ -68,13 +82,19 @@ internal sealed class WriteTrackingTransactionInterceptor(LocalDatabaseWriteTrac
 {
     public override void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData)
     {
-        tracker.NotifyWrite();
+        if (PublicOutputWriteFilter.ShouldNotify(eventData.Context))
+        {
+            tracker.NotifyWrite();
+        }
         base.TransactionCommitted(transaction, eventData);
     }
 
     public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
     {
-        tracker.NotifyWrite();
+        if (PublicOutputWriteFilter.ShouldNotify(eventData.Context))
+        {
+            tracker.NotifyWrite();
+        }
         return base.TransactionCommittedAsync(transaction, eventData, cancellationToken);
     }
 }

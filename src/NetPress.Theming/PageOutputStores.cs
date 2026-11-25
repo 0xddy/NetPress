@@ -23,6 +23,8 @@ internal static class PageOutputStores
         services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, context) =>
         {
             shell.AddSingleton<PublicPageCacheState>();
+            shell.AddSingleton<PageTagInvalidationTracker>();
+            shell.AddSingleton<IPublicPageCacheInvalidator, PublicPageCacheInvalidator>();
             shell.AddOutputCache(static options => options.SizeLimit = 32 * 1024 * 1024);
             shell.AddKeyedSingleton<IOutputCacheStore>(Disk, context.HostServices.GetRequiredService<DiskPageOutputCacheStore>());
             shell.AddSingleton(new CacheStoreRegistration<IOutputCacheStore>(Disk));

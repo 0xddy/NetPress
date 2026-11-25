@@ -4231,3 +4231,28 @@ override NetPress.Caching.PublicOutputRevisionSnapshot.GetHashCode() -> int
 ~override NetPress.Caching.PublicOutputRevisionSnapshot.ToString() -> string
 static NetPress.Caching.PublicOutputRevisionSnapshot.operator !=(NetPress.Caching.PublicOutputRevisionSnapshot left, NetPress.Caching.PublicOutputRevisionSnapshot right) -> bool
 static NetPress.Caching.PublicOutputRevisionSnapshot.operator ==(NetPress.Caching.PublicOutputRevisionSnapshot left, NetPress.Caching.PublicOutputRevisionSnapshot right) -> bool
+NetPress.Api.ApiRateLimitPolicies
+const NetPress.Api.ApiRateLimitPolicies.Public = "netpress.public" -> string!
+const NetPress.Api.ApiRateLimitPolicies.Search = "netpress.search" -> string!
+const NetPress.Api.ApiRateLimitPolicies.Write = "netpress.write" -> string!
+static NetPress.Api.CapabilityEndpointExtensions.RequireRateLimit<TBuilder>(this TBuilder builder, string! policyName) -> TBuilder
+NetPress.Caching.IPublicPageCacheInvalidator
+NetPress.Caching.IPublicPageCacheInvalidator.InvalidateByTagAsync(string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.PublicPageCacheRule.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.PublicPageCacheRule.Tags.init -> void
+NetPress.Rendering.IPageRenderer.RenderCustomPageAsync(Microsoft.AspNetCore.Http.HttpContext! http, string! template, System.Collections.Generic.IReadOnlyDictionary<string!, object?>! data, NetPress.Rendering.PageRenderOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Rendering.PageRenderOptions
+NetPress.Rendering.PageRenderOptions.<Clone>$() -> NetPress.Rendering.PageRenderOptions!
+NetPress.Rendering.PageRenderOptions.CacheTags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Rendering.PageRenderOptions.CacheTags.init -> void
+NetPress.Rendering.PageRenderOptions.Cacheable.get -> bool
+NetPress.Rendering.PageRenderOptions.Cacheable.init -> void
+NetPress.Rendering.PageRenderOptions.Equals(NetPress.Rendering.PageRenderOptions? other) -> bool
+NetPress.Rendering.PageRenderOptions.PageRenderOptions() -> void
+NetPress.Rendering.PageRenderOptions.StatusCode.get -> int
+NetPress.Rendering.PageRenderOptions.StatusCode.init -> void
+override NetPress.Rendering.PageRenderOptions.Equals(object? obj) -> bool
+override NetPress.Rendering.PageRenderOptions.GetHashCode() -> int
+override NetPress.Rendering.PageRenderOptions.ToString() -> string!
+static NetPress.Rendering.PageRenderOptions.operator !=(NetPress.Rendering.PageRenderOptions? left, NetPress.Rendering.PageRenderOptions? right) -> bool
+static NetPress.Rendering.PageRenderOptions.operator ==(NetPress.Rendering.PageRenderOptions? left, NetPress.Rendering.PageRenderOptions? right) -> bool

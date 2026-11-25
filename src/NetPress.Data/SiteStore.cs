@@ -79,7 +79,7 @@ public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
     private Lazy<SiteSnapshot> _snapshot = new(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>当前快照。</summary>
-    public SiteSnapshot Current => _snapshot.Value;
+    public SiteSnapshot Current => Volatile.Read(ref _snapshot).Value;
 
     /// <summary>快照失效后通知依赖站点地址的运行时配置。</summary>
     public event Action? Refreshed;
@@ -87,17 +87,50 @@ public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
     /// <summary>设置改过之后重新读。</summary>
     public void Refresh()
     {
-        _snapshot = new Lazy<SiteSnapshot>(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
+        Volatile.Write(ref _snapshot, new Lazy<SiteSnapshot>(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication));
         Refreshed?.Invoke();
+    }
+
+    /// <summary>异步预加载新快照后原子替换，避免后续前台请求同步阻塞查库；若期间已有更新刷新则放弃覆盖。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    public async Task RefreshAsync(CancellationToken cancellationToken = default)
+    {
+        var before = Volatile.Read(ref _snapshot);
+        var loaded = await LoadAsync(scopes, cancellationToken);
+        if (ReferenceEquals(Interlocked.CompareExchange(ref _snapshot, new Lazy<SiteSnapshot>(loaded), before), before))
+        {
+            Refreshed?.Invoke();
+        }
     }
 
     /// <summary>站点标识保存后刷新快照并通知区块绑定的数据消费者。</summary>
     public async Task RefreshAfterSaveAsync()
     {
-        Refresh();
+        await RefreshAsync();
         await using var scope = scopes.CreateAsyncScope();
         if (scope.ServiceProvider.GetService<IHooks>() is { } hooks)
             await hooks.DoAsync(BlockBindingHooks.Changed, new BlockBindingChanged(BlockBindingSources.Site), CancellationToken.None);
+    }
+
+    private static async Task<SiteSnapshot> LoadAsync(IServiceScopeFactory scopes, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        try
+        {
+            var site = await db.Sites.AsNoTracking().OrderBy(static s => s.Id).FirstOrDefaultAsync(cancellationToken);
+            var snapshot = site is null ? SiteSnapshot.Default : SiteSnapshot.From(site);
+            var rawGeneral = await db.Settings.AsNoTracking()
+                .Where(static s => s.Key == GeneralSettings.Key)
+                .Select(static s => s.Value)
+                .FirstOrDefaultAsync(cancellationToken);
+            var urlFromRequest = ReadUrlFromRequestSetting(rawGeneral);
+            return snapshot with { UrlFromRequest = urlFromRequest };
+        }
+        catch (System.Data.Common.DbException)
+        {
+            return SiteSnapshot.Default;
+        }
     }
 
     private static SiteSnapshot Load(IServiceScopeFactory scopes)

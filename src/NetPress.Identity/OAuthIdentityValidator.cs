@@ -11,13 +11,35 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 namespace NetPress.Identity;
 
 /// <summary>每次 OAuth 访问都检查当前账户与安全戳，重用实时角色能力和令牌范围。</summary>
-internal sealed class OAuthIdentityValidator(NetPressDbContext db, TimeProvider time)
+internal sealed class OAuthIdentityValidator(NetPressDbContext db, TimeProvider time, RequestAuthContext? authContext = null)
     : IOpenIddictValidationHandler<OpenIddictValidationEvents.ProcessAuthenticationContext>
 {
     public async ValueTask HandleAsync(OpenIddictValidationEvents.ProcessAuthenticationContext context)
     {
         if (context.AccessTokenPrincipal is not { } principal)
         {
+            return;
+        }
+
+        if (authContext is not null)
+        {
+            if (!long.TryParse(principal.GetClaim(Claims.Subject), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            {
+                context.Reject(Errors.InvalidToken, "账户状态已变化，请重新授权");
+                return;
+            }
+
+            var snapshot = await authContext.GetAsync(id, context.CancellationToken);
+            if (!snapshot.Exists || snapshot.LockoutEnd > time.GetUtcNow()
+                || principal.GetClaim(OAuthIdentity.StampClaim) is not { } stamp || stamp != snapshot.SecurityStamp)
+            {
+                context.Reject(Errors.InvalidToken, "账户状态已变化，请重新授权");
+                return;
+            }
+
+            principal.SetClaim(NetPressClaims.UserId, id.ToString(CultureInfo.InvariantCulture));
+            principal.SetClaim(NetPressClaims.UserName, snapshot.UserName);
+            principal.SetClaim(NetPressClaims.TokenScopes, string.Join(' ', principal.GetScopes()));
             return;
         }
 

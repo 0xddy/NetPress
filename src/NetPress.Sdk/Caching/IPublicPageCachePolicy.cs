@@ -18,6 +18,9 @@ public sealed record PublicPageCacheRule(TimeSpan Lifetime, string Partition = "
 
     /// <summary>普通文案编辑后，允许在条目原有有效期内使用旧输出。访问条件或其它公开依赖发生变化时立即失效。</summary>
     public bool KeepDuringEditorialChanges { get; init; }
+
+    /// <summary>策略附带的依赖标签，随条目一起写入输出缓存与入口极速缓存，便于按策略统一清理。</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
 }
 
 /// <summary>公开只读数据使用的缓存区域，扩展可用自己的区域名。</summary>

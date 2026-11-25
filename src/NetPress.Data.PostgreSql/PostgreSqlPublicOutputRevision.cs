@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -8,8 +9,10 @@ using NetPress.Diagnostics;
 namespace NetPress.Data.PostgreSql;
 
 /// <summary>在 PostgreSQL 事务内按语句跟踪核心和插件表的公开输出版本。</summary>
-internal static class PostgreSqlPublicOutputRevision
+internal static partial class PostgreSqlPublicOutputRevision
 {
+    private readonly record struct ExistingTrigger(string Function, string Definition);
+
     internal static async Task EnsureAsync(DbContext database, CancellationToken cancellationToken)
     {
         var sql = database.GetService<ISqlGenerationHelper>();
@@ -21,6 +24,25 @@ internal static class PostgreSqlPublicOutputRevision
         {
             command.CommandText = text;
             return command.ExecuteObservedNonQueryAsync(cancellationToken);
+        }
+
+        async Task<List<string>> ColumnsAsync(string tableSchema, string tableName)
+        {
+            var names = new List<string>();
+            command.CommandText = "SELECT column_name FROM information_schema.columns WHERE table_schema = @schema AND table_name = @table";
+            var schemaParam = command.CreateParameter();
+            schemaParam.ParameterName = "schema";
+            schemaParam.Value = tableSchema;
+            command.Parameters.Add(schemaParam);
+            var tableParam = command.CreateParameter();
+            tableParam.ParameterName = "table";
+            tableParam.Value = tableName;
+            command.Parameters.Add(tableParam);
+            await using var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                names.Add(reader.GetString(0));
+            command.Parameters.Clear();
+            return names;
         }
 
         command.CommandText = "SELECT pg_catalog.current_schema()::text";
@@ -59,9 +81,9 @@ internal static class PostgreSqlPublicOutputRevision
                 """);
         }
 
-        var existing = new Dictionary<(string Schema, string Table, string Trigger), string>();
+        var existing = new Dictionary<(string Schema, string Table, string Trigger), ExistingTrigger>();
         command.CommandText = """
-            SELECT n.nspname, c.relname, t.tgname, p.proname
+            SELECT n.nspname, c.relname, t.tgname, p.proname, pg_catalog.pg_get_triggerdef(t.oid)
             FROM pg_catalog.pg_trigger t
             JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -75,7 +97,7 @@ internal static class PostgreSqlPublicOutputRevision
         await using (var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
-                existing.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2)), reader.GetString(3));
+                existing.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2)), new ExistingTrigger(reader.GetString(3), reader.GetString(4)));
         }
         command.Parameters.Clear();
 
@@ -85,27 +107,36 @@ internal static class PostgreSqlPublicOutputRevision
         {
             var tableSchema = table.Schema ?? schema;
             var name = sql.DelimitIdentifier(table.Name, tableSchema);
-            existing.TryGetValue((tableSchema, table.Name, triggerName), out var function);
-            existing.TryGetValue((tableSchema, table.Name, triggerName + "_edit"), out var updateFunction);
-            var operationalColumns = PublicOutputRevisionTables.OperationalColumns(table.Name);
+            var hasMain = existing.TryGetValue((tableSchema, table.Name, triggerName), out var mainTrigger);
+            var hasUpdate = existing.TryGetValue((tableSchema, table.Name, triggerName + "_edit"), out var existingUpdate);
+            var hasInsert = existing.TryGetValue((tableSchema, table.Name, triggerName + "_insert"), out var existingInsert);
+            var hasDelete = existing.TryGetValue((tableSchema, table.Name, triggerName + "_delete"), out var existingDelete);
+            var operationalColumns = PublicOutputRevisionTables.OperationalColumns(table);
+            string DropAll() => $"""
+                DROP TRIGGER IF EXISTS {trigger} ON {name};
+                DROP TRIGGER IF EXISTS {updateTrigger} ON {name};
+                DROP TRIGGER IF EXISTS {insertTrigger} ON {name};
+                DROP TRIGGER IF EXISTS {deleteTrigger} ON {name};
+                """;
+
             if (!tracked)
             {
-                if (function is not null || updateFunction is not null)
+                if (hasMain || hasUpdate || hasInsert || hasDelete)
                 {
-                    changes.Add($"""
-                        DROP TRIGGER IF EXISTS {trigger} ON {name};
-                        DROP TRIGGER IF EXISTS {updateTrigger} ON {name};
-                        """);
+                    changes.Add(DropAll());
                 }
                 continue;
             }
             if (database is NetPressDbContext && table.Name == "contents")
             {
-                if (updateFunction == editName && function == strictName)
+                if (hasMain && mainTrigger.Function == strictName
+                    && hasUpdate && existingUpdate.Function == editName
+                    && !hasInsert && !hasDelete)
+                {
                     continue;
+                }
                 changes.Add($"""
-                    DROP TRIGGER IF EXISTS {trigger} ON {name};
-                    DROP TRIGGER IF EXISTS {updateTrigger} ON {name};
+                    {DropAll()}
                     CREATE TRIGGER {trigger} AFTER INSERT OR DELETE OR TRUNCATE ON {name}
                         FOR EACH STATEMENT EXECUTE FUNCTION {strictFunction}();
                     CREATE TRIGGER {updateTrigger} AFTER UPDATE ON {name}
@@ -116,17 +147,15 @@ internal static class PostgreSqlPublicOutputRevision
             }
             else if (database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Documents)
             {
-                if (function == strictName && updateFunction == strictName &&
-                    existing.GetValueOrDefault((tableSchema, table.Name, triggerName + "_insert")) == strictName &&
-                    existing.GetValueOrDefault((tableSchema, table.Name, triggerName + "_delete")) == strictName)
+                if (hasMain && mainTrigger.Function == strictName
+                    && hasUpdate && existingUpdate.Function == strictName
+                    && hasInsert && existingInsert.Function == strictName
+                    && hasDelete && existingDelete.Function == strictName)
                 {
                     continue;
                 }
                 changes.Add($"""
-                    DROP TRIGGER IF EXISTS {trigger} ON {name};
-                    DROP TRIGGER IF EXISTS {updateTrigger} ON {name};
-                    DROP TRIGGER IF EXISTS {insertTrigger} ON {name};
-                    DROP TRIGGER IF EXISTS {deleteTrigger} ON {name};
+                    {DropAll()}
                     CREATE TRIGGER {trigger} AFTER TRUNCATE ON {name} FOR EACH STATEMENT EXECUTE FUNCTION {strictFunction}();
                     {DocumentTrigger(insertTrigger, "INSERT")}
                     {DocumentTrigger(updateTrigger, "UPDATE")}
@@ -142,12 +171,32 @@ internal static class PostgreSqlPublicOutputRevision
             }
             else if (operationalColumns.Count > 0)
             {
-                if (function == strictName && updateFunction == strictName)
+                var tableColumns = await ColumnsAsync(tableSchema, table.Name);
+                var hasTrackedColumns = tableColumns.Any(column => !operationalColumns.Contains(column, StringComparer.Ordinal));
+                if (!hasTrackedColumns)
+                {
+                    if (hasMain && mainTrigger.Function == strictName && !HasUpdateEvent(mainTrigger.Definition)
+                        && !hasUpdate && !hasInsert && !hasDelete)
+                    {
+                        continue;
+                    }
+                    changes.Add($"""
+                        {DropAll()}
+                        CREATE TRIGGER {trigger} AFTER INSERT OR DELETE OR TRUNCATE ON {name}
+                            FOR EACH STATEMENT EXECUTE FUNCTION {strictFunction}();
+                        """);
                     continue;
-                var ignoredColumns = "ARRAY['" + string.Join("','", operationalColumns) + "']";
+                }
+
+                if (hasMain && mainTrigger.Function == strictName && !HasUpdateEvent(mainTrigger.Definition)
+                    && hasUpdate && existingUpdate.Function == strictName && MatchesExcludedColumns(existingUpdate.Definition, operationalColumns)
+                    && !hasInsert && !hasDelete)
+                {
+                    continue;
+                }
+                var ignoredColumns = "ARRAY[" + string.Join(",", operationalColumns.Select(static c => $"'{c.Replace("'", "''", StringComparison.Ordinal)}'")) + "]";
                 changes.Add($"""
-                    DROP TRIGGER IF EXISTS {trigger} ON {name};
-                    DROP TRIGGER IF EXISTS {updateTrigger} ON {name};
+                    {DropAll()}
                     CREATE TRIGGER {trigger} AFTER INSERT OR DELETE OR TRUNCATE ON {name}
                         FOR EACH STATEMENT EXECUTE FUNCTION {strictFunction}();
                     CREATE TRIGGER {updateTrigger} AFTER UPDATE ON {name} FOR EACH ROW
@@ -159,11 +208,15 @@ internal static class PostgreSqlPublicOutputRevision
             else
             {
                 var history = database is NetPressDbContext && table.Name == "content_revisions";
-                if (function == (history ? editName : strictName))
+                var expectedFunction = history ? editName : strictName;
+                if (hasMain && mainTrigger.Function == expectedFunction && HasUpdateEvent(mainTrigger.Definition)
+                    && !hasUpdate && !hasInsert && !hasDelete)
+                {
                     continue;
+                }
                 var target = history ? editFunction : strictFunction;
                 changes.Add($"""
-                    DROP TRIGGER IF EXISTS {trigger} ON {name};
+                    {DropAll()}
                     CREATE TRIGGER {trigger} AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON {name}
                         FOR EACH STATEMENT EXECUTE FUNCTION {target}();
                     """);
@@ -216,4 +269,38 @@ internal static class PostgreSqlPublicOutputRevision
             return ExecuteAsync($"CREATE OR REPLACE FUNCTION {function}() RETURNS pg_catalog.trigger LANGUAGE plpgsql SET search_path = pg_catalog AS E'{body}'");
         }
     }
+
+    private static bool HasUpdateEvent(string definition)
+    {
+        var afterIndex = definition.IndexOf(" AFTER ", StringComparison.OrdinalIgnoreCase);
+        var onIndex = afterIndex >= 0 ? definition.IndexOf(" ON ", afterIndex, StringComparison.OrdinalIgnoreCase) : -1;
+        if (afterIndex < 0 || onIndex < 0)
+            return false;
+        return definition[afterIndex..onIndex].Contains("UPDATE", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool MatchesExcludedColumns(string definition, IReadOnlyList<string> expected)
+    {
+        var matches = ExcludedArrayRegex().Matches(definition);
+        if (matches.Count != 2)
+            return false;
+        var expectedSorted = expected.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        foreach (Match match in matches)
+        {
+            var actual = QuotedLiteralRegex().Matches(match.Groups[1].Value)
+                .Select(static item => item.Groups[1].Value.Replace("''", "'", StringComparison.Ordinal))
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+            if (!actual.SequenceEqual(expectedSorted, StringComparer.Ordinal))
+                return false;
+        }
+        return true;
+    }
+
+    [GeneratedRegex(@"ARRAY\[((?:'(?:''|[^'])*'(?:::[a-z0-9_.\s]+)?(?:\s*,\s*)?)+)\]", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ExcludedArrayRegex();
+
+    [GeneratedRegex(@"'((?:''|[^'])*)'", RegexOptions.CultureInvariant)]
+    private static partial Regex QuotedLiteralRegex();
 }

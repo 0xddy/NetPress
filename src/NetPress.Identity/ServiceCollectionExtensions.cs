@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -76,6 +77,7 @@ public static class ServiceCollectionExtensions
                 .AddRoles<RoleRecord>()
                 .AddEntityFrameworkStores<NetPressDbContext>()
                 .AddDefaultTokenProviders();   // 找回密码的令牌（数据保护签名，默认一天有效）
+            shell.AddScoped<IUserStore<UserRecord>, AuthInvalidatingUserStore>();
 
             // 默认方案按请求选：带 Bearer 令牌走令牌方案，否则 cookie；API 路径下未登录给 401 / 403 而不是跳登录页
             shell.AddAuthentication(NetPressAuthentication.DefaultScheme)
@@ -133,15 +135,48 @@ public static class ServiceCollectionExtensions
                 })
                 .AddScheme<AuthenticationSchemeOptions, AccessTokenAuthenticationHandler>(NetPressAuthentication.TokenScheme, null);
             shell.AddAuthorizationCore();
+            shell.AddSingleton(sp =>
+            {
+                var configuredSeconds = settings.AuthCacheSeconds;
+                if (configuredSeconds <= 0 && host.GetService<IConfiguration>() is { } configuration)
+                {
+                    configuredSeconds = configuration.GetValue("Identity:AuthCacheSeconds", 0);
+                }
+
+                var effectiveOptions = configuredSeconds == settings.AuthCacheSeconds
+                    ? settings
+                    : new NetPressIdentityOptions { AuthCacheSeconds = configuredSeconds };
+                return new ShellAuthSnapshotCache(effectiveOptions, sp.GetRequiredService<TimeProvider>());
+            });
+            shell.AddScoped<RequestAuthContext>();
             shell.AddScoped<IAuthorizationHandler, ContentOperationHandler>();
-            shell.AddScoped<IClaimsTransformation, RoleClaimsTransformation>();
+            shell.AddScoped<IClaimsTransformation>(static sp => new RoleClaimsTransformation(sp.GetRequiredService<NetPressDbContext>())
+            {
+                AuthContext = sp.GetRequiredService<RequestAuthContext>(),
+            });
             shell.AddScoped<IAccessTokenService, AccessTokenService>();
 
             shell.AddScoped<ICurrentUser, CurrentUser>();
-            shell.AddScoped<ICapabilityChecker, CapabilityChecker>();
+            shell.AddScoped<ICapabilityChecker>(static sp => new CapabilityChecker(
+                sp.GetRequiredService<NetPressDbContext>(),
+                sp.GetRequiredService<ICapabilityRegistry>(),
+                sp.GetRequiredService<IHooks>())
+            {
+                AuthContext = sp.GetRequiredService<RequestAuthContext>(),
+            });
             shell.AddScoped<IContentAuthorizer, ContentAuthorizer>();
-            shell.AddScoped<IUserDirectory, UserDirectory>();
-            shell.AddScoped<IRoleDirectory, RoleDirectory>();
+            shell.AddScoped<IUserDirectory>(static sp =>
+            {
+                var directory = ActivatorUtilities.CreateInstance<UserDirectory>(sp);
+                directory.AuthContext = sp.GetRequiredService<RequestAuthContext>();
+                return directory;
+            });
+            shell.AddScoped<IRoleDirectory>(static sp =>
+            {
+                var directory = ActivatorUtilities.CreateInstance<RoleDirectory>(sp);
+                directory.AuthContext = sp.GetRequiredService<RequestAuthContext>();
+                return directory;
+            });
         }));
         services.AddSingleton<IShellPipelineContributor, AuthenticationPipeline>();
         services.AddSingleton<IShellEndpointContributor, OAuthEndpoints>();

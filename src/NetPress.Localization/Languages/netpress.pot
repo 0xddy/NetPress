@@ -3968,7 +3968,7 @@ msgid "Comment.ContentIdIsMissing"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/CommentEndpoints.cs:133
-#: src/NetPress.Api/ServiceCollectionExtensions.cs:224
+#: src/NetPress.Api/ServiceCollectionExtensions.cs:266
 msgid "Comment.MissingOrInvalidAntiForgeryToken"
 msgstr ""
 
@@ -27450,7 +27450,7 @@ msgstr ""
 msgid "ThemesPage.WithAssembliesActivatingRebuildsTheSiteRuntime"
 msgstr ""
 
-#: src/NetPress.Theming/FluidPageRenderer.cs:745
+#: src/NetPress.Theming/FluidPageRenderer.cs:770
 msgid "Theming.NotFoundTitle"
 msgstr ""
 
@@ -27458,15 +27458,15 @@ msgstr ""
 msgid "Theming.PageFraction"
 msgstr ""
 
-#: src/NetPress.Theming/FluidPageRenderer.cs:755
+#: src/NetPress.Theming/FluidPageRenderer.cs:780
 msgid "Theming.SearchTitle"
 msgstr ""
 
-#: src/NetPress.Theming/FluidPageRenderer.cs:218
+#: src/NetPress.Theming/FluidPageRenderer.cs:239
 msgid "Theming.TemplateErrorMessage"
 msgstr ""
 
-#: src/NetPress.Theming/FluidPageRenderer.cs:217
+#: src/NetPress.Theming/FluidPageRenderer.cs:238
 msgid "Theming.TemplateErrorTitle"
 msgstr ""
 

@@ -15,6 +15,16 @@ public interface IPluginDatabase
     /// <param name="migrationsAssembly">迁移所在的程序集（通常就是插件主程序集）。</param>
     void Configure(DbContextOptionsBuilder options, string pluginId, Assembly migrationsAssembly);
 
+    /// <summary>配置只读副本查询用的上下文选项（关闭跟踪；若站点未配置读副本则透明回落主库）。</summary>
+    /// <param name="options">选项构建器。</param>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <param name="migrationsAssembly">模型所在程序集。</param>
+    void ConfigureReadOnly(DbContextOptionsBuilder options, string pluginId, Assembly migrationsAssembly)
+    {
+        Configure(options, pluginId, migrationsAssembly);
+        options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
+    }
+
     /// <summary>执行插件迁移及数据库提供者所需的初始化。</summary>
     /// <param name="database">插件上下文。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -101,6 +111,28 @@ public static class PluginDbContextServiceCollectionExtensions
             provider.GetRequiredService<IPluginDatabase>().Configure(options, plugin.Id, typeof(TContext).Assembly);
         });
         services.AddSingleton<IPluginMigrator>(new PluginDbContextMigrator<TContext>(plugin.Id));
+        return services;
+    }
+
+    /// <summary>
+    /// 登记只读查询用的 <typeparamref name="TContext"/>（请求作用域、默认 <c>NoTracking</c>、禁止写入且不注册迁移器）：
+    /// 站点配置了只读副本时指向读库，未配置时透明回落主库只读。注意读副本可能存在主从复制延迟，适用于可容忍短暂延迟的高频列表/搜索查询；
+    /// 写后立即可见或需要回填共享整页公开缓存的强一致渲染请继续读取主库插件上下文。
+    /// </summary>
+    /// <typeparam name="TContext">只读上下文类型。</typeparam>
+    /// <param name="services">服务集合。</param>
+    /// <param name="plugin">当前插件。</param>
+    /// <returns>服务集合。</returns>
+    public static IServiceCollection AddPluginReadOnlyDbContext<TContext>(this IServiceCollection services, PluginContext plugin)
+        where TContext : PluginDbContext
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(plugin);
+        services.AddDbContext<TContext>((provider, options) =>
+        {
+            ((IDbContextOptionsBuilderInfrastructure)options).AddOrUpdateExtension(new PluginDbContextOptionsExtension(plugin.Id));
+            provider.GetRequiredService<IPluginDatabase>().ConfigureReadOnly(options, plugin.Id, typeof(TContext).Assembly);
+        });
         return services;
     }
 

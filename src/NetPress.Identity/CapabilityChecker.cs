@@ -20,6 +20,9 @@ public sealed class CapabilityChecker : ICapabilityChecker
     private readonly ICapabilityRegistry _registry;
     private readonly IHooks _hooks;
     private readonly Dictionary<ClaimsPrincipal, IReadOnlySet<string>> _cache = new(ReferenceEqualityComparer.Instance);
+    private int _cacheVersion;
+
+    internal RequestAuthContext? AuthContext { get; set; }
 
     /// <summary>创建判定器。</summary>
     /// <param name="db">核心数据库上下文。</param>
@@ -39,7 +42,13 @@ public sealed class CapabilityChecker : ICapabilityChecker
     public async ValueTask<IReadOnlySet<string>> CapabilitiesAsync(ClaimsPrincipal principal, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(principal);
-        if (_cache.TryGetValue(principal, out var cached))
+        var currentVersion = AuthContext?.Version ?? 0;
+        if (_cacheVersion != currentVersion)
+        {
+            _cache.Clear();
+            _cacheVersion = currentVersion;
+        }
+        else if (_cache.TryGetValue(principal, out var cached))
         {
             return cached;
         }
@@ -51,27 +60,51 @@ public sealed class CapabilityChecker : ICapabilityChecker
         }
         else if (principal.GetUserId() is { } userId)
         {
-            var rows = await (
-                from ur in _db.UserRoles.AsNoTracking()
-                join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
-                join c in _db.RoleClaims.AsNoTracking().Where(static c => c.ClaimType == RoleRecord.CapabilityClaimType && c.ClaimValue != null)
-                    on r.Id equals c.RoleId into claims
-                from c in claims.DefaultIfEmpty()
-                where ur.UserId == userId
-                select new { RoleName = r.Name, ClaimValue = c != null ? c.ClaimValue : null })
-                .ToListAsync(cancellationToken);
-
-            if (rows.Any(static x => x.RoleName == CoreRoles.Administrator))
+            if (AuthContext is { } authContext)
             {
-                set.UnionWith(_registry.All.Select(static c => c.Name));
+                var snapshot = await authContext.GetAsync(userId, cancellationToken);
+                if (snapshot.Exists)
+                {
+                    if (snapshot.Roles.Contains(CoreRoles.Administrator, StringComparer.Ordinal))
+                    {
+                        set.UnionWith(_registry.All.Select(static c => c.Name));
+                    }
+                    else
+                    {
+                        foreach (var claim in snapshot.CapabilityClaims)
+                        {
+                            if (_registry.Contains(claim))
+                            {
+                                set.Add(claim);
+                            }
+                        }
+                    }
+                }
             }
             else
             {
-                foreach (var row in rows)
+                var rows = await (
+                    from ur in _db.UserRoles.AsNoTracking()
+                    join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
+                    join c in _db.RoleClaims.AsNoTracking().Where(static c => c.ClaimType == RoleRecord.CapabilityClaimType && c.ClaimValue != null)
+                        on r.Id equals c.RoleId into claims
+                    from c in claims.DefaultIfEmpty()
+                    where ur.UserId == userId
+                    select new { RoleName = r.Name, ClaimValue = c != null ? c.ClaimValue : null })
+                    .ToListAsync(cancellationToken);
+
+                if (rows.Any(static x => x.RoleName == CoreRoles.Administrator))
                 {
-                    if (row.ClaimValue is { } claim && _registry.Contains(claim))
+                    set.UnionWith(_registry.All.Select(static c => c.Name));
+                }
+                else
+                {
+                    foreach (var row in rows)
                     {
-                        set.Add(claim);
+                        if (row.ClaimValue is { } claim && _registry.Contains(claim))
+                        {
+                            set.Add(claim);
+                        }
                     }
                 }
             }

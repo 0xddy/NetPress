@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -8,7 +9,7 @@ using NetPress.Diagnostics;
 namespace NetPress.Data.Sqlite;
 
 /// <summary>在 SQLite 主库为核心和插件表安装事务内的公开输出版本跟踪。</summary>
-internal static class SqlitePublicOutputRevision
+internal static partial class SqlitePublicOutputRevision
 {
     private static readonly string[] Actions = ["INSERT", "UPDATE", "DELETE"];
     private static readonly string[] EditorialColumns = ["editorial_base", "editorial_revision"];
@@ -62,7 +63,8 @@ internal static class SqlitePublicOutputRevision
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(table.Name)))[..32];
             string? editable = null;
             string? publicColumnsChanged = null;
-            var operationalColumns = PublicOutputRevisionTables.OperationalColumns(table.Name);
+            var skipUpdate = false;
+            var operationalColumns = PublicOutputRevisionTables.OperationalColumns(table);
             if (database is NetPressDbContext && table.Name == "contents")
             {
                 var compared = PublicOutputRevisionTables.StrictContentColumns(await ColumnsAsync(table.Name)).Select(sql.DelimitIdentifier);
@@ -72,14 +74,17 @@ internal static class SqlitePublicOutputRevision
             else if (operationalColumns.Count > 0)
             {
                 var compared = (await ColumnsAsync(table.Name)).Except(operationalColumns, StringComparer.Ordinal)
-                    .Order(StringComparer.Ordinal).Select(sql.DelimitIdentifier);
-                publicColumnsChanged = string.Join(" OR ", compared.Select(column => $"OLD.{column} COLLATE BINARY IS NOT NEW.{column}"));
+                    .Order(StringComparer.Ordinal).Select(sql.DelimitIdentifier).ToArray();
+                if (compared.Length == 0)
+                    skipUpdate = true;
+                else
+                    publicColumnsChanged = string.Join(" OR ", compared.Select(column => $"OLD.{column} COLLATE BINARY IS NOT NEW.{column}"));
             }
             foreach (var action in Actions)
             {
                 var triggerName = $"np_public_{hash}_{action.ToLowerInvariant()}";
                 var trigger = sql.DelimitIdentifier(triggerName);
-                if (!tracked)
+                if (!tracked || (action == "UPDATE" && skipUpdate))
                 {
                     if (existing.ContainsKey(triggerName))
                     {
@@ -105,8 +110,12 @@ internal static class SqlitePublicOutputRevision
                     : action == "UPDATE" ? publicColumnsChanged : null;
                 var guard = condition is null ? "" : $" AND ({condition})";
                 var update = $"SET {assignments} WHERE id = 1 AND observing = 1{guard};";
-                if (existing.TryGetValue(triggerName, out var definition) && definition.Contains(update, StringComparison.Ordinal))
+                var expectedBody = $"BEGIN UPDATE {revision} {update} END";
+                if (existing.TryGetValue(triggerName, out var definition)
+                    && NormalizeSql(definition).EndsWith(NormalizeSql(expectedBody), StringComparison.Ordinal))
+                {
                     continue;
+                }
                 // SQLite 的触发器体内禁止限定目标表名，替换与一次严格版本推进在同一迁移事务提交。
                 await ExecuteAsync($"""
                     DROP TRIGGER IF EXISTS main.{trigger};
@@ -123,4 +132,9 @@ internal static class SqlitePublicOutputRevision
             await ExecuteAsync($"UPDATE main.{revision} SET revision = revision + 1 WHERE id = 1;");
         await transaction.CommitAsync(cancellationToken);
     }
+
+    private static string NormalizeSql(string text) => WhitespaceRegex().Replace(text, " ").Trim().TrimEnd(';').Trim();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex WhitespaceRegex();
 }

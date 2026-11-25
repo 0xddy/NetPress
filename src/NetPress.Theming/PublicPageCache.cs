@@ -105,13 +105,22 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
             var key = string.Join('|', versionKey, rule.Partition,
                 Uri.EscapeDataString(entryPathBase), Uri.EscapeDataString(entryPath),
                 entryOrigin, entryCulture);
-            var page = new PublicPageCacheRequest(store, key, rule, logger, retain ? generation : null, revalidate, generation);
+            var tagTracker = services.GetService<PageTagInvalidationTracker>();
+            var tagSequenceAtStart = tagTracker?.CurrentSequence ?? 0;
+            var initialHeaders = PublicPageCacheRequest.SnapshotHeaders(http.Response);
+            var page = new PublicPageCacheRequest(store, key, rule, logger, retain ? generation : null, revalidate, generation, initialHeaders);
             page.AddTag(versionTag);
+            foreach (var ruleTag in rule.Tags)
+            {
+                if (!string.IsNullOrWhiteSpace(ruleTag))
+                    page.AddTag(ruleTag);
+            }
             http.Features.Set<IPageCacheFeature>(page);
             try
             {
                 await next(http);
-                if (page.HasCandidate && page.CanShare(http))
+                var tagsStillFresh = tagTracker is null || !page.HasInvalidatedTags(tagTracker, tagSequenceAtStart);
+                if (page.HasCandidate && page.CanShare(http) && tagsStillFresh)
                 {
                     try
                     {
@@ -119,25 +128,47 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
                         {
                             // 同一保留槽位的并发写入有序。获取锁后再采样，旧请求不能覆盖新版。
                             await using var lease = await services.GetRequiredService<IDistributedLock>().AcquireAsync("netpress:page-write:" + key, http.RequestAborted);
-                            if (generation == await database.ReadAsync(http.RequestAborted))
+                            if (generation == await database.ReadAsync(http.RequestAborted)
+                                && (tagTracker is null || !page.HasInvalidatedTags(tagTracker, tagSequenceAtStart)))
                             {
                                 await page.StoreAsync(http.Response, http.RequestAborted);
-                                if (fastCache is not null && page.TryBuildFastEntry(entryPath, entryPathBase, entryOrigin, entryCulture, out var fastEntry))
+                                if (tagTracker is not null && page.TryGetInvalidatedTags(tagTracker, tagSequenceAtStart, out var invalidatedAfterStore))
+                                {
+                                    await EvictTagsAsync(store, invalidatedAfterStore, page.GetEvictableSpecificTags(), http.RequestAborted);
+                                }
+                                else if (fastCache is not null && page.TryBuildFastEntry(http, entryPath, entryPathBase, entryOrigin, entryCulture, out var fastEntry))
                                 {
                                     await fastCache.StoreAsync(fastEntry, http.RequestAborted);
+                                    if (tagTracker is not null && page.TryGetInvalidatedTags(tagTracker, tagSequenceAtStart, out var invalidatedAfterFast))
+                                    {
+                                        var fallbackTags = page.GetEvictableSpecificTags();
+                                        await EvictTagsAsync(store, invalidatedAfterFast, fallbackTags, http.RequestAborted);
+                                        await EvictFastTagsAsync(fastCache, invalidatedAfterFast, fallbackTags, http.RequestAborted);
+                                    }
                                 }
                             }
                         }
-                        else if (generation == await database.ReadAsync(http.RequestAborted))
+                        else if (generation == await database.ReadAsync(http.RequestAborted)
+                            && (tagTracker is null || !page.HasInvalidatedTags(tagTracker, tagSequenceAtStart)))
                         {
                             await page.StoreAsync(http.Response, http.RequestAborted);
                             if (generation != await database.ReadAsync(http.RequestAborted))
                             {
                                 await store.EvictByTagAsync(versionTag, http.RequestAborted);
                             }
-                            else if (fastCache is not null && page.TryBuildFastEntry(entryPath, entryPathBase, entryOrigin, entryCulture, out var fastEntry))
+                            else if (tagTracker is not null && page.TryGetInvalidatedTags(tagTracker, tagSequenceAtStart, out var invalidatedAfterStore))
+                            {
+                                await EvictTagsAsync(store, invalidatedAfterStore, page.GetEvictableSpecificTags(), http.RequestAborted);
+                            }
+                            else if (fastCache is not null && page.TryBuildFastEntry(http, entryPath, entryPathBase, entryOrigin, entryCulture, out var fastEntry))
                             {
                                 await fastCache.StoreAsync(fastEntry, http.RequestAborted);
+                                if (tagTracker is not null && page.TryGetInvalidatedTags(tagTracker, tagSequenceAtStart, out var invalidatedAfterFast))
+                                {
+                                    var fallbackTags = page.GetEvictableSpecificTags();
+                                    await EvictTagsAsync(store, invalidatedAfterFast, fallbackTags, http.RequestAborted);
+                                    await EvictFastTagsAsync(fastCache, invalidatedAfterFast, fallbackTags, http.RequestAborted);
+                                }
                             }
                         }
                     }
@@ -146,10 +177,14 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
                         PageOutputCacheLog.StoreFailed(logger, "写入或回收", error);
                     }
                 }
-                else if (fastCache is not null && page.HasHitWarmCandidate && page.CanShare(http)
-                    && page.TryBuildFastEntry(entryPath, entryPathBase, entryOrigin, entryCulture, out var warmEntry))
+                else if (fastCache is not null && page.HasHitWarmCandidate && page.CanShare(http) && tagsStillFresh
+                    && page.TryBuildFastEntry(http, entryPath, entryPathBase, entryOrigin, entryCulture, out var warmEntry))
                 {
                     await fastCache.StoreAsync(warmEntry, http.RequestAborted);
+                    if (tagTracker is not null && page.TryGetInvalidatedTags(tagTracker, tagSequenceAtStart, out var invalidatedAfterWarm))
+                    {
+                        await EvictFastTagsAsync(fastCache, invalidatedAfterWarm, page.GetEvictableSpecificTags(), http.RequestAborted);
+                    }
                 }
             }
             finally
@@ -173,6 +208,20 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
         var selected = PublicReadCache.Combine(rules);
         return listed && selected is not null && selected.Lifetime > explicitLifetime ? selected with { Lifetime = explicitLifetime } : selected;
     }
+
+    private static async ValueTask EvictTagsAsync(IOutputCacheStore store, IReadOnlyList<string> invalidatedTags, IReadOnlyList<string> fallbackTags, CancellationToken cancellationToken)
+    {
+        var targets = invalidatedTags.Count > 0 ? invalidatedTags : fallbackTags;
+        foreach (var tag in targets)
+            await store.EvictByTagAsync(tag, cancellationToken);
+    }
+
+    private static async ValueTask EvictFastTagsAsync(IFastPageCache fastCache, IReadOnlyList<string> invalidatedTags, IReadOnlyList<string> fallbackTags, CancellationToken cancellationToken)
+    {
+        var targets = invalidatedTags.Count > 0 ? invalidatedTags : fallbackTags;
+        foreach (var tag in targets)
+            await fastCache.InvalidateByTagAsync(tag, cancellationToken);
+    }
 }
 
 /// <summary>整页重新渲染前，同步本 Shell 内长于请求寿命的站点快照、模板和主题设置。</summary>
@@ -193,8 +242,8 @@ internal sealed class PublicPageCacheState : IDisposable
             var services = http.RequestServices;
             if (refreshObjects)
                 services.GetService<IObjectCache>()?.Clear();
-            services.GetRequiredService<SiteSnapshotProvider>().Refresh();
-            services.GetRequiredService<PermalinkSettingsProvider>().Refresh();
+            await services.GetRequiredService<SiteSnapshotProvider>().RefreshAsync(http.RequestAborted);
+            await services.GetRequiredService<PermalinkSettingsProvider>().RefreshAsync(http.RequestAborted);
             var runtime = services.GetRequiredService<ThemeRuntime>();
             if (runtime.Theme is { } theme && services.GetService<ITemplateOverrideStore>() is TemplateOverrideStore templates)
                 await templates.RefreshRuntimeAsync(theme.Id, http.RequestAborted);
@@ -212,7 +261,7 @@ internal sealed class PublicPageCacheState : IDisposable
 
 /// <summary>本次渲染的候选输出。存储中携带旧随机数，命中时替换为当次请求新生成的随机数。</summary>
 internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pathKey, PublicPageCacheRule rule, ILogger logger,
-    long? editorialVersion, bool revalidate, long observedGeneration) : IPageCacheFeature
+    long? editorialVersion, bool revalidate, long observedGeneration, Dictionary<string, string> initialHeaders) : IPageCacheFeature
 {
     private const int NonceLength = 32;
     private const int MaximumBytes = 256 * 1024;
@@ -227,7 +276,10 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
     private readonly List<string> _earlyHints = [];
     private readonly HashSet<string> _tags = new(StringComparer.Ordinal) { CacheTags.Contents, CacheTags.Shell, CacheTags.Theme };
     private volatile bool _excluded;
+    private readonly Dictionary<string, string> _initialHeaders = initialHeaders;
     private Dictionary<string, string>? _headers;
+
+    public static Dictionary<string, string> SnapshotHeaders(HttpResponse response) => RenderHeaders(response);
 
     public bool HasCandidate => !_excluded && _candidate is not null;
 
@@ -271,10 +323,17 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         _delivery = delivery;
     }
 
-    public bool TryBuildFastEntry(string path, string pathBase, string origin, string culture, out FastPageCacheEntry entry)
+    public bool TryBuildFastEntry(HttpContext http, string path, string pathBase, string origin, string culture, out FastPageCacheEntry entry)
     {
         var html = _stagedHtml ?? _hitHtml;
         if (_excluded || html is null)
+        {
+            entry = null!;
+            return false;
+        }
+
+        var lifetime = EffectiveLifetime(http);
+        if (lifetime <= TimeSpan.Zero)
         {
             entry = null!;
             return false;
@@ -306,8 +365,8 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
             AllowBrotli = _delivery is null || _delivery.Brotli,
             AllowGzip = _delivery is null || _delivery.Gzip,
             AllowETag = _delivery is null || _delivery.ETag,
-            Lifetime = rule.Lifetime,
-            StaleWhileRevalidate = editorialVersion.HasValue ? rule.Lifetime : TimeSpan.Zero,
+            Lifetime = lifetime,
+            StaleWhileRevalidate = editorialVersion.HasValue ? lifetime : TimeSpan.Zero,
             Revision = observedGeneration,
             SharedStorage = rule.StoreKey is not null,
             Tags = tags,
@@ -333,18 +392,52 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
                 && !policy.NoStore && !policy.Private && !policy.NoCache && policy.MaxAge != TimeSpan.Zero && policy.SharedMaxAge != TimeSpan.Zero));
     }
 
+    public bool HasInvalidatedTags(PageTagInvalidationTracker tracker, long sinceSequence)
+    {
+        lock (_tags)
+        {
+            return tracker.WasInvalidatedSince(_tags, sinceSequence);
+        }
+    }
+
+    public bool TryGetInvalidatedTags(PageTagInvalidationTracker tracker, long sinceSequence, out IReadOnlyList<string> invalidated)
+    {
+        lock (_tags)
+        {
+            return tracker.TryGetInvalidatedTags(_tags, sinceSequence, out invalidated);
+        }
+    }
+
+    public IReadOnlyList<string> GetEvictableSpecificTags()
+    {
+        lock (_tags)
+        {
+            return [.. _tags.Where(static tag =>
+                tag != CacheTags.Contents
+                && tag != CacheTags.Shell
+                && tag != CacheTags.Theme
+                && !tag.StartsWith("netpress.page-version:", StringComparison.Ordinal))];
+        }
+    }
+
     public async ValueTask<string?> ReadAsync(HttpContext http, IRequestContext request, string nonce, CancellationToken cancellationToken)
     {
-        if (_excluded || http.Response.HasStarted || !CanShare(http) || request.Is404 || request.Data.Count != 0
+        var custom = request as FluidPageRenderer.CustomRequest;
+        var customCacheable = custom is { Cacheable: true };
+        if (_excluded || http.Response.HasStarted || !CanShare(http) || request.Is404
+            || (!customCacheable && request.Data.Count != 0)
+            || (customCacheable && http.Request.QueryString.HasValue)
             || request.Contents.Items.Any(static item => item.IsProtected))
         {
             return null;
         }
-        // 同一路径的查询钩子可能选出不同的内容。只共享相同的一页结果。
-        _key = string.Concat(pathKey, "|", request.Contents.Total.ToString(CultureInfo.InvariantCulture), "|",
-            editorialVersion.HasValue
-                ? string.Join(',', request.Contents.Items.Select(static item => item.Id.ToString(CultureInfo.InvariantCulture)))
-                : string.Join(',', request.Contents.Items.Select(static item => $"{item.Id}.{item.Version}")));
+        // 同一路径的查询钩子可能选出不同的内容。只共享相同的一页结果；自定义公开页按路径与模板隔离。
+        _key = customCacheable
+            ? string.Concat(pathKey, "|custom|", Uri.EscapeDataString(request.Route.Template ?? ""))
+            : string.Concat(pathKey, "|", request.Contents.Total.ToString(CultureInfo.InvariantCulture), "|",
+                editorialVersion.HasValue
+                    ? string.Join(',', request.Contents.Items.Select(static item => item.Id.ToString(CultureInfo.InvariantCulture)))
+                    : string.Join(',', request.Contents.Items.Select(static item => $"{item.Id}.{item.Version}")));
         byte[]? bytes = null;
         try
         {
@@ -362,7 +455,19 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
             || editorialVersion is { } current && BinaryPrimitives.ReadInt64LittleEndian(bytes) > current)
         {
             http.Response.Headers.Append("Cache-Status", "NetPress; fwd=uri-miss");
-            _headers = RenderHeaders(http.Response);
+            if (customCacheable)
+            {
+                // 插件公开页在进入渲染器前若主动设置额外响应头（如 X-Robots-Tag），必须与管线入口快照比对，避免被 L2/L0 静默剥离。
+                _headers = new Dictionary<string, string>(_initialHeaders, StringComparer.OrdinalIgnoreCase);
+                if (http.Response.Headers.TryGetValue("Cache-Status", out var statusValue))
+                    _headers["Cache-Status"] = statusValue.ToString();
+                if (http.Response.Headers.TryGetValue(HeaderNames.Vary, out var varyValue))
+                    _headers[HeaderNames.Vary] = varyValue.ToString();
+            }
+            else
+            {
+                _headers = RenderHeaders(http.Response);
+            }
             return null;
         }
         var stale = editorialVersion is { } latest && BinaryPrimitives.ReadInt64LittleEndian(bytes) < latest;
@@ -375,6 +480,14 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         if (!stale)
         {
             _hitHtml = resolved;
+            if (custom is not null)
+            {
+                foreach (var customTag in custom.CacheTags)
+                {
+                    if (!string.IsNullOrWhiteSpace(customTag))
+                        AddTag(customTag);
+                }
+            }
             foreach (var item in request.Contents.Items)
             {
                 AddTag(CacheTags.Content(item.Id));
@@ -427,14 +540,22 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         string[] tags;
         lock (_tags)
             tags = [.. _tags];
+        var expiry = EffectiveLifetime(response.HttpContext);
+        if (expiry <= TimeSpan.Zero)
+            return ValueTask.CompletedTask;
+        return store.SetAsync(_key!, _candidate!, tags, expiry, cancellationToken);
+    }
+
+    private TimeSpan EffectiveLifetime(HttpContext http)
+    {
         var expiry = rule.Lifetime;
-        var source = PublicResponseDelivery.ReadSourceCacheHeaders(response.HttpContext);
+        var source = PublicResponseDelivery.ReadSourceCacheHeaders(http);
         var policy = CacheControlHeaderValue.TryParse(source.CacheControl, out var parsed) ? parsed : null;
         if (policy?.MaxAge is { } maxAge && maxAge < expiry)
             expiry = maxAge;
         if (policy?.SharedMaxAge is { } sharedMaxAge && sharedMaxAge < expiry)
             expiry = sharedMaxAge;
-        return store.SetAsync(_key!, _candidate!, tags, expiry, cancellationToken);
+        return expiry;
     }
 }
 
@@ -442,4 +563,141 @@ internal static partial class PageOutputCacheLog
 {
     [LoggerMessage(Level = LogLevel.Warning, Message = "页面输出缓存{Operation}遇到存储故障。")]
     public static partial void StoreFailed(ILogger logger, string operation, Exception error);
+}
+
+/// <summary>记录当前 Shell 内每个页面标签最近一次主动失效的单调序号，防止在途旧渲染在失效后重新回填 L2 或 L0；超过容量上限时自动压缩并推进保底水位以防内存泄漏。</summary>
+internal sealed class PageTagInvalidationTracker
+{
+    private const int MaxTrackedTags = 16384;
+    private const int KeepRecentWindow = 8192;
+    private readonly Lock _compactGate = new();
+    private long _sequence;
+    private long _floorSequence;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _tagSequences = new(StringComparer.Ordinal);
+
+    public long CurrentSequence => Volatile.Read(ref _sequence);
+
+    public long RecordInvalidation(string tag)
+    {
+        var next = Interlocked.Increment(ref _sequence);
+        _tagSequences.AddOrUpdate(tag, static (_, value) => value, static (_, current, value) => Math.Max(current, value), next);
+        if (_tagSequences.Count > MaxTrackedTags)
+        {
+            Compact(next);
+        }
+
+        return next;
+    }
+
+    public bool WasInvalidatedSince(IEnumerable<string> tags, long sinceSequence)
+    {
+        if (sinceSequence < Volatile.Read(ref _floorSequence))
+            return true;
+        if (Volatile.Read(ref _sequence) == sinceSequence)
+            return false;
+        foreach (var tag in tags)
+        {
+            if (_tagSequences.TryGetValue(tag, out var invalidatedAt) && invalidatedAt > sinceSequence)
+                return true;
+        }
+
+        // 二次检查水位：防止压缩线程先提升水位并移除旧键与本次扫描并发交错。
+        return sinceSequence < Volatile.Read(ref _floorSequence);
+    }
+
+    public bool TryGetInvalidatedTags(IEnumerable<string> tags, long sinceSequence, out IReadOnlyList<string> invalidated)
+    {
+        var floorExceeded = sinceSequence < Volatile.Read(ref _floorSequence);
+        if (!floorExceeded && Volatile.Read(ref _sequence) == sinceSequence)
+        {
+            invalidated = [];
+            return false;
+        }
+
+        List<string>? matches = null;
+        foreach (var tag in tags)
+        {
+            if (_tagSequences.TryGetValue(tag, out var invalidatedAt) && invalidatedAt > sinceSequence)
+            {
+                matches ??= [];
+                matches.Add(tag);
+            }
+        }
+
+        if (matches is not null)
+        {
+            invalidated = matches;
+            return true;
+        }
+
+        invalidated = [];
+        return floorExceeded || sinceSequence < Volatile.Read(ref _floorSequence);
+    }
+
+    private void Compact(long latestSequence)
+    {
+        lock (_compactGate)
+        {
+            if (_tagSequences.Count <= MaxTrackedTags)
+                return;
+
+            var cutoff = Math.Max(Volatile.Read(ref _floorSequence), latestSequence - KeepRecentWindow);
+            // 必须先公布新保底水位，再物理删除旧键，确保并发扫描绝不会同时漏读键与新水位。
+            Volatile.Write(ref _floorSequence, cutoff);
+            foreach (var pair in _tagSequences)
+            {
+                if (pair.Value <= cutoff)
+                    _tagSequences.TryRemove(new KeyValuePair<string, long>(pair.Key, pair.Value));
+            }
+        }
+    }
+}
+
+/// <summary>同步驱逐默认与全部已登记输出缓存存储（L2）以及入口极速缓存（L0），并以两段在途失效栅栏保证单节点线性一致。</summary>
+internal sealed class PublicPageCacheInvalidator(
+    IServiceProvider services,
+    PageTagInvalidationTracker tracker,
+    ILogger<PublicPageCacheInvalidator> logger) : IPublicPageCacheInvalidator
+{
+    public async ValueTask InvalidateByTagAsync(string tag, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tag);
+        // 第 1 阶段栅栏：拦住在失效前已开始、尚未落盘 L2 的在途旧渲染。
+        tracker.RecordInvalidation(tag);
+
+        if (services.GetService<IOutputCacheStore>() is { } defaultStore)
+        {
+            await TryEvictAsync(defaultStore, tag, cancellationToken);
+        }
+
+        foreach (var registration in services.GetServices<CacheStoreRegistration<IOutputCacheStore>>())
+        {
+            if (!registration.IsConfigured)
+                continue;
+            if (services.GetKeyedService<IOutputCacheStore>(registration.Name) is { } keyedStore)
+            {
+                await TryEvictAsync(keyedStore, tag, cancellationToken);
+            }
+        }
+
+        // 第 2 阶段栅栏（位于 L2 物理驱逐完成后、L0 驱逐前）：拦住在 L2 物理删除前刚命中旧 L2 并企图回暖 L0 的并发读请求。
+        tracker.RecordInvalidation(tag);
+
+        if (services.GetService<IFastPageCache>() is { } fastCache)
+        {
+            await fastCache.InvalidateByTagAsync(tag, cancellationToken);
+        }
+    }
+
+    private async ValueTask TryEvictAsync(IOutputCacheStore store, string tag, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await store.EvictByTagAsync(tag, cancellationToken);
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested && error is IOException or UnauthorizedAccessException)
+        {
+            PageOutputCacheLog.StoreFailed(logger, "按标签驱逐", error);
+        }
+    }
 }

@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NetPress.Admin;
 using NetPress.Api;
 using NetPress.Blocks;
@@ -117,6 +118,11 @@ public sealed partial class ShellFixture
             },
             hostServices: services =>
             {
+                if (options.Configuration is not null)
+                {
+                    services.TryAddSingleton(options.Configuration);
+                }
+
                 services
                     .AddNetPressData(provider, connectionString, options.Configuration)
                     .AddNetPressContent()

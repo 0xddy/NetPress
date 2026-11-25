@@ -133,6 +133,18 @@ public sealed partial class FluidPageRenderer : IPageRenderer
         return RenderCoreAsync(http, new CustomRequest(http.Request.Path.Value ?? "/", template, data, is404), statusCode, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task RenderCustomPageAsync(HttpContext http, string template, IReadOnlyDictionary<string, object?> data, PageRenderOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentException.ThrowIfNullOrWhiteSpace(template);
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(options);
+        var is404 = options.StatusCode == StatusCodes.Status404NotFound || string.Equals(template, "404", StringComparison.Ordinal);
+        var cacheable = options.Cacheable && !is404 && options.StatusCode == StatusCodes.Status200OK;
+        return RenderCoreAsync(http, new CustomRequest(http.Request.Path.Value ?? "/", template, data, is404, cacheable, options.CacheTags), options.StatusCode, cancellationToken);
+    }
+
     private async Task RenderCoreAsync(HttpContext http, IRequestContext request, int statusCode, CancellationToken cancellationToken)
     {
         string html;
@@ -147,15 +159,24 @@ public sealed partial class FluidPageRenderer : IPageRenderer
         var staticPreview = preview is not null || editorCanvas is not null
             || ThemeRuntime.HasFragmentStylePreview(http)
             || http.Features.Get<NetPress.Sites.SiteInfo>() is not null;
+        var customCacheable = request is CustomRequest { Cacheable: true };
         var documentCache = http.Features.Get<IPageCacheFeature>();
-        var publicDocument = !staticPreview && request is not CustomRequest
+        if (request is CustomRequest customRequest && customRequest.Cacheable && documentCache is not null)
+        {
+            foreach (var cacheTag in customRequest.CacheTags)
+            {
+                if (!string.IsNullOrWhiteSpace(cacheTag))
+                    documentCache.AddTag(cacheTag);
+            }
+        }
+        var publicDocument = !staticPreview && (request is not CustomRequest || customCacheable)
             && statusCode == StatusCodes.Status200OK
-            && request.Data.Count == 0 && (request.Content is null or { IsPublished: true, IsProtected: false })
+            && (customCacheable || request.Data.Count == 0) && (request.Content is null or { IsPublished: true, IsProtected: false })
             && (HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method))
             && !http.User.Identities.Any(static i => i.IsAuthenticated)
             && !http.Request.Headers.ContainsKey(HeaderNames.Authorization) && !http.Request.Headers.ContainsKey(HeaderNames.Cookie)
             && !http.Request.Query.ContainsKey("preview") && !http.Request.Query.ContainsKey("password");
-        var cache = !staticPreview && request is not CustomRequest && statusCode == StatusCodes.Status200OK
+        var cache = !staticPreview && (request is not CustomRequest || customCacheable) && statusCode == StatusCodes.Status200OK
             ? documentCache as PublicPageCacheRequest : null;
         var cacheFragments = !staticPreview
             && request is not CustomRequest && statusCode == StatusCodes.Status200OK && PublicReadCache.AllowsRequest(http)
@@ -277,8 +298,12 @@ public sealed partial class FluidPageRenderer : IPageRenderer
     }
 
     /// <summary>端点自己渲染的页面的请求上下文：没有主查询，只有模板名与数据。</summary>
-    private sealed class CustomRequest(string path, string template, IReadOnlyDictionary<string, object?> data, bool is404 = false) : IRequestContext
+    internal sealed class CustomRequest(string path, string template, IReadOnlyDictionary<string, object?> data, bool is404 = false, bool cacheable = false, IReadOnlyList<string>? cacheTags = null) : IRequestContext
     {
+        internal bool Cacheable => cacheable;
+
+        internal IReadOnlyList<string> CacheTags => cacheTags ?? [];
+
         public RouteValues Route { get; } = new() { Kind = RouteKind.Custom, Path = path, Template = template };
 
         public ContentPage Contents => ContentPage.Empty;

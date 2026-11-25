@@ -524,5 +524,78 @@ public sealed class QueryCacheTests
         await cache.GetOrCreateAsync("page", _ => ValueTask.FromResult("另一标签"), ["page:8"], cancellationToken: Ct);
         cache.RemoveByTag("page:7");
         Assert.Equal("另一标签", await cache.GetOrCreateAsync("page", Factory, [], cancellationToken: Ct));
+
+        // 同键并发未命中合并为一次建值；等待方取消不影响领跑者完成与落盘；领跑者取消时先安全中止自身工厂再由等待方接任。
+        cache.Clear();
+        var mergedCalls = 0;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        async ValueTask<string> SlowFactory(CancellationToken token)
+        {
+            Interlocked.Increment(ref mergedCalls);
+            entered.TrySetResult();
+            return await gate.Task.WaitAsync(token);
+        }
+
+        using var cancelledFollower = new CancellationTokenSource();
+        var leader = cache.GetOrCreateAsync("hot", SlowFactory, ["hot-tag"], cancellationToken: Ct).AsTask();
+        await entered.Task.WaitAsync(Ct);
+        var followerToCancel = cache.GetOrCreateAsync("hot", SlowFactory, ["hot-tag"], cancellationToken: cancelledFollower.Token).AsTask();
+        var followerToStay = cache.GetOrCreateAsync("hot", SlowFactory, ["hot-tag"], cancellationToken: Ct).AsTask();
+        cancelledFollower.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => followerToCancel);
+        gate.SetResult("共享结果");
+        Assert.Equal("共享结果", await leader);
+        Assert.Equal("共享结果", await followerToStay);
+        Assert.Equal(1, Volatile.Read(ref mergedCalls));
+        Assert.Equal("共享结果", await cache.GetOrCreateAsync("hot", Factory, [], cancellationToken: Ct));
+
+        // 领跑者取消时，其工厂在领跑者退出前中止（保护请求级 DbContext 不被提前释放），等待方以自身工厂无缝接任。
+        var leaderEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var leaderFactoryAborted = false;
+        using var leaderCts = new CancellationTokenSource();
+        var canceledLeader = cache.GetOrCreateAsync("handover", async token =>
+        {
+            leaderEntered.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return "unreachable";
+            }
+            catch (OperationCanceledException)
+            {
+                Volatile.Write(ref leaderFactoryAborted, true);
+                throw;
+            }
+        }, [], cancellationToken: leaderCts.Token).AsTask();
+        await leaderEntered.Task.WaitAsync(Ct);
+        var takeoverFollower = cache.GetOrCreateAsync("handover", _ => ValueTask.FromResult("接任结果"), [], cancellationToken: Ct).AsTask();
+        leaderCts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceledLeader);
+        Assert.True(Volatile.Read(ref leaderFactoryAborted));
+        Assert.Equal("接任结果", await takeoverFollower);
+        Assert.Equal("接任结果", await cache.GetOrCreateAsync("handover", Factory, [], cancellationToken: Ct));
+
+        // 唯一调用方取消时，底层建值令牌随之取消且后续请求可正常重建。
+        var canceledStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var observedFactoryCancel = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var singleCts = new CancellationTokenSource();
+        var singleRead = cache.GetOrCreateAsync("cancel-only", async token =>
+        {
+            canceledStarted.TrySetResult();
+            using var reg = token.Register(() => observedFactoryCancel.TrySetResult());
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return "unreachable";
+        }, [], cancellationToken: singleCts.Token).AsTask();
+        await canceledStarted.Task.WaitAsync(Ct);
+        singleCts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => singleRead);
+        await observedFactoryCancel.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Equal("恢复成功", await cache.GetOrCreateAsync("cancel-only", _ => ValueTask.FromResult("恢复成功"), [], cancellationToken: Ct));
+
+        // 工厂抛异常时不缓存错误，下次读取重新建值。
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            cache.GetOrCreateAsync<string>("boom", _ => ValueTask.FromException<string>(new InvalidOperationException("模拟故障")), [], cancellationToken: Ct).AsTask());
+        Assert.Equal("故障恢复", await cache.GetOrCreateAsync("boom", _ => ValueTask.FromResult("故障恢复"), [], cancellationToken: Ct));
     }
 }

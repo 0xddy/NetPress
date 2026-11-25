@@ -33,6 +33,7 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
     private readonly ILogger<TurboEdgeEngine> _logger;
 
     private readonly ConcurrentDictionary<string, TurboSlot> _slots = new(StringComparer.Ordinal);
+    private readonly Lock _tagGate = new();
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _tagIndex = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte> _pendingRefreshes = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<FlightKey, InflightGate> _inflight = new();
@@ -295,23 +296,26 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
             entry.Tags.ToArray(),
             entry.PublicCookies.ToArray());
 
-        _slots.AddOrUpdate(key,
-            _ =>
-            {
-                Interlocked.Add(ref _totalBytes, slot.ApproxBytes);
-                return slot;
-            },
-            (_, old) =>
-            {
-                RemoveSlotTags(key, old.Tags);
-                Interlocked.Add(ref _totalBytes, slot.ApproxBytes - old.ApproxBytes);
-                return slot;
-            });
-
-        foreach (var tag in slot.Tags)
+        lock (_tagGate)
         {
-            var bucket = _tagIndex.GetOrAdd(tag, static _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal));
-            bucket[key] = 0;
+            _slots.AddOrUpdate(key,
+                _ =>
+                {
+                    Interlocked.Add(ref _totalBytes, slot.ApproxBytes);
+                    return slot;
+                },
+                (_, old) =>
+                {
+                    RemoveSlotTagsLocked(key, old.Tags);
+                    Interlocked.Add(ref _totalBytes, slot.ApproxBytes - old.ApproxBytes);
+                    return slot;
+                });
+
+            foreach (var tag in slot.Tags)
+            {
+                var bucket = _tagIndex.GetOrAdd(tag, static _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal));
+                bucket[key] = 0;
+            }
         }
 
         Interlocked.Exchange(ref _verifiedWriteSequence, _revision.LocalWriteSequence);
@@ -331,15 +335,18 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
             return ValueTask.CompletedTask;
 
         var removed = 0;
-        if (_tagIndex.TryRemove(tag, out var keys))
+        lock (_tagGate)
         {
-            foreach (var key in keys.Keys)
+            if (_tagIndex.TryRemove(tag, out var keys))
             {
-                if (_slots.TryRemove(key, out var slot))
+                foreach (var key in keys.Keys)
                 {
-                    removed++;
-                    Interlocked.Add(ref _totalBytes, -slot.ApproxBytes);
-                    RemoveSlotTags(key, slot.Tags, skipTag: tag);
+                    if (_slots.TryRemove(key, out var slot))
+                    {
+                        removed++;
+                        Interlocked.Add(ref _totalBytes, -slot.ApproxBytes);
+                        RemoveSlotTagsLocked(key, slot.Tags, skipTag: tag);
+                    }
                 }
             }
         }
@@ -358,10 +365,14 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
     public ValueTask ClearAsync(string reason, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _epoch);
-        var count = _slots.Count;
-        _slots.Clear();
-        _tagIndex.Clear();
-        Interlocked.Exchange(ref _totalBytes, 0);
+        int count;
+        lock (_tagGate)
+        {
+            count = _slots.Count;
+            _slots.Clear();
+            _tagIndex.Clear();
+            Interlocked.Exchange(ref _totalBytes, 0);
+        }
 
         foreach (var pair in _inflight)
         {
@@ -590,15 +601,24 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
 
     private void EvictSlot(string key, TurboSlot slot, string reason)
     {
-        if (_slots.TryRemove(new KeyValuePair<string, TurboSlot>(key, slot)))
+        bool removed;
+        lock (_tagGate)
         {
-            Interlocked.Add(ref _totalBytes, -slot.ApproxBytes);
-            RemoveSlotTags(key, slot.Tags);
+            removed = _slots.TryRemove(new KeyValuePair<string, TurboSlot>(key, slot));
+            if (removed)
+            {
+                Interlocked.Add(ref _totalBytes, -slot.ApproxBytes);
+                RemoveSlotTagsLocked(key, slot.Tags);
+            }
+        }
+
+        if (removed)
+        {
             RecordInvalidation("slot:" + slot.Path, 1, reason);
         }
     }
 
-    private void RemoveSlotTags(string key, string[] tags, string? skipTag = null)
+    private void RemoveSlotTagsLocked(string key, string[] tags, string? skipTag = null)
     {
         foreach (var tag in tags)
         {

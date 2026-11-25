@@ -76,9 +76,35 @@ public static class JsonObjectExtensions
     }
 }
 
-/// <summary>端点按能力授权。</summary>
+/// <summary>平台内置的通用端点限流策略名，供业务端点与插件按需复用（不与账户表单专用限速叠加）。</summary>
+public static class ApiRateLimitPolicies
+{
+    /// <summary>高频写操作策略（如发帖、回帖、点赞、提交表单）。</summary>
+    public const string Write = "netpress.write";
+
+    /// <summary>检索查询策略（如站内搜索、筛选列表）。</summary>
+    public const string Search = "netpress.search";
+
+    /// <summary>公开高并发读取接口策略。</summary>
+    public const string Public = "netpress.public";
+}
+
+/// <summary>端点按能力授权与限流。</summary>
 public static class CapabilityEndpointExtensions
 {
+    /// <summary>为端点或分组应用已注册的命名限流策略（超限返回 429 Problem Details）。</summary>
+    /// <typeparam name="TBuilder">端点或分组构建器。</typeparam>
+    /// <param name="builder">端点或分组构建器。</param>
+    /// <param name="policyName">策略名（如 <see cref="ApiRateLimitPolicies.Write"/>）。</param>
+    /// <returns>同一个构建器。</returns>
+    public static TBuilder RequireRateLimit<TBuilder>(this TBuilder builder, string policyName)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(policyName);
+        return builder.RequireRateLimiting(policyName);
+    }
+
     /// <summary>要求当前用户拥有全部这些能力（相当于 <c>permission_callback</c>）：没登录 401，缺能力 403，都是 Problem Details。</summary>
     /// <typeparam name="TBuilder">端点或分组。</typeparam>
     /// <param name="builder">端点或分组。</param>

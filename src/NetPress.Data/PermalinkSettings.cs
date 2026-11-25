@@ -99,6 +99,7 @@ internal sealed class PermalinkSettingsJson
 /// </summary>
 public sealed class PermalinkSettingsProvider
 {
+    private readonly IServiceScopeFactory? _scopes;
     private readonly Func<PermalinkSettings> _load;
     private Lazy<PermalinkSettings> _current;
 
@@ -108,6 +109,7 @@ public sealed class PermalinkSettingsProvider
         : this(() => Load(scopes))
     {
         ArgumentNullException.ThrowIfNull(scopes);
+        _scopes = scopes;
     }
 
     private PermalinkSettingsProvider(Func<PermalinkSettings> load)
@@ -117,7 +119,7 @@ public sealed class PermalinkSettingsProvider
     }
 
     /// <summary>当前设置。</summary>
-    public PermalinkSettings Current => _current.Value;
+    public PermalinkSettings Current => Volatile.Read(ref _current).Value;
 
     /// <summary>固定的设置（测试与命令行用，不读库）。</summary>
     /// <param name="settings">设置。</param>
@@ -129,7 +131,22 @@ public sealed class PermalinkSettingsProvider
     }
 
     /// <summary>设置改过之后重新读。</summary>
-    public void Refresh() => _current = new Lazy<PermalinkSettings>(_load, LazyThreadSafetyMode.ExecutionAndPublication);
+    public void Refresh() => Volatile.Write(ref _current, new Lazy<PermalinkSettings>(_load, LazyThreadSafetyMode.ExecutionAndPublication));
+
+    /// <summary>异步预加载固定链接设置后原子替换，避免前台线程同步阻塞查库；若期间已有更新刷新则放弃覆盖。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    public async Task RefreshAsync(CancellationToken cancellationToken = default)
+    {
+        if (_scopes is null)
+        {
+            Refresh();
+            return;
+        }
+
+        var before = Volatile.Read(ref _current);
+        var loaded = await LoadAsync(_scopes, cancellationToken);
+        Interlocked.CompareExchange(ref _current, new Lazy<PermalinkSettings>(loaded), before);
+    }
 
     /// <summary>把设置序列化成设置表里存的 JSON。</summary>
     /// <param name="settings">设置。</param>
@@ -159,6 +176,26 @@ public sealed class PermalinkSettingsProvider
                 : new PermalinkSettings(json.Structure is null ? null : PermalinkSettings.NormalizeStructure(json.Structure), PermalinkSettings.NormalizeBase(json.CategoryBase), PermalinkSettings.NormalizeBase(json.TagBase));
         }
         catch (JsonException)
+        {
+            return PermalinkSettings.Default;
+        }
+    }
+
+    private static async Task<PermalinkSettings> LoadAsync(IServiceScopeFactory scopes, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetService<NetPressDbContext>();
+        if (db is null)
+        {
+            return PermalinkSettings.Default;
+        }
+
+        try
+        {
+            var value = await db.Settings.AsNoTracking().Where(static s => s.Key == PermalinkSettings.Key).Select(static s => s.Value).FirstOrDefaultAsync(cancellationToken);
+            return FromJson(value);
+        }
+        catch (System.Data.Common.DbException)
         {
             return PermalinkSettings.Default;
         }

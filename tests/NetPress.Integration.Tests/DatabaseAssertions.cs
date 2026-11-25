@@ -356,6 +356,145 @@ internal static class DatabaseAssertions
         await db.Database.ExecuteSqlRawAsync("INSERT INTO np_identity_ref (id, parent_id) VALUES (1, 2)", cancellationToken);
         var integerIds = await db.Database.SqlQueryRaw<int>("SELECT id AS Value FROM np_identity_int ORDER BY id").ToArrayAsync(cancellationToken);
         Assert.Equal([1, 2], integerIds);
+
+        await 插件模型公开修订声明与双向升级(provider, connectionString, db, publicRevision, secondReader, cancellationToken);
+    }
+
+    private static async Task 插件模型公开修订声明与双向升级(
+        IDatabaseProvider provider,
+        string connectionString,
+        DbContext existingDb,
+        DatabaseCacheRevision publicRevision,
+        DatabaseCacheRevision secondReader,
+        CancellationToken cancellationToken)
+    {
+        await existingDb.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE np_rev_probe_items (
+                id BIGINT NOT NULL PRIMARY KEY,
+                title VARCHAR(100) NOT NULL,
+                hits BIGINT NOT NULL,
+                last_ping BIGINT NOT NULL
+            )
+            """, cancellationToken);
+        await existingDb.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE np_rev_probe_logs (
+                id BIGINT NOT NULL PRIMARY KEY,
+                message VARCHAR(100) NOT NULL
+            )
+            """, cancellationToken);
+
+        DbContextOptions<RevisionProbeDbContext> CreateOptions(string migrationsHistorySuffix)
+        {
+            var builder = new DbContextOptionsBuilder<RevisionProbeDbContext>();
+            provider.Configure(builder, connectionString, "__efmigrations_np_rev_probe_" + migrationsHistorySuffix, typeof(DatabaseAssertions).Assembly);
+            // 每次使用独立 EF 内部服务容器，确保不同模型排除配置互不缓存串味。
+            builder.EnableServiceProviderCaching(false);
+            return builder.Options;
+        }
+
+        // 1. 干净安装：表级排除 logs、列级排除 items.hits；写入 logs 与仅修改 hits 不推进公开版本，改其他列推进。
+        await using (var stage1 = new RevisionProbeDbContext(CreateOptions("s1"), excludeLogs: true, excludeHits: true, excludeLastPing: false))
+        {
+            await provider.MigrateAsync(stage1, cancellationToken);
+            var afterStage1 = await publicRevision.ReadAsync(cancellationToken);
+            // 重复迁移幂等，不重复重建触发器也不推进版本。
+            await provider.MigrateAsync(stage1, cancellationToken);
+            Assert.Equal(afterStage1, await publicRevision.ReadAsync(cancellationToken));
+
+            await stage1.Database.ExecuteSqlRawAsync("INSERT INTO np_rev_probe_logs (id, message) VALUES (1, 'hit')", cancellationToken);
+            Assert.Equal(afterStage1, await publicRevision.ReadAsync(cancellationToken));
+            Assert.Equal(afterStage1, await secondReader.ReadAsync(cancellationToken));
+
+            await stage1.Database.ExecuteSqlRawAsync("INSERT INTO np_rev_probe_items (id, title, hits, last_ping) VALUES (1, 'v1', 0, 10)", cancellationToken);
+            var afterInsert = await publicRevision.ReadAsync(cancellationToken);
+            Assert.True(afterInsert > afterStage1);
+
+            await stage1.Database.ExecuteSqlRawAsync("UPDATE np_rev_probe_items SET hits = 1 WHERE id = 1", cancellationToken);
+            Assert.Equal(afterInsert, await publicRevision.ReadAsync(cancellationToken));
+            Assert.Equal(afterInsert, await secondReader.ReadAsync(cancellationToken));
+
+            await stage1.Database.ExecuteSqlRawAsync("UPDATE np_rev_probe_items SET last_ping = 20 WHERE id = 1", cancellationToken);
+            var afterPing = await publicRevision.ReadAsync(cancellationToken);
+            Assert.True(afterPing > afterInsert);
+        }
+
+        // 2. 排除列集合变更：新增排除 last_ping，仅改 last_ping 不再推进，改 title 仍推进。
+        await using (var stage2 = new RevisionProbeDbContext(CreateOptions("s2"), excludeLogs: true, excludeHits: true, excludeLastPing: true))
+        {
+            await provider.MigrateAsync(stage2, cancellationToken);
+            var afterStage2 = await publicRevision.ReadAsync(cancellationToken);
+            await provider.MigrateAsync(stage2, cancellationToken);
+            Assert.Equal(afterStage2, await publicRevision.ReadAsync(cancellationToken));
+
+            await stage2.Database.ExecuteSqlRawAsync("UPDATE np_rev_probe_items SET hits = 2, last_ping = 30 WHERE id = 1", cancellationToken);
+            Assert.Equal(afterStage2, await publicRevision.ReadAsync(cancellationToken));
+
+            await stage2.Database.ExecuteSqlRawAsync("UPDATE np_rev_probe_items SET title = 'v2' WHERE id = 1", cancellationToken);
+            var afterTitle = await publicRevision.ReadAsync(cancellationToken);
+            Assert.True(afterTitle > afterStage2);
+        }
+
+        // 3. 反向升级：取消 logs 表级排除并取消 items 所有列级排除，恢复全表全列追踪，不残留旧条件触发器。
+        await using (var stage3 = new RevisionProbeDbContext(CreateOptions("s3"), excludeLogs: false, excludeHits: false, excludeLastPing: false))
+        {
+            await provider.MigrateAsync(stage3, cancellationToken);
+            var afterStage3 = await publicRevision.ReadAsync(cancellationToken);
+            await provider.MigrateAsync(stage3, cancellationToken);
+            Assert.Equal(afterStage3, await publicRevision.ReadAsync(cancellationToken));
+
+            await stage3.Database.ExecuteSqlRawAsync("INSERT INTO np_rev_probe_logs (id, message) VALUES (2, 'tracked')", cancellationToken);
+            var afterLogInsert = await publicRevision.ReadAsync(cancellationToken);
+            Assert.True(afterLogInsert > afterStage3);
+
+            await stage3.Database.ExecuteSqlRawAsync("UPDATE np_rev_probe_items SET hits = 3 WHERE id = 1", cancellationToken);
+            var afterHitUpdate = await publicRevision.ReadAsync(cancellationToken);
+            Assert.True(afterHitUpdate > afterLogInsert);
+            Assert.Equal(afterHitUpdate, await secondReader.ReadAsync(cancellationToken));
+        }
+    }
+
+    private sealed class RevisionProbeItem
+    {
+        public long Id { get; set; }
+        public string Title { get; set; } = "";
+        public long Hits { get; set; }
+        public long LastPing { get; set; }
+    }
+
+    private sealed class RevisionProbeLog
+    {
+        public long Id { get; set; }
+        public string Message { get; set; } = "";
+    }
+
+    private sealed class RevisionProbeDbContext(
+        DbContextOptions<RevisionProbeDbContext> options,
+        bool excludeLogs,
+        bool excludeHits,
+        bool excludeLastPing) : DbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            var items = modelBuilder.Entity<RevisionProbeItem>();
+            items.ToTable("np_rev_probe_items");
+            items.HasKey(static x => x.Id);
+            items.Property(static x => x.Id).HasColumnName("id");
+            items.Property(static x => x.Title).HasColumnName("title");
+            var hits = items.Property(static x => x.Hits).HasColumnName("hits");
+            if (excludeHits)
+                hits.ExcludeFromPublicOutputRevision();
+            var lastPing = items.Property(static x => x.LastPing).HasColumnName("last_ping");
+            if (excludeLastPing)
+                lastPing.ExcludeFromPublicOutputRevision();
+
+            var logs = modelBuilder.Entity<RevisionProbeLog>();
+            logs.ToTable("np_rev_probe_logs");
+            logs.HasKey(static x => x.Id);
+            logs.Property(static x => x.Id).HasColumnName("id");
+            logs.Property(static x => x.Message).HasColumnName("message");
+            if (excludeLogs)
+                logs.ExcludeFromPublicOutputRevision();
+        }
     }
 
     private static async Task 公开输出版本只在业务事务提交后前进(

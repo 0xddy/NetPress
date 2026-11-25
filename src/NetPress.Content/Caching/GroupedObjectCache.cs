@@ -176,19 +176,24 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
             }
         }
 
-        // 站点和组各使用一个稳定的版本键。清理只切换其值，逐条缓存仍由 TTL 回收。
+        // 站点和组各使用一个稳定的版本键。清理只切换其值，逐条缓存仍由 TTL 回收；共享后端并发读取两者以减少一次往返等待。
+        var prefix = Prefix(group, local?.Id ?? scope);
         Guid? siteGeneration = null;
-        if (local is null)
+        Guid? generation;
+        if (local is not null)
         {
-            siteGeneration = await SharedGenerationAsync(scope, create, bestEffort, cancellationToken, site: true);
-            if (siteGeneration is null)
+            generation = local.Generation(prefix);
+        }
+        else
+        {
+            var siteTask = SharedGenerationAsync(scope, create, bestEffort, cancellationToken, site: true).AsTask();
+            var groupTask = SharedGenerationAsync(prefix, create, bestEffort, cancellationToken).AsTask();
+            await Task.WhenAll(siteTask, groupTask);
+            siteGeneration = await siteTask;
+            generation = await groupTask;
+            if (siteGeneration is null || generation is null)
                 return (null, local, lifetime);
         }
-        var prefix = Prefix(group, local?.Id ?? scope);
-        var generation = local is not null ? local.Generation(prefix)
-            : await SharedGenerationAsync(prefix, create, bestEffort, cancellationToken);
-        if (generation is null)
-            return (null, local, lifetime);
 
         var version = group.ReadVersion is { } read ? sourceVersion ?? await read(services, cancellationToken) : "";
         var partition = partitions is null ? "" : ":" + Hash(string.Join(',', partitions));
@@ -241,9 +246,12 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
     private static partial void LogStorageUnavailable(ILogger logger, Exception error);
 }
 
-internal sealed class LocalObjectCache(TimeProvider time) : IDisposable
+internal sealed class LocalObjectCache(TimeProvider time, int sizeLimit = LocalObjectCache.DefaultSizeLimit) : IDisposable
 {
-    private readonly MemoryCache _entries = new(new MemoryCacheOptions { SizeLimit = 4096, Clock = new CacheClock(time) });
+    internal const int DefaultSizeLimit = 4096;
+    internal const int MinimumSizeLimit = 256;
+
+    private readonly MemoryCache _entries = new(new MemoryCacheOptions { SizeLimit = Math.Max(MinimumSizeLimit, sizeLimit), Clock = new CacheClock(time) });
     private readonly ConcurrentDictionary<string, Guid> _generations = new(StringComparer.Ordinal);
 
     public string Id { get; } = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);

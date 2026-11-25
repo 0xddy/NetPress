@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace NetPress.Data;
@@ -12,14 +13,35 @@ public static class PublicOutputRevisionTables
     /// <summary>同时存放公开数据与后台状态的文档表。</summary>
     public const string Documents = "plugin_documents";
 
-    /// <summary>混合用途表内只供统计、凭据和认证使用的列。其他列的变更继续跟踪。</summary>
+    /// <summary>核心混合用途表内只供凭据和认证使用的列。其他列的变更继续跟踪。</summary>
     public static IReadOnlyList<string> OperationalColumns(string table) => table switch
     {
-        "netpress_redirection_rules" => ["hits", "last_access"],
-        "netpress_redirection_configuration" => ["rss_token"],
         "users" => ["access_failed_count", "concurrency_stamp", "password_hash", "security_stamp"],
         _ => [],
     };
+
+    /// <summary>汇总表级核心运维列与 EF 模型上显式声明排除的列（按名称字典序去重）。</summary>
+    /// <param name="table">EF 关系模型中的目标表。</param>
+    /// <returns>不触发公开输出版本推进的列名集合。</returns>
+    public static IReadOnlyList<string> OperationalColumns(ITable table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        HashSet<string>? excluded = null;
+        foreach (var column in OperationalColumns(table.Name))
+        {
+            (excluded ??= new HashSet<string>(StringComparer.Ordinal)).Add(column);
+        }
+
+        foreach (var column in table.Columns)
+        {
+            if (IsColumnExcluded(column))
+            {
+                (excluded ??= new HashSet<string>(StringComparer.Ordinal)).Add(column.Name);
+            }
+        }
+
+        return excluded is null ? [] : [.. excluded.Order(StringComparer.Ordinal)];
+    }
 
     /// <summary>审计快照与编辑器访问记录不参与公开查询。文档移动到或移出这些集合时仍跟踪。</summary>
     public static string DocumentChangeCondition(string action, Func<string, string, string, string> equals)
@@ -56,9 +78,77 @@ public static class PublicOutputRevisionTables
     {
         ArgumentNullException.ThrowIfNull(database);
         return database.Model.GetRelationalModel().Tables
-            // 任务队列、访问日志、认证凭据及重定向校准快照不参与公开输出。
-            .Select(static table => (table, table.Name is not ("jobs" or "audit_log" or "netpress_redirection_logs"
-                or "netpress_redirection_content_urls" or "access_tokens" or "oauth_authorizations" or "oauth_tokens" or "user_tokens"
-                or "__netpress_time_zone_intervals" or "__netpress_cache_revision" or Name)));
+            // 核心任务队列、审计日志、认证凭据及显式在模型上声明排除的插件表不参与公开输出。
+            .Select(static table => (table, !IsCoreOperationalTable(table.Name) && !IsTableExcluded(table)));
     }
+
+    private static bool IsCoreOperationalTable(string name) => name is "jobs" or "audit_log"
+        or "access_tokens" or "oauth_authorizations" or "oauth_tokens" or "user_tokens"
+        or "__netpress_time_zone_intervals" or "__netpress_cache_revision" or Name;
+
+    private static bool IsTableExcluded(ITable table)
+    {
+        var mappings = table.EntityTypeMappings;
+        if (!mappings.Any())
+        {
+            return false;
+        }
+
+        foreach (var mapping in mappings)
+        {
+            var entity = (IEntityType)mapping.TypeBase;
+            if (!IsEntityExcluded(entity))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsEntityExcluded(IEntityType entity)
+    {
+        if (HasExcludeAnnotation(entity))
+        {
+            return true;
+        }
+
+        // 从属实体（OwnsOne/OwnsMany）默认继承其所属主实体的排除声明；若从属实体映射到他表而其自身主实体未排除，则保持受追踪。
+        var current = entity;
+        var depth = 0;
+        while (current.IsOwned() && depth++ < 16)
+        {
+            var ownership = current.FindOwnership();
+            if (ownership is null)
+            {
+                return false;
+            }
+
+            current = ownership.PrincipalEntityType;
+            if (HasExcludeAnnotation(current))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsColumnExcluded(IColumn column)
+    {
+        var any = false;
+        foreach (var mapping in column.PropertyMappings)
+        {
+            any = true;
+            if (!HasExcludeAnnotation(mapping.Property))
+            {
+                return false;
+            }
+        }
+
+        return any;
+    }
+
+    private static bool HasExcludeAnnotation(IReadOnlyAnnotatable annotatable) =>
+        annotatable.FindAnnotation(PublicOutputRevisionModelBuilderExtensions.ExcludeAnnotation)?.Value is true;
 }

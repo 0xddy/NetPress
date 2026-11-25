@@ -112,6 +112,7 @@ public sealed class PublicReadCache(IServiceProvider services, IEnumerable<IPubl
             PublicCookies = rules.Skip(1).Aggregate(rules[0].PublicCookies, static (names, r) => names.Intersect(r.PublicCookies, StringComparer.Ordinal).ToArray()),
             VaryByHeaders = rules.SelectMany(static r => r.VaryByHeaders).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
             KeepDuringEditorialChanges = rules.All(static r => r.KeepDuringEditorialChanges),
+            Tags = rules.SelectMany(static r => r.Tags).Distinct(StringComparer.Ordinal).ToArray(),
         };
     }
 

@@ -98,6 +98,7 @@ builder.Services
     {
         identity.KeysDirectory = Path.Combine(dataDirectory, "keys");
         identity.AllowInsecureOAuth = builder.Configuration.GetValue<bool>("Identity:AllowInsecureOAuth");
+        identity.AuthCacheSeconds = builder.Configuration.GetValue<int>("Identity:AuthCacheSeconds");
     })
     .AddNetPressJobs(jobs => builder.Configuration.GetSection(JobsOptions.SectionName).Bind(jobs))
     // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表

@@ -20,4 +20,10 @@ public sealed class NetPressIdentityOptions
 
     /// <summary>仅供本地开发允许 OAuth 使用 HTTP；部署时保持关闭并使用 HTTPS。</summary>
     public bool AllowInsecureOAuth { get; set; }
+
+    /// <summary>
+    /// 进程内身份快照缓存秒数；默认 <c>0</c> 表示每次请求直接查主库（零撤权窗口）。
+    /// 高并发登录社区站点若接受短时间跨节点撤权窗口，可显式配置正整数秒数（本节点改密、锁定、删人或改角色仍立即驱逐）。
+    /// </summary>
+    public int AuthCacheSeconds { get; set; }
 }

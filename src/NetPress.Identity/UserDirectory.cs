@@ -34,6 +34,8 @@ public sealed class UserDirectory : IUserDirectory
     private readonly TimeProvider _time;
     private readonly ILogger<UserDirectory> _logger;
 
+    internal RequestAuthContext? AuthContext { get; set; }
+
     /// <summary>创建目录。</summary>
     /// <param name="db">核心数据库上下文。</param>
     /// <param name="users">Identity 的用户管理器。</param>
@@ -228,6 +230,7 @@ public sealed class UserDirectory : IUserDirectory
             IdentityLog.UserUpdated(_logger, user.Id);
         }
 
+        AuthContext?.Invalidate(user.Id);
         await _hooks.DoAsync(UserHooks.Saved, new UserSaved(user, before, before is null), cancellationToken);
         if (before is not null && !before.Roles.SequenceEqual(user.Roles))
         {
@@ -386,6 +389,7 @@ public sealed class UserDirectory : IUserDirectory
             return UserSaveResult.Rejected(errors);
         }
 
+        AuthContext?.Invalidate(id);
         var user = (await GetAsync(id, cancellationToken))!;
         if (!before.Roles.SequenceEqual(user.Roles))
         {
@@ -423,6 +427,7 @@ public sealed class UserDirectory : IUserDirectory
             return UserSaveResult.Rejected([.. updated.Errors.Select(static e => e.Description)]);
         }
 
+        AuthContext?.Invalidate(id);
         await RevokeAccessTokensAsync(id, cancellationToken);
         var user = (await GetAsync(id, cancellationToken))!;
         await _hooks.DoAsync(UserHooks.PasswordChanged, new UserPasswordChanged(user, ByReset: false), cancellationToken);
@@ -474,6 +479,7 @@ public sealed class UserDirectory : IUserDirectory
             return UserSaveResult.Rejected(messages);
         }
 
+        AuthContext?.Invalidate(id);
         await RevokeAccessTokensAsync(id, cancellationToken);
         var user = (await GetAsync(id, cancellationToken))!;
         await _hooks.DoAsync(UserHooks.PasswordChanged, new UserPasswordChanged(user, ByReset: true), cancellationToken);
@@ -551,6 +557,7 @@ public sealed class UserDirectory : IUserDirectory
             }
         }
 
+        AuthContext?.Invalidate(id);
         var targetText = reassignTo?.ToString(CultureInfo.InvariantCulture) ?? "（无）";
         IdentityLog.UserDeleted(_logger, id, before.UserName, targetText);
         await _hooks.DoAsync(UserHooks.Deleted, new UserDeleted(before, reassignTo), cancellationToken);
@@ -592,6 +599,7 @@ public sealed class UserDirectory : IUserDirectory
             throw new UserException($"解锁用户 {id} 失败：{string.Join("；", reset.Errors.Select(static e => e.Description))}");
         }
 
+        AuthContext?.Invalidate(id);
         return true;
     }
 

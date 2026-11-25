@@ -438,6 +438,22 @@ public sealed class AuthApiTests
         var me = await ApiClient.GetAsync(site, "/api/v1/me", headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, me.StatusCode);
         Assert.Equal(["author"], ApiClient.Json(me).GetProperty("roles").EnumerateArray().Select(static r => r.GetString()));
+        // 普通 Cookie 登录请求内，Cookie 校验、角色转换与能力判定合并为单次主库鉴权投影查询。
+        var authSqlCount = 0;
+        using (EfAuthSqlCounter.Begin(cmd =>
+        {
+            if (cmd.Contains("users", StringComparison.OrdinalIgnoreCase)
+                || cmd.Contains("user_roles", StringComparison.OrdinalIgnoreCase)
+                || cmd.Contains("role_claims", StringComparison.OrdinalIgnoreCase))
+            {
+                Interlocked.Increment(ref authSqlCount);
+            }
+        }))
+        {
+            var deniedByCap = await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status403Forbidden, deniedByCap.StatusCode);
+        }
+        Assert.Equal(1, Volatile.Read(ref authSqlCount));
         var noCsrf = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "没防伪" }, headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status403Forbidden, noCsrf.StatusCode);
         Assert.Contains("防伪", ApiClient.Json(noCsrf).GetProperty("title").GetString(), StringComparison.Ordinal);
@@ -476,6 +492,7 @@ public sealed class AuthApiTests
         // 旧密码不对 400；改完旧密码登不上；登出
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", "/api/v1/me/password", new { currentPassword = "wrong", newPassword = "another-pass-2" }, headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "POST", "/api/v1/me/password", new { currentPassword = TestUsers.Password, newPassword = "another-pass-2" }, headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "author", password = TestUsers.Password }, cancellationToken: Ct)).StatusCode);
         var logout = await ApiClient.SendAsync(site, "POST", "/api/v1/account/logout", null, headers: tokenHeaders, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status204NoContent, logout.StatusCode);
@@ -505,6 +522,57 @@ public sealed class AuthApiTests
         // 模板里的 user 反映 cookie 身份与库里的角色
         var home = await ApiClient.GetAsync(site, "/", headers: ApiClient.Headers(("Cookie", editorAuth)), cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, home.StatusCode);
+    }
+
+    private sealed class EfAuthSqlCounter : IObserver<System.Diagnostics.DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
+    {
+        private static readonly AsyncLocal<Action<string>?> Current = new();
+        private readonly Action<string>? _previous;
+        private readonly List<IDisposable> _subscriptions = [];
+
+        private EfAuthSqlCounter(Action<string> onCommand)
+        {
+            _previous = Current.Value;
+            Current.Value = onCommand;
+            _subscriptions.Add(System.Diagnostics.DiagnosticListener.AllListeners.Subscribe(this));
+        }
+
+        public static EfAuthSqlCounter Begin(Action<string> onCommand) => new(onCommand);
+
+        public void OnNext(System.Diagnostics.DiagnosticListener value)
+        {
+            if (value.Name == Microsoft.EntityFrameworkCore.DbLoggerCategory.Name)
+            {
+                _subscriptions.Add(value.Subscribe(this));
+            }
+        }
+
+        public void OnNext(KeyValuePair<string, object?> value)
+        {
+            if (value.Key == Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.CommandExecuting.Name
+                && value.Value is Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData data
+                && Current.Value is { } callback)
+            {
+                callback(data.Command.CommandText);
+            }
+        }
+
+        public void OnError(Exception error)
+        {
+        }
+
+        public void OnCompleted()
+        {
+        }
+
+        public void Dispose()
+        {
+            Current.Value = _previous;
+            for (var i = _subscriptions.Count - 1; i >= 0; i--)
+            {
+                _subscriptions[i].Dispose();
+            }
+        }
     }
 }
 

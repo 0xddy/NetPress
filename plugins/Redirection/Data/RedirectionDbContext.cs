@@ -103,6 +103,8 @@ public sealed class RedirectionDbContext(DbContextOptions<RedirectionDbContext> 
         rules.Property(static x => x.ActionType).HasMaxLength(32).IsRequired();
         rules.Property(static x => x.ManagedSuffix).HasMaxLength(500).IsRequired();
         rules.Property(static x => x.Definition).HasColumnType(PluginColumnTypes.JsonColumnType(this)).IsRequired();
+        rules.Property(static x => x.Hits).ExcludeFromPublicOutputRevision();
+        rules.Property(static x => x.LastAccess).ExcludeFromPublicOutputRevision();
         rules.HasOne<GroupRow>().WithMany().HasForeignKey(static x => x.GroupId).OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_netpress_redirection_rules_groups");
         rules.HasIndex(static x => new { x.GroupId, x.Position }).HasDatabaseName("ix_netpress_redirection_rules_group_position");
         rules.HasIndex(static x => x.SourceKey).HasDatabaseName("ix_netpress_redirection_rules_source");
@@ -110,6 +112,7 @@ public sealed class RedirectionDbContext(DbContextOptions<RedirectionDbContext> 
 
         var logs = modelBuilder.Entity<LogRow>();
         logs.ToTable("logs");
+        logs.ExcludeFromPublicOutputRevision();
         logs.HasKey(static x => x.Id);
         logs.Property(static x => x.Kind).HasMaxLength(16).IsRequired();
         logs.Property(static x => x.Url).HasMaxLength(4096).IsRequired();
@@ -132,10 +135,11 @@ public sealed class RedirectionDbContext(DbContextOptions<RedirectionDbContext> 
         config.Property(static x => x.Id).ValueGeneratedNever();
         config.Property(static x => x.Version).IsConcurrencyToken();
         config.Property(static x => x.Value).HasColumnType(PluginColumnTypes.JsonColumnType(this)).IsRequired();
-        config.Property(static x => x.RssToken).HasMaxLength(64).IsRequired();
+        config.Property(static x => x.RssToken).HasMaxLength(64).IsRequired().ExcludeFromPublicOutputRevision();
 
         var urls = modelBuilder.Entity<ContentUrlRow>();
         urls.ToTable("content_urls");
+        urls.ExcludeFromPublicOutputRevision();
         urls.HasKey(static x => x.ContentId);
         urls.Property(static x => x.ContentId).ValueGeneratedNever();
         urls.Property(static x => x.Url).HasMaxLength(4096).IsRequired();

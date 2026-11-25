@@ -68,6 +68,7 @@ internal static partial class ObjectCacheRegistration
         var configuration = context.HostServices.GetService<IConfiguration>();
         var selected = configuration?["ObjectCache:Provider"]?.Trim();
         var instance = configuration?["ObjectCache:Instance"] ?? "default";
+        var localSizeLimit = configuration?.GetValue<int?>("ObjectCache:LocalSizeLimit") ?? LocalObjectCache.DefaultSizeLimit;
         shell.AddKeyedSingleton<IDistributedCache, MemoryDistributedCache>(LocalOnly);
         shell.AddSingleton(sp =>
         {
@@ -92,8 +93,8 @@ internal static partial class ObjectCacheRegistration
             .Configure<SharedObjectCache>(static (options, shared) =>
                 options.DistributedCacheServiceKey = (object?)shared.ServiceKey ?? LocalOnly)
             .ValidateOnStart();
-        shell.AddKeyedScoped<LocalObjectCache>(ObjectCacheScope.Request);
-        shell.AddKeyedSingleton<LocalObjectCache>(ObjectCacheScope.Shell);
+        shell.AddKeyedScoped(ObjectCacheScope.Request, (sp, _) => new LocalObjectCache(sp.GetRequiredService<TimeProvider>(), localSizeLimit));
+        shell.AddKeyedSingleton(ObjectCacheScope.Shell, (sp, _) => new LocalObjectCache(sp.GetRequiredService<TimeProvider>(), localSizeLimit));
         shell.AddScoped<IGroupedObjectCache, GroupedObjectCache>();
     }
 

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NetPress.Data.Entities;
+using NetPress.Users;
 
 namespace NetPress.Identity;
 
@@ -23,12 +24,34 @@ internal static class CookieSession
     public static async Task ValidatePrincipalAsync(CookieValidatePrincipalContext context)
     {
         var services = context.HttpContext.RequestServices;
-        var users = services.GetRequiredService<UserManager<UserRecord>>();
-        var account = await users.GetUserAsync(context.Principal!);
         var claimType = services.GetRequiredService<IOptions<IdentityOptions>>().Value.ClaimsIdentity.SecurityStampClaimType;
         var stamp = context.Principal!.FindFirstValue(claimType);
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
-        if (account is null || account.LockoutEnd > now || stamp is null || !string.Equals(stamp, account.SecurityStamp, StringComparison.Ordinal))
+        var authContext = services.GetService<RequestAuthContext>();
+
+        bool valid;
+        if (authContext is not null)
+        {
+            if (context.Principal!.GetUserId() is { } userId)
+            {
+                var snapshot = await authContext.GetAsync(userId, context.HttpContext.RequestAborted);
+                valid = snapshot.Exists && !(snapshot.LockoutEnd > now)
+                    && stamp is not null && string.Equals(stamp, snapshot.SecurityStamp, StringComparison.Ordinal);
+            }
+            else
+            {
+                valid = false;
+            }
+        }
+        else
+        {
+            var users = services.GetRequiredService<UserManager<UserRecord>>();
+            var account = await users.GetUserAsync(context.Principal!);
+            valid = account is not null && !(account.LockoutEnd > now)
+                && stamp is not null && string.Equals(stamp, account.SecurityStamp, StringComparison.Ordinal);
+        }
+
+        if (!valid)
         {
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(context.Scheme.Name);

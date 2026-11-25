@@ -34,6 +34,7 @@ internal sealed class TurboPagePolicy(TurboSettingsStore settings) : IPublicPage
             StoreKey = config.Storage == "memory" ? null : config.Storage,
             PublicCookies = variant.Cookies,
             VaryByHeaders = vary,
+            Tags = [config.Tag],
             KeepDuringEditorialChanges = config.SwrGraceSeconds > 0
                 && variant.Partition.Length == 0
                 && !http.Request.PathBase.HasValue

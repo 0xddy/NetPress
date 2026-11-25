@@ -1,8 +1,11 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -12,9 +15,11 @@ using NetPress.Api.Endpoints;
 using NetPress.Api.Models;
 using NetPress.Api.OpenApi;
 using NetPress.Data;
+using NetPress.Kernel.Http;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
+using NetPress.Users;
 using Scalar.AspNetCore;
 
 namespace NetPress.Api;
@@ -40,9 +45,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(options);
         services.AddProblemDetails(static details => details.CustomizeProblemDetails = RequestErrors.Customize);
         services.AddSingleton<IShellRegistryContributor, ApiRegistryContributor>();
-        services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
+        services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, context) =>
         {
             var settings = host.GetRequiredService<ApiOptions>();
+            var configuration = context.HostServices.GetService<IConfiguration>();
             shell.AddSingleton(settings);
             // 没接翻译子系统的宿主：端点与 Problem Details 用源语言翻译器兜底（接了的话 AddNetPressLocalization 已经登记）
             shell.TryAddSingleton(I18n.Source);
@@ -70,6 +76,27 @@ public static class ServiceCollectionExtensions
                 antiforgery.Cookie.SameSite = SameSiteMode.Lax;
             });
             shell.AddProblemDetails(static details => details.CustomizeProblemDetails = RequestErrors.Customize);
+            var windowSeconds = Math.Clamp(configuration?.GetValue<int?>("Api:RateLimits:WindowSeconds") ?? 60, 1, 3600);
+            var writeLimit = Math.Clamp(configuration?.GetValue<int?>("Api:RateLimits:WritePermitLimit") ?? 60, 1, 100000);
+            var searchLimit = Math.Clamp(configuration?.GetValue<int?>("Api:RateLimits:SearchPermitLimit") ?? 120, 1, 100000);
+            var publicLimit = Math.Clamp(configuration?.GetValue<int?>("Api:RateLimits:PublicPermitLimit") ?? 300, 1, 100000);
+            var window = TimeSpan.FromSeconds(windowSeconds);
+            shell.AddRateLimiter(limiter =>
+            {
+                limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                limiter.OnRejected = static async (rejected, ct) =>
+                {
+                    if (rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                    {
+                        rejected.HttpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                    }
+
+                    await Results.Problem(statusCode: StatusCodes.Status429TooManyRequests).ExecuteAsync(rejected.HttpContext);
+                };
+                limiter.AddPolicy(ApiRateLimitPolicies.Write, http => FixedWindow(http, ApiRateLimitPolicies.Write, writeLimit, window));
+                limiter.AddPolicy(ApiRateLimitPolicies.Search, http => FixedWindow(http, ApiRateLimitPolicies.Search, searchLimit, window));
+                limiter.AddPolicy(ApiRateLimitPolicies.Public, http => FixedWindow(http, ApiRateLimitPolicies.Public, publicLimit, window));
+            });
             // 找回密码与注册的限速（每个 Shell 一份，只在内存里）
             shell.AddSingleton<AccountThrottle>();
             shell.AddSingleton<LinkPreviewReader>();
@@ -94,6 +121,20 @@ public static class ServiceCollectionExtensions
         public int Order => -899;
 
         public void Configure(IApplicationBuilder app, ShellBuildContext context) => app.UseNetPressErrors();
+    }
+
+    private static RateLimitPartition<string> FixedWindow(HttpContext http, string policy, int permitLimit, TimeSpan window)
+    {
+        var userPart = http.User.GetUserId() is { } id ? "u:" + id.ToString(CultureInfo.InvariantCulture) : "ip:" + (ClientAddresses.Normalize(http.Connection.RemoteIpAddress) ?? "-");
+        return RateLimitPartition.GetFixedWindowLimiter(
+            policy + "|" + userPart,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = window,
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            });
     }
 
     private sealed class ApiRegistryContributor : IShellRegistryContributor
@@ -136,6 +177,7 @@ public static class ServiceCollectionExtensions
             });
             app.UseRouting();
             app.UseAuthorization();
+            app.UseRateLimiter();
             app.UseAntiforgery();
             app.Use(PublicRestResponseCache.InvokeAsync);
             app.UseEndpoints(endpoints =>

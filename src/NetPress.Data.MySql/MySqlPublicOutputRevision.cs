@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -8,7 +9,7 @@ using NetPress.Diagnostics;
 namespace NetPress.Data.MySql;
 
 /// <summary>使用独立的 InnoDB 版本表跟踪公开输出，沿用迁移期间的 MySQL 命名锁。</summary>
-internal static class MySqlPublicOutputRevision
+internal static partial class MySqlPublicOutputRevision
 {
     private static readonly string[] Actions = ["INSERT", "UPDATE", "DELETE"];
     private static readonly string[] EditorialColumns = ["editorial_base", "editorial_revision"];
@@ -72,7 +73,8 @@ internal static class MySqlPublicOutputRevision
                 var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(table.Name)))[..32];
                 string? editable = null;
                 string? publicColumnsChanged = null;
-                var operationalColumns = PublicOutputRevisionTables.OperationalColumns(table.Name);
+                var skipUpdate = false;
+                var operationalColumns = PublicOutputRevisionTables.OperationalColumns(table);
                 if (database is NetPressDbContext && table.Name == "contents")
                 {
                     var compared = PublicOutputRevisionTables.StrictContentColumns(await ColumnsAsync(table.Name)).Select(sql.DelimitIdentifier);
@@ -83,8 +85,11 @@ internal static class MySqlPublicOutputRevision
                 else if (operationalColumns.Count > 0)
                 {
                     var compared = (await ColumnsAsync(table.Name)).Except(operationalColumns, StringComparer.Ordinal)
-                        .Order(StringComparer.Ordinal).Select(sql.DelimitIdentifier);
-                    publicColumnsChanged = string.Join(" OR ", compared.Select(column => $"NOT (CAST(OLD.{column} AS BINARY) <=> CAST(NEW.{column} AS BINARY))"));
+                        .Order(StringComparer.Ordinal).Select(sql.DelimitIdentifier).ToArray();
+                    if (compared.Length == 0)
+                        skipUpdate = true;
+                    else
+                        publicColumnsChanged = string.Join(" OR ", compared.Select(column => $"NOT (CAST(OLD.{column} AS BINARY) <=> CAST(NEW.{column} AS BINARY))"));
                 }
                 foreach (var action in Actions)
                 {
@@ -94,7 +99,7 @@ internal static class MySqlPublicOutputRevision
                     var guard = sql.DelimitIdentifier(guardName);
                     var present = existing.TryGetValue(triggerName, out var definition);
                     var hasGuard = existing.ContainsKey(guardName);
-                    if (!tracked)
+                    if (!tracked || (action == "UPDATE" && skipUpdate))
                     {
                         if (present || hasGuard)
                         {
@@ -110,7 +115,8 @@ internal static class MySqlPublicOutputRevision
                     var bump = action == "UPDATE" && editable is not null ? $"IF {editable} THEN {editorial} ELSE {strict} END IF;"
                         : condition is not null ? $"IF {condition} THEN {strict} END IF;"
                         : database is NetPressDbContext && table.Name == "content_revisions" ? editorial : strict;
-                    var matches = present && (bump == strict || definition!.Contains(bump, StringComparison.Ordinal));
+                    var expectedBody = BuildTriggerBody(revision, bump);
+                    var matches = present && string.Equals(NormalizeSql(definition!), NormalizeSql(expectedBody), StringComparison.Ordinal);
                     if (matches && !hasGuard)
                         continue;
                     if (present || hasGuard)
@@ -144,16 +150,7 @@ internal static class MySqlPublicOutputRevision
                     Task<int> CreateTriggerAsync(string name, string update) => ExecuteAsync($"""
                         CREATE TRIGGER {name} AFTER {action} ON {tableName}
                         FOR EACH ROW
-                        BEGIN
-                            DECLARE cache_observing SMALLINT;
-                            SELECT observing INTO cache_observing FROM {revision} WHERE id = 1;
-                            IF cache_observing = 0 THEN
-                                SELECT observing INTO cache_observing FROM {revision} WHERE id = 1 FOR SHARE;
-                            END IF;
-                            IF cache_observing = 1 THEN
-                                {update}
-                            END IF;
-                        END;
+                        {BuildTriggerBody(revision, update)}
                         """);
                 }
             }
@@ -166,4 +163,22 @@ internal static class MySqlPublicOutputRevision
             await database.Database.CloseConnectionAsync();
         }
     }
+
+    private static string BuildTriggerBody(string revision, string update) => $"""
+        BEGIN
+            DECLARE cache_observing SMALLINT;
+            SELECT observing INTO cache_observing FROM {revision} WHERE id = 1;
+            IF cache_observing = 0 THEN
+                SELECT observing INTO cache_observing FROM {revision} WHERE id = 1 FOR SHARE;
+            END IF;
+            IF cache_observing = 1 THEN
+                {update}
+            END IF;
+        END
+        """;
+
+    private static string NormalizeSql(string text) => WhitespaceRegex().Replace(text, " ").Trim().TrimEnd(';').Trim();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex WhitespaceRegex();
 }

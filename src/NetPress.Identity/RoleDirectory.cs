@@ -27,6 +27,8 @@ public sealed class RoleDirectory : IRoleDirectory
     private readonly ILogger<RoleDirectory> _logger;
     private bool _ensured;
 
+    internal RequestAuthContext? AuthContext { get; set; }
+
     /// <summary>创建目录。</summary>
     /// <param name="db">核心数据库上下文。</param>
     /// <param name="roles">Identity 的角色管理器。</param>
@@ -88,6 +90,7 @@ public sealed class RoleDirectory : IRoleDirectory
             await AddClaimsAsync(row.Id, [], capabilities, cancellationToken);
         }
 
+        AuthContext?.InvalidateAll();
         IdentityLog.RoleCreated(_logger, name);
         return (await FindAsync(name, cancellationToken))!;
     }
@@ -100,6 +103,7 @@ public sealed class RoleDirectory : IRoleDirectory
         var row = await _db.Roles.AsNoTracking().SingleOrDefaultAsync(r => r.Name == role, cancellationToken) ?? throw new KeyNotFoundException($"角色 {role} 不存在");
         var existing = (await CapabilityClaimsAsync([row.Id], cancellationToken)).GetValueOrDefault(row.Id) ?? [];
         await AddClaimsAsync(row.Id, existing, capabilities, cancellationToken);
+        AuthContext?.InvalidateAll();
         return (await FindAsync(role, cancellationToken))!;
     }
 
@@ -112,6 +116,7 @@ public sealed class RoleDirectory : IRoleDirectory
         var roleId = row.Id;
         var names = capabilities.ToList();
         await _db.RoleClaims.Where(c => c.RoleId == roleId && c.ClaimType == RoleRecord.CapabilityClaimType && names.Contains(c.ClaimValue!)).ExecuteDeleteAsync(cancellationToken);
+        AuthContext?.InvalidateAll();
         return (await FindAsync(role, cancellationToken))!;
     }
 
@@ -144,6 +149,7 @@ public sealed class RoleDirectory : IRoleDirectory
             await tx.CommitAsync(cancellationToken);
         }
 
+        AuthContext?.InvalidateAll();
         return true;
     }
 
