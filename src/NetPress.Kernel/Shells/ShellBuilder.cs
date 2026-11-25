@@ -204,6 +204,7 @@ public sealed class ShellBuilder : IShellContextBuilder
                 sp.GetRequiredService<NetPress.Themes.IThemeCatalog>(),
                 sp.GetRequiredService<ShellBuildContext>().HostServices.GetService<NetPress.Kernel.Themes.IThemeInstaller>()));
             services.AddSingleton<IReadOnlyList<PluginContext>>(context.Plugins);
+            services.AddSingleton<NetPress.Caching.IPublicPageWarmer, ShellPublicPageWarmer>();
             services.AddScoped<IHooks>(static sp => new HookDispatcher(sp.GetRequiredService<HookTable>(), sp, sp.GetRequiredService<ShellDescriptor>()));
             foreach (var contributor in _contributors)
             {
@@ -418,7 +419,8 @@ public sealed class ShellBuilder : IShellContextBuilder
                 }
 
                 ShellLog.Built(_logger, final.Version, plugins.Count, report.Total.TotalMilliseconds);
-                return new ShellContext(final, provider, hooks, registries, pipeline, plugins, report, _time.GetUtcNow(), _loader, _logger);
+                return new ShellContext(final, provider, hooks, registries, pipeline, plugins, report, _time.GetUtcNow(), _loader, _logger,
+                    provider.GetService<NetPress.Caching.IFastPageCache>());
             }
             catch
             {

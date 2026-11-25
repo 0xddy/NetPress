@@ -37,16 +37,36 @@ public sealed class ShellMiddleware(RequestDelegate next, ShellHost shellHost)
 
         try
         {
-            var original = context.RequestServices;
-            await using var scope = shell.CreateScope();
-            context.RequestServices = scope.ServiceProvider;
-            try
+            NetPress.Caching.FastPageRenderSlot renderSlot = default;
+            if (shell.FastPageCache is { } fastCache)
             {
-                await shell.Pipeline(context);
+                if (await fastCache.TryServeAsync(context, context.RequestAborted))
+                {
+                    return;
+                }
+
+                renderSlot = await fastCache.AcquireRenderSlotAsync(context, context.RequestAborted);
             }
-            finally
+
+            await using (renderSlot)
             {
-                context.RequestServices = original;
+                if (renderSlot.RetryServe && shell.FastPageCache is { } retryCache
+                    && await retryCache.TryServeAsync(context, context.RequestAborted))
+                {
+                    return;
+                }
+
+                var original = context.RequestServices;
+                await using var scope = shell.CreateScope();
+                context.RequestServices = scope.ServiceProvider;
+                try
+                {
+                    await shell.Pipeline(context);
+                }
+                finally
+                {
+                    context.RequestServices = original;
+                }
             }
         }
         finally

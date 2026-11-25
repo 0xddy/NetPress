@@ -98,10 +98,15 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
             var scope = shared is null ? legacyShellKey : FormattableString.Invariant($"{mode}|{site.Uid:N}|{context.Descriptor.Version}");
             var versionKey = string.Concat(scope, "|", (retain ? version.ImmediateRevision : generation).ToString(CultureInfo.InvariantCulture));
             var versionTag = "netpress.page-version:" + versionKey;
+            var fastCache = services.GetService<IFastPageCache>();
+            var entryOrigin = fromHost ? $"{req.Scheme}://{req.Host}" : "";
+            var entryPathBase = req.PathBase.ToString();
+            var entryPath = req.Path.ToString();
+            var entryCulture = CultureInfo.CurrentUICulture.Name;
             var key = string.Join('|', versionKey, rule.Partition,
-                Uri.EscapeDataString(req.PathBase.ToString()), Uri.EscapeDataString(req.Path.ToString()),
-                fromHost ? $"{req.Scheme}://{req.Host}" : "", CultureInfo.CurrentUICulture.Name);
-            var page = new PublicPageCacheRequest(store, key, rule, logger, retain ? generation : null, revalidate);
+                Uri.EscapeDataString(entryPathBase), Uri.EscapeDataString(entryPath),
+                entryOrigin, entryCulture);
+            var page = new PublicPageCacheRequest(store, key, rule, logger, retain ? generation : null, revalidate, generation);
             page.AddTag(versionTag);
             http.Features.Set<IPageCacheFeature>(page);
             try
@@ -116,19 +121,36 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
                             // 同一保留槽位的并发写入有序。获取锁后再采样，旧请求不能覆盖新版。
                             await using var lease = await services.GetRequiredService<IDistributedLock>().AcquireAsync("netpress:page-write:" + key, http.RequestAborted);
                             if (generation == await database.ReadAsync(http.RequestAborted))
+                            {
                                 await page.StoreAsync(http.Response, http.RequestAborted);
+                                if (fastCache is not null && page.TryBuildFastEntry(entryPath, entryPathBase, entryOrigin, entryCulture, out var fastEntry))
+                                {
+                                    await fastCache.StoreAsync(fastEntry, http.RequestAborted);
+                                }
+                            }
                         }
                         else if (generation == await database.ReadAsync(http.RequestAborted))
                         {
                             await page.StoreAsync(http.Response, http.RequestAborted);
                             if (generation != await database.ReadAsync(http.RequestAborted))
+                            {
                                 await store.EvictByTagAsync(versionTag, http.RequestAborted);
+                            }
+                            else if (fastCache is not null && page.TryBuildFastEntry(entryPath, entryPathBase, entryOrigin, entryCulture, out var fastEntry))
+                            {
+                                await fastCache.StoreAsync(fastEntry, http.RequestAborted);
+                            }
                         }
                     }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException or DbException)
                     {
                         PageOutputCacheLog.StoreFailed(logger, "写入或回收", error);
                     }
+                }
+                else if (fastCache is not null && page.HasHitWarmCandidate && page.CanShare(http)
+                    && page.TryBuildFastEntry(entryPath, entryPathBase, entryOrigin, entryCulture, out var warmEntry))
+                {
+                    await fastCache.StoreAsync(warmEntry, http.RequestAborted);
                 }
             }
             finally
@@ -191,17 +213,26 @@ internal sealed class PublicPageCacheState : IDisposable
 
 /// <summary>本次渲染的候选输出。存储中携带旧随机数，命中时替换为当次请求新生成的随机数。</summary>
 internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pathKey, PublicPageCacheRule rule, ILogger logger,
-    long? editorialVersion, bool revalidate) : IPageCacheFeature
+    long? editorialVersion, bool revalidate, long observedGeneration) : IPageCacheFeature
 {
     private const int NonceLength = 32;
     private const int MaximumBytes = 256 * 1024;
+    private const int MaximumEarlyHints = 16;
     private string? _key;
     private byte[]? _candidate;
+    private string? _stagedHtml;
+    private string? _hitHtml;
+    private string? _nonce;
+    private string? _cspTemplate;
+    private PublicResponseRule? _delivery;
+    private readonly List<string> _earlyHints = [];
     private readonly HashSet<string> _tags = new(StringComparer.Ordinal) { CacheTags.Contents, CacheTags.Shell, CacheTags.Theme };
     private volatile bool _excluded;
     private Dictionary<string, string>? _headers;
 
     public bool HasCandidate => !_excluded && _candidate is not null;
+
+    public bool HasHitWarmCandidate => !_excluded && _hitHtml is not null;
 
     public void Exclude() => _excluded = true;
 
@@ -210,6 +241,79 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         ArgumentException.ThrowIfNullOrEmpty(tag);
         lock (_tags)
             _tags.Add(tag);
+    }
+
+    public void AddEarlyHint(string linkHeader)
+    {
+        if (string.IsNullOrWhiteSpace(linkHeader))
+            return;
+        lock (_earlyHints)
+        {
+            if (_earlyHints.Count < MaximumEarlyHints && !_earlyHints.Contains(linkHeader, StringComparer.Ordinal))
+                _earlyHints.Add(linkHeader);
+        }
+    }
+
+    public void ApplyEarlyHints(HttpContext http)
+    {
+        if (http.Response.HasStarted)
+            return;
+        lock (_earlyHints)
+        {
+            foreach (var link in _earlyHints)
+                http.Response.Headers.Append(HeaderNames.Link, link);
+        }
+    }
+
+    public void CaptureDelivery(string? cspTemplate, string nonce, PublicResponseRule? delivery)
+    {
+        _cspTemplate = cspTemplate;
+        _nonce = nonce;
+        _delivery = delivery;
+    }
+
+    public bool TryBuildFastEntry(string path, string pathBase, string origin, string culture, out FastPageCacheEntry entry)
+    {
+        var html = _stagedHtml ?? _hitHtml;
+        if (_excluded || html is null)
+        {
+            entry = null!;
+            return false;
+        }
+
+        string[] tags;
+        lock (_tags)
+            tags = [.. _tags];
+
+        string[] hints;
+        lock (_earlyHints)
+            hints = [.. _earlyHints];
+
+        var hasCspNonce = _cspTemplate is { Length: > 0 } template && template.Contains("{nonce}", StringComparison.Ordinal);
+        entry = new FastPageCacheEntry
+        {
+            Path = path,
+            PathBase = pathBase,
+            Origin = origin,
+            Culture = culture,
+            Partition = rule.Partition,
+            PublicCookies = rule.PublicCookies,
+            VaryByHeaders = rule.VaryByHeaders,
+            Html = html,
+            Nonce = hasCspNonce ? _nonce : null,
+            ContentSecurityPolicyTemplate = _cspTemplate is { Length: > 0 } ? _cspTemplate : null,
+            EarlyHints = hints,
+            BrowserMaxAge = _delivery?.MaxAge,
+            AllowBrotli = _delivery is null || _delivery.Brotli,
+            AllowGzip = _delivery is null || _delivery.Gzip,
+            AllowETag = _delivery is null || _delivery.ETag,
+            Lifetime = rule.Lifetime,
+            StaleWhileRevalidate = editorialVersion.HasValue ? rule.Lifetime : TimeSpan.Zero,
+            Revision = observedGeneration,
+            SharedStorage = rule.StoreKey is not null,
+            Tags = tags,
+        };
+        return true;
     }
 
     public bool CanShare(HttpContext http)
@@ -268,7 +372,21 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
             http.Response.Headers.CacheControl = "no-store";
         var original = Encoding.ASCII.GetString(bytes, offset, NonceLength);
         offset += NonceLength;
-        return Encoding.UTF8.GetString(bytes, offset, bytes.Length - offset).Replace(original, nonce, StringComparison.Ordinal);
+        var resolved = Encoding.UTF8.GetString(bytes, offset, bytes.Length - offset).Replace(original, nonce, StringComparison.Ordinal);
+        if (!stale)
+        {
+            _hitHtml = resolved;
+            foreach (var item in request.Contents.Items)
+            {
+                AddTag(CacheTags.Content(item.Id));
+                AddTag(CacheTags.Type(item.Type));
+            }
+            if (request.Term is { } term)
+                AddTag(CacheTags.Term(term.Id));
+            if (request.Author is { } author)
+                AddTag(CacheTags.Author(author.Id));
+        }
+        return resolved;
     }
 
     public void Stage(HttpContext http, IRequestContext request, string nonce, string html)
@@ -287,6 +405,7 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         var body = nonce + html;
         var offset = editorialVersion.HasValue ? sizeof(long) : 0;
         _candidate = new byte[Encoding.UTF8.GetByteCount(body) + offset];
+        _stagedHtml = html;
         if (editorialVersion is { } revision)
             BinaryPrimitives.WriteInt64LittleEndian(_candidate, revision);
         Encoding.UTF8.GetBytes(body, _candidate.AsSpan(offset));

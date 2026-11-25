@@ -11,7 +11,7 @@
     <ProjectReference Include="../../plugins/RedisCache/NetPress.Plugins.RedisCache.csproj" />
     <ProjectReference Include="../../plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj" />
     <ProjectReference Include="../../plugins/SeoTools/NetPress.Plugins.SeoTools.csproj" />
-    <ProjectReference Include="../../plugins/TotalCache/NetPress.Plugins.TotalCache.csproj" />
+    <ProjectReference Include="../../plugins/TurboCache/NetPress.Plugins.TurboCache.csproj" />
     <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../../src/NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../../src/NetPress.Data/NetPress.Data.csproj" />

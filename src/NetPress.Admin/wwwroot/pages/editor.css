@@ -113,6 +113,7 @@
   font-size: var(--npa-fs-md);
   line-height: 1.46153846;
   cursor: pointer;
+  user-select: none;
 }
 .npc-tab[aria-pressed="true"] { background: var(--npa-surface-subtle); border-bottom-color: var(--npa-surface-subtle); color: var(--npa-text-2); }
 .npc-tab:focus-visible { box-shadow: var(--npa-focus-shadow); outline: 2px solid transparent; color: var(--npa-text-heading); }
@@ -191,7 +192,7 @@
 /* #poststuff .inside 下边距是 0：框底就是「+ 添加分类」的下边距 10 + 内边距 12（别的框里的段落自带 1em 下边距，用的是 11 的近似） */
 .pg-post .np-postbox__inside:has(> .pg-tax) { margin-bottom: 0; }
 .pg-tax__tabs { list-style: none; margin: 12px 0 5px; padding: 0; }
-.pg-tax__tabs li { display: inline; position: relative; margin: 0 0 6px; padding: 3px 5px 6px; border: 1px solid transparent; line-height: 1.35; }
+.pg-tax__tabs li { display: inline; position: relative; margin: 0 0 6px; padding: 3px 5px 6px; border: 1px solid transparent; line-height: 1.35; user-select: none; }
 .pg-tax__tabs li.is-current { border-color: var(--npa-border-light) var(--npa-border-light) var(--npa-surface); background: var(--npa-surface); }
 :where(.np-app) .pg-tax__tabs a { text-decoration: none; }
 :where(.np-app) .pg-tax__tabs li.is-current a { color: var(--npa-text-2); }

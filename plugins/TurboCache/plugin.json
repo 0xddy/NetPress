@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.turbo-cache",
+  "name": "TurboCache",
+  "version": "0.0.0",
+  "description": "入口级零拷贝预压缩页面缓存、O(1) 标签失效、SWR、Auto-LCP、Early Hints、Speculation Rules 与前端媒体极速优化。",
+  "authors": ["NetPress"],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=1.0.0-preview.0.818" },
+  "assembly": "NetPress.Plugins.TurboCache.dll",
+  "category": "tools"
+}

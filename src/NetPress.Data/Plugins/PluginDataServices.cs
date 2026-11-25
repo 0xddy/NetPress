@@ -88,7 +88,8 @@ public sealed class PluginStateStore(IServiceScopeFactory scopes) : IPluginState
 /// <summary>按站点的数据库提供者配置插件的 <see cref="PluginDbContext"/>，并在当前 Shell 生命周期内缓存 EF 内部服务容器。</summary>
 /// <param name="provider">提供者。</param>
 /// <param name="connectionString">连接串。</param>
-public sealed class PluginDatabase(IDatabaseProvider provider, string connectionString) : IPluginDatabase, IDisposable
+/// <param name="writeTracker">可选的进程内本地写序号追踪器。</param>
+public sealed class PluginDatabase(IDatabaseProvider provider, string connectionString, LocalDatabaseWriteTracker? writeTracker = null) : IPluginDatabase, IDisposable
 {
     private readonly Lock _gate = new();
     private IServiceProvider? _internalServices;
@@ -105,6 +106,12 @@ public sealed class PluginDatabase(IDatabaseProvider provider, string connection
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         ArgumentNullException.ThrowIfNull(migrationsAssembly);
         provider.Configure(options, connectionString, PluginDbContext.MigrationsHistoryTableOf(pluginId), migrationsAssembly);
+        if (writeTracker is not null)
+        {
+            options.AddInterceptors(
+                new WriteTrackingCommandInterceptor(writeTracker),
+                new WriteTrackingTransactionInterceptor(writeTracker));
+        }
         if (GetOrCreateInternalServices() is { } internalServices)
         {
             options.UseInternalServiceProvider(internalServices);

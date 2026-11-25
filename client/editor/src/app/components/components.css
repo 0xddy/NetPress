@@ -237,6 +237,7 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
+  user-select: none;
 }
 
 .npe-c-tabs__tab:hover {

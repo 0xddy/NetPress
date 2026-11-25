@@ -51,7 +51,8 @@ public sealed class ShellContext : IAsyncDisposable
         ShellBuildReport report,
         DateTimeOffset builtAt,
         PluginLoader loader,
-        ILogger logger)
+        ILogger logger,
+        NetPress.Caching.IFastPageCache? fastPageCache = null)
     {
         Descriptor = descriptor;
         Services = services;
@@ -63,7 +64,11 @@ public sealed class ShellContext : IAsyncDisposable
         BuiltAt = builtAt;
         _loader = loader;
         _logger = logger;
+        FastPageCache = fastPageCache;
     }
+
+    /// <summary>本 Shell 可选注册的入口级极速页面缓存，在创建请求作用域前执行。</summary>
+    public NetPress.Caching.IFastPageCache? FastPageCache { get; }
 
     /// <summary>站点描述：插件已按依赖排序，版本是实际加载的版本。</summary>
     public ShellDescriptor Descriptor { get; }

@@ -1136,7 +1136,7 @@ function announce(): void {
 
 function checkScroll(): void {
   const ui = parts;
-  if (ui === null || ui.panelLibrary.hidden || loading || page >= totalPages) {
+  if (ui === null || ui.panelLibrary.inert || loading || page >= totalPages) {
     return;
   }
 
@@ -1241,9 +1241,10 @@ function tile(item: Item): HTMLButtonElement {
   const thumb = make("span", "np-media-tile__thumb");
   if (isImage(item.mimeType)) {
     const img = document.createElement("img");
-    img.src = item.url;
+    img.src = item.variants["thumbnail"]?.url ?? item.variants["medium"]?.url ?? item.url;
     img.alt = "";
     img.loading = "lazy";
+    img.decoding = "async";
     img.draggable = false;
     thumb.append(img);
   } else {
@@ -1458,8 +1459,9 @@ function renderSide(ui: Parts): void {
       mountMediaPreviews(ui.thumb);
     } else if (isImage(item.mimeType)) {
       const img = document.createElement("img");
-      img.src = item.url;
+      img.src = item.variants["medium"]?.url ?? item.variants["thumbnail"]?.url ?? item.url;
       img.alt = "";
+      img.decoding = "async";
       ui.thumb.append(img);
     } else {
       ui.thumb.append(icon("media", 48));
@@ -2023,12 +2025,25 @@ function showTab(library: boolean): void {
     return;
   }
 
+  const inactiveLibrary = !library;
+  if (
+    ui.tabLibrary.getAttribute("aria-selected") === (library ? "true" : "false") &&
+    ui.panelLibrary.inert === inactiveLibrary &&
+    ui.panelUpload.inert === library
+  ) {
+    return;
+  }
+
   ui.tabLibrary.setAttribute("aria-selected", library ? "true" : "false");
   ui.tabUpload.setAttribute("aria-selected", library ? "false" : "true");
   ui.tabLibrary.tabIndex = library ? 0 : -1;
   ui.tabUpload.tabIndex = library ? -1 : 0;
-  ui.panelLibrary.hidden = !library;
-  ui.panelUpload.hidden = library;
+  ui.panelLibrary.classList.toggle("is-hidden", inactiveLibrary);
+  ui.panelUpload.classList.toggle("is-hidden", library);
+  ui.panelLibrary.setAttribute("aria-hidden", inactiveLibrary ? "true" : "false");
+  ui.panelUpload.setAttribute("aria-hidden", library ? "true" : "false");
+  ui.panelLibrary.inert = inactiveLibrary;
+  ui.panelUpload.inert = library;
 }
 
 function finish(value: MediaChoice[] | null): void {

@@ -12,13 +12,14 @@ dialog.np-picker::backdrop { background: var(--npa-scrim-media); }
 .np-picker__close { position: absolute; top: 0; right: 0; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; background: none; color: var(--npa-text-3); cursor: pointer; }
 .np-picker__close:hover { color: var(--npa-accent); }
 .np-picker__close:focus-visible { border-color: var(--npa-accent); color: var(--npa-accent); }
-.np-picker__router { flex: none; display: flex; height: 35px; padding: 0 6px; border-bottom: 1px solid var(--npa-tab-bg); }
-.np-picker__tab { position: relative; height: 35px; margin: 0; padding: 8px 10px 9px; border: 0; background: transparent; color: var(--npa-text-heading); font-size: var(--npa-fs-lg); line-height: 18px; cursor: pointer; }
+.np-picker__router { flex: none; display: flex; align-items: flex-end; height: 35px; padding: 0 6px; border-bottom: 1px solid var(--npa-tab-bg); user-select: none; }
+.np-picker__tab { position: relative; height: 35px; margin: 0 0 -1px; padding: 7px 9px 9px; border: 1px solid transparent; border-bottom: 0; background: transparent; color: var(--npa-text-heading); font-size: var(--npa-fs-lg); line-height: 18px; cursor: pointer; user-select: none; }
 .np-picker__tab:hover { color: var(--npa-accent); }
-.np-picker__tab[aria-selected="true"] { margin: -1px -1px 0; height: 36px; border: 1px solid var(--npa-tab-bg); border-bottom: 0; background: var(--npa-surface); color: var(--npa-text-heading); }
+.np-picker__tab:focus-visible { z-index: calc(var(--npa-z-raise) + 1); }
+.np-picker__tab[aria-selected="true"] { z-index: var(--npa-z-raise); border-color: var(--npa-tab-bg); background: var(--npa-surface); color: var(--npa-text-heading); }
 .np-picker__content { flex: 1 1 auto; position: relative; min-height: 0; }
-.np-picker__panel { position: absolute; inset: 0; }
-.np-picker__panel[hidden] { display: none; }
+.np-picker__panel { position: absolute; inset: 0; z-index: var(--npa-z-raise); contain: layout style paint; }
+.np-picker__panel.is-hidden { visibility: hidden; pointer-events: none; z-index: 0; }
 .np-picker__upload { overflow: auto; }
 .np-picker__upload > .np-dropzone { position: absolute; top: 30%; left: 0; right: 0; }
 .np-picker__browser { display: grid; grid-template-columns: minmax(0, 1fr) 300px; }

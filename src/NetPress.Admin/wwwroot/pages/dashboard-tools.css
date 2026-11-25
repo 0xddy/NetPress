@@ -366,7 +366,7 @@
 /* 同 WordPress 的 hide-if-no-js：没有脚本时不出现进度（页面样式不在层里，要自己盖住 display） */
 :root:not(.np-js) .pg-health-progress { display: none; }
 .pg-health-tabs { display: inline-grid; grid-template-columns: 1fr 1fr; vertical-align: top; }
-.pg-health-tab { display: block; margin: 0 1rem; padding: 0.5rem 1rem 1rem; color: inherit; text-decoration: none; transition: box-shadow 0.5s ease-in-out; }
+.pg-health-tab { display: block; margin: 0 1rem; padding: 0.5rem 1rem 1rem; color: inherit; text-decoration: none; user-select: none; transition: box-shadow 0.5s ease-in-out; }
 .pg-health-tab.is-active { box-shadow: inset 0 -3px var(--npa-accent); font-weight: var(--npa-fw-semibold); }
 .pg-health-tab:focus-visible { outline: 1px solid var(--npa-border-strong); color: var(--npa-text-heading); }
 .pg-health-body { width: 100%; max-width: 800px; margin: 0 auto; }

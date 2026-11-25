@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.OutputCaching;
@@ -17,6 +18,8 @@ internal sealed partial class DiskPageOutputCacheStore(string directory, TimePro
         AttributesToSkip = FileAttributes.ReparsePoint,
         IgnoreInaccessible = false,
     };
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _tagIndex = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte> _knownFiles = new(StringComparer.Ordinal);
     private long _nextSweepAt;
 
     public async ValueTask<byte[]?> GetAsync(string key, CancellationToken cancellationToken)
@@ -72,6 +75,7 @@ internal sealed partial class DiskPageOutputCacheStore(string directory, TimePro
                 await file.WriteAsync(value, cancellationToken);
             }
             File.Move(pending, path, overwrite: true);
+            IndexPath(path, tags);
         }
         finally
         {
@@ -81,13 +85,71 @@ internal sealed partial class DiskPageOutputCacheStore(string directory, TimePro
 
     public ValueTask EvictByTagAsync(string tag, CancellationToken cancellationToken)
     {
+        if (_tagIndex.TryRemove(tag, out var indexed))
+        {
+            foreach (var path in indexed.Keys)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (File.Exists(path))
+                    File.Delete(path);
+                _knownFiles.TryRemove(path, out _);
+            }
+        }
+
+        // 只检查尚未在本进程登记的外部/冷启条目，单机写入后驱逐为 O(1)。
         foreach (var path in Files("*.entry"))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (ReadMetadata(path, tag).Matches)
+            if (_knownFiles.ContainsKey(path))
+                continue;
+            var (_, _, matches, entryTags) = ReadMetadataWithTags(path, tag);
+            if (matches)
+            {
                 File.Delete(path);
+            }
+            else if (entryTags is { Length: > 0 })
+            {
+                IndexPath(path, entryTags);
+            }
         }
         return ValueTask.CompletedTask;
+    }
+
+    private void IndexPath(string path, string[] tags)
+    {
+        _knownFiles[path] = 0;
+        foreach (var tag in tags)
+        {
+            var paths = _tagIndex.GetOrAdd(tag, static _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal));
+            paths[path] = 0;
+        }
+    }
+
+    private static (long Expiry, long Length, bool Matches, string[]? Tags) ReadMetadataWithTags(string path, string targetTag)
+    {
+        try
+        {
+            using var file = OpenRead(path);
+            using var header = new BinaryReader(file, Encoding.UTF8, leaveOpen: true);
+            var expiry = header.ReadInt64();
+            if (file.Length > MaximumFileBytes)
+                return (expiry, file.Length, false, null);
+            var count = ReadTagCount(header);
+            var tags = new string[count];
+            var matched = false;
+            for (var i = 0; i < count; i++)
+            {
+                var current = header.ReadString();
+                tags[i] = current;
+                if (string.Equals(current, targetTag, StringComparison.Ordinal))
+                    matched = true;
+            }
+            return (expiry, file.Length, matched, tags);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException or EndOfStreamException or FormatException or InvalidDataException)
+        {
+            return default;
+        }
     }
 
     private void SweepIfDue(DateTimeOffset now, CancellationToken cancellationToken)

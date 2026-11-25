@@ -1,13 +1,18 @@
 .npe-c-modal__frame.npe-preferences {
   width: 750px;
+  height: min(640px, calc(100dvh - 128px));
   min-width: 0;
 }
 .npe-preferences .npe-c-modal__content {
+  display: flex;
+  overflow: hidden;
   padding: 0;
 }
 .npe-preferences__layout {
   display: flex;
-  min-height: 420px;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
 }
 .npe-preferences__nav {
   display: flex;
@@ -16,6 +21,8 @@
   gap: 4px;
   padding: 16px;
   border-right: 1px solid var(--npa-wp-separator);
+  overflow: auto;
+  user-select: none;
 }
 .npe-preferences__nav .npe-c-button {
   justify-content: flex-start;
@@ -24,6 +31,7 @@
 .npe-preferences__page {
   flex: 1;
   min-width: 0;
+  overflow: auto;
   padding: 0 32px 24px;
 }
 .npe-preferences__page h2 {
@@ -74,6 +82,13 @@
   line-height: 1.6;
 }
 @media (width < 782px) {
+  .npe-c-modal__frame.npe-preferences {
+    height: auto;
+  }
+  .npe-preferences .npe-c-modal__content {
+    display: block;
+    overflow: auto;
+  }
   .npe-preferences__layout {
     min-height: 0;
   }

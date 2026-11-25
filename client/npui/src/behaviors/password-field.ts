@@ -235,7 +235,7 @@ function setup(box: HTMLElement): void {
   }
 
   if (box.dataset["npPwReveal"] === "1" && field.value === "") {
-    fill(box, field);
+    fill(box, field, false);
   } else {
     update(box, field);
   }
@@ -270,11 +270,13 @@ function setOpen(box: HTMLElement, field: HTMLInputElement, open: boolean): void
 }
 
 /** 填一个新生成的密码、明文显示。 */
-function fill(box: HTMLElement, field: HTMLInputElement): void {
+function fill(box: HTMLElement, field: HTMLInputElement, notify = true): void {
   field.value = generate();
   setVisible(box, field, true);
   update(box, field);
-  field.dispatchEvent(new Event("input", { bubbles: true }));
+  if (notify) {
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
 }
 
 /** 明文 / 密文，按钮跟着换（WordPress resetToggle）。 */

@@ -1,3 +1,19 @@
+# NetPress Pre-Shell 极速引擎与原生 TurboCache 插件重构 · 2026-11-25
+
+- **源码与部署状态**：基于 `main`（基线提交 `67c3a395a8`，本批已完成验收并准备提交至 `main`，未推送）；`5518` 实站（`/lab/sites/tt5`）已升级并运行 `/opt/netpress-runtimes/turbocache-work/` 宿主、CLI 与主题（保留部署前数据库备份于 `/lab/sites/tt5/backups/before-turbocache-*`），已停用并卸载旧移植插件 `netpress.total-cache`，安装并启用原生重构包 `netpress.turbo-cache`（`1.0.0-preview.0.822.28`，重打包 SHA-256 `c9f7b35601ce443871ef81df1e6284351d07dbe28f3e2e3c47816f80ac314e5d`）。
+- **核心改动**：
+  - **基座 Pre-Shell L0 与写入感知**（`Sdk` / `Kernel` / `Data` / `Theming` / `Host`）：新增 `IFastPageCache` / `IPublicOutputRevision` / `IPublicPageWarmer` 与 `EarlyHints` 契约并在 `PublicAPI.Unshipped.txt` 登记；`ShellMiddleware` 在 `shell.CreateScope()` 之前通过 L0 预压缩零拷贝与 Single-Flight 闸门直出；`NetPressDbContext` 与 `PluginDatabase` 接入本地库写感知拦截器；`DiskPageOutputCacheStore` 引入 `_tagIndex` 实现 $O(1)$ 标签淘汰；`FluidPageRenderer` / `PublicPageCache` 桥接 L0 与 `Link` Early Hints（静态模板预览跳过自动聚焦与 404 控制台噪音）；Kestrel 关闭 `Server` 响应头。
+  - **弃用 TotalCache，重构原生 `plugins/TurboCache`**：移除 `plugins/TotalCache`、`TotalCacheScenarioTests.cs` 及不再使用的云存储/FTP 包引用；新建 `TurboCache`（`Safe` / `Balanced` 默认开启 / `Extreme` 三档预设，L0 Brotli/Gzip 预压缩直出与 304 ETag、Single-Flight 并发合并、真实 SWR 异步局部预热、Editorial SWR 退避、Speculation Rules 与 Auto-LCP、`CSS/JS/HTML` 压缩、WebP/AVIF 协商、轻量 CDN 改写，以及 3 标签持久化面板管理台 `/admin/turbo-cache`；已移除冗余技术宣传副标题并同步重打包）。
+  - **后台 UI 巡检与交互体验修复**：
+    - 修复媒体选择器「特色图片」弹窗切换「上传文件 / 媒体库」标签时盒模型高度与边框变化引起的抖动、重排与 `125%` 缩放偏移，改用 `.is-hidden` + `inert` + `contain: layout style paint` 保持面板布局并保留滚动位置（`client/npui/src/components/picker.css`、`client/npui/src/behaviors/media-picker.ts`）；
+    - 完成全管理后台 ~40 页黑盒点击巡检并批量修复 `QA-01` ~ `QA-05`：固定区块编辑器偏好设置弹窗桌面端高度（`preferences.css`）、`/admin/users/new` 自动生成密码不再误触 `data-np-dirty` 离开确认（`password-field.ts`）、模板目录预览沙盒清零 `autofocus`/404 控制台报错（`FluidPageRenderer.cs`）、TurboCache 切换标签改为持久化 `tabpanel` + 方向键键盘导航并保留未保存表单（`turbo-cache.js` / `turbo-cache.css`）、全后台标签页控件统一添加 `user-select: none`；同步重新提取 `netpress.pot`。
+- **验证证据**：
+  - **前端门禁**：`pnpm --dir client lint && pnpm --dir client build && pnpm --dir client typecheck` 零错误通过；
+  - **格式与编译**：`dotnet format --verify-no-changes --no-restore` 与 `dotnet build -c Release --no-restore` 零警告零错误通过；
+  - **后端、三库与 E2E 测试**：最终改动后 `db-exec` 执行 `dotnet test -c Release --no-build --max-parallel-test-modules 1` 全套 7 个项目共 `404` 项（`393` 通过、`0` 失败、`11` 门控 E2E 跳过），`NETPRESS_E2E=1` Playwright 套件 `11 / 11` 通过（包含 `TurboCacheScenarioTests` 与 `I18nExtractTests`）；
+  - **Playwright UI 与视觉巡检修复**：在 `5518` 前台及隔离站点完成多轮 Chromium 实机验证（媒体选择器 `0px` 偏移 / `clickMs 0–0.1 ms`、`QA-01`~`QA-05` 零控制台与 HTTP `>=400` 报错，含 13 张 TurboCache 全页截图 [turbocache-visual-e2e](../../artifacts/turbocache-visual-e2e/)），重新发布 5518 宿主并确认 `/health` = `200 Healthy`；
+  - **实站压测与响应验证**（`netpress-tt5-dev-1` 内测，`Accept-Encoding: br, gzip`）：5518 首页 `c=16, n=400` 由重构前 `692.2 RPS`（p50 `12.60 ms`）提升至 `6,033.6 RPS`（p50 `0.66 ms`），`c=32, n=2000` 达 `14,660.2 RPS`（p50 `0.62 ms`），`304 Not Modified` 达 `30,483.7 RPS`（p50 `0.36 ms`），对比同容器 `WordPress 7.1.3`（`c=8, n=80`：`315.1 RPS`，p50 `22.68 ms`）；5518 首页稳定返回 `X-Turbo-Cache: HIT-L0; br`、`Cache-Status: NetPress; hit` 及 `Link` Early Hints。
+
 # 全模块审查整改与 E2E UI 对照巡检 · 2026-11-25
 
 - **源码提交与部署基线**：代码提交 `67c3a395a8`（`main` 分支，未推送）；`5518` 实站已升级并启动 `1.0.0-preview.0.822.27` 宿主、CLI 与主题至容器目录 `/opt/netpress-runtimes/e2e-audit-67c3a395a8/`（保留原 `ObjectCache:Provider = core.redis` 开发配置），同步升级实站已安装的 `netpress.query-monitor`、`netpress.redirection` 与 `netpress.total-cache` 插件包至 `1.0.0-preview.0.822.27`。部署前数据库备份位于容器 `/lab/sites/tt5/backups/before-e2e-audit-67c3a395a8/`。

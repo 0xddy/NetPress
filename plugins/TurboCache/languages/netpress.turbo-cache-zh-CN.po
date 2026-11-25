@@ -1,0 +1,392 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TurboCache\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: plugins/TurboCache/TurboCachePlugin.cs:56
+msgid "TurboCache"
+msgstr "TurboCache"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Active"
+msgstr "已开启"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Applied preset: {0}."
+msgstr "已应用性能预设：{0}。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Auto-LCP Hero Boost"
+msgstr "Auto-LCP 首屏主图提速"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Auto-Warm After Save"
+msgstr "保存内容后自动预热"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Backing Storage (L1)"
+msgstr "持久化存储（L1）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Balanced Turbo (Default)"
+msgstr "极速均衡（默认）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Bandwidth Saved"
+msgstr "已节省带宽"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "CDN Origin URL"
+msgstr "CDN 静态加速域名"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Cache & Engine"
+msgstr "缓存与引擎"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Cache Archive Pages"
+msgstr "缓存归档页"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Cache Liquid Fragments"
+msgstr "缓存模板片段"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Cache Public DB Queries"
+msgstr "缓存公开数据库查询"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Cache Public REST API"
+msgstr "缓存公开 REST API"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Connected provider: {0}"
+msgstr "已连接后端：{0}"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Core Web Vitals, Media & Modern CDN"
+msgstr "Core Web Vitals、媒体与现代 CDN"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Could not load TurboCache telemetry."
+msgstr "无法加载 TurboCache 运行状态。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Current"
+msgstr "当前"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Defer Inline Background Images"
+msgstr "延迟内联背景图"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Early Hints"
+msgstr "Early Hints 预载头"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Edge Engine Telemetry"
+msgstr "入口极速引擎实时监控"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Emit Link Early Hints"
+msgstr "输出 Link 预加载提示头"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Enable TurboCache"
+msgstr "启用 TurboCache"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Excluded Paths"
+msgstr "排除路径"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Extreme Squeeze"
+msgstr "极限压榨"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Failed to apply preset."
+msgstr "切换预设失败。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Failed to save optimization settings."
+msgstr "保存优化设置失败。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Failed to save settings."
+msgstr "保存缓存设置失败。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Fresh Lifetime (seconds)"
+msgstr "新鲜有效期（秒）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Fresh in L0"
+msgstr "L0 内存新鲜命中"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Frontend & Media"
+msgstr "前端与媒体"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Hit Rate"
+msgstr "L0 命中率"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Hourly Full-Site Warmup"
+msgstr "每小时自动全站预热"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Image Quality (40-100)"
+msgstr "图片压缩质量（40-100）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Inspect"
+msgstr "透视查询"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Inspect failed."
+msgstr "URL 透视查询失败。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "L0 Latency"
+msgstr "L0 响应延迟"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "L0 Memory Budget (MB)"
+msgstr "L0 内存预算（MB）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "L0 memory is always active on this node; L1 enables cross-node persistence."
+msgstr "本机 L0 热内存始终开启；L1 可选磁盘/Redis/Memcached 持久或跨节点共享。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Lazy-load Below-the-Fold Images"
+msgstr "折叠以下图片懒加载"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Live URL Cache Inspector"
+msgstr "URL 实时缓存透视器"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Maximum Core Web Vitals: Prerender Speculation, HTML/Inline minification, deferred background images, aggressive SWR."
+msgstr "极致前端性能：Prerender 悬停预渲染、HTML/内联代码精简、延迟背景图与更长 SWR 宽限。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Memory Slabs"
+msgstr "L0 内存槽位"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Minify Classic JS"
+msgstr "精简经典 JS"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Minify HTML Document"
+msgstr "精简 HTML 文档"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Minify Local CSS"
+msgstr "精简本地 CSS"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Negotiate AVIF Images"
+msgstr "自动协商 AVIF 图片"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Negotiate WebP Images"
+msgstr "自动协商 WebP 图片"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "No external Redis/Memcached configured; falls back gracefully."
+msgstr "尚未启用外部 Redis/Memcached，将平滑回退。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Not currently cached in L0 memory for {0}."
+msgstr "{0} 当前尚未进入 L0 内存缓存。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Off"
+msgstr "关闭"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "One per line, supports /exact and /prefix/*."
+msgstr "每行一条规则，支持 /exact 与 /prefix/*。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "One-Click Optimization Presets"
+msgstr "三档一键优化预设"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Optimization settings saved."
+msgstr "前端与媒体优化设置已保存。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Overview & Presets"
+msgstr "概览与预设"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "P95 {0} µs · P99 {1} µs"
+msgstr "P95 {0} 微秒 · P99 {1} 微秒"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Page, Object & Storage Settings"
+msgstr "页面、对象与存储设置"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Paused"
+msgstr "已暂停"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pre-compress Brotli"
+msgstr "写时预压缩 Brotli"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pre-compress Gzip"
+msgstr "写时预压缩 Gzip"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pre-compressed"
+msgstr "预压缩体积"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pre-shell Brotli/Gzip page cache, SWR, and Auto-LCP without CSS/JS minification or speculation."
+msgstr "入口级 Brotli/Gzip 缓存、SWR 与 Auto-LCP，不压缩 CSS/JS、不启用 Speculation。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pre-warmed {0} pages in {1} ms ({2} failed)."
+msgstr "已预热 {0} 个页面，耗时 {1} ms（失败 {2}）。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Prefetch on Hover (Balanced)"
+msgstr "悬停预取 Prefetch（推荐）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Preload first hero image with fetchpriority=high."
+msgstr "首屏主图自动注入 fetchpriority=high 与 preload。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Prerender Instant Navigation (Extreme)"
+msgstr "悬停预渲染 Prerender 0ms 瞬开（极限）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Purge All Caches"
+msgstr "一键清空全部缓存"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Purge failed."
+msgstr "清理缓存失败。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Purged all TurboCache page, object, and edge entries."
+msgstr "已清除全站页面、L0 预压缩条目与对象缓存。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Raw {0} · Br {1} · Gzip {2}"
+msgstr "原文 {0} · Br {1} · Gzip {2}"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Recent Invalidations"
+msgstr "最近精准失效记录"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Refresh Metrics"
+msgstr "刷新指标"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Revision"
+msgstr "数据版本"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Rewrite Static Assets to CDN"
+msgstr "静态资源切换至 CDN 域名"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "SWR Grace Window (seconds)"
+msgstr "SWR 静默刷新宽限（秒）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "SWR {0} · Coalesced {1}"
+msgstr "SWR {0} · 防击穿合并 {1}"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Safe Compatibility"
+msgstr "安全兼容"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Save Cache Settings"
+msgstr "保存缓存设置"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Save Optimization Settings"
+msgstr "保存优化设置"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Security token is missing. Reload the page and try again."
+msgstr "缺少安全令牌，请刷新页面后重试。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Serve stale immediately while refreshing in background (0 disables SWR)."
+msgstr "条目过期或文案编辑时先 0ms 返回旧版并后台异步刷新（0 为关闭）。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Shared Object Cache"
+msgstr "共享对象缓存"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Site relative URL path"
+msgstr "站内相对路径"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Speculation Rules Navigation"
+msgstr "Speculation Rules 站内瞬开"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Stale (SWR eligible)"
+msgstr "已过期（SWR 后台刷新中）"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Status"
+msgstr "缓存状态"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Tags"
+msgstr "依赖标签"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "The TurboCache API is unavailable."
+msgstr "TurboCache API 当前不可用。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "TurboCache engine settings saved."
+msgstr "TurboCache 引擎设置已保存。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "TurboCache sections"
+msgstr "TurboCache 功能导航"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Warm Site Now"
+msgstr "立即全站预热"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Warmup failed."
+msgstr "站内预热失败。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Zero-risk full acceleration: L0 pre-compressed cache, SWR, Auto-LCP, Early Hints, Prefetch Speculation, AVIF/WebP, CSS/JS minification."
+msgstr "零兼容风险全速模式：L0 预压缩缓存、SWR、Auto-LCP、Early Hints、Prefetch 预取、AVIF/WebP 与 CSS/JS 精简。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "{0} ({1}) · {2} slots"
+msgstr "{0} ({1}) · 淘汰 {2} 槽位"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "{0} L0 hits · {1} 304"
+msgstr "{0} 次 L0 命中 · {1} 次 304"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "{0} (unavailable)"
+msgstr "{0}（未配置）"

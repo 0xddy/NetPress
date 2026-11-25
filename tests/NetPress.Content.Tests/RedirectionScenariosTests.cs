@@ -17,7 +17,7 @@ using NetPress.Modules.Posts;
 using NetPress.Plugins.Redirection;
 using NetPress.Plugins.Redirection.Contracts;
 using NetPress.Plugins.Redirection.Data;
-using NetPress.Plugins.TotalCache;
+using NetPress.Plugins.TurboCache;
 using NetPress.Routing;
 using NetPress.Testing;
 using NetPress.Users;
@@ -200,7 +200,7 @@ public sealed partial class RedirectionScenariosTests
     {
         await using var databaseScope = await SceneDatabase.CreateAsync(database, Ct);
         await using var factory = new SiteFactory(databaseScope.Provider, databaseScope.ConnectionString);
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), Redirection, typeof(TotalCachePlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), Redirection, typeof(TurboCachePlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         var settings = await GetAsync<RedirectionSettings>(site, users.Admin, "/settings");
         settings.SetupComplete = true;
@@ -208,11 +208,9 @@ public sealed partial class RedirectionScenariosTests
         settings.RedirectLogDays = 1;
         _ = await WriteAsync<RedirectionSettings>(site, users.Admin, "PUT", "/settings", settings);
 
-        const string api = "/api/netpress.total-cache/v1";
+        const string api = "/api/netpress.turbo-cache/v1";
         Assert.Equal(200, (await ApiClient.SendAsync(site, "PUT", api + "/settings",
-            new { enabled = true, lifetimeSeconds = 600 }, users.Admin, cancellationToken: Ct)).StatusCode);
-        Assert.Equal(200, (await ApiClient.SendAsync(site, "PUT", api + "/read-cache",
-            new { restEnabled = true, lifetimeSeconds = 600, storage = "memory", groups = Array.Empty<object>() },
+            new { enabled = true, lifetimeSeconds = 600, swrGraceSeconds = 0, restCacheEnabled = true, storage = "memory" },
             users.Admin, cancellationToken: Ct)).StatusCode);
 
         const string slug = "deleted-cache-article";
@@ -285,13 +283,11 @@ public sealed partial class RedirectionScenariosTests
     {
         await using var database = await SceneDatabase.CreateAsync(provider, Ct);
         await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), Redirection, typeof(TotalCachePlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), Redirection, typeof(TurboCachePlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
-        const string cacheApi = "/api/netpress.total-cache/v1";
+        const string cacheApi = "/api/netpress.turbo-cache/v1";
         Assert.Equal(200, (await ApiClient.SendAsync(site, "PUT", cacheApi + "/settings",
-            new { enabled = true, lifetimeSeconds = 600 }, users.Admin, cancellationToken: Ct)).StatusCode);
-        Assert.Equal(200, (await ApiClient.SendAsync(site, "PUT", cacheApi + "/read-cache",
-            new { restEnabled = true, lifetimeSeconds = 600, storage = "memory", groups = Array.Empty<object>() },
+            new { enabled = true, lifetimeSeconds = 600, swrGraceSeconds = 0, restCacheEnabled = true, storage = "memory" },
             users.Admin, cancellationToken: Ct)).StatusCode);
         await AssertCacheAsync("fwd=uri-miss");
         await AssertCacheAsync("hit");

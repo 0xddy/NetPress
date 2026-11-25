@@ -83,13 +83,6 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.1" />
   </ItemGroup>
 
-  <ItemGroup Label="CDN 分发">
-    <PackageVersion Include="AWSSDK.CloudFront" Version="4.1.0" />
-    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
-    <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.1" />
-    <PackageVersion Include="FluentFTP" Version="55.1.0" />
-  </ItemGroup>
-
   <ItemGroup Label="Aspire（本地编排）">
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="13.6.5" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />

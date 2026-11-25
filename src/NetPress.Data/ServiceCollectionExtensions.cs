@@ -29,9 +29,17 @@ public static class ServiceCollectionExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<LocalDatabaseWriteTracker>();
         services.AddSingleton(provider);
         services.AddSingleton(provider.Features);
-        services.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
+        services.AddDbContext<NetPressDbContext>((sp, options) =>
+        {
+            provider.Configure(options, connectionString);
+            var writeTracker = sp.GetRequiredService<LocalDatabaseWriteTracker>();
+            options.AddInterceptors(
+                new WriteTrackingCommandInterceptor(writeTracker),
+                new WriteTrackingTransactionInterceptor(writeTracker));
+        });
         services.TryAddSingleton<IShellDescriptorStore, ShellDescriptorStore>();
         services.TryAddSingleton<IPluginStateStore, PluginStateStore>();
         services.TryAddSingleton<IPluginDataEraser, PluginDataEraser>();
@@ -52,17 +60,25 @@ public static class ServiceCollectionExtensions
         var replica = configuration?.GetConnectionString("netpressReplica");
         var replicaTimeout = configuration?.GetValue<int?>("Data:ReadReplicaTimeoutSeconds") ?? 1;
         // 每个 Shell 的容器里也要有 DbContext（请求作用域）与数据库提供者
-        services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
+        services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, context) =>
         {
+            var writeTracker = context.HostServices.GetService<LocalDatabaseWriteTracker>() ?? new LocalDatabaseWriteTracker();
+            shell.AddSingleton(writeTracker);
             shell.AddSingleton(provider);
             shell.AddSingleton(provider.Features);
             if (trackWrites && provider is IDatabaseCacheRevisionProvider revisionProvider)
                 shell.AddSingleton(_ => revisionProvider.CreateCacheRevision(connectionString));
             if (provider is IPublicPageRevisionProvider pageRevision)
                 shell.AddKeyedSingleton<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider), (_, _) => pageRevision.CreatePageRevision(connectionString));
+            shell.AddSingleton<Caching.IPublicOutputRevision>(sp => new PublicOutputRevisionAdapter(
+                sp.GetKeyedService<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider)),
+                writeTracker));
             shell.AddDbContext<NetPressDbContext>(options =>
             {
                 provider.Configure(options, connectionString);
+                options.AddInterceptors(
+                    new WriteTrackingCommandInterceptor(writeTracker),
+                    new WriteTrackingTransactionInterceptor(writeTracker));
                 if (!string.IsNullOrWhiteSpace(replica))
                     options.AddInterceptors(PrimaryCommandInterceptor.Instance);
             });
@@ -86,7 +102,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<Settings.IGeneralSettings, GeneralSettingsStore>();
             shell.AddScoped<Settings.ISiteOptions, SiteOptionsStore>();
             shell.AddSingleton<Audit.IAuditLog, AuditLog>();
-            shell.AddSingleton<IPluginDatabase>(_ => new PluginDatabase(provider, connectionString));
+            shell.AddSingleton<IPluginDatabase>(_ => new PluginDatabase(provider, connectionString, writeTracker));
             shell.AddScoped<NetPress.Documents.IDocumentStoreFactory>(static sp =>
                 new DocumentStoreFactory(sp.GetRequiredService<NetPressDbContext>(), sp.GetService<IDatabaseProvider>()));
         }));

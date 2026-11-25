@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Fluid;
 using Fluid.Values;
 using Microsoft.AspNetCore.Antiforgery;
@@ -37,7 +38,7 @@ namespace NetPress.Theming;
 /// 用主题模板渲染请求：选模板（候选 + 层叠查找）→ 视图模型 → Fluid 渲染（布局、片段、head / footer 标签）→ 写响应。
 /// 请求作用域；模板执行超限或解析失败按「模板错误」处理：记日志，访客看 500，开发环境附带原因。
 /// </summary>
-public sealed class FluidPageRenderer : IPageRenderer
+public sealed partial class FluidPageRenderer : IPageRenderer
 {
     private readonly ThemeRuntime _theme;
     private readonly IHooks _hooks;
@@ -198,12 +199,17 @@ public sealed class FluidPageRenderer : IPageRenderer
                 if (publicDocument)
                     await pageAssets.PrepareLinksAsync(http, cancellationToken);
                 html = pageAssets.CompleteOutput(MainContentLink.Bind(writer.ToString()));
+                if (staticPreview && html.Contains("autofocus", StringComparison.OrdinalIgnoreCase))
+                {
+                    html = PreviewAutofocusRegex().Replace(html, "$1");
+                }
                 if (publicDocument && PublicReadCache.AllowsResponse(http.Response))
                 {
                     foreach (var transform in http.RequestServices.GetServices<IPublicDocumentTransform>())
                         html = await transform.TransformAsync(http, html, cancellationToken) ?? html;
                 }
                 cache?.Stage(http, request, _queue.Nonce, html);
+                cache?.ApplyEarlyHints(http);
             }
         }
         catch (Exception ex) when (ex is ParseException or System.Text.Json.JsonException or InvalidOperationException or FileNotFoundException or FluidException)
@@ -220,7 +226,9 @@ public sealed class FluidPageRenderer : IPageRenderer
             return;
         }
 
-        http.Response.StatusCode = statusCode;
+        http.Response.StatusCode = preview is not null && statusCode == StatusCodes.Status404NotFound
+            ? StatusCodes.Status200OK
+            : statusCode;
         http.Response.ContentType = "text/html; charset=utf-8";
         if (_themingOptions.Value.ContentSecurityPolicy is { Length: > 0 } policy)
         {
@@ -231,6 +239,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             await page.PublishFragmentsAsync();
 
         var delivery = publicDocument ? await PublicResponseDelivery.SelectAsync(http, PublicResponseKind.Document, cancellationToken) : null;
+        cache?.CaptureDelivery(_themingOptions.Value.ContentSecurityPolicy, _queue.Nonce, delivery);
         if (delivery is null)
         {
             await http.Response.WriteAsync(html, Encoding.UTF8, cancellationToken);
@@ -854,4 +863,7 @@ public sealed class FluidPageRenderer : IPageRenderer
     }
 
     private string PageUrl(RouteValues route, int page) => _router.PageFor(route, page);
+
+    [GeneratedRegex(@"(<(?:input|textarea|select|button)\b[^>]*?)\s+autofocus(?:\s*=\s*(?:""[^""]*""|'[^']*'|[^\s""'=<>`]+))?(?=[\s/>])", RegexOptions.IgnoreCase)]
+    private static partial Regex PreviewAutofocusRegex();
 }

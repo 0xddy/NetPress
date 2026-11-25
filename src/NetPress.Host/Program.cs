@@ -33,6 +33,7 @@ using NetPress.Theming;
 using NetPress.Transfer;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(static options => options.AddServerHeader = false);
 
 // 数据目录：SQLite 库、上传文件、插件包缓存、密钥。容器里挂到 /data。
 var dataDirectory = HostPaths.ResolveDataDirectory(builder.Configuration, builder.Environment);

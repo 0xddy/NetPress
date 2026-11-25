@@ -4145,3 +4145,81 @@ NetPress.Hooks.KeyedActionHook<TArgs>.Resolve(string! key) -> NetPress.Hooks.Act
 NetPress.Hooks.KeyedAsyncFilterHook<TValue, TArgs>.Resolve(string! key) -> NetPress.Hooks.AsyncFilterHook<TValue, TArgs>!
 NetPress.Hooks.KeyedFilterHook<TValue, TArgs>.Resolve(string! key) -> NetPress.Hooks.FilterHook<TValue, TArgs>!
 NetPress.Hooks.KeyedTakeoverHook<TArgs, TResult>.Resolve(string! key) -> NetPress.Hooks.TakeoverHook<TArgs, TResult>!
+NetPress.Caching.FastPageCacheEntry
+NetPress.Caching.FastPageCacheEntry.AllowBrotli.get -> bool
+NetPress.Caching.FastPageCacheEntry.AllowBrotli.init -> void
+NetPress.Caching.FastPageCacheEntry.AllowETag.get -> bool
+NetPress.Caching.FastPageCacheEntry.AllowETag.init -> void
+NetPress.Caching.FastPageCacheEntry.AllowGzip.get -> bool
+NetPress.Caching.FastPageCacheEntry.AllowGzip.init -> void
+NetPress.Caching.FastPageCacheEntry.BrowserMaxAge.get -> System.TimeSpan?
+NetPress.Caching.FastPageCacheEntry.BrowserMaxAge.init -> void
+NetPress.Caching.FastPageCacheEntry.ContentSecurityPolicyTemplate.get -> string?
+NetPress.Caching.FastPageCacheEntry.ContentSecurityPolicyTemplate.init -> void
+NetPress.Caching.FastPageCacheEntry.Culture.get -> string!
+NetPress.Caching.FastPageCacheEntry.Culture.init -> void
+NetPress.Caching.FastPageCacheEntry.EarlyHints.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.FastPageCacheEntry.EarlyHints.init -> void
+NetPress.Caching.FastPageCacheEntry.ExtraHeaders.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+NetPress.Caching.FastPageCacheEntry.ExtraHeaders.init -> void
+NetPress.Caching.FastPageCacheEntry.FastPageCacheEntry() -> void
+NetPress.Caching.FastPageCacheEntry.Html.get -> string!
+NetPress.Caching.FastPageCacheEntry.Html.init -> void
+NetPress.Caching.FastPageCacheEntry.Lifetime.get -> System.TimeSpan
+NetPress.Caching.FastPageCacheEntry.Lifetime.init -> void
+NetPress.Caching.FastPageCacheEntry.Nonce.get -> string?
+NetPress.Caching.FastPageCacheEntry.Nonce.init -> void
+NetPress.Caching.FastPageCacheEntry.Origin.get -> string!
+NetPress.Caching.FastPageCacheEntry.Origin.init -> void
+NetPress.Caching.FastPageCacheEntry.Partition.get -> string!
+NetPress.Caching.FastPageCacheEntry.Partition.init -> void
+NetPress.Caching.FastPageCacheEntry.Path.get -> string!
+NetPress.Caching.FastPageCacheEntry.Path.init -> void
+NetPress.Caching.FastPageCacheEntry.PathBase.get -> string!
+NetPress.Caching.FastPageCacheEntry.PathBase.init -> void
+NetPress.Caching.FastPageCacheEntry.PublicCookies.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.FastPageCacheEntry.PublicCookies.init -> void
+NetPress.Caching.FastPageCacheEntry.Revision.get -> long
+NetPress.Caching.FastPageCacheEntry.Revision.init -> void
+NetPress.Caching.FastPageCacheEntry.SharedStorage.get -> bool
+NetPress.Caching.FastPageCacheEntry.SharedStorage.init -> void
+NetPress.Caching.FastPageCacheEntry.StaleWhileRevalidate.get -> System.TimeSpan
+NetPress.Caching.FastPageCacheEntry.StaleWhileRevalidate.init -> void
+NetPress.Caching.FastPageCacheEntry.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.FastPageCacheEntry.Tags.init -> void
+NetPress.Caching.FastPageCacheEntry.VaryByHeaders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.FastPageCacheEntry.VaryByHeaders.init -> void
+NetPress.Caching.FastPageRenderSlot
+NetPress.Caching.FastPageRenderSlot.DisposeAsync() -> System.Threading.Tasks.ValueTask
+NetPress.Caching.FastPageRenderSlot.FastPageRenderSlot() -> void
+NetPress.Caching.FastPageRenderSlot.Lease.get -> System.IAsyncDisposable?
+NetPress.Caching.FastPageRenderSlot.Lease.init -> void
+NetPress.Caching.FastPageRenderSlot.RetryServe.get -> bool
+NetPress.Caching.FastPageRenderSlot.RetryServe.init -> void
+NetPress.Caching.IFastPageCache
+NetPress.Caching.IFastPageCache.AcquireRenderSlotAsync(Microsoft.AspNetCore.Http.HttpContext! http, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.FastPageRenderSlot>
+NetPress.Caching.IFastPageCache.ClearAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IFastPageCache.InvalidateByTagAsync(string! tag, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IFastPageCache.StoreAsync(NetPress.Caching.FastPageCacheEntry! entry, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IFastPageCache.TryServeAsync(Microsoft.AspNetCore.Http.HttpContext! http, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+NetPress.Caching.IPageCacheFeature.AddEarlyHint(string! linkHeader) -> void
+NetPress.Caching.IPublicOutputRevision
+NetPress.Caching.IPublicOutputRevision.LocalWriteSequence.get -> long
+NetPress.Caching.IPublicOutputRevision.ReadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.PublicOutputRevisionSnapshot>
+NetPress.Caching.IPublicPageWarmer
+NetPress.Caching.IPublicPageWarmer.RevalidateAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+NetPress.Caching.IPublicPageWarmer.WarmAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+NetPress.Caching.PublicOutputRevisionSnapshot
+NetPress.Caching.PublicOutputRevisionSnapshot.Deconstruct(out long Revision, out long ImmediateRevision) -> void
+NetPress.Caching.PublicOutputRevisionSnapshot.Equals(NetPress.Caching.PublicOutputRevisionSnapshot other) -> bool
+NetPress.Caching.PublicOutputRevisionSnapshot.ImmediateRevision.get -> long
+NetPress.Caching.PublicOutputRevisionSnapshot.ImmediateRevision.init -> void
+NetPress.Caching.PublicOutputRevisionSnapshot.PublicOutputRevisionSnapshot() -> void
+NetPress.Caching.PublicOutputRevisionSnapshot.PublicOutputRevisionSnapshot(long Revision, long ImmediateRevision) -> void
+NetPress.Caching.PublicOutputRevisionSnapshot.Revision.get -> long
+NetPress.Caching.PublicOutputRevisionSnapshot.Revision.init -> void
+~override NetPress.Caching.PublicOutputRevisionSnapshot.Equals(object obj) -> bool
+override NetPress.Caching.PublicOutputRevisionSnapshot.GetHashCode() -> int
+~override NetPress.Caching.PublicOutputRevisionSnapshot.ToString() -> string
+static NetPress.Caching.PublicOutputRevisionSnapshot.operator !=(NetPress.Caching.PublicOutputRevisionSnapshot left, NetPress.Caching.PublicOutputRevisionSnapshot right) -> bool
+static NetPress.Caching.PublicOutputRevisionSnapshot.operator ==(NetPress.Caching.PublicOutputRevisionSnapshot left, NetPress.Caching.PublicOutputRevisionSnapshot right) -> bool

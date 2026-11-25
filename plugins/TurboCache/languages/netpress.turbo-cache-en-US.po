@@ -1,0 +1,392 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: TurboCache\n"
+"Language: en-US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: plugins/TurboCache/TurboCachePlugin.cs:56
+msgid "TurboCache"
+msgstr "TurboCache"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Active"
+msgstr "Active"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Applied preset: {0}."
+msgstr "Applied preset: {0}."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Auto-LCP Hero Boost"
+msgstr "Auto-LCP Hero Boost"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Auto-Warm After Save"
+msgstr "Auto-Warm After Save"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Backing Storage (L1)"
+msgstr "Backing Storage (L1)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Balanced Turbo (Default)"
+msgstr "Balanced Turbo (Default)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Bandwidth Saved"
+msgstr "Bandwidth Saved"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "CDN Origin URL"
+msgstr "CDN Origin URL"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Cache & Engine"
+msgstr "Cache & Engine"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Cache Archive Pages"
+msgstr "Cache Archive Pages"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Cache Liquid Fragments"
+msgstr "Cache Liquid Fragments"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Cache Public DB Queries"
+msgstr "Cache Public DB Queries"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Cache Public REST API"
+msgstr "Cache Public REST API"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Connected provider: {0}"
+msgstr "Connected provider: {0}"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Core Web Vitals, Media & Modern CDN"
+msgstr "Core Web Vitals, Media & Modern CDN"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Could not load TurboCache telemetry."
+msgstr "Could not load TurboCache telemetry."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Current"
+msgstr "Current"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Defer Inline Background Images"
+msgstr "Defer Inline Background Images"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Early Hints"
+msgstr "Early Hints"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Edge Engine Telemetry"
+msgstr "Edge Engine Telemetry"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Emit Link Early Hints"
+msgstr "Emit Link Early Hints"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Enable TurboCache"
+msgstr "Enable TurboCache"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Excluded Paths"
+msgstr "Excluded Paths"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Extreme Squeeze"
+msgstr "Extreme Squeeze"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Failed to apply preset."
+msgstr "Failed to apply preset."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Failed to save optimization settings."
+msgstr "Failed to save optimization settings."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Failed to save settings."
+msgstr "Failed to save settings."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Fresh Lifetime (seconds)"
+msgstr "Fresh Lifetime (seconds)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Fresh in L0"
+msgstr "Fresh in L0"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Frontend & Media"
+msgstr "Frontend & Media"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Hit Rate"
+msgstr "Hit Rate"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Hourly Full-Site Warmup"
+msgstr "Hourly Full-Site Warmup"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Image Quality (40-100)"
+msgstr "Image Quality (40-100)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Inspect"
+msgstr "Inspect"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Inspect failed."
+msgstr "Inspect failed."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "L0 Latency"
+msgstr "L0 Latency"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "L0 Memory Budget (MB)"
+msgstr "L0 Memory Budget (MB)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "L0 memory is always active on this node; L1 enables cross-node persistence."
+msgstr "L0 memory is always active on this node; L1 enables cross-node persistence."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Lazy-load Below-the-Fold Images"
+msgstr "Lazy-load Below-the-Fold Images"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Live URL Cache Inspector"
+msgstr "Live URL Cache Inspector"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Maximum Core Web Vitals: Prerender Speculation, HTML/Inline minification, deferred background images, aggressive SWR."
+msgstr "Maximum Core Web Vitals: Prerender Speculation, HTML/Inline minification, deferred background images, aggressive SWR."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Memory Slabs"
+msgstr "Memory Slabs"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Minify Classic JS"
+msgstr "Minify Classic JS"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Minify HTML Document"
+msgstr "Minify HTML Document"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Minify Local CSS"
+msgstr "Minify Local CSS"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Negotiate AVIF Images"
+msgstr "Negotiate AVIF Images"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Negotiate WebP Images"
+msgstr "Negotiate WebP Images"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "No external Redis/Memcached configured; falls back gracefully."
+msgstr "No external Redis/Memcached configured; falls back gracefully."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Not currently cached in L0 memory for {0}."
+msgstr "Not currently cached in L0 memory for {0}."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Off"
+msgstr "Off"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "One per line, supports /exact and /prefix/*."
+msgstr "One per line, supports /exact and /prefix/*."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "One-Click Optimization Presets"
+msgstr "One-Click Optimization Presets"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Optimization settings saved."
+msgstr "Optimization settings saved."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Overview & Presets"
+msgstr "Overview & Presets"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "P95 {0} µs · P99 {1} µs"
+msgstr "P95 {0} µs · P99 {1} µs"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Page, Object & Storage Settings"
+msgstr "Page, Object & Storage Settings"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Paused"
+msgstr "Paused"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pre-compress Brotli"
+msgstr "Pre-compress Brotli"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pre-compress Gzip"
+msgstr "Pre-compress Gzip"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pre-compressed"
+msgstr "Pre-compressed"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pre-shell Brotli/Gzip page cache, SWR, and Auto-LCP without CSS/JS minification or speculation."
+msgstr "Pre-shell Brotli/Gzip page cache, SWR, and Auto-LCP without CSS/JS minification or speculation."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Pre-warmed {0} pages in {1} ms ({2} failed)."
+msgstr "Pre-warmed {0} pages in {1} ms ({2} failed)."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Prefetch on Hover (Balanced)"
+msgstr "Prefetch on Hover (Balanced)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Preload first hero image with fetchpriority=high."
+msgstr "Preload first hero image with fetchpriority=high."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Prerender Instant Navigation (Extreme)"
+msgstr "Prerender Instant Navigation (Extreme)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Purge All Caches"
+msgstr "Purge All Caches"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Purge failed."
+msgstr "Purge failed."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Purged all TurboCache page, object, and edge entries."
+msgstr "Purged all TurboCache page, object, and edge entries."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Raw {0} · Br {1} · Gzip {2}"
+msgstr "Raw {0} · Br {1} · Gzip {2}"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Recent Invalidations"
+msgstr "Recent Invalidations"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Refresh Metrics"
+msgstr "Refresh Metrics"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Revision"
+msgstr "Revision"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Rewrite Static Assets to CDN"
+msgstr "Rewrite Static Assets to CDN"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "SWR Grace Window (seconds)"
+msgstr "SWR Grace Window (seconds)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "SWR {0} · Coalesced {1}"
+msgstr "SWR {0} · Coalesced {1}"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Safe Compatibility"
+msgstr "Safe Compatibility"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Save Cache Settings"
+msgstr "Save Cache Settings"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Save Optimization Settings"
+msgstr "Save Optimization Settings"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Security token is missing. Reload the page and try again."
+msgstr "Security token is missing. Reload the page and try again."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Serve stale immediately while refreshing in background (0 disables SWR)."
+msgstr "Serve stale immediately while refreshing in background (0 disables SWR)."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Shared Object Cache"
+msgstr "Shared Object Cache"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Site relative URL path"
+msgstr "Site relative URL path"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Speculation Rules Navigation"
+msgstr "Speculation Rules Navigation"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Stale (SWR eligible)"
+msgstr "Stale (SWR eligible)"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Status"
+msgstr "Status"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Tags"
+msgstr "Tags"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "The TurboCache API is unavailable."
+msgstr "The TurboCache API is unavailable."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "TurboCache engine settings saved."
+msgstr "TurboCache engine settings saved."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "TurboCache sections"
+msgstr "TurboCache sections"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Warm Site Now"
+msgstr "Warm Site Now"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Warmup failed."
+msgstr "Warmup failed."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "Zero-risk full acceleration: L0 pre-compressed cache, SWR, Auto-LCP, Early Hints, Prefetch Speculation, AVIF/WebP, CSS/JS minification."
+msgstr "Zero-risk full acceleration: L0 pre-compressed cache, SWR, Auto-LCP, Early Hints, Prefetch Speculation, AVIF/WebP, CSS/JS minification."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "{0} ({1}) · {2} slots"
+msgstr "{0} ({1}) · {2} slots"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "{0} L0 hits · {1} 304"
+msgstr "{0} L0 hits · {1} 304"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "{0} (unavailable)"
+msgstr "{0} (unavailable)"

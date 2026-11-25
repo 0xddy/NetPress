@@ -23,6 +23,7 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  user-select: none;
   transition: box-shadow var(--npa-dur-3) var(--npa-ease);
 }
 :where(.np-app) a.np-tabs__item { color: var(--npa-text-body); text-decoration: none; }
@@ -34,14 +35,14 @@
 
 /* 经典标签（WordPress .nav-tab）：灰底方块，当前项与页面底连成一片 */
 .np-navtabs { display: flex; flex-wrap: wrap; gap: 0 0.5em; padding-top: 9px; border-bottom: 1px solid var(--npa-border); }
-.np-navtabs__item { margin-bottom: -1px; padding: 5px 10px; border: 1px solid var(--npa-border); background: var(--npa-tab-bg); color: var(--npa-text-2); font-size: var(--npa-fs-lg); line-height: 1.71428571; font-weight: var(--npa-fw-semibold); text-decoration: none; white-space: nowrap; }
+.np-navtabs__item { margin-bottom: -1px; padding: 5px 10px; border: 1px solid var(--npa-border); background: var(--npa-tab-bg); color: var(--npa-text-2); font-size: var(--npa-fs-lg); line-height: 1.71428571; font-weight: var(--npa-fw-semibold); text-decoration: none; white-space: nowrap; user-select: none; }
 :where(.np-app) a.np-navtabs__item { color: var(--npa-text-2); text-decoration: none; }
 .np-navtabs__item:hover, :where(.np-app) a.np-navtabs__item:hover { background: var(--npa-surface); color: var(--npa-text-body); }
 .np-navtabs__item.is-current, .np-navtabs__item[aria-current="page"], :where(.np-app) a.np-navtabs__item[aria-current="page"] { border-bottom-color: var(--npa-bg); background: var(--npa-bg); color: var(--npa-text); }
 
 /* 竖向标签（主从页的左栏、主题设置） */
 .np-vtabs { display: flex; flex-direction: column; gap: 0; background: var(--npa-surface); border: 1px solid var(--npa-border); }
-.np-vtabs__item { min-height: 40px; padding: 10px 12px 10px 14px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--npa-border-subtle); color: var(--npa-text-heading); text-decoration: none; }
+.np-vtabs__item { min-height: 40px; padding: 10px 12px 10px 14px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--npa-border-subtle); color: var(--npa-text-heading); text-decoration: none; user-select: none; }
 .np-vtabs__item:first-child { border-top: 0; }
 :where(.np-app) a.np-vtabs__item { color: var(--npa-text-heading); text-decoration: none; }
 .np-vtabs__item:hover, :where(.np-app) a.np-vtabs__item:hover { color: var(--npa-accent); box-shadow: var(--npa-bar-accent); }
