@@ -1,157 +1,204 @@
 # NetPress
 
-基于 .NET 10 的模块化 CMS：以强类型钩子（Hooks）、独立插件包与 Liquid 主题体系为核心，提供区块编辑器、管理后台、REST API、MCP 服务与命令行工具。
+开箱即用的个人博客与内容建站系统（风格接近 WordPress）：自带可视化安装向导、所见即所得区块编辑器与默认主题，支持更换主题、安装插件、多域名绑定，并可直接从 WordPress 一键导入搬家。
 
-完整架构与设计文档见 [docs/index.html](docs/index.html)，开发与验收记录见 [docs/plan/32-progress.html](docs/plan/32-progress.html)。
+## 一、Docker 快速部署（推荐）
 
-## 核心特性
+只需服务器装好 **Docker**，零配置即可跑起来。
 
-- **模块化内核与插件隔离**：内置模块（文章/页面、评论、经典编辑器、菜单、SEO、Feed、站点地图、搜索、Webhook、审计日志、通知、MCP）与第三方插件走同一套 `NetPress.Sdk` 契约与 `AssemblyLoadContext` 隔离机制，支持包签名、依赖审计、自建表迁移（`PluginDbContext`）、生命周期回调及不停服启停/升级/回滚。
-- **区块编辑器与主题体系**：自研 ProseMirror 区块编辑器与 NP/UI 组件库；内置 `Twenty Twenty-Five` 默认主题（Liquid 模板、`theme.json` 全局样式与可编辑区域、样板与区块绑定）。
-- **多域名模式（默认开启）**：单实例管理一个主域名，默认随请求 `Host` 输出前台页面 `site.url`、SEO 标签、站点地图、Feed 与公开站点 API，邮件、后台任务及 OAuth Issuer 保持主域名；可在后台「常规选项」随时切换。
-- **三数据库支持**：统一支持 SQLite（默认零配置）、PostgreSQL 与 MySQL 8.4+，WXR 1.2 导入导出支持与 WordPress 互迁。
-- **官方扩展插件**：提供原生 Pre-Shell 极速缓存与前端优化引擎（`TurboCache`）、深度 SEO 工具（`SeoTools`）、重定向管理（`Redirection`）、请求诊断（`QueryMonitor`）及 `Redis` / `Memcached` 分布式缓存适配器。
+### 1. 拉取代码并构建镜像
 
-## 快速开始
+```bash
+git clone https://github.com/0xddy/NetPress.git
+cd NetPress
+docker build -t netpress .
+```
 
-环境要求：.NET SDK `10.0.402`（见 [global.json](global.json)）、Node `22+` 与 `pnpm`（前端构建）、Docker（可选，用于容器部署或三库集成测试）。
+### 2. 启动容器
 
-### 1. 构建并运行
+**方式 A：直接运行**
 
-> [!NOTE]
-> 后台样式与区块编辑器静态资源由 `client/` 构建产出（不入库），执行 .NET 编译前须先构建前端；工作区内 `pnpm build` 需先于 `pnpm typecheck`。
+```bash
+docker run -d \
+  --name netpress \
+  --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -v netpress-data:/data \
+  -e ASPNETCORE_FORWARDEDHEADERS_ENABLED=true \
+  netpress
+```
+
+> [!TIP]
+> - `-p 127.0.0.1:8080:8080` 只允许本机 Nginx 反代访问（更安全）；若想不配域名直接用 `http://服务器IP:8080` 访问，改成 `-p 8080:8080` 并去掉 `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`。
+> - 所有文章、图片、数据库、主题和插件都会保存在 Docker 卷 `netpress-data`（容器内的 `/data` 目录）。
+
+**方式 B：使用 Docker Compose**（新建 `docker-compose.yml`）
+
+```yaml
+services:
+  netpress:
+    image: netpress
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      - netpress-data:/data
+
+volumes:
+  netpress-data:
+```
+
+启动命令：`docker compose up -d`
+
+### 3. 打开浏览器完成安装
+
+打开站点地址（`http://你的域名` 或 `http://服务器IP:8080`），系统会自动进入**安装向导**，填写站点名称、管理员账号和密码，约 1 分钟即可完成安装：
+
+- 网站首页：`/`
+- 管理后台：`/admin`
+
+## 二、直接运行编译产物（无 Docker）
+
+如果不使用 Docker，也可以直接把编译发布包解压到服务器目录（例如 `/opt/netpress`）运行。
+
+### 1. 准备目录与启动
+
+确保程序目录中包含发布文件与同级 `themes/` 主题目录，进入目录后直接启动：
+
+- **Linux / macOS**：
+  - 自包含版（免装 .NET 运行时）：`./NetPress.Host --urls http://127.0.0.1:8080`
+  - 依赖框架版（需已装 ASP.NET Core 10 运行时）：`dotnet NetPress.Host.dll --urls http://127.0.0.1:8080`
+- **Windows**：
+  - `NetPress.Host.exe --urls http://127.0.0.1:8080`（或依赖框架版 `dotnet NetPress.Host.dll --urls http://127.0.0.1:8080`）
+
+> [!TIP]
+> - 站点数据默认保存在运行目录下的 `data/`；推荐通过环境变量 `DataDirectory=/var/lib/netpress` 放到独立目录，升级覆盖程序时就不会误删数据。
+> - 如需不经 Nginx 直接公网 IP 访问，把 `127.0.0.1:8080` 改成 `0.0.0.0:8080`。本机 Nginx 反代到 `127.0.0.1:8080` 时无需设置 `ASPNETCORE_FORWARDEDHEADERS_ENABLED`（仅反代在另一台机器时需要设为 `true`）。
+> - 启动后打开浏览器访问对应地址，按提示完成约 1 分钟的安装向导即可使用（首页 `/`，后台 `/admin`）。
+
+### 2. Linux 后台常驻运行（`systemd`）
+
+新建 `/etc/systemd/system/netpress.service`（依赖框架版可把 `ExecStart` 改为 `/usr/bin/dotnet /opt/netpress/NetPress.Host.dll ...`）：
+
+```ini
+[Unit]
+Description=NetPress CMS
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/netpress
+ExecStart=/opt/netpress/NetPress.Host --urls http://127.0.0.1:8080
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DataDirectory=/var/lib/netpress
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+启用并启动服务：`sudo systemctl daemon-reload && sudo systemctl enable --now netpress`
+
+<details>
+<summary>自己从源码打包发布产物（可选）</summary>
 
 ```bash
 pnpm --dir client install --frozen-lockfile
 pnpm --dir client build
-dotnet build -c Release
+
+# 依赖框架版（需目标机器已安装 ASP.NET Core 10 运行时）
+dotnet publish src/NetPress.Host/NetPress.Host.csproj -c Release -o ./publish
+
+# 或自包含版（免装 .NET 运行时；目标架构可选 linux-x64 / linux-arm64 / win-x64）
+dotnet publish src/NetPress.Host/NetPress.Host.csproj -c Release -r linux-x64 --self-contained true -p:PublishReadyToRun=true -o ./publish
+
+# 复制默认主题目录到发布目录
+cp -r themes ./publish/themes
 ```
 
-安装本地站点并启动宿主：
+</details>
 
-```bash
-dotnet run --project src/NetPress.Cli -- install \
-  --name "我的站点" --url http://localhost:5080 \
-  --admin-user admin --admin-email admin@example.com --admin-password "请替换强密码"
+## 三、绑定域名与 Nginx 反向代理（支持多域名）
 
-dotnet run --project src/NetPress.Host
-```
+给站点套 HTTPS 并绑定域名时，在 Nginx 中添加如下配置（记得在容器启动参数里保留 `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`，否则站点无法识别 https）：
 
-启动后访问：
-- 前台首页：<http://localhost:5080/hello-world>
-- 管理后台：<http://localhost:5080/admin>
-- API 文档：<http://localhost:5080/api/docs>（OpenAPI：`/api/openapi/v1.json`）
+```nginx
+# 安全建议：拒绝未绑定的恶意域名解析，防止 Host 头伪造
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    server_name _;
+    return 444;
+}
 
-也可使用 Aspire 编排本地依赖（PostgreSQL / Redis / Mailpit）运行完整开发环境：
+server {
+    listen 443 ssl;
+    server_name example.com www.example.com mirror.example.com;
 
-```bash
-dotnet run --project src/NetPress.AppHost
-```
+    # 你的 SSL 证书配置 ...
 
-### 2. Docker 单容器部署
+    client_max_body_size 50m;
 
-```bash
-docker build -t netpress:local .
-docker run -d --name netpress -p 8080:8080 -v netpress-data:/data netpress:local
-```
-
-若容器位于 Nginx / Caddy 等 HTTPS 反向代理之后，需在反向代理传递 `Host`、`X-Forwarded-Proto` 与 `X-Forwarded-For`，并为容器注入环境变量 `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`。
-
-## 常用配置与 CLI
-
-### 数据库配置
-
-在宿主配置或环境变量指定 `Database:Provider`（`sqlite` / `postgresql` / `mysql`）与连接串 `ConnectionStrings:netpress`：
-
-```json
-{
-  "Database": { "Provider": "postgresql" },
-  "ConnectionStrings": {
-    "netpress": "Host=db.example.com;Database=netpress;Username=netpress;Password=<由部署环境注入>"
-  }
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
 }
 ```
 
-### 常用命令
+- **多域名模式（默认已开启）**：`server_name` 中填写多个域名时，访客从哪个域名进来，页面链接、SEO、站点地图就会自动使用哪个域名；无需改任何配置文件。
+- **固定单一主域名**：如果只希望全站统一跳转到主域名，登录后台 **「设置 → 常规选项」**，取消勾选「多域名模式：跟随当前请求域名（Host）」并保存即可。
+
+## 四、数据库选择（默认免配置）
+
+- **SQLite（默认）**：内置免安装，数据直接存在 `/data/netpress.db`，个人博客与中小站点无需额外配置。
+- **外接 PostgreSQL / MySQL 8.4+**：如需独立数据库，只需在启动容器时增加两个环境变量：
 
 ```bash
-# 插件与主题包管理
-dotnet run --project src/NetPress.Cli -- plugin list
-dotnet run --project src/NetPress.Cli -- plugin install ./my-plugin.nupkg --enable
-dotnet run --project src/NetPress.Cli -- theme install ./my-theme.zip --activate
+# PostgreSQL 示例
+-e Database__Provider=postgresql \
+-e ConnectionStrings__netpress="Host=数据库地址;Database=netpress;Username=用户名;Password=密码"
 
-# WXR 导出与导入（WordPress 迁移）
-dotnet run --project src/NetPress.Cli -- export --output ./site.xml
-dotnet run --project src/NetPress.Cli -- import wxr ./site.xml --fetch-attachments
-
-# 更新开发者参考文档与多语言原文模板
-dotnet run --project src/NetPress.Cli -- docs reference
-dotnet run --project src/NetPress.Cli -- i18n extract --output src/NetPress.Localization/Languages/netpress.pot
+# MySQL 8.4+ 示例
+-e Database__Provider=mysql \
+-e ConnectionStrings__netpress="Server=数据库地址;Database=netpress;User=用户名;Password=密码;SslMode=VerifyFull"
 ```
 
-## 插件与主题开发
+## 五、日常维护：备份、升级、搬家
 
-`NetPress.Sdk*` 与 `NetPress.Testing` 自 `1.0.0-preview.1` 起冻结公开 API 基线（`PublicAPI.Shipped.txt`），插件通过 `NetPress.Plugin.Sdk` 构建并通过 `ShellFixture` 进行全站集成测试：
+- **备份**：所有数据都在 Docker 卷 `netpress-data`（容器内 `/data`；直接运行时为 `DataDirectory` 或同级 `data/` 目录）中。停服务或直接备份该数据目录（及外置数据库）即可完整保留文章、设置、媒体文件、已装主题和插件。
+- **升级**：Docker 部署重新 `docker build -t netpress .` 后挂载**同一个 `netpress-data` 卷**重启；直接运行发布包时保留 `DataDirectory`/`data/` 目录、覆盖程序文件后重启服务，数据库结构会自动升级。
+- **从 WordPress 搬家**：在 WordPress 后台「工具 → 导出」下载 XML 文件，再到 NetPress 后台 **「工具 → 导入」** 上传，即可迁入文章、页面、分类标签、评论与附件。
+- **主题与插件**：可在后台 **「外观 → 主题」** 与 **「插件」** 页面直接切换、启停或上传安装包（仓库在 `plugins/` 目录附带了 `TurboCache`、`SeoTools`、`Redirection`、`QueryMonitor` 等官方扩展）。
 
-```bash
-dotnet new netpress-plugin -n Acme.Events
-dotnet test Acme.Events/tests/Acme.Events.Tests
-```
+---
 
-打包全部 NuGet 包并端到端验证 `dotnet new netpress-plugin` / `netpress-theme` 模板：
+<details>
+<summary>开发者入口（源码构建、本地调试与测试说明）</summary>
 
-```bash
-pwsh eng/verify-template.ps1
-```
-
-仓库内置多项示例位于 [samples/](samples/)（`HelloHooks`、`Events`、`EventReminders`、`Forms`、`Membership`、`ReadingTime`、`SeoEnhancements`、`TwentyTwentyFiveChild`）。
-
-## 测试与验证
-
-### 前端门禁
+环境要求：`.NET SDK 10.0.402`（见 [global.json](global.json)）、`Node 22+` 与 `pnpm`。后台前端产物需在 .NET 构建前生成：
 
 ```bash
-pnpm --dir client lint
+pnpm --dir client install --frozen-lockfile
 pnpm --dir client build
-pnpm --dir client typecheck
-```
 
-### .NET 测试（Microsoft.Testing.Platform）
-
-所有后端编译启用 `TreatWarningsAsErrors=true` 与代码风格校验，测试统一输出至 `artifacts/`（不污染工作区根目录）：
-
-```bash
-dotnet format --verify-no-changes
 dotnet build -c Release
-dotnet test -c Release --no-build --max-parallel-test-modules 1 --report-trx --results-directory artifacts/test-results
+dotnet run --project src/NetPress.Host
+dotnet test -c Release --max-parallel-test-modules 1
 ```
 
-| 环境变量 | 作用 | 默认行为 |
-| --- | --- | --- |
-| `NETPRESS_TEST_MYSQL` | 指定 MySQL 8.4 测试连接串（运行跨库场景与集成测试） | 未设置时 `Integration.Tests` 尝试 Testcontainers，其余跳过 |
-| `NETPRESS_TEST_POSTGRES` | 指定 PostgreSQL 测试连接串（运行跨库场景与集成测试） | 未设置时 `Integration.Tests` 尝试 Testcontainers，其余跳过 |
-| `NETPRESS_E2E=1` | 运行 `tests/NetPress.E2E.Tests` Chromium Playwright + axe 流程 | 默认跳过 |
-| `NETPRESS_SKIP_DOCKER_TESTS=1` | 禁用 `Integration.Tests` 自动拉起 Testcontainers | 未设置时按 Docker 可用性自动探测 |
+更多架构设计、插件开发与开发容器规范见：
+- 技术设计文档：[docs/index.html](docs/index.html)
+- 开发容器脚本：[eng/dev/README.md](eng/dev/README.md)
+- 仓库开发规范：[AGENTS.md](AGENTS.md)
 
-开发容器辅助脚本见 [eng/dev/README.md](eng/dev/README.md)，复用现有 MySQL / PostgreSQL 容器串行运行全量套件：
-
-```bash
-bash eng/dev/reuse.sh db-exec dotnet test -c Release --no-build --max-parallel-test-modules 1
-```
-
-## 仓库结构
-
-| 目录 | 说明 |
-| --- | --- |
-| `src/NetPress.Sdk*` | 插件 SDK、数据契约、源生成器与分析器 |
-| `src/NetPress.Kernel`、`src/NetPress.Data*` | 内核（Shell、钩子、包管线、ALC）与 SQLite / PostgreSQL / MySQL 数据层 |
-| `src/NetPress.*` | 内容、路由、主题、区块、身份、媒体、任务、邮件、迁移、本地化、API、后台、`Host`、`Cli`、`Testing` |
-| `modules/` | 随宿主分发的内置模块（与第三方插件共享同一套 SDK） |
-| `plugins/` | 官方插件（`TurboCache`、`SeoTools`、`Redirection`、`QueryMonitor`、`RedisCache`、`MemcachedCache`） |
-| `themes/`、`samples/` | 默认主题（`Twenty Twenty-Five` / `Starter`）与插件/子主题示例 |
-| `build/`、`templates/` | 插件 MSBuild SDK（`NetPress.Plugin.Sdk`）与 `dotnet new` 模板 |
-| `client/` | 前端工作区（`@netpress/editor`、`@netpress/editor-sdk`、`@netpress/npui`） |
-| `tests/`、`docs/`、`eng/` | 7 个测试项目、技术设计/参考文档与工程脚本 |
+</details>
 
 ## 许可证
 
