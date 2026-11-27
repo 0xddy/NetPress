@@ -60,7 +60,7 @@
       <div class="pg-site-editor__quick-body">
         <div data-page-single-only data-np-media-field data-page-featured data-np-media-mime="image/" data-np-media-title="@T["PostSummary.FeaturedImage"].Value"
              data-np-media-button="@T["Content.SetFeaturedImage"].Value">
-          <input type="hidden" name="featuredMediaId" />
+          <input type="hidden" name="featuredMediaId" data-np-clear-zero="true" />
           <div class="pg-site-editor__quick-image" data-np-media-thumb data-np-media-no-placeholder data-np-media-when="set" hidden></div>
           @if (CanChooseMedia)
           {
@@ -70,6 +70,14 @@
                     data-np-media-when="set" hidden>@T["MediaControl.Replace"].Value</button>
           }
           <button class="np-btn" type="button" data-np-media-clear hidden>@T["ContentEdit.RemoveFeaturedImage"].Value</button>
+          <div class="pg-site-editor__featured-url">
+            <label class="np-label" for="site-quick-featured-url">@T["PostSummary.UseImageURL"].Value</label>
+            <input class="np-input" id="site-quick-featured-url" name="featuredImageUrl" type="url" maxlength="4096"
+                   placeholder="https://..." data-np-media-url />
+            <label class="np-label" for="site-quick-featured-alt">@T["Common.AlternativeText"].Value</label>
+            <input class="np-input" id="site-quick-featured-alt" name="featuredImageAlt" type="text" maxlength="500"
+                   data-np-media-alt />
+          </div>
         </div>
         <p class="pg-site-editor__quick-updated" data-page-quick-updated data-page-single-only></p>
         <div class="pg-site-editor__quick-fields">

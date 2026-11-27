@@ -239,6 +239,7 @@
 .pg-featured p:last-child { margin-bottom: 0; }
 .pg-featured__thumb { display: block; }
 .pg-featured__thumb img { display: block; max-width: 100%; height: auto; }
+.pg-featured__url { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--np-border-subtle, #dcdcde); }
 
 /* ── 修订对比（revision.php）：标题里的文章名是链接，下面一行「← 转到编辑器」；对比本身在 @netpress/editor/revisions 的样式里 ── */
 .pg-revs__head { margin-bottom: 0; }

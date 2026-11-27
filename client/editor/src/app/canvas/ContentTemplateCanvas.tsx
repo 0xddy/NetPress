@@ -67,6 +67,7 @@ export function ContentTemplateCanvas({ template, canvasHost, titleHost }: {
       definitions, tree: template.body, readOnly: true, isIsolatedEditor: true,
       regionNavigation: true, plugins: primary.plugins ?? undefined, media: primary.media,
       siteIdentity: primary.siteIdentity, patterns: primary.patterns, featuredMediaId: primary.featuredMediaId,
+      featuredImage: primary.featuredImage, setFeaturedImage: primary.setFeaturedImage,
       projectViews: views => ({
         ...views,
         [titleName]: project("core/post-title", "np-post-title npe-template-context__title", views[titleName]!),
@@ -97,7 +98,7 @@ export function ContentTemplateCanvas({ template, canvasHost, titleHost }: {
     if (content) content.appendChild(canvasHost);
     else canvasHost.hidden = true;
     let feature: HTMLElement | null = null;
-    if (featuredView && primary.setFeaturedMediaId) {
+    if (featuredView && (primary.setFeaturedImage || primary.setFeaturedMediaId)) {
       const image = featuredView.dom;
       image.dataset.npeTemplateFeature = "";
       image.tabIndex = -1;
@@ -125,16 +126,23 @@ export function ContentTemplateCanvas({ template, canvasHost, titleHost }: {
   }, [app.context, app.store, canvasHost, primary, template, titleHost]);
 
   const setFeaturedMediaId = primary.setFeaturedMediaId;
+  const setFeaturedImage = primary.setFeaturedImage;
   const canEdit = () => !primary.view.isDestroyed && primary.view.editable && app.post.current().id === id &&
     app.ui.get().showContentTemplate && app.ui.get().contentTemplate === template;
   return <>
     <div ref={mount} class="npe-template-context" data-np-content-template={template.title} />
     {fields?.title && createPortal(<PostTitle templateLevel={fields.level} />, fields.title)}
-    {fields?.feature && setFeaturedMediaId && createPortal(
+    {fields?.feature && (setFeaturedImage || setFeaturedMediaId) && createPortal(
       <div role="toolbar" aria-label={__("PostSummary.FeaturedImage")}>
         <FeaturedMediaTools media={primary.media} featuredMediaId={primary.featuredMediaId}
-          setFeaturedMediaId={setFeaturedMediaId} canEdit={canEdit} announce={app.announce} standalone directEmpty
-          remove={() => { if (canEdit()) setFeaturedMediaId(null); }}
+          setFeaturedMediaId={setFeaturedMediaId ?? (next => setFeaturedImage?.({ mediaId: next, url: null, alt: null }))}
+          featuredImage={primary.featuredImage} setFeaturedImage={setFeaturedImage}
+          canEdit={canEdit} announce={app.announce} standalone directEmpty
+          remove={() => {
+            if (!canEdit()) return;
+            if (setFeaturedImage) setFeaturedImage({ mediaId: null, url: null, alt: null });
+            else setFeaturedMediaId?.(null);
+          }}
           focus={() => fields.feature?.querySelector<HTMLButtonElement>("button")?.focus()} />
       </div>, fields.feature)}
   </>;

@@ -535,6 +535,7 @@
 .pg-site-editor__quick-body { min-height: 0; overflow-y: auto; }
 .pg-site-editor__quick-updated { color: #646464; }
 .pg-site-editor__quick-image img { display: block; max-width: 100%; max-height: 136px; object-fit: contain; }
+.pg-site-editor__featured-url { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .pg-site-editor__dialog header { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-block-end: 22px; }
 .pg-site-editor__dialog h2 { font-size: 18px; }
 .pg-site-editor__dialog-close { border: 0; border-radius: 3px; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; }

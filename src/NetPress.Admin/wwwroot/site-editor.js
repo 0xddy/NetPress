@@ -603,14 +603,16 @@ export default function mount(root) {
 
   function featured(form, record) {
     const field = form.querySelector('[data-page-featured]');
-    const hasImage = Number.isSafeInteger(record.featuredMediaId) && record.featuredMediaId > 0;
+    const hasMedia = Number.isSafeInteger(record.featuredMediaId) && record.featuredMediaId > 0;
+    const externalUrl = !hasMedia && typeof record.featuredImageUrl === 'string' ? record.featuredImageUrl.trim() : '';
+    const hasImage = hasMedia || externalUrl.length > 0;
     const thumb = field.querySelector('[data-np-media-thumb]');
     thumb.replaceChildren();
-    const url = record.featuredMedia?.url;
+    const url = hasMedia ? record.featuredMedia?.url : externalUrl;
     if (hasImage && typeof url === 'string' && url) {
       const image = document.createElement('img');
       image.src = url;
-      image.alt = '';
+      image.alt = hasMedia ? '' : (record.featuredImageAlt || '');
       thumb.append(image);
     }
     for (const part of field.querySelectorAll('[data-np-media-when]')) {
@@ -816,6 +818,8 @@ export default function mount(root) {
         values[name] = instant;
       } else if (name === 'commentsOpen') {
         values[name] = value === 'true';
+      } else if (name === 'featuredImageUrl' || name === 'featuredImageAlt') {
+        values[name] = value.trim();
       } else {
         values[name] = ['authorId', 'parentId', 'featuredMediaId'].includes(name) ? Number(value) : value;
       }

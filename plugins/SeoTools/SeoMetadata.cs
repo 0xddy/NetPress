@@ -19,7 +19,7 @@ namespace NetPress.Plugins.SeoTools;
 /// <summary>为主题与公开 API 生成同一份元数据。</summary>
 internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions options, IPermalinkRouter router,
     IContentStore contents, IMediaLibrary media, IUserDirectory users, SeoBreadcrumbs breadcrumbs, IHttpContextAccessor http,
-    IContentTypeRegistry types, SeoAccounts accounts, ITermStore terms)
+    IContentTypeRegistry types, SeoAccounts accounts, ITermStore terms, IFeaturedImageResolver? featuredImages = null)
 {
     private readonly Dictionary<long, SeoAuthorFacts?> _authors = [];
 
@@ -289,8 +289,14 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
 
     private async Task<string?> ImageAsync(SeoPage page, SeoSettings settings, SiteInfo site, CancellationToken cancellationToken)
     {
-        if (page.Content?.FeaturedMediaId is { } id && await ImageAsync(id, site, cancellationToken) is { } featured)
-            return featured;
+        if (page.Content is { } owner)
+        {
+            var resolved = featuredImages is not null
+                ? await featuredImages.ResolveAsync(owner, new FeaturedImageResolveOptions { RequireImageMedia = true }, cancellationToken)
+                : FeaturedImage.From(owner, owner.FeaturedMediaId is { } id ? await media.GetAsync(id, cancellationToken) : null, media.UrlFor, requireImageMedia: true);
+            if (resolved is not null && SeoText.Url(site, resolved.Url) is { } featured)
+                return featured;
+        }
         if (page.Content is { } content && SeoText.BodyImages(content.Body.Blocks, site).FirstOrDefault() is { } image)
             return image;
         if (page.Author?.AvatarMediaId is { } avatar && await ImageAsync(avatar, site, cancellationToken) is { } portrait)

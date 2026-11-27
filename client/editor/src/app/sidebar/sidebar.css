@@ -96,6 +96,35 @@
   backdrop-filter: blur(16px) saturate(180%);
 }
 
+.npe-post-featured__url-trigger {
+  margin-top: 8px;
+}
+
+.npe-post-featured__url-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.npe-post-featured__url-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.npe-post-featured__error {
+  margin: 0;
+  color: var(--npa-wp-danger, #cc1818);
+  font-size: var(--npa-wp-fs-sm);
+}
+
+.npe-post-featured__fallback {
+  margin: 0;
+  padding: 24px 12px 44px;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+  text-align: center;
+}
+
 /* —— 摘要、统计 —— */
 .npe-post-excerpt .npe-c-button.is-link {
   display: block;

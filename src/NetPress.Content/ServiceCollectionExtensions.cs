@@ -38,6 +38,7 @@ public static class ServiceCollectionExtensions
                 return store;
             });
             shell.AddScoped<IContentGroupCreator, ContentGroupCreator>();
+            shell.AddScoped<IFeaturedImageResolver, FeaturedImageResolver>();
             shell.AddScoped<IContentIndexer, ContentIndexer>();
             shell.AddScoped<ITermStore, TermStore>();
             shell.AddScoped<ICommentStore, CommentStore>();

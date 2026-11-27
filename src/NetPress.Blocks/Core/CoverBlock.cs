@@ -20,31 +20,39 @@ public sealed class CoverBlock : BlockRenderer
         ArgumentNullException.ThrowIfNull(context);
         var block = context.Block;
         var featured = block.GetBoolean("useFeaturedImage");
-        var media = featured
-            ? (await PostData.CurrentAsync(context).ConfigureAwait(false))?.FeaturedMediaId
-            : block.Attrs is { ValueKind: JsonValueKind.Object } mAttrs && mAttrs.TryGetProperty("media", out var mediaProp) && mediaProp.ValueKind == JsonValueKind.Number && mediaProp.TryGetInt64(out var parsedMedia)
-                ? parsedMedia
-                : (long?)null;
         var source = featured ? null : block.GetString("src");
         var alt = block.GetString("alt") ?? "";
         var embedVideo = !featured && block.GetString("backgroundType") == "embed-video";
         var video = !featured && block.GetString("backgroundType") == "video";
-        if (!embedVideo && media is > 0)
+        if (featured)
         {
-            context.AddCacheTag("media:" + media.Value.ToString(CultureInfo.InvariantCulture));
-            if (context.Services.GetService<IMediaLibrary>() is { } library)
+            if (await PostData.CurrentAsync(context).ConfigureAwait(false) is { } post &&
+                await MediaTextBlock.ResolveFeaturedImageAsync(context, post, block.GetString("size")).ConfigureAwait(false) is { } resolved)
             {
-                var scope = context.Context.GetValueOrDefault(MediaReadScope.Key) as MediaReadScope;
-                var item = scope is not null
-                    ? await scope.ReadAsync(context, media.Value).ConfigureAwait(false)
-                    : await library.GetAsync(media.Value, context.CancellationToken).ConfigureAwait(false);
-                if (item is not null)
+                source = resolved.Url;
+                alt = resolved.Alt;
+            }
+        }
+        else if (!embedVideo)
+        {
+            var media = block.Attrs is { ValueKind: JsonValueKind.Object } mAttrs && mAttrs.TryGetProperty("media", out var mediaProp) && mediaProp.ValueKind == JsonValueKind.Number && mediaProp.TryGetInt64(out var parsedMedia)
+                ? parsedMedia
+                : (long?)null;
+            if (media is > 0)
+            {
+                context.AddCacheTag("media:" + media.Value.ToString(CultureInfo.InvariantCulture));
+                if (context.Services.GetService<IMediaLibrary>() is { } library)
                 {
-                    var size = block.GetString("size");
-                    if (string.IsNullOrEmpty(source) || featured)
-                        source = !string.IsNullOrEmpty(size) && item.Variants.ContainsKey(size) ? library.UrlFor(item, size) : item.Url;
-                    if (featured)
-                        alt = item.Alt ?? "";
+                    var scope = context.Context.GetValueOrDefault(MediaReadScope.Key) as MediaReadScope;
+                    var item = scope is not null
+                        ? await scope.ReadAsync(context, media.Value).ConfigureAwait(false)
+                        : await library.GetAsync(media.Value, context.CancellationToken).ConfigureAwait(false);
+                    if (item is not null)
+                    {
+                        var size = block.GetString("size");
+                        if (string.IsNullOrEmpty(source))
+                            source = !string.IsNullOrEmpty(size) && item.Variants.ContainsKey(size) ? library.UrlFor(item, size) : item.Url;
+                    }
                 }
             }
         }

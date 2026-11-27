@@ -358,15 +358,6 @@ public sealed class SiteOptionsTests
         {
             var services = scope.ServiceProvider;
             var db = services.GetRequiredService<NetPressDbContext>();
-            var migrations = db.Database.GetMigrations().ToArray();
-            var discussionMigration = Array.FindIndex(migrations, static migration => migration.EndsWith("_CloseLegacyPageDiscussion", StringComparison.Ordinal));
-            Assert.InRange(discussionMigration, 1, migrations.Length - 1);
-            var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync(migrations[discussionMigration - 1], Ct);
-            var applied = await db.Database.GetAppliedMigrationsAsync(Ct);
-            Assert.Contains(migrations[discussionMigration - 1], applied);
-            Assert.DoesNotContain(migrations[discussionMigration], applied);
-
             var contents = services.GetRequiredService<IContentStore>();
             var comments = services.GetRequiredService<ICommentStore>();
             await services.GetRequiredService<ISiteOptions>().SaveDiscussionAsync(new DiscussionSettings { AllowComments = true }, Ct);
@@ -388,6 +379,15 @@ public sealed class SiteOptionsTests
             Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
             approved = Assert.IsType<Comment>(saved.Comment);
             Assert.Equal(CommentStatus.Approved, approved.Status);
+
+            var migrations = db.Database.GetMigrations().ToArray();
+            var discussionMigration = Array.FindIndex(migrations, static migration => migration.EndsWith("_CloseLegacyPageDiscussion", StringComparison.Ordinal));
+            Assert.InRange(discussionMigration, 1, migrations.Length - 1);
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(migrations[discussionMigration - 1], Ct);
+            var applied = await db.Database.GetAppliedMigrationsAsync(Ct);
+            Assert.Contains(migrations[discussionMigration - 1], applied);
+            Assert.DoesNotContain(migrations[discussionMigration], applied);
 
             await migrator.MigrateAsync(migrations[^1], Ct);
             Assert.Contains(migrations[discussionMigration], await db.Database.GetAppliedMigrationsAsync(Ct));

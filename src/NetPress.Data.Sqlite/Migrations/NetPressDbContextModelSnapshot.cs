@@ -484,6 +484,16 @@ namespace NetPress.Data.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("excerpt");
 
+                    b.Property<string>("FeaturedImageAlt")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("featured_image_alt");
+
+                    b.Property<string>("FeaturedImageUrl")
+                        .HasMaxLength(4096)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("featured_image_url");
+
                     b.Property<long?>("FeaturedMediaId")
                         .HasColumnType("INTEGER")
                         .HasColumnName("featured_media_id");

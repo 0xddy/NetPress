@@ -407,6 +407,36 @@ public sealed class SeoToolsScenarioTests
         var remaining = await finalScope.ServiceProvider.GetRequiredService<NetPressDbContext>().Documents
             .CountAsync(row => row.PluginId == "netpress.seo-tools" && row.Collection == "content-assessment", Ct);
         Assert.Equal(1, remaining);
+
+        // 外部特色图在 SeoTools 元数据、Image Sitemap 与草稿评分等价缓存判定中的完整联动
+        var extSeoPost = (await site.Content.SaveAsync(new ContentDraft("post")
+        {
+            Title = "External Featured SEO",
+            Slug = "external-featured-seo",
+            Status = ContentStatus.Published,
+            FeaturedImageUrl = "https://cdn.seo.test/ext-hero.webp",
+            FeaturedImageAlt = "External hero image",
+        }, Ct)).Content!;
+        using (var extSeoHtml = new HtmlParser().ParseDocument((await site.SendAsync("/external-featured-seo", Ct)).Body))
+        {
+            Assert.Equal("https://cdn.seo.test/ext-hero.webp", Assert.Single(extSeoHtml.QuerySelectorAll("head meta[property='og:image']")).GetAttribute("content"));
+        }
+        var extSitemap = await site.SendAsync("/post-sitemap.xml", Ct);
+        Assert.Equal(StatusCodes.Status200OK, extSitemap.StatusCode);
+        Assert.Contains("https://cdn.seo.test/ext-hero.webp", extSitemap.Body, StringComparison.Ordinal);
+        var extAssessment = await ApiClient.SendAsync(site, "POST", Api + "/assessment", new
+        {
+            extSeoPost.Id,
+            extSeoPost.Type,
+            extSeoPost.Title,
+            extSeoPost.Slug,
+            body = JsonNode.Parse(extSeoPost.Body.ToJson()),
+            featuredImageUrl = "https://cdn.seo.test/ext-hero-draft.webp",
+            featuredImageAlt = "Draft alt",
+            keyphrase = "",
+        }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(200, extAssessment.StatusCode);
+        Assert.Equal(-1, ApiClient.Json(extAssessment).GetProperty("contentVersion").GetInt32());
     }
 
     private sealed class AssessmentInterceptor : IInterceptor;

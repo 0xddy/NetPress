@@ -31,6 +31,7 @@ export function init(): void {
 
   installed = true;
   document.addEventListener("click", onClick);
+  document.addEventListener("input", onUrlInput);
   // 编辑器恢复共享草稿时，只更新字段显示，不触发录入事件。
   document.addEventListener("np:media-field-hydrate", (event) => {
     const field = event.target;
@@ -96,12 +97,87 @@ async function choose(field: HTMLElement, mime: string): Promise<void> {
   }
 }
 
+function isSafeImageUrl(value: string): boolean {
+  if (!value || value.length > 4096 || value !== value.trim() || /[\p{Cc}\\"<>]/u.test(value)) {
+    return false;
+  }
+  if (value.startsWith("/")) return !value.startsWith("//");
+  try {
+    const parsed = new URL(value);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && !!parsed.hostname && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
+function onUrlInput(event: Event): void {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement) || !target.matches("[data-np-media-url]")) {
+    return;
+  }
+
+  const field = target.closest<HTMLElement>("[data-np-media-field]");
+  if (field === null) {
+    return;
+  }
+
+  const hidden = field.querySelector<HTMLInputElement>("input[type='hidden']");
+  const altInput = field.querySelector<HTMLInputElement>("[data-np-media-alt]");
+  const url = target.value.trim();
+  if (url.length > 0 && hidden !== null && hidden.value !== "" && hidden.value !== "0") {
+    hidden.value = field.hasAttribute("data-np-site-icon") || hidden.dataset["npClearZero"] === "true" ? "0" : "";
+    hidden.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  const hasExternal = url.length > 0;
+  const hasMedia = hidden !== null && hidden.value !== "" && hidden.value !== "0";
+  const hasAny = hasExternal || hasMedia;
+  for (const part of field.querySelectorAll<HTMLElement>("[data-np-media-when]")) {
+    part.hidden = (part.dataset["npMediaWhen"] === "set") !== hasAny;
+  }
+
+  const clear = field.querySelector<HTMLElement>("[data-np-media-clear]");
+  if (clear !== null) {
+    clear.hidden = !hasAny;
+  }
+
+  if (!hasExternal && !hasMedia && altInput !== null && altInput.value.length > 0) {
+    altInput.value = "";
+  }
+
+  if (hasExternal || !hasMedia) {
+    for (const thumb of field.querySelectorAll<HTMLElement>("[data-np-media-thumb]")) {
+      thumb.textContent = "";
+      if (isSafeImageUrl(url)) {
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = altInput?.value.trim() ?? "";
+        thumb.append(img);
+      } else if (!thumb.hasAttribute("data-np-media-no-placeholder")) {
+        thumb.append(placeholder());
+      }
+    }
+  }
+}
+
 /** 写字段：给 null 是清空。 */
 function write(field: HTMLElement, value: MediaFieldValue, notify = true): void {
   const hidden = field.querySelector<HTMLInputElement>("input[type='hidden']");
+  const urlInput = field.querySelector<HTMLInputElement>("[data-np-media-url]");
+  const altInput = field.querySelector<HTMLInputElement>("[data-np-media-alt]");
   const name = field.querySelector<HTMLElement>("[data-np-media-name]");
   const pick = field.querySelector<HTMLElement>("[data-np-media-pick]");
   const clear = field.querySelector<HTMLElement>("[data-np-media-clear]");
+
+  if (urlInput !== null && urlInput.value.length > 0) {
+    urlInput.value = "";
+    if (notify) urlInput.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  if (altInput !== null && altInput.value.length > 0) {
+    altInput.value = "";
+    if (notify) altInput.dispatchEvent(new Event("input", { bubbles: true }));
+  }
 
   for (const part of field.querySelectorAll<HTMLElement>("[data-np-media-when]")) {
     part.hidden = (part.dataset["npMediaWhen"] === "set") !== (value !== null);
@@ -135,7 +211,9 @@ function write(field: HTMLElement, value: MediaFieldValue, notify = true): void 
     return;
   }
 
-  hidden.value = value === null ? (field.hasAttribute("data-np-site-icon") ? "0" : "") : String(value.id);
+  hidden.value = value === null
+    ? (field.hasAttribute("data-np-site-icon") || hidden.dataset["npClearZero"] === "true" ? "0" : "")
+    : String(value.id);
   // 给离开确认与自动保存：和用户手敲一样派发冒泡的 input
   if (notify) hidden.dispatchEvent(new Event("input", { bubbles: true }));
 }

@@ -364,6 +364,8 @@ public sealed class AuditListService(IAuditLog audit, AdminClock clock, IContent
         "authorId" => translator["Rows.Author"].Value,
         "parentId" => translator["Rows.Parent"].Value,
         "featuredMediaId" => translator["AuditWriter.FeaturedImage"].Value,
+        "featuredImageUrl" => translator["AuditWriter.FeaturedImageUrl"].Value,
+        "featuredImageAlt" => translator["AuditWriter.FeaturedImageAlt"].Value,
         "sortOrder" => translator["Rows.Order"].Value,
         "name" => translator["AuditWriter.Name"].Value,
         "description" => translator["Common.Description"].Value,

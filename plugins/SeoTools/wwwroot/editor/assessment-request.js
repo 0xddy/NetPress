@@ -10,6 +10,7 @@ function draft(state) {
     seoTitle: fields.seo_title ?? "", description: fields.seo_description ?? "",
     keyphrase: fields.seo_focus_keyphrase ?? "", cornerstone: fields.seo_cornerstone === true,
     body: state.persistedBody ?? state.body, featuredMediaId: state.featuredMediaId,
+    featuredImageUrl: state.featuredImageUrl ?? null, featuredImageAlt: state.featuredImageAlt ?? null,
     excerpt: state.excerpt, template: state.template,
   };
 }

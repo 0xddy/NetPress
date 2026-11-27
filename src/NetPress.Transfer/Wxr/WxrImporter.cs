@@ -699,6 +699,7 @@ public sealed partial class WxrImporter : IWxrImporter
             RemapQueryContents(body, state, origin);
             var fields = FieldsOf(item, type, out var references);
             var terms = TermsOf(item, type, state);
+            var (featuredMediaId, featuredImageUrl, featuredImageAlt, consumedFifu) = ResolveFeaturedImage(item, type, state);
             var draft = new ContentDraft(type.Name)
             {
                 ImportKey = importKey,
@@ -710,7 +711,9 @@ public sealed partial class WxrImporter : IWxrImporter
                 AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml,
                 AllowCustomCss = state.Options.AllowCustomCss,
                 Terms = terms,
-                FeaturedMediaId = long.TryParse(item.MetaValue(WxrNamespaces.ThumbnailMeta), NumberStyles.None, CultureInfo.InvariantCulture, out var thumbnail) && state.MediaIds.TryGetValue(thumbnail, out var featured) ? featured : null,
+                FeaturedMediaId = featuredMediaId,
+                FeaturedImageUrl = featuredImageUrl,
+                FeaturedImageAlt = featuredImageAlt,
                 AuthorId = state.AuthorOf(item.Creator),
                 SortOrder = item.MenuOrder,
                 Template = item.MetaValue(WxrNamespaces.TemplateMeta),
@@ -719,7 +722,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 Sticky = item.Sticky,
                 CommentsOpen = item.CommentsOpen,
                 Fields = await ImportContentFieldsAsync(item, type, terms, fields, state, cancellationToken),
-                CustomFields = CustomFieldsOf(item, type, state),
+                CustomFields = CustomFieldsOf(item, type, state, consumedFifu),
             };
 
             var creation = new PendingCreation(itemIndex, item, draft, references, origin, hasForwardLinks);
@@ -1348,12 +1351,66 @@ public sealed partial class WxrImporter : IWxrImporter
         return await _hooks.ApplyAsync(WxrHooks.ContentFields, fields, context, cancellationToken);
     }
 
-    private static Dictionary<string, IReadOnlyList<string>> CustomFieldsOf(WxrItem item, ContentTypeDefinition type, ImportState state)
+    private static (long? MediaId, string? ImageUrl, string? ImageAlt, bool ConsumedFifu) ResolveFeaturedImage(WxrItem item, ContentTypeDefinition type, ImportState state)
+    {
+        if (long.TryParse(item.MetaValue(WxrNamespaces.ThumbnailMeta), NumberStyles.None, CultureInfo.InvariantCulture, out var thumbnail)
+            && state.MediaIds.TryGetValue(thumbnail, out var featured))
+        {
+            return (featured, null, null, false);
+        }
+
+        if (!type.Supports.HasFlag(ContentFeature.FeaturedImage) || type.Name == MediaContentType.Name)
+        {
+            return (null, null, null, false);
+        }
+
+        var rawUrl = item.MetaValue(WxrNamespaces.FeaturedImageUrlMeta);
+        var rawAlt = item.MetaValue(WxrNamespaces.FeaturedImageAltMeta);
+        var fromFifu = false;
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            rawUrl = item.MetaValue(WxrNamespaces.FifuImageUrlMeta);
+            rawAlt = item.MetaValue(WxrNamespaces.FifuImageAltMeta);
+            fromFifu = !string.IsNullOrWhiteSpace(rawUrl);
+        }
+
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return (null, null, null, false);
+        }
+
+        var url = rawUrl.Trim();
+        if (!InlineImage.IsSafeSource(url))
+        {
+            state.Problem($"内容「{item.Title}」的外部特色图地址无效，已忽略该特色图。");
+            return (null, null, null, fromFifu);
+        }
+
+        string? alt = null;
+        if (!string.IsNullOrWhiteSpace(rawAlt))
+        {
+            var trimmedAlt = rawAlt.Trim();
+            if (trimmedAlt.Length > FeaturedImageLimits.MaxAltLength)
+            {
+                alt = trimmedAlt[..FeaturedImageLimits.MaxAltLength];
+                state.Problem($"内容「{item.Title}」的外部特色图替代文本超过 {FeaturedImageLimits.MaxAltLength} 字符，已截断。");
+            }
+            else
+            {
+                alt = trimmedAlt;
+            }
+        }
+
+        return (null, url, alt, fromFifu);
+    }
+
+    private static Dictionary<string, IReadOnlyList<string>> CustomFieldsOf(WxrItem item, ContentTypeDefinition type, ImportState state, bool excludeFifu = false)
     {
         var fields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         var rows = 0;
         var characters = 0L;
-        foreach (var group in item.Meta.Where(row => WxrPublicFields.IsPublic(row.Key) && !type.Fields.Any(field => field.Name == row.Key)).GroupBy(static row => row.Key, StringComparer.Ordinal))
+        foreach (var group in item.Meta.Where(row => WxrPublicFields.IsPublic(row.Key) && !type.Fields.Any(field => field.Name == row.Key) &&
+            (!excludeFifu || (row.Key != WxrNamespaces.FifuImageUrlMeta && row.Key != WxrNamespaces.FifuImageAltMeta))).GroupBy(static row => row.Key, StringComparer.Ordinal))
         {
             var key = group.Key.Trim();
             var values = group.Take(1025).Select(static row => WxrMetaValues.ReadString(row.Value)).ToArray();

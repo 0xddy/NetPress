@@ -5,6 +5,7 @@ using System.Xml.Linq;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
@@ -35,6 +36,35 @@ public sealed class CommentMediaRecorderPlugin : Plugin
 
             return ValueTask.CompletedTask;
         }, id: "media-veto");
+        shell.Hooks.FilterAsync(ContentHooks.FeaturedImage.For("post"), static (image, ctx, _) =>
+        {
+            if (ctx.Content.Slug == "hook-watermark" && image is not null)
+            {
+                ctx.AddCacheTag("plugin:watermark");
+                return ValueTask.FromResult<FeaturedImage?>(image with { Url = image.Url + "?wm=1" });
+            }
+
+            if (ctx.Content.Slug == "hook-fallback" && image is null)
+            {
+                ctx.AddCacheTag("plugin:fallback");
+                return ValueTask.FromResult<FeaturedImage?>(new FeaturedImage
+                {
+                    Url = "https://cdn.example.com/fallback.png",
+                    Alt = "默认封面",
+                });
+            }
+
+            if (ctx.Content.Slug == "hook-unsafe")
+            {
+                return ValueTask.FromResult<FeaturedImage?>(new FeaturedImage
+                {
+                    Url = "javascript:alert(1)",
+                    Alt = "bad",
+                });
+            }
+
+            return ValueTask.FromResult(image);
+        }, id: "featured-image-policy");
     }
 
     private static ValueTask Record(HookContext ctx, string entry)
@@ -647,6 +677,136 @@ public sealed class MediaLibraryTests
         Assert.Null(afterContentDelete.FeaturedMediaId);
         Assert.Equal(post.Version + 1, afterContentDelete.Version);
         Assert.Contains($"media-deleted:{viaContent.Path}", factory.Recorder.Events);
+
+        // 外部特色图：校验互斥、非法 URL、超长 Alt、内部 media 例外，并验证模板与 4 个核心区块渲染及公共特色图钩子
+        Assert.Contains("特色图不能同时指定媒体和外部图片地址", (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "互斥测试",
+            FeaturedMediaId = second.Id,
+            FeaturedImageUrl = "https://cdn.example.com/conflict.webp",
+        }, Ct)).Messages);
+        foreach (var badUrl in new[] { "javascript:alert(1)", "//evil.example.com/x.png", "data:image/png;base64,AAAA" })
+        {
+            Assert.Contains("外部特色图地址不合法，仅允许站内路径或 http(s) 图片地址", (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "坏地址",
+                FeaturedImageUrl = badUrl,
+            }, Ct)).Messages);
+        }
+        Assert.Contains($"特色图替代文本不能超过 {FeaturedImageLimits.MaxAltLength} 个字符", (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "超长描述",
+            FeaturedImageUrl = "https://cdn.example.com/ok.webp",
+            FeaturedImageAlt = new string('a', FeaturedImageLimits.MaxAltLength + 1),
+        }, Ct)).Messages);
+        var mediaRecord = (await contents.GetAsync(second.Id, Ct))!;
+        Assert.Contains("媒体类型不支持外部特色图地址", (await contents.SaveAsync(mediaRecord.ToDraft() with
+        {
+            FeaturedImageUrl = "https://cdn.example.com/audio-cover.jpg",
+        }, Ct)).Messages);
+
+        var externalPost = (await contents.SaveAsync(afterContentDelete.ToDraft() with
+        {
+            FeaturedImageUrl = "https://cdn.example.com/hero.webp",
+            FeaturedImageAlt = "外链封面",
+        }, Ct)).Content!;
+        Assert.Null(externalPost.FeaturedMediaId);
+        Assert.Equal(("https://cdn.example.com/hero.webp", "外链封面"), (externalPost.FeaturedImageUrl, externalPost.FeaturedImageAlt));
+        var externalHtml = (await site.SendAsync("/with-image", Ct)).Body;
+        Assert.Contains("<img src=\"https://cdn.example.com/hero.webp\" alt=\"外链封面\" loading=\"lazy\">", externalHtml, StringComparison.Ordinal);
+
+        // 4 个核心区块均原生解析外部特色图
+        var renderer = scope.ServiceProvider.GetRequiredService<IBlockRenderer>();
+        var blockOptions = new BlockRenderOptions
+        {
+            Context = new Dictionary<string, object?>
+            {
+                [BlockContextKeys.ContentId] = externalPost.Id,
+                [BlockContextKeys.ContentType] = externalPost.Type,
+                [BlockContextKeys.Content] = externalPost,
+            },
+        };
+        var featuredBlockHtml = (await renderer.RenderBlockAsync(new Block { Type = "core/post-featured-image" }, blockOptions, Ct)).Html.Value;
+        Assert.Contains("src=\"https://cdn.example.com/hero.webp\"", featuredBlockHtml, StringComparison.Ordinal);
+        Assert.Contains("alt=\"外链封面\"", featuredBlockHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("srcset=", featuredBlockHtml, StringComparison.Ordinal);
+
+        var coverBlockHtml = (await renderer.RenderBlockAsync(new Block
+        {
+            Type = "core/cover",
+            Attrs = JsonSerializer.SerializeToElement(new { useFeaturedImage = true }),
+        }, blockOptions, Ct)).Html.Value;
+        Assert.Contains("src=\"https://cdn.example.com/hero.webp\"", coverBlockHtml, StringComparison.Ordinal);
+        Assert.Contains("alt=\"外链封面\"", coverBlockHtml, StringComparison.Ordinal);
+
+        var mediaTextHtml = (await renderer.RenderBlockAsync(new Block
+        {
+            Type = "core/media-text",
+            Attrs = JsonSerializer.SerializeToElement(new { useFeaturedImage = true }),
+        }, blockOptions, Ct)).Html.Value;
+        Assert.Contains("src=\"https://cdn.example.com/hero.webp\"", mediaTextHtml, StringComparison.Ordinal);
+        Assert.Contains("alt=\"外链封面\"", mediaTextHtml, StringComparison.Ordinal);
+
+        var latestPostsHtml = (await renderer.RenderBlockAsync(new Block
+        {
+            Type = "core/latest-posts",
+            Attrs = JsonSerializer.SerializeToElement(new { displayFeaturedImage = true, postsToShow = 5 }),
+        }, new BlockRenderOptions(), Ct)).Html.Value;
+        Assert.Contains("src=\"https://cdn.example.com/hero.webp\"", latestPostsHtml, StringComparison.Ordinal);
+
+        // 公共钩子 ContentHooks.FeaturedImage：水印改图防 srcset 绕过、默认封面兜底与缓存标签透传、非法 URL 拦截
+        var watermarkPost = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "水印文章",
+            Slug = "hook-watermark",
+            Status = ContentStatus.Published,
+            FeaturedMediaId = second.Id,
+        }, Ct)).Content!;
+        var fallbackPost = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "兜底文章",
+            Slug = "hook-fallback",
+            Status = ContentStatus.Published,
+        }, Ct)).Content!;
+        var unsafeHookPost = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "危险钩子文章",
+            Slug = "hook-unsafe",
+            Status = ContentStatus.Published,
+            FeaturedImageUrl = "https://cdn.example.com/original.webp",
+        }, Ct)).Content!;
+        var featuredResolver = scope.ServiceProvider.GetRequiredService<IFeaturedImageResolver>();
+        var collectedTags = new List<string>();
+        var batchResolved = await featuredResolver.ResolveManyAsync([watermarkPost, fallbackPost, unsafeHookPost], new FeaturedImageResolveOptions
+        {
+            AddCacheTag = collectedTags.Add,
+        }, Ct);
+        Assert.NotNull(batchResolved[0]);
+        Assert.EndsWith("?wm=1", batchResolved[0]!.Url, StringComparison.Ordinal);
+        Assert.True(batchResolved[0]!.IsUrlRewritten);
+        Assert.Null(batchResolved[0]!.Sizes);
+        Assert.Contains("plugin:watermark", collectedTags);
+        Assert.Contains($"media:{second.Id}", collectedTags);
+
+        Assert.NotNull(batchResolved[1]);
+        Assert.Equal(("https://cdn.example.com/fallback.png", "默认封面"), (batchResolved[1]!.Url, batchResolved[1]!.Alt));
+        Assert.Contains("plugin:fallback", collectedTags);
+        Assert.Null(batchResolved[2]);
+
+        var watermarkBlockHtml = (await renderer.RenderBlockAsync(new Block { Type = "core/post-featured-image" }, new BlockRenderOptions
+        {
+            Context = new Dictionary<string, object?>
+            {
+                [BlockContextKeys.ContentId] = watermarkPost.Id,
+                [BlockContextKeys.ContentType] = watermarkPost.Type,
+                [BlockContextKeys.Content] = watermarkPost,
+            },
+        }, Ct)).Html.Value;
+        Assert.Contains("?wm=1\"", watermarkBlockHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("srcset=", watermarkBlockHtml, StringComparison.Ordinal);
+        // 原始存储不受显示钩子污染
+        Assert.Equal(second.Id, (await contents.GetAsync(watermarkPost.Id, Ct))!.FeaturedMediaId);
+        Assert.Null((await contents.GetAsync(fallbackPost.Id, Ct))!.FeaturedImageUrl);
 
         // 重生成遇到损坏原图时抛错并保留既有派生文件与清单（不静默清空旧尺寸）
         var intact = (await library.UploadAsync(new MediaUpload { FileName = "regen-guard.png", Content = new MemoryStream(png) }, Ct)).Item!;

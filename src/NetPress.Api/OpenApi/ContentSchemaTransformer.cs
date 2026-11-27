@@ -94,6 +94,8 @@ public sealed class ContentSchemaTransformer : IOpenApiDocumentTransformer
                 ["fields"] = FieldsSchema(type.Fields, _factory.Create(type.PluginId, string.Empty)),
                 ["terms"] = TermsSchema(type),
                 ["featuredMediaId"] = new OpenApiSchema { Type = JsonSchemaType.Integer | JsonSchemaType.Null, Format = "int64" },
+                ["featuredImageUrl"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = "uri", MaxLength = FeaturedImageLimits.MaxUrlLength },
+                ["featuredImageAlt"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, MaxLength = FeaturedImageLimits.MaxAltLength },
                 ["authorId"] = new OpenApiSchema { Type = JsonSchemaType.Integer | JsonSchemaType.Null, Format = "int64" },
                 ["parentId"] = new OpenApiSchema { Type = JsonSchemaType.Integer | JsonSchemaType.Null, Format = "int64" },
                 ["sortOrder"] = new OpenApiSchema { Type = JsonSchemaType.Integer },

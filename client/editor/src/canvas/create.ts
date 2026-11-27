@@ -112,6 +112,7 @@ import { fitTextPlugin } from "./fit-text";
 import { canvasPalette, duotonePaletteChanged, setCanvasPalette } from "./views/image-duotone";
 import { setButtonWidths } from "./views/button";
 import { setShadowPalette } from "../schema/shadow";
+import type { FeaturedImageState } from "./featured-media";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
@@ -135,6 +136,8 @@ export interface CanvasOptions {
   readonly queryFieldDrafts?: QueryFieldDrafts | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
   readonly setFeaturedMediaId?: ((id: number | null) => void) | undefined;
+  readonly featuredImage?: (() => FeaturedImageState) | undefined;
+  readonly setFeaturedImage?: ((next: FeaturedImageState) => void) | undefined;
   /** 区块定义（第 2 周起来自 GET /blocks）。 */
   readonly definitions: readonly BlockDefinition[];
   /** 初始内容。 */
@@ -176,6 +179,8 @@ export interface Canvas {
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
   readonly setFeaturedMediaId?: ((id: number | null) => void) | undefined;
+  readonly featuredImage?: (() => FeaturedImageState) | undefined;
+  readonly setFeaturedImage?: ((next: FeaturedImageState) => void) | undefined;
   readonly view: EditorView;
   readonly schema: Schema;
   readonly codec: Codec;
@@ -529,6 +534,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       siteIdentity: options.siteIdentity, announce, events: viewEvents,
       plugins: options.plugins, patterns, featuredMediaId: options.featuredMediaId,
       setFeaturedMediaId: options.setFeaturedMediaId,
+      featuredImage: options.featuredImage,
+      setFeaturedImage: options.setFeaturedImage,
       bindingForm: options.bindingForm, queryFieldDrafts, regionNavigation: options.regionNavigation,
       insidePatternInstance: !!options.patternInstance,
     }, codec, options.definitions,
@@ -679,6 +686,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     view,
     featuredMediaId: options.featuredMediaId,
     setFeaturedMediaId: options.setFeaturedMediaId,
+    featuredImage: options.featuredImage,
+    setFeaturedImage: options.setFeaturedImage,
     relatedDiscussions: options.relatedDiscussions,
     queryFieldDrafts,
     schema,

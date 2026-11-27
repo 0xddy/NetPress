@@ -118,7 +118,27 @@ internal static partial class SeoHead
         {
             var url = site.Absolute(router.PermalinkFor(content) ?? request.Route.Path);
             var isLocked = content.IsProtected && (services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? true);
-            var featured = !isLocked && content.FeaturedMediaId is { } mediaId && await services.GetRequiredService<IMediaLibrary>().GetAsync(mediaId, cancellationToken) is { } media ? site.Absolute(media.Url) : defaultImage;
+            var featured = defaultImage;
+            if (!isLocked)
+            {
+                FeaturedImage? resolved;
+                if (services.GetService<IFeaturedImageResolver>() is { } resolver)
+                {
+                    resolved = await resolver.ResolveAsync(content, cancellationToken: cancellationToken);
+                }
+                else
+                {
+                    var loaded = content.FeaturedMediaId is { } mediaId && services.GetService<IMediaLibrary>() is { } library
+                        ? await library.GetAsync(mediaId, cancellationToken)
+                        : null;
+                    resolved = FeaturedImage.From(content, loaded);
+                }
+
+                if (resolved is not null)
+                {
+                    featured = site.Absolute(resolved.Url);
+                }
+            }
             var contentAuthor = content.AuthorId is { } authorId ? await services.GetRequiredService<IUserDirectory>().GetAsync(authorId, cancellationToken) : null;
             // 文章类：进首页列表或有摘要的类型（文章、活动……）；页面这类结构性内容是 WebPage
             var isArticle = services.GetRequiredService<IContentTypeRegistry>().Find(content.Type) is { } definition && (definition.ShowOnFrontPage || definition.Has(ContentFeature.Excerpt));

@@ -28,6 +28,7 @@ public sealed class ContentViewFactory
     private readonly ICommentPendingAccess? _pendingAccess;
     private readonly ICurrentUser? _currentUser;
     private readonly IContentAuthorizer? _authorizer;
+    private readonly IFeaturedImageResolver? _featuredImages;
 
     /// <summary>创建工厂。</summary>
     /// <param name="hooks">钩子。</param>
@@ -45,7 +46,8 @@ public sealed class ContentViewFactory
     /// <param name="pendingAccess">本人待审读取凭据及同文章的链接保留。</param>
     /// <param name="currentUser">当前用户（核对非公开父内容的可见性）。</param>
     /// <param name="authorizer">内容授权器（核对非公开父内容的可见性）。</param>
-    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null, IContentStore? contents = null, ICommentPendingAccess? pendingAccess = null, ICurrentUser? currentUser = null, IContentAuthorizer? authorizer = null)
+    /// <param name="featuredImages">特色图解析器（解析本地媒体、外部链接与公共特色图钩子）。</param>
+    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null, IContentStore? contents = null, ICommentPendingAccess? pendingAccess = null, ICurrentUser? currentUser = null, IContentAuthorizer? authorizer = null, IFeaturedImageResolver? featuredImages = null)
     {
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(blocks);
@@ -70,13 +72,22 @@ public sealed class ContentViewFactory
         _pendingAccess = pendingAccess;
         _currentUser = currentUser;
         _authorizer = authorizer;
+        _featuredImages = featuredImages;
     }
 
     /// <summary>一批内容的视图（顺序不变），关联已填好。</summary>
     /// <param name="items">内容。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>视图。</returns>
-    public async Task<List<ContentView>> CreateAsync(IReadOnlyList<Content> items, CancellationToken cancellationToken = default)
+    public Task<List<ContentView>> CreateAsync(IReadOnlyList<Content> items, CancellationToken cancellationToken = default) =>
+        CreateAsync(items, addCacheTag: null, cancellationToken);
+
+    /// <summary>一批内容的视图（顺序不变），关联已填好，并向调用方透传特色图解析登记的缓存标签。</summary>
+    /// <param name="items">内容。</param>
+    /// <param name="addCacheTag">缓存标签收集回调。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>视图。</returns>
+    public async Task<List<ContentView>> CreateAsync(IReadOnlyList<Content> items, Action<string>? addCacheTag, CancellationToken cancellationToken = default)
     {
         var autoCloseDays = _siteOptions is null ? 0 : (await _siteOptions.DiscussionAsync(cancellationToken)).AutoCloseDays;
 
@@ -100,8 +111,25 @@ public sealed class ContentViewFactory
         var byContent = await _terms.ForContentsAsync(ids, cancellationToken);
         var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList();
         var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await _users.ForIdsAsync(authorIds, cancellationToken);
-        var mediaIds = items.Where(static c => c.FeaturedMediaId is not null).Select(static c => c.FeaturedMediaId!.Value).Distinct().ToList();
-        var media = mediaIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(mediaIds, cancellationToken);
+        IReadOnlyList<FeaturedImage?> featuredImages;
+        if (_featuredImages is not null)
+        {
+            featuredImages = await _featuredImages.ResolveManyAsync(items, new FeaturedImageResolveOptions { AddCacheTag = addCacheTag }, cancellationToken);
+        }
+        else
+        {
+            var mediaIds = items.Where(static c => c.FeaturedMediaId is not null).Select(static c => c.FeaturedMediaId!.Value).Distinct().ToList();
+            var media = mediaIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(mediaIds, cancellationToken);
+            var resolved = new FeaturedImage?[items.Count];
+            for (var index = 0; index < items.Count; index++)
+            {
+                var item = items[index];
+                var loaded = item.FeaturedMediaId is { } id ? media.GetValueOrDefault(id) : null;
+                resolved[index] = FeaturedImage.From(item, loaded, _media.UrlFor);
+            }
+
+            featuredImages = resolved;
+        }
         var counts = await _comments.CountsAsync(ids, cancellationToken);
         // 附件页：媒体类型的内容带上文件信息（列表里一般没有媒体，这一步通常是空的），父内容按去重 ID 一次批量读取
         var attachmentIds = items.Where(static c => c.Type == MediaContentType.Name).Select(static c => c.Id).Distinct().ToList();
@@ -141,9 +169,9 @@ public sealed class ContentViewFactory
                 view.Author = AuthorViewOf(author);
             }
 
-            if (content.FeaturedMediaId is { } mediaId && media.TryGetValue(mediaId, out var item))
+            if (featuredImages[i] is { } featured)
             {
-                view.FeaturedImage = ImageViewOf(item);
+                view.FeaturedImage = ImageViewOf(featured);
             }
 
             if (attachments.TryGetValue(content.Id, out var file))
@@ -440,6 +468,27 @@ public sealed class ContentViewFactory
 
         var operation = parent.Status == ContentStatus.Private ? ContentOperation.Read : ContentOperation.Edit;
         return await _authorizer.CanAsync(_currentUser.Principal, operation, parent, cancellationToken);
+    }
+
+    /// <summary>由解析后的特色图生成图片视图（外部链接的 <see cref="ImageView.Id"/> 为 0，无预设尺寸时回退原图）。</summary>
+    /// <param name="image">解析后的特色图。</param>
+    /// <returns>视图。</returns>
+    public static ImageView ImageViewOf(FeaturedImage image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        return new ImageView
+        {
+            Id = image.MediaId ?? 0,
+            Url = image.Url,
+            Alt = image.Alt,
+            Caption = image.Media?.Caption,
+            Width = image.Width ?? 0,
+            Height = image.Height ?? 0,
+            MimeType = image.Media?.MimeType ?? "",
+            Sizes = image.Sizes is { Count: > 0 } sizes
+                ? new Dictionary<string, string>(sizes, StringComparer.Ordinal)
+                : new Dictionary<string, string>(StringComparer.Ordinal),
+        };
     }
 
     /// <summary>图片视图。</summary>

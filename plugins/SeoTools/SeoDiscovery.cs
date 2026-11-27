@@ -226,7 +226,7 @@ internal static class SeoDiscovery
 
     private sealed record MapRoute(MapGroup Group, int Page);
 
-    private sealed record MapEntry(string Url, DateTimeOffset? LastModified = null, long? FeaturedMediaId = null, string? SocialImage = null, BlockTree? Body = null);
+    private sealed record MapEntry(string Url, DateTimeOffset? LastModified = null, long? FeaturedMediaId = null, string? SocialImage = null, BlockTree? Body = null, Content? Content = null);
 
     private sealed record ContentShard(int Page, DateTimeOffset? LastModified, ContentCursor? StartAfterCursor, int SkipLeading);
 
@@ -352,7 +352,7 @@ internal static class SeoDiscovery
                             if (urls[i] is not { } url)
                                 continue;
                             var content = batch[i];
-                            entries.Add(new MapEntry(url, content.UpdatedAt, content.FeaturedMediaId, content.Fields.GetText(SeoFields.OpenGraphImage), content.Body));
+                            entries.Add(new MapEntry(url, content.UpdatedAt, content.FeaturedMediaId, content.Fields.GetText(SeoFields.OpenGraphImage), content.Body, content));
                             if (entries.Count == EntriesPerMap)
                                 break;
                         }
@@ -381,17 +381,49 @@ internal static class SeoDiscovery
             if (entries.Count == 0)
                 return null;
 
+            var resolver = _services.GetService<IFeaturedImageResolver>();
             var media = _services.GetService<IMediaLibrary>();
-            var mediaIds = entries.Select(static entry => entry.FeaturedMediaId).OfType<long>().Distinct().ToArray();
-            var images = media is not null && mediaIds.Length > 0 ? await media.ForIdsAsync(mediaIds, _token) : null;
+            var featuredByIndex = new FeaturedImage?[entries.Count];
+            if (resolver is not null)
+            {
+                var contentIndices = new List<int>();
+                var contentsToResolve = new List<Content>();
+                for (var i = 0; i < entries.Count; i++)
+                {
+                    if (entries[i].Content is { } content)
+                    {
+                        contentIndices.Add(i);
+                        contentsToResolve.Add(content);
+                    }
+                }
+                if (contentsToResolve.Count > 0)
+                {
+                    var resolved = await resolver.ResolveManyAsync(contentsToResolve, new FeaturedImageResolveOptions { RequireImageMedia = true }, _token);
+                    for (var i = 0; i < contentIndices.Count; i++)
+                        featuredByIndex[contentIndices[i]] = resolved[i];
+                }
+            }
+            else
+            {
+                var mediaIds = entries.Select(static entry => entry.FeaturedMediaId).OfType<long>().Distinct().ToArray();
+                var images = media is not null && mediaIds.Length > 0 ? await media.ForIdsAsync(mediaIds, _token) : null;
+                for (var i = 0; i < entries.Count; i++)
+                {
+                    if (entries[i].Content is { } content)
+                    {
+                        var loaded = content.FeaturedMediaId is { } id ? images?.GetValueOrDefault(id) : null;
+                        featuredByIndex[i] = FeaturedImage.From(content, loaded, media is null ? null : media.UrlFor, requireImageMedia: true);
+                    }
+                }
+            }
             var xml = new StringBuilder(XmlStart).Append("<urlset xmlns=\"").Append(SitemapNamespace)
                 .Append("\" xmlns:image=\"").Append(ImageNamespace).Append("\">\n");
-            foreach (var entry in entries)
+            for (var i = 0; i < entries.Count; i++)
             {
+                var entry = entries[i];
                 xml.Append("  <url><loc>").Append(SecurityElement.Escape(entry.Url)).Append("</loc>");
                 AppendLastModified(xml, entry.LastModified);
-                var featured = entry.FeaturedMediaId is { } id && images?.GetValueOrDefault(id) is { IsImage: true } image
-                    ? SeoText.Url(_site, image.Url) : null;
+                var featured = featuredByIndex[i] is { } resolvedImage ? SeoText.Url(_site, resolvedImage.Url) : null;
                 var imageUrls = new[] { SeoText.Url(_site, entry.SocialImage), featured }.OfType<string>()
                     .Concat(SeoText.BodyImages(entry.Body?.Blocks ?? [], _site)).Distinct(StringComparer.Ordinal).Take(1000);
                 foreach (var imageUrl in imageUrls)
@@ -627,7 +659,7 @@ internal static class SeoDiscovery
             await foreach (var content in ReadContentAsync(ContentQuery.For(type).OrderBy(ContentOrder.PublishedAscending), minTotal: minContentCount))
             {
                 if (content.Type == type && ContentUrl(content) is { } url)
-                    yield return new MapEntry(url, content.UpdatedAt, content.FeaturedMediaId, content.Fields.GetText(SeoFields.OpenGraphImage), content.Body);
+                    yield return new MapEntry(url, content.UpdatedAt, content.FeaturedMediaId, content.Fields.GetText(SeoFields.OpenGraphImage), content.Body, content);
             }
         }
 

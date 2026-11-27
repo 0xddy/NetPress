@@ -133,9 +133,13 @@ internal static class SeoApi
             draft.Locale = content.Locale;
             snapshot = content;
             var saved = SeoAssessmentInput.From(content);
+            var draftUrl = string.IsNullOrWhiteSpace(draft.FeaturedImageUrl) ? null : draft.FeaturedImageUrl.Trim();
+            var draftAlt = draftUrl is null || string.IsNullOrWhiteSpace(draft.FeaturedImageAlt) ? null : draft.FeaturedImageAlt.Trim();
             if (saved.Title == draft.Title && Uri.UnescapeDataString(saved.Slug) == Uri.UnescapeDataString(draft.Slug) && saved.SeoTitle == draft.SeoTitle &&
                 saved.Description == draft.Description && saved.Keyphrase == draft.Keyphrase && saved.Cornerstone == draft.Cornerstone &&
                 saved.Body.Equals(draft.Body) && (!draft.HasFeaturedMediaId || saved.FeaturedMediaId == draft.FeaturedMediaId) &&
+                (!draft.HasFeaturedImageUrl || saved.FeaturedImageUrl == draftUrl) &&
+                (!draft.HasFeaturedImageAlt || saved.FeaturedImageAlt == draftAlt) &&
                 (!draft.HasExcerpt || (saved.Excerpt ?? "") == (draft.Excerpt ?? "")) &&
                 (!draft.HasTemplate || saved.Template == draft.Template))
             {
@@ -149,6 +153,24 @@ internal static class SeoApi
             [SeoFields.Keyphrase] = JsonSerializer.SerializeToElement(draft.Keyphrase, SeoJson.Default.String),
             [SeoFields.Cornerstone] = JsonSerializer.SerializeToElement(draft.Cornerstone, SeoJson.Default.Boolean),
         };
+        var nextMediaId = draft.HasFeaturedMediaId ? draft.FeaturedMediaId : snapshot.FeaturedMediaId;
+        var nextImageUrl = draft.HasFeaturedImageUrl
+            ? (string.IsNullOrWhiteSpace(draft.FeaturedImageUrl) ? null : draft.FeaturedImageUrl.Trim())
+            : snapshot.FeaturedImageUrl;
+        var nextImageAlt = draft.HasFeaturedImageAlt
+            ? (string.IsNullOrWhiteSpace(draft.FeaturedImageAlt) ? null : draft.FeaturedImageAlt.Trim())
+            : snapshot.FeaturedImageAlt;
+        if (draft.HasFeaturedMediaId && draft.FeaturedMediaId is > 0 && !draft.HasFeaturedImageUrl)
+        {
+            nextImageUrl = null;
+            nextImageAlt = null;
+        }
+        else if (draft.HasFeaturedImageUrl && nextImageUrl is not null && !draft.HasFeaturedMediaId)
+        {
+            nextMediaId = null;
+        }
+        if (nextImageUrl is null)
+            nextImageAlt = null;
         snapshot = snapshot with
         {
             Title = draft.Title,
@@ -156,7 +178,9 @@ internal static class SeoApi
             Body = draft.Body,
             Fields = fields,
             Excerpt = draft.HasExcerpt ? draft.Excerpt : snapshot.Excerpt,
-            FeaturedMediaId = draft.HasFeaturedMediaId ? draft.FeaturedMediaId : snapshot.FeaturedMediaId,
+            FeaturedMediaId = nextMediaId,
+            FeaturedImageUrl = nextImageUrl,
+            FeaturedImageAlt = nextImageAlt,
             Template = draft.HasTemplate ? draft.Template : snapshot.Template,
         };
         return Results.Json(await assessments.PreviewAsync(draft, snapshot, cancellationToken), SeoJson.Default.SeoAssessment);

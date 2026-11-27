@@ -865,6 +865,92 @@ public sealed class ResourceApiTests
         Assert.Equal(StatusCodes.Status200OK, fixedEmbed.StatusCode);
         Assert.Contains("https://new.example.com/hello", fixedEmbed.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("evil.example.test", fixedEmbed.Body, StringComparison.Ordinal);
+
+        // 外部特色图 REST PUT 互斥矩阵、块预览草稿透传与 oEmbed 嵌入卡片（含相对路径主域名与密码保护隐藏）
+        var postId = post.GetProperty("id").GetInt64();
+        var currentPost = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}", users.Admin, cancellationToken: Ct));
+        var ext1 = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new
+        {
+            featuredImageUrl = "/assets/cover-a.webp",
+            featuredImageAlt = "外链A",
+            version = currentPost.GetProperty("version").GetInt32(),
+        }, users.Admin, cancellationToken: Ct));
+        Assert.Equal(JsonValueKind.Null, ext1.GetProperty("featuredMediaId").ValueKind);
+        Assert.Equal("/assets/cover-a.webp", ext1.GetProperty("featuredImageUrl").GetString());
+        Assert.Equal("外链A", ext1.GetProperty("featuredImageAlt").GetString());
+        var ext1Read = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}?include=featured", users.Admin, cancellationToken: Ct));
+        Assert.Equal("/assets/cover-a.webp", ext1Read.GetProperty("featuredImageUrl").GetString());
+        Assert.False(ext1Read.TryGetProperty("featuredMedia", out _));
+
+        // 关闭 UrlFromRequest 时，oEmbed 卡片的站内相对路径外部特色图应坚持主域名而非伪造 Host
+        var extEmbed = await ApiClient.SendAsync(site, "GET", $"/api/v1/embeds/{postId}", headers: ApiClient.Headers(("Host", "evil.example.test")), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, extEmbed.StatusCode);
+        Assert.Contains("https://new.example.com/assets/cover-a.webp", extEmbed.Body, StringComparison.Ordinal);
+        Assert.Contains("alt=\"外链A\"", extEmbed.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("evil.example.test", extEmbed.Body, StringComparison.Ordinal);
+
+        // 旧客户端发送 featuredMediaId: 0 不误删外链；换新 URL 未传 Alt 时自动清空旧 Alt；只改 Alt 时保留 URL
+        var keepExt = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new
+        {
+            featuredMediaId = 0,
+            version = ext1.GetProperty("version").GetInt32(),
+        }, users.Admin, cancellationToken: Ct));
+        Assert.Equal("/assets/cover-a.webp", keepExt.GetProperty("featuredImageUrl").GetString());
+        Assert.Equal("外链A", keepExt.GetProperty("featuredImageAlt").GetString());
+
+        var ext2 = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new
+        {
+            featuredImageUrl = "https://cdn.example.com/cover-b.webp",
+            version = keepExt.GetProperty("version").GetInt32(),
+        }, users.Admin, cancellationToken: Ct));
+        Assert.Equal("https://cdn.example.com/cover-b.webp", ext2.GetProperty("featuredImageUrl").GetString());
+        Assert.Equal(JsonValueKind.Null, ext2.GetProperty("featuredImageAlt").ValueKind);
+
+        var altOnly = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new
+        {
+            featuredImageAlt = "外链B描述",
+            version = ext2.GetProperty("version").GetInt32(),
+        }, users.Admin, cancellationToken: Ct));
+        Assert.Equal("https://cdn.example.com/cover-b.webp", altOnly.GetProperty("featuredImageUrl").GetString());
+        Assert.Equal("外链B描述", altOnly.GetProperty("featuredImageAlt").GetString());
+
+        // 同时提交正媒体 ID 与非空外链 URL 拒绝
+        var conflictSource = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new
+        {
+            featuredMediaId = 999_999,
+            featuredImageUrl = "https://cdn.example.com/both.webp",
+            version = altOnly.GetProperty("version").GetInt32(),
+        }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, conflictSource.StatusCode);
+
+        // 块预览草稿透传未保存外部特色图
+        var previewExternal = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new
+        {
+            body = new { v = 1, blocks = new object[] { new { type = "core/post-featured-image" } } },
+            context = new
+            {
+                contentId = postId,
+                contentType = "post",
+                draft = new
+                {
+                    title = "草稿",
+                    featuredImageUrl = "https://cdn.example.com/draft-preview.webp",
+                    featuredImageAlt = "草稿外链",
+                },
+            },
+        }, users.Admin, cancellationToken: Ct));
+        Assert.Contains("https://cdn.example.com/draft-preview.webp", previewExternal.GetProperty("html").GetString()!, StringComparison.Ordinal);
+        Assert.Contains("alt=\"草稿外链\"", previewExternal.GetProperty("html").GetString()!, StringComparison.Ordinal);
+
+        // 清空外部特色图（恢复该测试文章原状）
+        var clearedExt = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{postId}", new
+        {
+            featuredImageUrl = "",
+            version = altOnly.GetProperty("version").GetInt32(),
+        }, users.Admin, cancellationToken: Ct));
+        Assert.Equal(JsonValueKind.Null, clearedExt.GetProperty("featuredImageUrl").ValueKind);
+        Assert.Equal(JsonValueKind.Null, clearedExt.GetProperty("featuredImageAlt").ValueKind);
+
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/general", new { urlFromRequest = true }, users.Admin, cancellationToken: Ct)).StatusCode);
 
         // 站点身份在多个区块间共用；只提交勾选字段，不会覆盖其它编辑器刚改过的副标题。

@@ -6,6 +6,8 @@ namespace NetPress.Plugins.SeoTools;
 internal sealed class SeoAssessmentInput
 {
     private long? _featuredMediaId;
+    private string? _featuredImageUrl;
+    private string? _featuredImageAlt;
     private string? _excerpt;
     private string? _template;
 
@@ -25,6 +27,18 @@ internal sealed class SeoAssessmentInput
         set { _featuredMediaId = value; HasFeaturedMediaId = true; }
     }
     internal bool HasFeaturedMediaId { get; private set; }
+    public string? FeaturedImageUrl
+    {
+        get => _featuredImageUrl;
+        set { _featuredImageUrl = value; HasFeaturedImageUrl = true; }
+    }
+    internal bool HasFeaturedImageUrl { get; private set; }
+    public string? FeaturedImageAlt
+    {
+        get => _featuredImageAlt;
+        set { _featuredImageAlt = value; HasFeaturedImageAlt = true; }
+    }
+    internal bool HasFeaturedImageAlt { get; private set; }
     public string? Excerpt
     {
         get => _excerpt;
@@ -51,6 +65,8 @@ internal sealed class SeoAssessmentInput
         Cornerstone = content.Fields.GetBoolean(SeoFields.Cornerstone) == true,
         Body = content.Body,
         FeaturedMediaId = content.FeaturedMediaId,
+        FeaturedImageUrl = content.FeaturedImageUrl,
+        FeaturedImageAlt = content.FeaturedImageAlt,
         Excerpt = content.Excerpt,
         Template = content.Template,
     };

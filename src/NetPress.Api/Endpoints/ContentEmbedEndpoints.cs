@@ -72,7 +72,7 @@ internal static class ContentEmbedEndpoints
                 moreOnlyWhenTruncated = true,
             }),
         }, options, cancellationToken).ConfigureAwait(false)).Html.Value;
-        var (picture, wide) = await PictureAsync(content, media, root, canonical, cancellationToken).ConfigureAwait(false);
+        var (picture, wide) = await PictureAsync(http.RequestServices, content, media, root, canonical, cancellationToken).ConfigureAwait(false);
         var commentLink = await CommentsAsync(http.RequestServices, content, type, canonical, translator, cancellationToken).ConfigureAwait(false);
         var icon = site.IconId is { } iconId && await media.GetAsync(iconId, cancellationToken).ConfigureAwait(false) is { IsImage: true } siteIcon &&
             ImageUrl(root, media, siteIcon, "thumbnail") is { } iconUrl
@@ -109,29 +109,55 @@ internal static class ContentEmbedEndpoints
         return Results.Content(html, "text/html; charset=utf-8");
     }
 
-    private static async Task<(string Html, bool Wide)> PictureAsync(Content content, IMediaLibrary media, Uri origin,
+    private static async Task<(string Html, bool Wide)> PictureAsync(IServiceProvider services, Content content, IMediaLibrary media, Uri origin,
         string canonical, CancellationToken cancellationToken)
     {
-        if (content.IsProtected || content.FeaturedMediaId is not { } id ||
-            await media.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { IsImage: true } image)
+        if (content.IsProtected)
         {
             return ("", false);
         }
 
-        var variant = image.Variants.Where(static pair => pair.Value.Width > 0 && pair.Value.Height > 0)
-            .OrderByDescending(static pair => (double)pair.Value.Width / pair.Value.Height).FirstOrDefault();
-        var width = variant.Value?.Width ?? image.Width ?? 0;
-        var height = variant.Value?.Height ?? image.Height ?? 0;
+        FeaturedImage? resolved;
+        if (services.GetService<IFeaturedImageResolver>() is { } resolver)
+        {
+            resolved = await resolver.ResolveAsync(content, new FeaturedImageResolveOptions { RequireImageMedia = true }, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            var loaded = content.FeaturedMediaId is { } id ? await media.GetAsync(id, cancellationToken).ConfigureAwait(false) : null;
+            resolved = FeaturedImage.From(content, loaded, media.UrlFor, requireImageMedia: true);
+        }
+
+        if (resolved is null)
+        {
+            return ("", false);
+        }
+
+        string? selectedUrl = resolved.Url;
+        var width = resolved.Width ?? 0;
+        var height = resolved.Height ?? 0;
+        if (!resolved.IsUrlRewritten && resolved.Media is { IsImage: true } image)
+        {
+            var variant = image.Variants.Where(static pair => pair.Value.Width > 0 && pair.Value.Height > 0)
+                .OrderByDescending(static pair => (double)pair.Value.Width / pair.Value.Height).FirstOrDefault();
+            width = variant.Value?.Width ?? image.Width ?? 0;
+            height = variant.Value?.Height ?? image.Height ?? 0;
+            selectedUrl = variant.Key is not null ? media.UrlFor(image, variant.Key) : resolved.Url;
+        }
+
         var wide = height > 0 && (double)width / height >= 1.75;
-        if (ImageUrl(origin, media, image, variant.Key ?? "full") is not { } src)
+        if (ResolveAbsoluteImageUrl(origin, selectedUrl) is not { } src)
             return ("", false);
 
         return ($"""
             <div class="wp-embed-featured-image {(wide ? "rectangular" : "square")}">
-              <a href="{Html.Escape(canonical)}"><img src="{Html.Escape(src)}" alt="{Html.Escape(image.Alt)}"></a>
+              <a href="{Html.Escape(canonical)}"><img src="{Html.Escape(src)}" alt="{Html.Escape(resolved.Alt)}"></a>
             </div>
             """, wide);
     }
+
+    private static string? ResolveAbsoluteImageUrl(Uri origin, string? url) =>
+        InlineImage.IsSafeSource(url) && Uri.TryCreate(origin, url, out var uri) && uri.Scheme is "http" or "https" ? uri.AbsoluteUri : null;
 
     private static string? ImageUrl(Uri origin, IMediaLibrary media, MediaItem item, string size) =>
         Uri.TryCreate(origin, media.UrlFor(item, size), out var uri) && uri.Scheme is "http" or "https" ? uri.AbsoluteUri : null;

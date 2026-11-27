@@ -521,9 +521,23 @@ public sealed class ContentListService(
         {
             return;
         }
-        var images = properties.Contains("image") && services.GetService<IMediaLibrary>() is { } media
-            ? await media.ForIdsAsync(rows.Select(static row => row.Content.FeaturedMediaId).OfType<long>().Distinct().ToArray(), cancellationToken)
-            : null;
+        IReadOnlyList<FeaturedImage?>? featuredImages = null;
+        if (properties.Contains("image"))
+        {
+            var items = rows.Select(static row => row.Content).ToArray();
+            if (services.GetService<IFeaturedImageResolver>() is { } resolver)
+            {
+                featuredImages = await resolver.ResolveManyAsync(items, cancellationToken: cancellationToken);
+            }
+            else
+            {
+                var media = services.GetService<IMediaLibrary>();
+                var images = media is not null
+                    ? await media.ForIdsAsync(items.Select(static c => c.FeaturedMediaId).OfType<long>().Distinct().ToArray(), cancellationToken)
+                    : null;
+                featuredImages = [.. items.Select(c => FeaturedImage.From(c, c.FeaturedMediaId is { } id ? images?.GetValueOrDefault(id) : null, media is null ? null : media.UrlFor))];
+            }
+        }
         var parents = new Dictionary<long, string>();
         if (properties.Contains("parent"))
         {
@@ -547,7 +561,7 @@ public sealed class ContentListService(
         {
             var row = rows[i];
             var cells = new Dictionary<string, string?>(row.Cells, StringComparer.Ordinal);
-            cells["site-image"] = row.Content.FeaturedMediaId is { } image ? images?.GetValueOrDefault(image)?.Url : null;
+            cells["site-image"] = featuredImages?[i]?.Url;
             cells["site-parent"] = row.Content.ParentId is { } parent ? parents.GetValueOrDefault(parent) : null;
             cells["site-notes"] = row.CanEdit && notes is not null ? notes.GetValueOrDefault(row.Content.Id).ToString(CultureInfo.InvariantCulture) : null;
             rows[i] = row with { Cells = cells };

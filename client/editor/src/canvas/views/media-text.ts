@@ -141,7 +141,8 @@ export class MediaTextView implements NodeView {
     if (this.destroyed) return;
     const a = this.node.attrs;
     const featured = a.useFeaturedImage === true;
-    const id = Number(featured ? this.context.featuredMediaId?.() : a.mediaId) || 0;
+    const featuredState = featured ? this.context.featuredImage?.() : undefined;
+    const id = Number(featured ? (featuredState ? featuredState.mediaId : this.context.featuredMediaId?.()) : a.mediaId) || 0;
     const key = `${featured}:${id}`;
     if (key !== this.assetKey) {
       this.assetKey = key;
@@ -174,13 +175,13 @@ export class MediaTextView implements NodeView {
       this.contentDOM.before(this.media);
     const variant = this.asset?.variants?.[a.mediaSizeSlug]?.url;
     const source =
-      (featured ? variant || this.asset?.url : a.mediaUrl || variant || this.asset?.url) || "";
+      (featured ? variant || this.asset?.url || featuredState?.url : a.mediaUrl || variant || this.asset?.url) || "";
     const display = {
       ...a,
       useFeaturedImage: false,
       mediaType: featured ? "image" : a.mediaType,
       mediaUrl: source,
-      mediaAlt: featured ? (this.asset?.alt ?? "") : a.mediaAlt,
+      mediaAlt: featured ? (this.asset?.alt ?? featuredState?.alt ?? "") : a.mediaAlt,
     };
     const signature = JSON.stringify([
       display,

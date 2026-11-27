@@ -445,11 +445,12 @@ public sealed partial class FluidPageRenderer : IPageRenderer
             BodyClass = bodyClass,
         };
 
-        var contents = await _views.CreateAsync(request.Contents.Items, cancellationToken);
+        Action<string>? addCacheTag = documentCache is null ? null : documentCache.AddTag;
+        var contents = await _views.CreateAsync(request.Contents.Items, addCacheTag, cancellationToken);
         ContentView? content = null;
         if (request.Content is { } current)
         {
-            content = contents.Find(v => v.Id == current.Id) ?? (await _views.CreateAsync([current], cancellationToken))[0];
+            content = contents.Find(v => v.Id == current.Id) ?? (await _views.CreateAsync([current], addCacheTag, cancellationToken))[0];
         }
 
         var menus = await ResolveMenusAsync(request, siteView.PrivacyPolicyUrl, cancellationToken);

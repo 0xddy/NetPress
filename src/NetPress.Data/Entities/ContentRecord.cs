@@ -44,6 +44,12 @@ public sealed class ContentRecord : ITimestamped, IVersioned, IContentRow
     /// <summary>特色图的媒体 ID。</summary>
     public long? FeaturedMediaId { get; set; }
 
+    /// <summary>外部特色图地址。</summary>
+    public string? FeaturedImageUrl { get; set; }
+
+    /// <summary>外部特色图替代文本。</summary>
+    public string? FeaturedImageAlt { get; set; }
+
     /// <summary>作者用户 ID。</summary>
     public long? AuthorId { get; set; }
 

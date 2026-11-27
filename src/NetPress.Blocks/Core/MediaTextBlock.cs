@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
 using NetPress.Media;
 
 namespace NetPress.Blocks;
@@ -16,26 +17,40 @@ public sealed class MediaTextBlock : BlockRenderer
         var block = context.Block;
         var featured = block.GetBoolean("useFeaturedImage");
         var video = !featured && block.GetString("mediaType") == "video";
-        long? media = featured ? (await PostData.CurrentAsync(context).ConfigureAwait(false))?.FeaturedMediaId :
-            context.Attrs.TryGetProperty("mediaId", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var value) && value > 0 ? value : null;
+        long? media = null;
         var source = featured ? null : block.GetString("mediaUrl");
         var alt = block.GetString("mediaAlt") ?? "";
-        if (media is > 0)
+        if (featured)
         {
-            context.AddCacheTag("media:" + media.Value.ToString(CultureInfo.InvariantCulture));
-            if (context.Services.GetService<IMediaLibrary>() is { } library)
+            if (await PostData.CurrentAsync(context).ConfigureAwait(false) is { } post)
             {
-                var scope = context.Context.GetValueOrDefault(MediaReadScope.Key) as MediaReadScope;
-                var item = scope is not null
-                    ? await scope.ReadAsync(context, media.Value).ConfigureAwait(false)
-                    : await library.GetAsync(media.Value, context.CancellationToken).ConfigureAwait(false);
-                if (item is not null)
+                var resolved = await ResolveFeaturedImageAsync(context, post, block.GetString("mediaSizeSlug")).ConfigureAwait(false);
+                if (resolved is not null)
                 {
-                    var size = block.GetString("mediaSizeSlug");
-                    if (string.IsNullOrEmpty(source) || featured)
-                        source = !video && !string.IsNullOrEmpty(size) && item.Variants.ContainsKey(size) ? library.UrlFor(item, size) : item.Url;
-                    if (featured)
-                        alt = item.Alt ?? "";
+                    source = resolved.Url;
+                    alt = resolved.Alt;
+                    media = resolved.MediaId;
+                }
+            }
+        }
+        else
+        {
+            media = context.Attrs.TryGetProperty("mediaId", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var value) && value > 0 ? value : null;
+            if (media is > 0)
+            {
+                context.AddCacheTag("media:" + media.Value.ToString(CultureInfo.InvariantCulture));
+                if (context.Services.GetService<IMediaLibrary>() is { } library)
+                {
+                    var scope = context.Context.GetValueOrDefault(MediaReadScope.Key) as MediaReadScope;
+                    var item = scope is not null
+                        ? await scope.ReadAsync(context, media.Value).ConfigureAwait(false)
+                        : await library.GetAsync(media.Value, context.CancellationToken).ConfigureAwait(false);
+                    if (item is not null)
+                    {
+                        var size = block.GetString("mediaSizeSlug");
+                        if (string.IsNullOrEmpty(source))
+                            source = !video && !string.IsNullOrEmpty(size) && item.Variants.ContainsKey(size) ? library.UrlFor(item, size) : item.Url;
+                    }
                 }
             }
         }
@@ -88,6 +103,41 @@ public sealed class MediaTextBlock : BlockRenderer
         figure.Append("</figure>");
         var content = "<div class=\"np-media-text__content\">" + context.ChildrenHtml.Value + "</div>";
         return new Html("<div" + wrapper.ToAttributes(classes) + ">" + (right ? content + figure : figure + content) + "</div>\n");
+    }
+
+    internal static async ValueTask<FeaturedImage?> ResolveFeaturedImageAsync(BlockRenderContext context, Content post, string? size)
+    {
+        var library = context.Services.GetService<IMediaLibrary>();
+        MediaItem? preloaded = null;
+        var hasPreloaded = false;
+        if (post.FeaturedMediaId is { } mediaId && context.Context.GetValueOrDefault(MediaReadScope.Key) is MediaReadScope scope)
+        {
+            context.AddCacheTag("media:" + mediaId.ToString(CultureInfo.InvariantCulture));
+            preloaded = await scope.ReadAsync(context, mediaId).ConfigureAwait(false);
+            hasPreloaded = true;
+        }
+
+        if (context.Services.GetService<IFeaturedImageResolver>() is { } resolver)
+        {
+            return await resolver.ResolveAsync(post, new FeaturedImageResolveOptions
+            {
+                Size = size,
+                PreloadedMedia = preloaded,
+                HasPreloadedMedia = hasPreloaded,
+                AddCacheTag = context.AddCacheTag,
+            }, context.CancellationToken).ConfigureAwait(false);
+        }
+
+        if (post.FeaturedMediaId is { } id && !hasPreloaded)
+        {
+            context.AddCacheTag("media:" + id.ToString(CultureInfo.InvariantCulture));
+            if (library is not null)
+            {
+                preloaded = await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return FeaturedImage.From(post, preloaded, library is null ? null : library.UrlFor, size);
     }
 
     private static string Point(JsonElement attrs)

@@ -48,6 +48,12 @@ public sealed record Content
     /// <summary>特色图的媒体 ID。</summary>
     public long? FeaturedMediaId { get; init; }
 
+    /// <summary>外部特色图地址（与 <see cref="FeaturedMediaId"/> 互斥）；未设置时为 <see langword="null"/>。</summary>
+    public string? FeaturedImageUrl { get; init; }
+
+    /// <summary>外部特色图的替代文本；仅在设置 <see cref="FeaturedImageUrl"/> 时有意义。</summary>
+    public string? FeaturedImageAlt { get; init; }
+
     /// <summary>作者用户 ID。</summary>
     public long? AuthorId { get; init; }
 
@@ -100,7 +106,7 @@ public sealed record Content
         other is not null
         && Id == other.Id && Uid == other.Uid && Type == other.Type && Status == other.Status && Slug == other.Slug && Title == other.Title
         && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentFields.EqualCustomFields(CustomFields, other.CustomFields) && ContentTerms.Equal(Terms, other.Terms)
-        && FeaturedMediaId == other.FeaturedMediaId
+        && FeaturedMediaId == other.FeaturedMediaId && FeaturedImageUrl == other.FeaturedImageUrl && FeaturedImageAlt == other.FeaturedImageAlt
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
         && Locale == other.Locale && PublishedAt == other.PublishedAt && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
 
@@ -122,6 +128,8 @@ public sealed record Content
         CustomFields = CustomFields,
         Terms = Terms,
         FeaturedMediaId = FeaturedMediaId,
+        FeaturedImageUrl = FeaturedImageUrl,
+        FeaturedImageAlt = FeaturedImageAlt,
         AuthorId = AuthorId,
         ParentId = ParentId,
         SortOrder = SortOrder,
@@ -195,6 +203,12 @@ public sealed record ContentDraft(string Type)
     /// <summary>特色图的媒体 ID；保存时校验它是一条媒体。</summary>
     public long? FeaturedMediaId { get; init; }
 
+    /// <summary>外部特色图地址（与 <see cref="FeaturedMediaId"/> 互斥）；保存时校验地址安全，内部媒体类型不支持。</summary>
+    public string? FeaturedImageUrl { get; init; }
+
+    /// <summary>外部特色图的替代文本；最长 500 字符，未设置外部地址时忽略。</summary>
+    public string? FeaturedImageAlt { get; init; }
+
     /// <summary>
     /// 是否允许原始 HTML 区块不经清洗（对应 <c>html:unfiltered</c> 能力）。调用方在检查过当前用户能力后才设为 <see langword="true"/>；
     /// 为 <see langword="false"/> 时原始 HTML 区块按块级白名单清洗，其它区块的富文本属性始终按行内白名单清洗。
@@ -241,7 +255,7 @@ public sealed record ContentDraft(string Type)
         other is not null
         && Type == other.Type && Id == other.Id && BodyUpdate == other.BodyUpdate && Version == other.Version && Status == other.Status && Slug == other.Slug && Title == other.Title
         && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentTerms.Equal(Terms, other.Terms)
-        && Format == other.Format && FeaturedMediaId == other.FeaturedMediaId && AllowUnfilteredHtml == other.AllowUnfilteredHtml && AllowCustomCss == other.AllowCustomCss
+        && Format == other.Format && FeaturedMediaId == other.FeaturedMediaId && FeaturedImageUrl == other.FeaturedImageUrl && FeaturedImageAlt == other.FeaturedImageAlt && AllowUnfilteredHtml == other.AllowUnfilteredHtml && AllowCustomCss == other.AllowCustomCss
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
         && Locale == other.Locale && PublishedAt == other.PublishedAt;
 

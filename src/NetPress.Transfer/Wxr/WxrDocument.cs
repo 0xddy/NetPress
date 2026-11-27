@@ -36,6 +36,18 @@ internal static class WxrNamespaces
     /// <summary>WordPress 的特色图 ID。</summary>
     public const string ThumbnailMeta = "_thumbnail_id";
 
+    /// <summary>NetPress 的外部特色图地址。</summary>
+    public const string FeaturedImageUrlMeta = "_netpress_featured_image_url";
+
+    /// <summary>NetPress 的外部特色图替代文本。</summary>
+    public const string FeaturedImageAltMeta = "_netpress_featured_image_alt";
+
+    /// <summary>WordPress FIFU 插件的外部特色图地址（导入兼容）。</summary>
+    public const string FifuImageUrlMeta = "fifu_image_url";
+
+    /// <summary>WordPress FIFU 插件的外部特色图替代文本（导入兼容）。</summary>
+    public const string FifuImageAltMeta = "fifu_image_alt";
+
     /// <summary>WordPress 样板的同步状态（不同步的是 <c>unsynced</c>，同步的没有这一项）。</summary>
     public const string PatternSyncMeta = "wp_pattern_sync_status";
 

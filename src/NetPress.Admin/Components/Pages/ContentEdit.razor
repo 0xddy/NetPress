@@ -800,7 +800,7 @@
 
         @if (_definition.Supports.HasFlag(ContentFeature.FeaturedImage))
         {
-          var hasImage = input.FeaturedMediaId is not null;
+          var hasImage = input.FeaturedMediaId is not null || !string.IsNullOrWhiteSpace(input.FeaturedImageUrl);
           <NpPostbox Id="postimagediv" hidden="@IsHidden("postimagediv")" Title="@T["PostSummary.FeaturedImage"].Value">
             <div class="pg-featured" data-np-media-field data-np-media-mime="image/" data-np-media-title="@T["PostSummary.FeaturedImage"].Value" data-np-media-button="@T["Content.SetFeaturedImage"].Value">
               <input type="hidden" name="featuredMediaId" id="np-edit-featured-id" value="@input.FeaturedMediaId" />
@@ -808,13 +808,19 @@
                 <a href="#" class="pg-featured__thumb" data-np-media-pick data-np-media-keep-label data-np-media-thumb data-np-media-no-placeholder aria-label="@T["ContentEdit.EditOrUpdateTheFeaturedImage"].Value">
                   @if (hasImage && m.Featured?.Url is { } url)
                   {
-                    <img src="@url" alt="" />
+                    <img src="@url" alt="@(input.FeaturedImageAlt ?? "")" />
                   }
                 </a>
               </p>
               <p class="np-help" data-np-media-when="set" hidden="@(!hasImage)">@T["ContentEdit.ClickTheImageToEditOrUpdate"].Value</p>
               <p data-np-media-when="set" hidden="@(!hasImage)"><a href="#" data-np-media-clear>@T["ContentEdit.RemoveFeaturedImage"].Value</a></p>
               <p data-np-media-when="empty" hidden="@hasImage"><a href="#" data-np-media-pick data-np-media-keep-label>@T["Content.SetFeaturedImage"].Value</a></p>
+              <div class="pg-featured__url">
+                <label class="np-label" for="np-edit-featured-url">@T["PostSummary.UseImageURL"].Value</label>
+                <input class="np-input" id="np-edit-featured-url" name="featuredImageUrl" type="url" maxlength="@FeaturedImageLimits.MaxUrlLength" placeholder="https://..." value="@input.FeaturedImageUrl" data-np-media-url />
+                <label class="np-label" for="np-edit-featured-alt">@T["Common.AlternativeText"].Value</label>
+                <input class="np-input" id="np-edit-featured-alt" name="featuredImageAlt" type="text" maxlength="@FeaturedImageLimits.MaxAltLength" value="@input.FeaturedImageAlt" data-np-media-alt />
+              </div>
             </div>
           </NpPostbox>
         }

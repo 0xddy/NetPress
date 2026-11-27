@@ -328,6 +328,8 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             else
                 customFields.HasDefaultValue("{}");
             content.Property(static c => c.Template).HasMaxLength(100);
+            content.Property(static c => c.FeaturedImageUrl).HasMaxLength(NetPress.Contents.FeaturedImageLimits.MaxUrlLength);
+            content.Property(static c => c.FeaturedImageAlt).HasMaxLength(NetPress.Contents.FeaturedImageLimits.MaxAltLength);
             content.Property(static c => c.Locale).HasMaxLength(20).IsRequired();
             content.Property(static c => c.Version).IsConcurrencyToken();
             content.HasIndex(static c => new { c.Type, c.Slug }).IsUnique();

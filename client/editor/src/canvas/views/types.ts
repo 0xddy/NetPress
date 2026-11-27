@@ -13,6 +13,7 @@ import type { PostTextEditor } from "../../post-text";
 import type { PostDiscussionEditor } from "../../post-discussion";
 import type { RelatedDiscussions } from "../../related-discussions";
 import type { QueryFieldDrafts } from "../../bindings/query-field-drafts";
+import type { FeaturedImageState } from "../featured-media";
 import type { createBindingModules } from "../../plugins/binding-modules";
 
 export interface TemplatePartPreviews {
@@ -43,6 +44,8 @@ export interface ViewContext {
   readonly queryFieldDrafts?: QueryFieldDrafts | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
   readonly setFeaturedMediaId?: ((id: number | null) => void) | undefined;
+  readonly featuredImage?: (() => FeaturedImageState) | undefined;
+  readonly setFeaturedImage?: ((next: FeaturedImageState) => void) | undefined;
   readonly media: MediaService;
   /** 读屏播报（上传成功 / 失败、换了图）。 */
   readonly announce: (text: string) => void;

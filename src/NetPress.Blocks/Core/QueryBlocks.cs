@@ -624,9 +624,7 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
             return context.Options.UseTemplateExamples ? TemplateExample(context) : Html.Empty;
         var size = context.TypedAttrs?.Size is { Length: > 0 } wanted ? wanted : "large";
-        var source = content.FeaturedMediaId is { } mediaId
-            ? await FromMediaAsync(context.Inner, mediaId, size).ConfigureAwait(false)
-            : null;
+        var source = await ResolveFeaturedAsync(context.Inner, content, size).ConfigureAwait(false);
         if (source is null && context.Block.GetBoolean("useFirstImageFromPost") &&
             await CanReadBodyAsync(context.Inner, content).ConfigureAwait(false))
         {
@@ -725,6 +723,56 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         return new Html("<figure" + context.Wrapper("np-post-featured-image") + ">" +
             "<svg aria-hidden=\"true\" class=\"np-post-featured-image__placeholder\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" style=\"" + Html.Escape(style) + "\">" +
             "<rect width=\"100\" height=\"100\" fill=\"#f0f0f0\"/><path d=\"M0 100L100 0\" stroke=\"#a0a0a0\" vector-effect=\"non-scaling-stroke\"/></svg></figure>\n");
+    }
+
+    private static async ValueTask<ImageSource?> ResolveFeaturedAsync(BlockRenderContext context, Content content, string size)
+    {
+        var library = context.Services.GetService<IMediaLibrary>();
+        MediaItem? preloaded = null;
+        var hasPreloaded = false;
+        if (content.FeaturedMediaId is { } mediaId && context.Context.GetValueOrDefault(MediaReadScope.Key) is MediaReadScope scope)
+        {
+            context.AddCacheTag("media:" + mediaId.ToString(CultureInfo.InvariantCulture));
+            preloaded = await scope.ReadAsync(context, mediaId).ConfigureAwait(false);
+            hasPreloaded = true;
+        }
+
+        FeaturedImage? resolved;
+        if (context.Services.GetService<IFeaturedImageResolver>() is { } resolver)
+        {
+            resolved = await resolver.ResolveAsync(content, new FeaturedImageResolveOptions
+            {
+                Size = size,
+                PreloadedMedia = preloaded,
+                HasPreloadedMedia = hasPreloaded,
+                AddCacheTag = context.AddCacheTag,
+            }, context.CancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            if (content.FeaturedMediaId is { } id && !hasPreloaded)
+            {
+                context.AddCacheTag("media:" + id.ToString(CultureInfo.InvariantCulture));
+                if (library is not null)
+                {
+                    preloaded = await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            resolved = FeaturedImage.From(content, preloaded, library is null ? null : library.UrlFor, size);
+        }
+
+        if (resolved is null || !InlineImage.IsSafeSource(resolved.Url))
+        {
+            return null;
+        }
+
+        var sizes = context.Services.GetService<IImageSizeRegistry>();
+        var srcSet = !resolved.IsUrlRewritten && library is not null && resolved.Media is { IsImage: true } item &&
+            resolved.Width is > 0 and var w && resolved.Height is > 0 and var h
+            ? ResponsiveSources(library, sizes, item, resolved.Size, resolved.Url, w, h)
+            : null;
+        return new ImageSource(resolved.Url, resolved.Alt, resolved.Width, resolved.Height, srcSet);
     }
 
     private static async ValueTask<ImageSource?> FromMediaAsync(BlockRenderContext context, long id, string size)

@@ -84,6 +84,26 @@ internal static class BlockPreviewContext
                 var sanitizedBody = draft.Body is { } draftBody
                     ? services.GetService<IBlockSanitizer>()?.Sanitize(draftBody, new SanitizeContext(false) { AllowCustomCss = true, DropUnsafeUrls = true }) ?? draftBody
                     : content.Body;
+                var featuredMediaId = draft.HasFeaturedMediaId ? draft.FeaturedMediaId : content.FeaturedMediaId;
+                var featuredImageUrl = draft.HasFeaturedImageUrl
+                    ? (string.IsNullOrWhiteSpace(draft.FeaturedImageUrl) ? null : draft.FeaturedImageUrl.Trim())
+                    : content.FeaturedImageUrl;
+                var featuredImageAlt = draft.HasFeaturedImageAlt
+                    ? (string.IsNullOrWhiteSpace(draft.FeaturedImageAlt) ? null : draft.FeaturedImageAlt.Trim())
+                    : content.FeaturedImageAlt;
+                if (draft.HasFeaturedMediaId && draft.FeaturedMediaId is > 0 && !draft.HasFeaturedImageUrl)
+                {
+                    featuredImageUrl = null;
+                    featuredImageAlt = null;
+                }
+                else if (draft.HasFeaturedImageUrl && featuredImageUrl is not null && !draft.HasFeaturedMediaId)
+                {
+                    featuredMediaId = null;
+                }
+                if (featuredImageUrl is null)
+                {
+                    featuredImageAlt = null;
+                }
                 content = content with
                 {
                     Title = draft.Title,
@@ -93,7 +113,9 @@ internal static class BlockPreviewContext
                     Body = sanitizedBody,
                     PublishedAt = draft.HasPublishedAt ? draft.PublishedAt : content.PublishedAt,
                     ParentId = draft.HasParentId ? draft.ParentId : content.ParentId,
-                    FeaturedMediaId = draft.HasFeaturedMediaId ? draft.FeaturedMediaId : content.FeaturedMediaId,
+                    FeaturedMediaId = featuredMediaId,
+                    FeaturedImageUrl = featuredImageUrl,
+                    FeaturedImageAlt = featuredImageAlt,
                     Terms = draft.Terms ?? content.Terms,
                 };
             }

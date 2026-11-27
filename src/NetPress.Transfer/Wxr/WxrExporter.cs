@@ -627,6 +627,14 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
             {
                 await MetaAsync(writer, WxrNamespaces.ThumbnailMeta, featured.ToString(CultureInfo.InvariantCulture));
             }
+            else if (content.FeaturedImageUrl is { Length: > 0 } featuredUrl)
+            {
+                await MetaAsync(writer, WxrNamespaces.FeaturedImageUrlMeta, featuredUrl);
+                if (content.FeaturedImageAlt is { Length: > 0 } featuredAlt)
+                {
+                    await MetaAsync(writer, WxrNamespaces.FeaturedImageAltMeta, featuredAlt);
+                }
+            }
         }
 
         if (content.Fields.Count > 0)

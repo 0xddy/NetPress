@@ -59,6 +59,8 @@ internal static class AuditWriter
         Change(changes, "authorId", Text(before?.AuthorId), Text(content.AuthorId));
         Change(changes, "parentId", Text(before?.ParentId), Text(content.ParentId));
         Change(changes, "featuredMediaId", Text(before?.FeaturedMediaId), Text(content.FeaturedMediaId));
+        Change(changes, "featuredImageUrl", before?.FeaturedImageUrl, content.FeaturedImageUrl);
+        Change(changes, "featuredImageAlt", before?.FeaturedImageAlt, content.FeaturedImageAlt);
         Change(changes, "sortOrder", before is null ? null : Text(before.SortOrder), Text(content.SortOrder));
         if (before is null || before.Body.Blocks.Count != content.Body.Blocks.Count || !BodyHash(before.Body).SequenceEqual(BodyHash(content.Body)))
         {
@@ -579,6 +581,8 @@ internal static class AuditWriter
         "authorId" => translator["Rows.Author"].Value,
         "parentId" => translator["Rows.Parent"].Value,
         "featuredMediaId" => translator["AuditWriter.FeaturedImage"].Value,
+        "featuredImageUrl" => translator["AuditWriter.FeaturedImageUrl"].Value,
+        "featuredImageAlt" => translator["AuditWriter.FeaturedImageAlt"].Value,
         "sortOrder" => translator["Rows.Order"].Value,
         "name" => translator["AuditWriter.Name"].Value,
         "description" => translator["Common.Description"].Value,

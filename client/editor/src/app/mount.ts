@@ -142,6 +142,8 @@ export function startApp(
         authorId: current.authorId,
         parentId: current.parentId,
         featuredMediaId: current.featuredMediaId,
+        featuredImageUrl: current.featuredImageUrl,
+        featuredImageAlt: current.featuredImageAlt,
         terms: current.terms,
         fields: current.fields,
         body: previewBody,
@@ -183,7 +185,24 @@ export function startApp(
     featuredMediaId: () => (post ? post.current().featuredMediaId : record.featuredMediaId),
     setFeaturedMediaId: !data.region && data.type.supports.includes("featuredImage") ? id => {
       if (!post || canvas.view.isDestroyed || !canvas.view.editable) return;
-      post.edit({ featuredMediaId: id });
+      post.edit({ featuredMediaId: id, featuredImageUrl: null, featuredImageAlt: null });
+      autosave.current?.markChanged();
+    } : undefined,
+    featuredImage: () => {
+      const current = post ? post.current() : record;
+      return {
+        mediaId: current.featuredMediaId,
+        url: current.featuredImageUrl,
+        alt: current.featuredImageAlt,
+      };
+    },
+    setFeaturedImage: !data.region && data.type.supports.includes("featuredImage") ? next => {
+      if (!post || canvas.view.isDestroyed || !canvas.view.editable) return;
+      post.edit({
+        featuredMediaId: next.mediaId,
+        featuredImageUrl: next.mediaId !== null ? null : next.url,
+        featuredImageAlt: next.mediaId !== null || !next.url ? null : next.alt,
+      });
       autosave.current?.markChanged();
     } : undefined,
     discussion: data.region ? undefined : {
@@ -364,12 +383,13 @@ export function startApp(
       if (selectedPos !== null) queueMicrotask(() => { if (!view.isDestroyed) { view.focus(); view.nodeDOM(selectedPos!)?.parentElement?.scrollIntoView?.({ block: "nearest" }); } });
     }
   }
-  let featured = record.featuredMediaId;
+  let featured = JSON.stringify([record.featuredMediaId, record.featuredImageUrl, record.featuredImageAlt]);
   const unsubscribePreview = post.subscribe(() => {
     postText?.notify();
     discussionChanges.dispatchEvent(new Event(POST_DISCUSSION_CHANGED));
     canvas.events.dispatchEvent(new Event(POST_DISCUSSION_CHANGED));
-    const next = post!.current().featuredMediaId;
+    const current = post!.current();
+    const next = JSON.stringify([current.featuredMediaId, current.featuredImageUrl, current.featuredImageAlt]);
     if (next !== featured) {
       featured = next;
       canvas.events.dispatchEvent(new Event("npe:featured-media"));

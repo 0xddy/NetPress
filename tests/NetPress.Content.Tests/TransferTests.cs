@@ -309,6 +309,85 @@ public sealed class TransferTests
         Assert.DoesNotContain("href=\"/hello-world\"", archive.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("href=\"/about\"", archive.Body, StringComparison.Ordinal);
 
+        // —— 步骤：外部特色图 WXR 往返 + WordPress FIFU 兼容（防 CustomFields 双存）与坏地址拦截 ——
+        await using (var scope = target.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var exporter = scope.ServiceProvider.GetRequiredService<IWxrExporter>();
+            var importer = scope.ServiceProvider.GetRequiredService<IWxrImporter>();
+
+            var externalPost = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "外链特色图往返",
+                Slug = "external-featured-roundtrip",
+                Status = ContentStatus.Published,
+                FeaturedImageUrl = "https://cdn.example.com/wxr-cover.webp",
+                FeaturedImageAlt = "导出外链描述",
+            }, Ct)).Content!;
+            using var exportedStream = new MemoryStream();
+            await exporter.ExportAsync(exportedStream, new WxrExportOptions { Content = "post" }, Ct);
+            var exportedXml = Encoding.UTF8.GetString(exportedStream.ToArray());
+            Assert.Contains("_netpress_featured_image_url", exportedXml, StringComparison.Ordinal);
+            Assert.Contains("https://cdn.example.com/wxr-cover.webp", exportedXml, StringComparison.Ordinal);
+            Assert.Contains("_netpress_featured_image_alt", exportedXml, StringComparison.Ordinal);
+            Assert.Contains("导出外链描述", exportedXml, StringComparison.Ordinal);
+
+            // 删除原帖后重新导回，验证 NetPress 自身外链特色图无损往返
+            Assert.True(await contents.DeleteAsync(externalPost.Id, Ct));
+            var reimported = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(exportedXml)), new WxrImportOptions(), Ct);
+            Assert.True(reimported.Contents >= 1);
+            var restoredExternal = await contents.FindAsync("post", "external-featured-roundtrip", Ct);
+            Assert.NotNull(restoredExternal);
+            Assert.Null(restoredExternal.FeaturedMediaId);
+            Assert.Equal(("https://cdn.example.com/wxr-cover.webp", "导出外链描述"), (restoredExternal.FeaturedImageUrl, restoredExternal.FeaturedImageAlt));
+
+            // WordPress FIFU 导入兼容：合法地址映射为外部特色图且不重复写入 CustomFields；坏地址报错跳过特色图且保留正文
+            const string fifuWxr = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wp="http://wordpress.org/export/1.2/">
+                <channel>
+                  <title>FIFU</title>
+                  <wp:wxr_version>1.2</wp:wxr_version>
+                  <item>
+                    <title>FIFU 正常文章</title>
+                    <wp:post_id>901</wp:post_id>
+                    <wp:post_name>fifu-valid-post</wp:post_name>
+                    <wp:status>publish</wp:status>
+                    <wp:post_type>post</wp:post_type>
+                    <content:encoded><![CDATA[<p>FIFU 正文</p>]]></content:encoded>
+                    <wp:postmeta><wp:meta_key>fifu_image_url</wp:meta_key><wp:meta_value>https://img.example.com/fifu.jpg</wp:meta_value></wp:postmeta>
+                    <wp:postmeta><wp:meta_key>fifu_image_alt</wp:meta_key><wp:meta_value>FIFU 替代文字</wp:meta_value></wp:postmeta>
+                    <wp:postmeta><wp:meta_key>custom_note</wp:meta_key><wp:meta_value>保留字段</wp:meta_value></wp:postmeta>
+                  </item>
+                  <item>
+                    <title>FIFU 坏链接文章</title>
+                    <wp:post_id>902</wp:post_id>
+                    <wp:post_name>fifu-bad-post</wp:post_name>
+                    <wp:status>publish</wp:status>
+                    <wp:post_type>post</wp:post_type>
+                    <content:encoded><![CDATA[<p>正文应保留</p>]]></content:encoded>
+                    <wp:postmeta><wp:meta_key>fifu_image_url</wp:meta_key><wp:meta_value>javascript:alert(1)</wp:meta_value></wp:postmeta>
+                    <wp:postmeta><wp:meta_key>fifu_image_alt</wp:meta_key><wp:meta_value>应跳过</wp:meta_value></wp:postmeta>
+                  </item>
+                </channel>
+                </rss>
+                """;
+            var fifuResult = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(fifuWxr)), new WxrImportOptions(), Ct);
+            Assert.Equal(2, fifuResult.Contents);
+            Assert.Contains(fifuResult.Problems, static p => p.Contains("FIFU 坏链接文章", StringComparison.Ordinal));
+            var fifuValid = await contents.FindAsync("post", "fifu-valid-post", Ct);
+            Assert.NotNull(fifuValid);
+            Assert.Equal(("https://img.example.com/fifu.jpg", "FIFU 替代文字"), (fifuValid.FeaturedImageUrl, fifuValid.FeaturedImageAlt));
+            Assert.False(fifuValid.CustomFields.ContainsKey("fifu_image_url"));
+            Assert.False(fifuValid.CustomFields.ContainsKey("fifu_image_alt"));
+            Assert.Equal(["保留字段"], fifuValid.CustomFields["custom_note"]);
+            var fifuBad = await contents.FindAsync("post", "fifu-bad-post", Ct);
+            Assert.NotNull(fifuBad);
+            Assert.Null(fifuBad.FeaturedImageUrl);
+            Assert.False(fifuBad.CustomFields.ContainsKey("fifu_image_url"));
+            Assert.Equal("正文应保留", fifuBad.Body.Blocks[0].GetString("text"));
+        }
+
         // —— 步骤：深层编码分类树（>8层 + 百分号中文父别名）、重复 wp:post_id 评论隔离、以及中断重试补全评论 ——
         const string edgeWxr = """
             <?xml version="1.0" encoding="UTF-8" ?>

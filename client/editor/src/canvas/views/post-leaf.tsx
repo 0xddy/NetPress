@@ -228,7 +228,7 @@ export class PostLeafView implements NodeView {
       this.definition.name === "core/post-author" || this.definition.name === "core/post-author-name" ? draft?.authorId : undefined,
       usesDraftBody ? draft?.body : undefined,
       raw.bindings && Object.keys(raw.bindings).length ? draft?.fields : undefined,
-      currentFeatured ? [this.context.featuredMediaId?.(), draft?.featuredMediaId] : undefined]);
+      currentFeatured ? [this.context.featuredImage?.(), this.context.featuredMediaId?.(), draft?.featuredMediaId, draft?.featuredImageUrl, draft?.featuredImageAlt] : undefined]);
     const identityKey = JSON.stringify([previewKey(stableBlock), indices, ctx?.contentId, ctx?.contentType]);
     if (identityKey !== this.identityKey) { this.identityKey = identityKey; this.identity = null; this.excerptSource = ""; }
     this.attachEntity();

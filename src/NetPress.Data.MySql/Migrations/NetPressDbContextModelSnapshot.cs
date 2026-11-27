@@ -487,6 +487,16 @@ namespace NetPress.Data.MySql.Migrations
                         .HasColumnType("varchar(2000)")
                         .HasColumnName("excerpt");
 
+                    b.Property<string>("FeaturedImageAlt")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("featured_image_alt");
+
+                    b.Property<string>("FeaturedImageUrl")
+                        .HasMaxLength(4096)
+                        .HasColumnType("varchar(4096)")
+                        .HasColumnName("featured_image_url");
+
                     b.Property<long?>("FeaturedMediaId")
                         .HasColumnType("bigint")
                         .HasColumnName("featured_media_id");

@@ -666,29 +666,74 @@ public static class ContentEndpoints
         return updated;
     }
 
-    internal static ContentDraft Apply(ContentDraft draft, ContentWriteRequest body) => draft with
+    internal static ContentDraft Apply(ContentDraft draft, ContentWriteRequest body)
     {
-        Title = body.Title ?? draft.Title,
-        Slug = body.Slug ?? draft.Slug,
-        Status = body.Status ?? draft.Status,
-        Excerpt = body.Excerpt ?? draft.Excerpt,
-        Body = body.Body ?? (body.Text is { } text ? BlockTree.FromText(text) : draft.Body),
-        Fields = body.Fields is { } fields ? JsonFields.ToDictionary(fields) : draft.Fields,
-        CustomFields = body.CustomFields is { } customFields ? customFields.ToDictionary(static pair => pair.Key, static pair => (IReadOnlyList<string>)pair.Value, StringComparer.Ordinal) : draft.CustomFields,
-        Terms = ApplyTerms(draft, body),
-        Format = body.Format,
-        FeaturedMediaId = body.FeaturedMediaId == 0 ? null : body.FeaturedMediaId ?? draft.FeaturedMediaId,
-        AuthorId = body.AuthorId ?? draft.AuthorId,
-        ParentId = body.ParentId == 0 ? null : body.ParentId ?? draft.ParentId,
-        SortOrder = body.SortOrder ?? draft.SortOrder,
-        Template = body.Template is null ? draft.Template : (body.Template.Length == 0 ? null : body.Template),
-        Locale = body.Locale ?? draft.Locale,
-        PublishedAt = body.PublishedAt ?? draft.PublishedAt,
-        Password = body.Password is null ? draft.Password : (body.Password.Length == 0 ? null : body.Password),
-        Sticky = body.Sticky ?? draft.Sticky,
-        CommentsOpen = body.CommentsOpen ?? draft.CommentsOpen,
-        Version = body.Version ?? draft.Version,
-    };
+        var hasMediaId = body.FeaturedMediaId is > 0;
+        var clearMediaId = body.FeaturedMediaId == 0;
+        var hasImageUrl = body.FeaturedImageUrl is { Length: > 0 } && !string.IsNullOrWhiteSpace(body.FeaturedImageUrl);
+        var clearImageUrl = body.FeaturedImageUrl is not null && string.IsNullOrWhiteSpace(body.FeaturedImageUrl);
+        long? featuredMediaId;
+        string? featuredImageUrl;
+        string? featuredImageAlt;
+        if (hasMediaId && hasImageUrl)
+        {
+            // 同时显式提交媒体 ID 与外部图片地址：交由 ContentStore 统一返回互斥校验错误。
+            featuredMediaId = body.FeaturedMediaId;
+            featuredImageUrl = body.FeaturedImageUrl!.Trim();
+            featuredImageAlt = body.FeaturedImageAlt is null ? null : (string.IsNullOrWhiteSpace(body.FeaturedImageAlt) ? null : body.FeaturedImageAlt.Trim());
+        }
+        else if (hasMediaId)
+        {
+            featuredMediaId = body.FeaturedMediaId;
+            featuredImageUrl = null;
+            featuredImageAlt = null;
+        }
+        else if (hasImageUrl)
+        {
+            var nextUrl = body.FeaturedImageUrl!.Trim();
+            featuredMediaId = null;
+            featuredImageUrl = nextUrl;
+            featuredImageAlt = body.FeaturedImageAlt is null
+                ? (string.Equals(draft.FeaturedImageUrl, nextUrl, StringComparison.Ordinal) ? draft.FeaturedImageAlt : null)
+                : (string.IsNullOrWhiteSpace(body.FeaturedImageAlt) ? null : body.FeaturedImageAlt.Trim());
+        }
+        else
+        {
+            featuredMediaId = clearMediaId ? null : body.FeaturedMediaId ?? draft.FeaturedMediaId;
+            featuredImageUrl = clearImageUrl ? null : draft.FeaturedImageUrl;
+            featuredImageAlt = clearImageUrl
+                ? null
+                : body.FeaturedImageAlt is null
+                    ? draft.FeaturedImageAlt
+                    : (string.IsNullOrWhiteSpace(body.FeaturedImageAlt) ? null : body.FeaturedImageAlt.Trim());
+        }
+
+        return draft with
+        {
+            Title = body.Title ?? draft.Title,
+            Slug = body.Slug ?? draft.Slug,
+            Status = body.Status ?? draft.Status,
+            Excerpt = body.Excerpt ?? draft.Excerpt,
+            Body = body.Body ?? (body.Text is { } text ? BlockTree.FromText(text) : draft.Body),
+            Fields = body.Fields is { } fields ? JsonFields.ToDictionary(fields) : draft.Fields,
+            CustomFields = body.CustomFields is { } customFields ? customFields.ToDictionary(static pair => pair.Key, static pair => (IReadOnlyList<string>)pair.Value, StringComparer.Ordinal) : draft.CustomFields,
+            Terms = ApplyTerms(draft, body),
+            Format = body.Format,
+            FeaturedMediaId = featuredMediaId,
+            FeaturedImageUrl = featuredImageUrl,
+            FeaturedImageAlt = featuredImageAlt,
+            AuthorId = body.AuthorId ?? draft.AuthorId,
+            ParentId = body.ParentId == 0 ? null : body.ParentId ?? draft.ParentId,
+            SortOrder = body.SortOrder ?? draft.SortOrder,
+            Template = body.Template is null ? draft.Template : (body.Template.Length == 0 ? null : body.Template),
+            Locale = body.Locale ?? draft.Locale,
+            PublishedAt = body.PublishedAt ?? draft.PublishedAt,
+            Password = body.Password is null ? draft.Password : (body.Password.Length == 0 ? null : body.Password),
+            Sticky = body.Sticky ?? draft.Sticky,
+            CommentsOpen = body.CommentsOpen ?? draft.CommentsOpen,
+            Version = body.Version ?? draft.Version,
+        };
+    }
 
     /// <summary>请求体 → 自动保存的草稿：只取编辑器会改的标题、摘要、正文与字段，其余（状态、slug、作者……）沿用当前内容。</summary>
     private static ContentDraft ApplyAutosave(ContentDraft draft, ContentWriteRequest body)

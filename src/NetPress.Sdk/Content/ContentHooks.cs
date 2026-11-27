@@ -35,6 +35,9 @@ public static class ContentHooks
     /// <summary>输出摘要前。相当于 WordPress 的 <c>get_the_excerpt</c>。</summary>
     public static readonly KeyedFilterHook<string, ContentRef> Excerpt = new("content.excerpt");
 
+    /// <summary>展示或公开输出特色图前（异步，可做 I/O，如水印改图、CDN 裁图、防盗链代理、默认封面兜底）。不用于编辑回显、审计与 WXR 导出。</summary>
+    public static readonly KeyedAsyncFilterHook<FeaturedImage?, FeaturedImageContext> FeaturedImage = new("content.featured-image");
+
     /// <summary>保存前改写草稿（异步，可做 I/O，比如生成 slug）。此时 slug 已按默认规则生成，可以改。相当于 WordPress 的 <c>wp_insert_post_data</c>。</summary>
     public static readonly KeyedAsyncFilterHook<ContentDraft, ContentRef> Normalize = new("content.normalize");
 

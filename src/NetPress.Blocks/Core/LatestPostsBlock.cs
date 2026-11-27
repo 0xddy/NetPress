@@ -42,16 +42,42 @@ public sealed partial class LatestPostsBlock : BlockRenderer
             foreach (var id in authorIds)
                 context.AddCacheTag("user:" + id.ToString(CultureInfo.InvariantCulture));
         }
-        var media = new Dictionary<long, MediaItem>();
-        var mediaIds = posts.Where(static item => item.FeaturedMediaId.HasValue).Select(static item => item.FeaturedMediaId!.Value).Distinct().ToArray();
-        var library = context.Services.GetService<IMediaLibrary>();
-        if (block.GetBoolean("displayFeaturedImage") && mediaIds.Length > 0 && library is not null)
+        IReadOnlyList<FeaturedImage?>? featuredImages = null;
+        if (block.GetBoolean("displayFeaturedImage"))
         {
-            var page = await library.QueryAsync(new MediaQuery { Ids = mediaIds, PageSize = MediaQuery.MaxPageSize }, context.CancellationToken).ConfigureAwait(false);
-            foreach (var image in page.Items)
-                media[image.Id] = image;
-            foreach (var id in mediaIds)
-                context.AddCacheTag("media:" + id.ToString(CultureInfo.InvariantCulture));
+            var size = block.GetString("featuredImageSizeSlug") ?? "thumbnail";
+            if (context.Services.GetService<IFeaturedImageResolver>() is { } resolver)
+            {
+                featuredImages = await resolver.ResolveManyAsync(posts, new FeaturedImageResolveOptions
+                {
+                    Size = size,
+                    AddCacheTag = context.AddCacheTag,
+                }, context.CancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                var media = new Dictionary<long, MediaItem>();
+                var mediaIds = posts.Where(static item => item.FeaturedMediaId.HasValue).Select(static item => item.FeaturedMediaId!.Value).Distinct().ToArray();
+                var library = context.Services.GetService<IMediaLibrary>();
+                if (mediaIds.Length > 0 && library is not null)
+                {
+                    var page = await library.QueryAsync(new MediaQuery { Ids = mediaIds, PageSize = MediaQuery.MaxPageSize }, context.CancellationToken).ConfigureAwait(false);
+                    foreach (var image in page.Items)
+                        media[image.Id] = image;
+                    foreach (var id in mediaIds)
+                        context.AddCacheTag("media:" + id.ToString(CultureInfo.InvariantCulture));
+                }
+
+                var fallback = new FeaturedImage?[posts.Count];
+                for (var index = 0; index < posts.Count; index++)
+                {
+                    var item = posts[index];
+                    var loaded = item.FeaturedMediaId is { } id ? media.GetValueOrDefault(id) : null;
+                    fallback[index] = FeaturedImage.From(item, loaded, library is null ? null : library.UrlFor, size);
+                }
+
+                featuredImages = fallback;
+            }
         }
         var grid = block.Attrs is { } attrs && attrs.TryGetProperty("layout", out var layout) && layout.ValueKind == JsonValueKind.Object &&
             layout.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "grid";
@@ -64,8 +90,9 @@ public sealed partial class LatestPostsBlock : BlockRenderer
                 classes += " has-native-responsive-grid";
         }
         var html = new StringBuilder("<ul").Append(context.Wrapper(classes)).Append('>');
-        foreach (var post in posts)
+        for (var i = 0; i < posts.Count; i++)
         {
+            var post = posts[i];
             context.AddCacheTag(CacheTags.Content(post.Id));
             if (PostData.Permalink(context, post) is not { } url)
                 continue;
@@ -73,7 +100,7 @@ public sealed partial class LatestPostsBlock : BlockRenderer
             if (title is "" or "0")
                 title = translator["PageList.NoTitle"].Value;
             html.Append("<li>");
-            if (block.GetBoolean("displayFeaturedImage") && post.FeaturedMediaId is { } mediaId && media.TryGetValue(mediaId, out var image))
+            if (featuredImages is not null && featuredImages[i] is { } image)
                 AppendImage(image, url, title);
             html.Append("<a class=\"np-block-latest-posts__post-title\" href=\"").Append(Html.Escape(url)).Append("\">").Append(Html.Escape(title)).Append("</a>");
             if (block.GetBoolean("displayAuthor") && post.AuthorId is { } author && authors.TryGetValue(author, out var user) && user.DisplayName.Length > 0)
@@ -144,19 +171,17 @@ public sealed partial class LatestPostsBlock : BlockRenderer
         }
         return new Html(html.Append("</ul>\n").ToString());
 
-        void AppendImage(MediaItem image, string url, string title)
+        void AppendImage(FeaturedImage image, string url, string title)
         {
-            var size = block.GetString("featuredImageSizeSlug") ?? "thumbnail";
-            var variant = size != "full" && image.Variants.TryGetValue(size, out var found) ? found : null;
             var align = block.GetString("featuredImageAlign");
             html.Append("<div class=\"np-block-latest-posts__featured-image").Append(align is "left" or "center" or "right" ? " align" + align : "").Append("\">");
             var link = block.GetBoolean("addLinkToFeaturedImage");
             if (link)
                 html.Append("<a href=\"").Append(Html.Escape(url)).Append("\" aria-label=\"").Append(Html.Escape(title)).Append("\">");
-            html.Append("<img src=\"").Append(Html.Escape(variant is null ? image.Url : library!.UrlFor(image, size))).Append("\" alt=\"").Append(Html.Escape(image.Alt)).Append('"');
-            if ((variant?.Width ?? image.Width) is { } width && width > 0)
+            html.Append("<img src=\"").Append(Html.Escape(image.Url)).Append("\" alt=\"").Append(Html.Escape(image.Alt)).Append('"');
+            if (image.Width is { } width && width > 0)
                 html.Append(" width=\"").Append(width.ToString(CultureInfo.InvariantCulture)).Append('"');
-            if ((variant?.Height ?? image.Height) is { } height && height > 0)
+            if (image.Height is { } height && height > 0)
                 html.Append(" height=\"").Append(height.ToString(CultureInfo.InvariantCulture)).Append('"');
             var style = new StringBuilder();
             foreach (var dimension in new[] { "Width", "Height" })

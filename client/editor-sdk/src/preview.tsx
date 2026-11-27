@@ -84,6 +84,10 @@ export interface PreviewContext {
         readonly parentId?: number | null | undefined;
         /** 未保存的特色图；省略沿用存储值，null 清除。 */
         readonly featuredMediaId?: number | null | undefined;
+        /** 未保存的外部特色图地址；省略沿用存储值，null 清除。 */
+        readonly featuredImageUrl?: string | null | undefined;
+        /** 未保存的外部特色图替代文本；省略沿用存储值，null 清除。 */
+        readonly featuredImageAlt?: string | null | undefined;
         /** 当前分类关联；省略沿用存储值，空对象清除。 */
         readonly terms?: Readonly<Record<string, readonly number[]>> | undefined;
       }
@@ -127,6 +131,8 @@ function stripDraftBody(draft: PreviewContext["draft"]): PreviewContext["draft"]
     authorId: draft.authorId,
     parentId: draft.parentId,
     featuredMediaId: draft.featuredMediaId,
+    featuredImageUrl: draft.featuredImageUrl,
+    featuredImageAlt: draft.featuredImageAlt,
     terms: draft.terms,
   };
 }

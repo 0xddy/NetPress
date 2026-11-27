@@ -316,7 +316,8 @@ export class CoverView implements NodeView {
     if (this.destroyed) return;
     const a = this.node.attrs,
       featured = a.useFeaturedImage === true;
-    const id = Number(featured ? this.context.featuredMediaId?.() : a.media) || 0;
+    const featuredState = featured ? this.context.featuredImage?.() : undefined;
+    const id = Number(featured ? (featuredState ? featuredState.mediaId : this.context.featuredMediaId?.()) : a.media) || 0;
     if (this.mediaId !== id) {
       this.mediaId = id;
       this.asset = null;
@@ -377,8 +378,8 @@ export class CoverView implements NodeView {
     this.background = null;
     for (const child of Array.from(this.surface.children)) if (child !== this.frame) child.remove();
     const palette = canvasPalette(this.context.events);
-    const source = (!featured && a.src) || this.asset?.variants?.[a.size]?.url || this.asset?.url;
-    const needsColor = featured ? !!this.context.featuredMediaId : this.directColor;
+    const source = (!featured && a.src) || this.asset?.variants?.[a.size]?.url || this.asset?.url || (featured ? featuredState?.url ?? undefined : undefined);
+    const needsColor = featured ? !!(this.context.featuredImage || this.context.featuredMediaId) : this.directColor;
     this.syncColor(
       needsColor && (source || !this.mediaPending)
         ? ((featured || a.backgroundType === "image") && normalizeBackgroundImage({ url: source })?.url) || ""

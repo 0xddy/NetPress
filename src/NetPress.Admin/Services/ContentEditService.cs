@@ -102,8 +102,14 @@ public sealed record ContentEditInput
     /// <summary>平铺分类法：分类法 → 逗号分隔的术语名。</summary>
     public IReadOnlyDictionary<string, string> TermNames { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
-    /// <summary>特色图。</summary>
+    /// <summary>特色图媒体 ID。</summary>
     public long? FeaturedMediaId { get; init; }
+
+    /// <summary>外部特色图地址（与 <see cref="FeaturedMediaId"/> 互斥）。</summary>
+    public string? FeaturedImageUrl { get; init; }
+
+    /// <summary>外部特色图替代文本。</summary>
+    public string? FeaturedImageAlt { get; init; }
 
     /// <summary>字段值（存储形状）。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
@@ -475,6 +481,8 @@ public sealed class ContentEditService(
             TermIds = termIds,
             TermNames = termNames,
             FeaturedMediaId = Long(form, "featuredMediaId"),
+            FeaturedImageUrl = Text(form, "featuredImageUrl"),
+            FeaturedImageAlt = Text(form, "featuredImageAlt"),
             Fields = fields.Values,
             Version = int.TryParse(Text(form, "version"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var version) ? version : 0,
             Force = Text(form, "force") == "1",
@@ -585,6 +593,8 @@ public sealed class ContentEditService(
             Terms = termsResult,
             Format = input.Format,
             FeaturedMediaId = type.Supports.HasFlag(ContentFeature.FeaturedImage) ? input.FeaturedMediaId : existing?.FeaturedMediaId,
+            FeaturedImageUrl = type.Supports.HasFlag(ContentFeature.FeaturedImage) ? input.FeaturedImageUrl : existing?.FeaturedImageUrl,
+            FeaturedImageAlt = type.Supports.HasFlag(ContentFeature.FeaturedImage) ? input.FeaturedImageAlt : existing?.FeaturedImageAlt,
             AuthorId = canChangeAuthor && input.AuthorId is { } author ? author : existing?.AuthorId ?? user.GetUserId(),
             ParentId = type.Supports.HasFlag(ContentFeature.Hierarchy) ? input.ParentId : existing?.ParentId,
             SortOrder = type.Supports.HasFlag(ContentFeature.Ordering) ? input.SortOrder : existing?.SortOrder ?? 0,
@@ -1208,6 +1218,8 @@ public sealed class ContentEditService(
             TermIds = termIds,
             TermNames = termNames,
             FeaturedMediaId = content.FeaturedMediaId,
+            FeaturedImageUrl = content.FeaturedImageUrl,
+            FeaturedImageAlt = content.FeaturedImageAlt,
             Format = content.Type == "post" && current.TryGetValue(PostFormats.Taxonomy, out var formats) && formats.Count > 0
                 ? PostFormats.FromSlug(formats[0].Slug) : null,
             Fields = content.Fields,
@@ -1480,9 +1492,16 @@ public sealed class ContentEditService(
         }
 
         (string?, string)? featured = null;
-        if (type.Supports.HasFlag(ContentFeature.FeaturedImage) && input.FeaturedMediaId is { } mediaId && await media.GetAsync(mediaId, cancellationToken) is { } item)
+        if (type.Supports.HasFlag(ContentFeature.FeaturedImage))
         {
-            featured = (media.UrlFor(item), string.IsNullOrEmpty(item.Title) ? item.FileName : item.Title);
+            if (input.FeaturedMediaId is { } mediaId && await media.GetAsync(mediaId, cancellationToken) is { } item)
+            {
+                featured = (media.UrlFor(item), string.IsNullOrEmpty(item.Title) ? item.FileName : item.Title);
+            }
+            else if (InlineImage.IsSafeSource(input.FeaturedImageUrl))
+            {
+                featured = (input.FeaturedImageUrl, input.FeaturedImageAlt ?? "");
+            }
         }
 
         var revisions = new List<ContentEditRevision>();

@@ -29249,3 +29249,19 @@ msgstr "媒体仍在上传，请等待上传完成后再保存。"
 #: client/editor/src/app/actions.ts
 msgid "Autosave.SaveChangesToPreview"
 msgstr "此内容类型不支持自动保存预览，请先保存更改后再预览。"
+
+#: modules/NetPress.Modules.Audit/AuditWriter.cs
+msgid "AuditWriter.FeaturedImageUrl"
+msgstr "特色图地址"
+
+#: modules/NetPress.Modules.Audit/AuditWriter.cs
+msgid "AuditWriter.FeaturedImageAlt"
+msgstr "特色图替代文本"
+
+#: client/editor/src/app/sidebar/post/PostSummary.tsx
+msgid "PostSummary.UseImageURL"
+msgstr "使用图片 URL"
+
+#: client/editor/src/app/sidebar/post/PostSummary.tsx
+msgid "PostSummary.ImagePreviewFailed"
+msgstr "无法加载外部图片预览，保存后仍会使用该地址。"

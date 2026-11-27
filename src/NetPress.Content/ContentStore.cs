@@ -224,7 +224,14 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         var validation = _fields.Validate(type, draft.Fields, before?.Fields);
         var (customFields, customFieldErrors) = NormalizeCustomFields(type, draft.CustomFields);
         var (terms, termErrors) = await NormalizeTermsAsync(type, draft.Terms, draft.Format, cancellationToken);
+        var featuredUrl = string.IsNullOrWhiteSpace(draft.FeaturedImageUrl) ? null : draft.FeaturedImageUrl.Trim();
+        var featuredAlt = featuredUrl is null || string.IsNullOrWhiteSpace(draft.FeaturedImageAlt) ? null : draft.FeaturedImageAlt.Trim();
         var featuredErrors = new List<string>();
+        if (draft.FeaturedMediaId is not null && featuredUrl is not null)
+        {
+            featuredErrors.Add("特色图不能同时指定媒体和外部图片地址");
+        }
+
         if (draft.FeaturedMediaId is { } mediaId)
         {
             if (!type.Supports.HasFlag(ContentFeature.FeaturedImage))
@@ -234,6 +241,26 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             else if (!await _db.Contents.AsNoTracking().AnyAsync(c => c.Id == mediaId && c.Type == MediaContentType.Name, cancellationToken))
             {
                 featuredErrors.Add($"特色图 {mediaId} 不是一条媒体");
+            }
+        }
+
+        if (featuredUrl is not null)
+        {
+            if (!type.Supports.HasFlag(ContentFeature.FeaturedImage))
+            {
+                featuredErrors.Add($"内容类型 {type.Name} 不支持特色图");
+            }
+            else if (type.Name == MediaContentType.Name)
+            {
+                featuredErrors.Add("媒体类型不支持外部特色图地址");
+            }
+            else if (!InlineImage.IsSafeSource(featuredUrl))
+            {
+                featuredErrors.Add("外部特色图地址不合法，仅允许站内路径或 http(s) 图片地址");
+            }
+            else if (featuredAlt is { Length: > FeaturedImageLimits.MaxAltLength })
+            {
+                featuredErrors.Add($"特色图替代文本不能超过 {FeaturedImageLimits.MaxAltLength} 个字符");
             }
         }
 
@@ -254,6 +281,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 ? before.Body
                 : _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml) { AllowCustomCss = draft.AllowCustomCss, DropUnsafeUrls = true }),
             Slug = uniqueSlug,
+            FeaturedImageUrl = featuredUrl,
+            FeaturedImageAlt = featuredAlt,
         };
 
         var saving = new ContentSaving(draft, before);
@@ -307,6 +336,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         row.CustomFields = SerializeCustomFields(draft.CustomFields);
         row.Excerpt = string.IsNullOrWhiteSpace(draft.Excerpt) ? null : draft.Excerpt.Trim();
         row.FeaturedMediaId = draft.FeaturedMediaId;
+        row.FeaturedImageUrl = draft.FeaturedImageUrl;
+        row.FeaturedImageAlt = draft.FeaturedImageAlt;
         row.AuthorId = draft.AuthorId;
         row.ParentId = draft.ParentId;
         row.SortOrder = draft.SortOrder;
@@ -1423,6 +1454,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             Fields = DeserializeFields(row.Fields),
             CustomFields = DeserializeCustomFields(row.CustomFields),
             FeaturedMediaId = row.FeaturedMediaId,
+            FeaturedImageUrl = row.FeaturedImageUrl,
+            FeaturedImageAlt = row.FeaturedImageAlt,
             AuthorId = row.AuthorId,
             ParentId = row.ParentId,
             SortOrder = row.SortOrder,

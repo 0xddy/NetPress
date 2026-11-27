@@ -4267,3 +4267,71 @@ NetPress.Caching.PublicPageCacheRule.StaleWhileRevalidate.init -> void
 static readonly NetPress.Sites.FeedHooks.Available -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Routing.RouteValues!>!
 NetPress.Routing.IBatchPermalinkRouter
 NetPress.Routing.IBatchPermalinkRouter.PermalinkForBatchAsync(System.Collections.Generic.IReadOnlyList<NetPress.Contents.Content!>! items, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string?>!>!
+NetPress.Contents.Content.FeaturedImageAlt.get -> string?
+NetPress.Contents.Content.FeaturedImageAlt.init -> void
+NetPress.Contents.Content.FeaturedImageUrl.get -> string?
+NetPress.Contents.Content.FeaturedImageUrl.init -> void
+NetPress.Contents.ContentDraft.FeaturedImageAlt.get -> string?
+NetPress.Contents.ContentDraft.FeaturedImageAlt.init -> void
+NetPress.Contents.ContentDraft.FeaturedImageUrl.get -> string?
+NetPress.Contents.ContentDraft.FeaturedImageUrl.init -> void
+NetPress.Contents.FeaturedImage
+NetPress.Contents.FeaturedImage.<Clone>$() -> NetPress.Contents.FeaturedImage!
+NetPress.Contents.FeaturedImage.Alt.get -> string!
+NetPress.Contents.FeaturedImage.Alt.init -> void
+NetPress.Contents.FeaturedImage.Equals(NetPress.Contents.FeaturedImage? other) -> bool
+NetPress.Contents.FeaturedImage.FeaturedImage() -> void
+NetPress.Contents.FeaturedImage.Height.get -> int?
+NetPress.Contents.FeaturedImage.Height.init -> void
+NetPress.Contents.FeaturedImage.IsExternal.get -> bool
+NetPress.Contents.FeaturedImage.IsUrlRewritten.get -> bool
+NetPress.Contents.FeaturedImage.IsUrlRewritten.init -> void
+NetPress.Contents.FeaturedImage.Media.get -> NetPress.Media.MediaItem?
+NetPress.Contents.FeaturedImage.Media.init -> void
+NetPress.Contents.FeaturedImage.MediaId.get -> long?
+NetPress.Contents.FeaturedImage.MediaId.init -> void
+NetPress.Contents.FeaturedImage.Size.get -> string?
+NetPress.Contents.FeaturedImage.Size.init -> void
+NetPress.Contents.FeaturedImage.Sizes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+NetPress.Contents.FeaturedImage.Sizes.init -> void
+NetPress.Contents.FeaturedImage.Url.get -> string!
+NetPress.Contents.FeaturedImage.Url.init -> void
+NetPress.Contents.FeaturedImage.Width.get -> int?
+NetPress.Contents.FeaturedImage.Width.init -> void
+NetPress.Contents.FeaturedImageContext
+NetPress.Contents.FeaturedImageContext.AddCacheTag(string! tag) -> void
+NetPress.Contents.FeaturedImageContext.Content.get -> NetPress.Contents.Content!
+NetPress.Contents.FeaturedImageContext.FeaturedImageContext(NetPress.Contents.Content! content, string? size = null, System.Action<string!>? addCacheTag = null) -> void
+NetPress.Contents.FeaturedImageContext.Size.get -> string?
+NetPress.Contents.FeaturedImageLimits
+NetPress.Contents.FeaturedImageResolveOptions
+NetPress.Contents.FeaturedImageResolveOptions.<Clone>$() -> NetPress.Contents.FeaturedImageResolveOptions!
+NetPress.Contents.FeaturedImageResolveOptions.AddCacheTag.get -> System.Action<string!>?
+NetPress.Contents.FeaturedImageResolveOptions.AddCacheTag.init -> void
+NetPress.Contents.FeaturedImageResolveOptions.Equals(NetPress.Contents.FeaturedImageResolveOptions? other) -> bool
+NetPress.Contents.FeaturedImageResolveOptions.FeaturedImageResolveOptions() -> void
+NetPress.Contents.FeaturedImageResolveOptions.HasPreloadedMedia.get -> bool
+NetPress.Contents.FeaturedImageResolveOptions.HasPreloadedMedia.init -> void
+NetPress.Contents.FeaturedImageResolveOptions.PreloadedMedia.get -> NetPress.Media.MediaItem?
+NetPress.Contents.FeaturedImageResolveOptions.PreloadedMedia.init -> void
+NetPress.Contents.FeaturedImageResolveOptions.RequireImageMedia.get -> bool
+NetPress.Contents.FeaturedImageResolveOptions.RequireImageMedia.init -> void
+NetPress.Contents.FeaturedImageResolveOptions.Size.get -> string?
+NetPress.Contents.FeaturedImageResolveOptions.Size.init -> void
+NetPress.Contents.IFeaturedImageResolver
+NetPress.Contents.IFeaturedImageResolver.ResolveAsync(NetPress.Contents.Content! content, NetPress.Contents.FeaturedImageResolveOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Contents.FeaturedImage?>
+NetPress.Contents.IFeaturedImageResolver.ResolveManyAsync(System.Collections.Generic.IReadOnlyList<NetPress.Contents.Content!>! contents, NetPress.Contents.FeaturedImageResolveOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Contents.FeaturedImage?>!>
+const NetPress.Contents.FeaturedImageLimits.MaxAltLength = 500 -> int
+const NetPress.Contents.FeaturedImageLimits.MaxUrlLength = 4096 -> int
+override NetPress.Contents.FeaturedImage.Equals(object? obj) -> bool
+override NetPress.Contents.FeaturedImage.GetHashCode() -> int
+override NetPress.Contents.FeaturedImage.ToString() -> string!
+override NetPress.Contents.FeaturedImageResolveOptions.Equals(object? obj) -> bool
+override NetPress.Contents.FeaturedImageResolveOptions.GetHashCode() -> int
+override NetPress.Contents.FeaturedImageResolveOptions.ToString() -> string!
+static NetPress.Contents.FeaturedImage.From(NetPress.Contents.Content! content, NetPress.Media.MediaItem? media, System.Func<NetPress.Media.MediaItem!, string!, string!>? urlFor = null, string? size = null, bool requireImageMedia = false) -> NetPress.Contents.FeaturedImage?
+static NetPress.Contents.FeaturedImage.operator !=(NetPress.Contents.FeaturedImage? left, NetPress.Contents.FeaturedImage? right) -> bool
+static NetPress.Contents.FeaturedImage.operator ==(NetPress.Contents.FeaturedImage? left, NetPress.Contents.FeaturedImage? right) -> bool
+static NetPress.Contents.FeaturedImageResolveOptions.operator !=(NetPress.Contents.FeaturedImageResolveOptions? left, NetPress.Contents.FeaturedImageResolveOptions? right) -> bool
+static NetPress.Contents.FeaturedImageResolveOptions.operator ==(NetPress.Contents.FeaturedImageResolveOptions? left, NetPress.Contents.FeaturedImageResolveOptions? right) -> bool
+static readonly NetPress.Contents.ContentHooks.FeaturedImage -> NetPress.Hooks.KeyedAsyncFilterHook<NetPress.Contents.FeaturedImage?, NetPress.Contents.FeaturedImageContext!>!

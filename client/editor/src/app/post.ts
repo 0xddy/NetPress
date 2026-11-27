@@ -26,6 +26,8 @@ export interface PostRecord {
   readonly customFields?: Readonly<Record<string, readonly string[]>>;
   readonly terms: Readonly<Record<string, readonly number[]>>;
   readonly featuredMediaId: number | null;
+  readonly featuredImageUrl: string | null;
+  readonly featuredImageAlt: string | null;
   readonly authorId: number | null;
   readonly parentId: number | null;
   readonly sortOrder: number;
@@ -57,6 +59,8 @@ export type PostEdits = Partial<
     | "customFields"
     | "terms"
     | "featuredMediaId"
+    | "featuredImageUrl"
+    | "featuredImageAlt"
     | "authorId"
     | "parentId"
     | "sortOrder"
@@ -163,6 +167,8 @@ export function emptyPost(type: string): PostRecord {
     customFields: {},
     terms: {},
     featuredMediaId: null,
+    featuredImageUrl: null,
+    featuredImageAlt: null,
     authorId: null,
     parentId: null,
     sortOrder: 0,
@@ -197,6 +203,8 @@ export function readPost(json: Record<string, unknown>, type: string): PostRecor
     customFields: pick("customFields") ?? {},
     terms: pick("terms") ?? {},
     featuredMediaId: pick("featuredMediaId"),
+    featuredImageUrl: pick("featuredImageUrl") || null,
+    featuredImageAlt: pick("featuredImageAlt") || null,
     authorId: pick("authorId"),
     parentId: pick("parentId"),
     sortOrder: pick("sortOrder") ?? 0,
@@ -354,6 +362,10 @@ export function createPostStore(options: PostStoreOptions): PostStore {
           customFields: post.customFields ?? {},
           terms: post.terms,
           featuredMediaId: post.featuredMediaId ?? (sentEdits.featuredMediaId === null ? 0 : null),
+          featuredImageUrl: post.featuredImageUrl ?? (sentEdits.featuredImageUrl === null ? "" : null),
+          featuredImageAlt: post.featuredImageUrl
+            ? (post.featuredImageAlt ?? "")
+            : (sentEdits.featuredImageAlt === null || sentEdits.featuredImageUrl === null ? "" : null),
           template: post.template ?? (sentEdits.template === null ? "" : null),
           // REST 中 null 沿用旧值。作者重置已有日期时取本次提交的时刻，清除密码用空串。
           publishedAt: post.publishedAt ?? (sentEdits.publishedAt === null && state.record.publishedAt !== null
@@ -430,6 +442,11 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       if (next.excerpt !== undefined && (next.excerpt ?? "") === (state.record.excerpt ?? "")) delete next.excerpt;
       if (next.format === state.record.format) delete next.format;
       if (next.commentsOpen === state.record.commentsOpen) delete next.commentsOpen;
+      if (next.featuredMediaId === state.record.featuredMediaId) delete next.featuredMediaId;
+      if (next.featuredImageUrl !== undefined && (next.featuredImageUrl ?? null) === (state.record.featuredImageUrl ?? null))
+        delete next.featuredImageUrl;
+      if (next.featuredImageAlt !== undefined && (next.featuredImageAlt ?? null) === (state.record.featuredImageAlt ?? null))
+        delete next.featuredImageAlt;
       set({ edits: next });
     },
     markBodyChanged(restored) {

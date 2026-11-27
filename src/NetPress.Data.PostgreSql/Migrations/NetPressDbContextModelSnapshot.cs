@@ -503,6 +503,16 @@ namespace NetPress.Data.PostgreSql.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("excerpt");
 
+                    b.Property<string>("FeaturedImageAlt")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("featured_image_alt");
+
+                    b.Property<string>("FeaturedImageUrl")
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("featured_image_url");
+
                     b.Property<long?>("FeaturedMediaId")
                         .HasColumnType("bigint")
                         .HasColumnName("featured_media_id");

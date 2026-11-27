@@ -51,6 +51,12 @@ public sealed class ContentWriteRequest
     /// <summary>特色图媒体 ID，0 清除，缺省保留。</summary>
     public long? FeaturedMediaId { get; set; }
 
+    /// <summary>外部特色图地址（与 <see cref="FeaturedMediaId"/> 互斥）；空字符串清除，缺省保留。</summary>
+    public string? FeaturedImageUrl { get; set; }
+
+    /// <summary>外部特色图替代文本；空字符串清除，缺省保留。</summary>
+    public string? FeaturedImageAlt { get; set; }
+
     /// <summary>作者；缺省为当前用户。</summary>
     public long? AuthorId { get; set; }
 
@@ -1385,6 +1391,24 @@ public sealed class BlockPreviewContentRequest
     }
 
     internal bool HasFeaturedMediaId { get; private set; }
+
+    /// <summary>未保存的外部特色图地址；省略沿用存储值，显式空值或空串清除。</summary>
+    public string? FeaturedImageUrl
+    {
+        get;
+        set { field = value; HasFeaturedImageUrl = true; }
+    }
+
+    internal bool HasFeaturedImageUrl { get; private set; }
+
+    /// <summary>未保存的外部特色图替代文本；省略沿用存储值，显式空值或空串清除。</summary>
+    public string? FeaturedImageAlt
+    {
+        get;
+        set { field = value; HasFeaturedImageAlt = true; }
+    }
+
+    internal bool HasFeaturedImageAlt { get; private set; }
 
     /// <summary>未保存的父级；省略沿用存储值，显式空值清除父级。</summary>
     public long? ParentId

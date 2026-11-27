@@ -359,6 +359,8 @@ public sealed class ContentJson
                 ["fields"] = unlocked ? JsonFields.ToNode(content.Fields) : new JsonObject(),
                 ["terms"] = JsonFields.TermsToNode(content.Terms),
                 ["featuredMediaId"] = content.FeaturedMediaId,
+                ["featuredImageUrl"] = content.FeaturedImageUrl,
+                ["featuredImageAlt"] = content.FeaturedImageAlt,
                 ["authorId"] = content.AuthorId,
                 ["parentId"] = content.ParentId,
                 ["sortOrder"] = content.SortOrder,

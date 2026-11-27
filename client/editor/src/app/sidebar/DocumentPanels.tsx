@@ -8,7 +8,7 @@ import { cleanForSlug, decodeSlug, permalinkPreview } from "./post/format";
 
 type FieldValue = string | boolean | readonly string[];
 type FieldControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-type PanelState = Pick<PostRecord, "id" | "type" | "title" | "slug" | "excerpt" | "url" | "body" | "featuredMediaId" | "template" | "version" | "fields" | "terms"> & {
+type PanelState = Pick<PostRecord, "id" | "type" | "title" | "slug" | "excerpt" | "url" | "body" | "featuredMediaId" | "featuredImageUrl" | "featuredImageAlt" | "template" | "version" | "fields" | "terms"> & {
   readonly protected: boolean;
   readonly featuredMediaUrl: string | null;
   readonly mediaRevision: number;
@@ -274,7 +274,7 @@ function DocumentPanel({ panel, prePublish = false }: {
       session: session.key,
       taxonomies: app.data.taxonomies,
       get() {
-        const { id, type, title, slug: currentSlug, excerpt, url, featuredMediaId, template, version, password, fields: savedFields, terms } = app.post.current();
+        const { id, type, title, slug: currentSlug, excerpt, url, featuredMediaId, featuredImageUrl, featuredImageAlt, template, version, password, fields: savedFields, terms } = app.post.current();
         const { record, bodyDirty } = app.post.get();
         const savedSlug = record.slug;
         const effectiveSlug = currentSlug || savedSlug;
@@ -288,7 +288,7 @@ function DocumentPanel({ panel, prePublish = false }: {
         }));
         return {
           id, type, title, slug, excerpt, url: address, body, fields: visibleFields, terms,
-          featuredMediaId, featuredMediaUrl: mediaUrl, template, version, mediaRevision: session.mediaRevision, protected: password !== null,
+          featuredMediaId, featuredImageUrl, featuredImageAlt, featuredMediaUrl: mediaUrl ?? featuredImageUrl, template, version, mediaRevision: session.mediaRevision, protected: password !== null,
           persistedBody: id !== null && !bodyDirty ? record.body : null,
         };
       },

@@ -29249,3 +29249,19 @@ msgstr "Media is still uploading. Wait for uploads to finish before saving."
 #: client/editor/src/app/actions.ts
 msgid "Autosave.SaveChangesToPreview"
 msgstr "This content type does not support autosave previews. Save your changes first to preview them."
+
+#: modules/NetPress.Modules.Audit/AuditWriter.cs
+msgid "AuditWriter.FeaturedImageUrl"
+msgstr "Featured image URL"
+
+#: modules/NetPress.Modules.Audit/AuditWriter.cs
+msgid "AuditWriter.FeaturedImageAlt"
+msgstr "Featured image alt text"
+
+#: client/editor/src/app/sidebar/post/PostSummary.tsx
+msgid "PostSummary.UseImageURL"
+msgstr "Use image URL"
+
+#: client/editor/src/app/sidebar/post/PostSummary.tsx
+msgid "PostSummary.ImagePreviewFailed"
+msgstr "Unable to load external image preview; the URL will still be saved."
