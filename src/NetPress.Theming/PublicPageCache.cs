@@ -366,7 +366,9 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
             AllowGzip = _delivery is null || _delivery.Gzip,
             AllowETag = _delivery is null || _delivery.ETag,
             Lifetime = lifetime,
-            StaleWhileRevalidate = editorialVersion.HasValue ? lifetime : TimeSpan.Zero,
+            StaleWhileRevalidate = editorialVersion.HasValue
+                ? (rule.StaleWhileRevalidate > TimeSpan.Zero ? rule.StaleWhileRevalidate : lifetime)
+                : TimeSpan.Zero,
             Revision = observedGeneration,
             SharedStorage = rule.StoreKey is not null,
             Tags = tags,

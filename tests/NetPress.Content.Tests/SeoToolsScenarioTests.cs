@@ -101,7 +101,11 @@ public sealed class SeoToolsScenarioTests
         using (var mirrorHtml = new HtmlParser().ParseDocument((await site.SendAsync(new TestRequest("/public-guide") { Headers = mirrorHeaders }, Ct)).Body))
         {
             Assert.Equal("http://mirror.seo.test/public-guide", Assert.Single(mirrorHtml.QuerySelectorAll("head link[rel=canonical]")).GetAttribute("href"));
+            Assert.Equal("http://mirror.seo.test/first.png", Assert.Single(mirrorHtml.QuerySelectorAll("head meta[property='og:image']")).GetAttribute("content"));
         }
+        // DisableSearchFeeds 已启用：路径后缀与 ?feed=rss2 形式的搜索订阅都必须返回 404。
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync("/search/feed?q=guide", Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync("/?s=guide&feed=rss2", Ct)).StatusCode);
         Assert.Contains("http://mirror.seo.test/public-guide", (await site.SendAsync(new TestRequest("/post-sitemap.xml") { Headers = mirrorHeaders }, Ct)).Body, StringComparison.Ordinal);
         var mirrorHead = await site.SendAsync(new TestRequest(Api + "/head?url=" + Uri.EscapeDataString("http://mirror.seo.test/public-guide")) { Headers = mirrorHeaders }, Ct);
         Assert.Equal(StatusCodes.Status200OK, mirrorHead.StatusCode);

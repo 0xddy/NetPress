@@ -770,10 +770,11 @@ export default function mount(el, ctx) {
     purgePathsInput.id = "tc-cdn-purge-paths";
     purgePathsInput.rows = 3;
     purgePathsInput.placeholder = "/post-1\n/media/hero.jpg";
+    const purgeHelp = node("p", "np-help", t("One per line for Purge Selected."));
     purgeField.append(
       purgeLabel,
       purgePathsInput,
-      node("p", "np-help", t("One per line for Purge Selected.")),
+      purgeHelp,
     );
 
     const purgeAllBtn = button(t("Purge All Edge"));
@@ -794,6 +795,7 @@ export default function mount(el, ctx) {
         resourceHelp: "",
         tokenLabel: t("Cloudflare API Token"),
         tokenPlaceholder: t("Enter Cloudflare API Token"),
+        maxUrls: 30,
       },
       bunny: {
         resourceLabel: t("Pull Zone ID"),
@@ -801,6 +803,7 @@ export default function mount(el, ctx) {
         resourceHelp: "",
         tokenLabel: t("Bunny API Key"),
         tokenPlaceholder: t("Enter Bunny Account API Key"),
+        maxUrls: 10,
       },
       fastly: {
         resourceLabel: t("Service ID"),
@@ -808,10 +811,12 @@ export default function mount(el, ctx) {
         resourceHelp: "",
         tokenLabel: t("Fastly API Token"),
         tokenPlaceholder: t("Enter Fastly API Token"),
+        maxUrls: 10,
       },
       webhook: {
         tokenLabel: t("Bearer Token (Optional)"),
         tokenPlaceholder: t("Optional Authorization Bearer token"),
+        maxUrls: 0,
       },
     };
 
@@ -859,8 +864,14 @@ export default function mount(el, ctx) {
         || (sameAsSaved && cdnTokenConfigured && !clearTokenInput.checked)
         || (provider === "cloudflare" && cloudflareTokenConfigured);
       const canRun = !purgePending && canPurge && hasTarget && hasEffectiveToken;
+      const selectedCount = linesValue(purgePathsInput).length;
+      const maxUrls = meta.maxUrls || 0;
+      const overLimit = maxUrls > 0 && selectedCount > maxUrls;
+      purgeHelp.textContent = maxUrls > 0
+        ? t("One per line for Purge Selected (up to %d URLs per request).", maxUrls)
+        : t("One per line for Purge Selected.");
       purgeAllBtn.disabled = !canRun;
-      purgeSelectedBtn.disabled = !canRun || linesValue(purgePathsInput).length === 0;
+      purgeSelectedBtn.disabled = !canRun || selectedCount === 0 || overLimit;
     }
 
     function buildProviderPayload() {

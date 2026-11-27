@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Globalization;
 using Microsoft.Extensions.FileProviders;
 using NetPress.Contents;
@@ -11,12 +11,20 @@ using NetPress.Routing;
 namespace NetPress.Theming.Liquid;
 
 /// <summary>
-/// 模板层级（16「模板层级」）：按请求上下文生成候选名，经 <c>Template.Candidates</c> 过滤，在层叠文件提供者里找第一个存在的，
-/// 再经 <c>Template.Selected</c>。结果按候选列表缓存。
+/// 模板层级（16「模板层级」）：按请求上下文生成候选名，经 <c>Template.Candidates</c> 过滤，在层叠文件提供者或按层模板索引里找第一个存在的，
+/// 再经 <c>Template.Selected</c>。
 /// </summary>
 public sealed class TemplateResolver(IFileProvider files)
 {
-    private ConcurrentDictionary<(string Candidates, bool PreferTheme), string?> _cache = new();
+    private readonly Func<IReadOnlyList<TemplateLayerIndex>>? _layerIndexFactory;
+    private LayerIndexSnapshot? _layerIndex;
+    private int _generation;
+
+    internal TemplateResolver(IFileProvider files, Func<IReadOnlyList<TemplateLayerIndex>> layerIndexFactory) : this(files)
+    {
+        ArgumentNullException.ThrowIfNull(layerIndexFactory);
+        _layerIndexFactory = layerIndexFactory;
+    }
 
     internal bool CacheTemplates { get; init; } = true;
     internal bool UseTwentyTwentyFiveHierarchy { get; init; }
@@ -154,24 +162,78 @@ public sealed class TemplateResolver(IFileProvider files)
     private string? Resolve(IReadOnlyList<string> candidates, bool preferTheme)
     {
         ArgumentNullException.ThrowIfNull(candidates);
-        var key = (string.Join('|', candidates), preferTheme);
-        if (!CacheTemplates)
+        if (CacheTemplates && _layerIndexFactory is not null)
         {
-            return LookupCandidate(key, (candidates, files));
+            return LookupIndexed(candidates, preferTheme, GetLayerIndex());
         }
 
-        return Volatile.Read(ref _cache).GetOrAdd(key, LookupCandidate, (candidates, files));
+        return LookupDirect(candidates, preferTheme, files);
     }
 
-    private static string? LookupCandidate((string Candidates, bool PreferTheme) lookup, (IReadOnlyList<string> candidates, IFileProvider files) state)
+    private IReadOnlyList<TemplateLayerIndex> GetLayerIndex()
+    {
+        var generation = Volatile.Read(ref _generation);
+        var current = Volatile.Read(ref _layerIndex);
+        if (current is not null && current.Generation == generation)
+        {
+            return current.Layers;
+        }
+
+        var rebuilt = _layerIndexFactory!();
+        var next = new LayerIndexSnapshot(generation, rebuilt);
+        if (Volatile.Read(ref _generation) == generation)
+        {
+            Interlocked.CompareExchange(ref _layerIndex, next, current);
+        }
+
+        return rebuilt;
+    }
+
+    private static string? LookupIndexed(IReadOnlyList<string> candidates, bool preferTheme, IReadOnlyList<TemplateLayerIndex> layers)
     {
         string? coreFallback = null;
-        foreach (var name in state.candidates)
+        var coreLayer = layers.Count - 1;
+        foreach (var name in candidates)
+        {
+            var liquid = $"templates/{name}.liquid";
+            var blocks = $"templates/{name}.json";
+            var jsonLayer = FindLayer(layers, LayeredFileProvider.Normalize(blocks));
+            var liquidLayer = FindLayer(layers, LayeredFileProvider.Normalize(liquid));
+            var useBlocks = jsonLayer >= 0 && (liquidLayer < 0 || jsonLayer <= liquidLayer);
+            var layer = useBlocks ? jsonLayer : liquidLayer;
+            if (layer < 0)
+                continue;
+            var path = useBlocks ? blocks : liquid;
+            if (!preferTheme || layer < coreLayer)
+                return path;
+            coreFallback ??= path;
+        }
+
+        return coreFallback;
+    }
+
+    private static int FindLayer(IReadOnlyList<TemplateLayerIndex> layers, string normalizedPath)
+    {
+        for (var i = 0; i < layers.Count; i++)
+        {
+            if (layers[i].Contains(normalizedPath))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static string? LookupDirect(IReadOnlyList<string> candidates, bool preferTheme, IFileProvider files)
+    {
+        string? coreFallback = null;
+        foreach (var name in candidates)
         {
             var liquid = $"templates/{name}.liquid";
             var blocks = $"templates/{name}.json";
             // 先比较候选，再比较来源层，避免父主题 JSON 遮住子主题的同名 Liquid。
-            if (state.files is LayeredFileProvider layered)
+            if (files is LayeredFileProvider layered)
             {
                 var jsonLayer = layered.LayerOf(blocks);
                 var liquidLayer = layered.LayerOf(liquid);
@@ -180,15 +242,15 @@ public sealed class TemplateResolver(IFileProvider files)
                 if (layer < 0)
                     continue;
                 var path = useBlocks ? blocks : liquid;
-                if (!lookup.PreferTheme || layer < layered.LayerCount - 1)
+                if (!preferTheme || layer < layered.LayerCount - 1)
                     return path;
                 coreFallback ??= path;
             }
             else
             {
-                if (state.files.GetFileInfo(blocks).Exists)
+                if (files.GetFileInfo(blocks).Exists)
                     return blocks;
-                if (state.files.GetFileInfo(liquid).Exists)
+                if (files.GetFileInfo(liquid).Exists)
                     return liquid;
             }
         }
@@ -196,6 +258,56 @@ public sealed class TemplateResolver(IFileProvider files)
         return coreFallback;
     }
 
-    /// <summary>替换缓存快照，失效前开始的选路计算不进入新缓存。</summary>
-    public void Invalidate() => Volatile.Write(ref _cache, new());
+    /// <summary>使已缓存的模板文件索引失效，下次解析时按当前磁盘与嵌入层重建。</summary>
+    public void Invalidate()
+    {
+        Interlocked.Increment(ref _generation);
+        Volatile.Write(ref _layerIndex, null);
+    }
+
+    private sealed record LayerIndexSnapshot(int Generation, IReadOnlyList<TemplateLayerIndex> Layers);
+
+    /// <summary>单层模板集合索引：数据库覆盖层直查内存快照，磁盘与嵌入层只保留实际存在的模板路径。</summary>
+    internal sealed class TemplateLayerIndex
+    {
+        private static readonly TemplateLayerIndex Empty = new(null, FrozenSet<string>.Empty);
+        private readonly DatabaseTemplateLayer? _overrides;
+        private readonly FrozenSet<string>? _paths;
+
+        private TemplateLayerIndex(DatabaseTemplateLayer? overrides, FrozenSet<string>? paths)
+        {
+            _overrides = overrides;
+            _paths = paths;
+        }
+
+        internal static TemplateLayerIndex FromOverrides(DatabaseTemplateLayer overrides) => new(overrides, null);
+
+        internal static TemplateLayerIndex FromPaths(IEnumerable<string> paths) =>
+            new(null, paths.ToFrozenSet(StringComparer.Ordinal));
+
+        internal static TemplateLayerIndex FromTemplatesDirectory(string templatesDirectory)
+        {
+            if (!Directory.Exists(templatesDirectory))
+            {
+                return Empty;
+            }
+
+            var paths = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var file in Directory.EnumerateFiles(templatesDirectory, "*", SearchOption.AllDirectories))
+            {
+                if (!file.EndsWith(".liquid", StringComparison.Ordinal) && !file.EndsWith(".json", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var relative = Path.GetRelativePath(templatesDirectory, file).Replace(Path.DirectorySeparatorChar, '/');
+                paths.Add("templates/" + relative);
+            }
+
+            return paths.Count == 0 ? Empty : new(null, paths.ToFrozenSet(StringComparer.Ordinal));
+        }
+
+        internal bool Contains(string normalizedPath) =>
+            _overrides is not null ? _overrides.Contains(normalizedPath) : _paths!.Contains(normalizedPath);
+    }
 }

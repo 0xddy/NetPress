@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -143,8 +145,11 @@ internal sealed record WxrItem
     public string? MetaValue(string key) => Meta.FirstOrDefault(m => string.Equals(m.Key, key, StringComparison.Ordinal))?.Value;
 }
 
-/// <summary>读进来的一份 WXR。</summary>
-internal sealed record WxrDocument
+/// <summary>第一遍流式扫描记录的轻量内容链接索引（用于恢复站内嵌入目标）。</summary>
+internal readonly record struct WxrItemLinkRef(long Id, string Type, string Link);
+
+/// <summary>第一遍流式扫描结果：完整校验 XML 至 EOF，并只保留头部、作者、术语、计数与轻量索引，不驻留正文和评论体。</summary>
+internal sealed record WxrScanResult
 {
     public string? Title { get; init; }
 
@@ -154,137 +159,1090 @@ internal sealed record WxrDocument
 
     public string? Version { get; init; }
 
-    /// <summary>频道里声明的时区偏移不在 WXR 里；没有 <c>_gmt</c> 的日期按这个时区解释（调用方给站点时区）。</summary>
     public IReadOnlyList<WxrAuthorRecord> Authors { get; init; } = [];
+
+    public IReadOnlyList<string> CreatorLogins { get; init; } = [];
 
     public IReadOnlyList<WxrTermRecord> Terms { get; init; } = [];
 
-    public IReadOnlyList<WxrItem> Items { get; init; } = [];
+    public IReadOnlyList<WxrItemTerm> InlineTerms { get; init; } = [];
 
-    /// <summary>
-    /// 解析。只认 <c>rss/channel</c> 且带 <c>http://wordpress.org/export/</c> 命名空间的文件；DTD 一律禁止（上传来的文件不可信）。
-    /// 没有 <c>_gmt</c> 的日期按 <paramref name="zone"/>（原站的本地时间；WXR 不带时区，只能按本站的时区解释）。
-    /// </summary>
-    /// <param name="stream">文件。</param>
-    /// <param name="zone">本地日期用的时区。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>文档。</returns>
-    /// <exception cref="WxrFormatException">不是 WXR。</exception>
-    public static async Task<WxrDocument> LoadAsync(Stream stream, TimeZoneInfo zone, CancellationToken cancellationToken)
+    public IReadOnlyList<WxrItemLinkRef> ItemLinks { get; init; } = [];
+
+    public IReadOnlySet<long> AmbiguousIds { get; init; } = new HashSet<long>();
+
+    public IReadOnlySet<int> AttachmentIndexes { get; init; } = new HashSet<int>();
+
+    public IReadOnlySet<int> PatternIndexes { get; init; } = new HashSet<int>();
+
+    public int Posts { get; init; }
+
+    public int Pages { get; init; }
+
+    public int Attachments { get; init; }
+
+    public int Others { get; init; }
+
+    public int TotalComments { get; init; }
+
+    public int ItemCount => Posts + Pages + Attachments + Others;
+}
+
+/// <summary>
+/// 两遍流式 WXR 数据源：可定位流原地回卷，不可定位流先落入请求级临时文件并在释放时删除。
+/// 禁止 DTD，解除整文档 64M 字符上限，改为单条 <c>&lt;item&gt;</c> 字符限额，避免大文件被误拒或 OOM。
+/// </summary>
+internal sealed class WxrSource : IAsyncDisposable
+{
+    private const long MaxCharactersPerItem = 16_000_000;
+    private const long MaxHeaderElementCharacters = 1_000_000;
+
+    private readonly Stream _stream;
+    private readonly long _startPosition;
+    private readonly bool _ownsStream;
+    private readonly string? _tempPath;
+    private readonly TimeZoneInfo _zone;
+
+    private WxrSource(Stream stream, long startPosition, bool ownsStream, string? tempPath, TimeZoneInfo zone)
     {
-        XDocument xml;
+        _stream = stream;
+        _startPosition = startPosition;
+        _ownsStream = ownsStream;
+        _tempPath = tempPath;
+        _zone = zone;
+    }
+
+    public static async Task<WxrSource> OpenAsync(Stream input, TimeZoneInfo zone, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(zone);
+        if (input.CanSeek)
+        {
+            return new WxrSource(input, input.Position, ownsStream: false, tempPath: null, zone);
+        }
+
+        var path = Path.Combine(Path.GetTempPath(), $"netpress-wxr-{Guid.NewGuid():N}.tmp");
+        FileStream? temp = null;
         try
         {
-            using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, Async = true, IgnoreProcessingInstructions = true, MaxCharactersFromEntities = 1024, MaxCharactersInDocument = 64_000_000 });
-            xml = await XDocument.LoadAsync(reader, LoadOptions.None, cancellationToken);
+            temp = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, bufferSize: 65536, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+            await input.CopyToAsync(temp, cancellationToken).ConfigureAwait(false);
+            await temp.FlushAsync(cancellationToken).ConfigureAwait(false);
+            temp.Position = 0;
+            return new WxrSource(temp, 0, ownsStream: true, tempPath: path, zone);
+        }
+        catch
+        {
+            if (temp is not null)
+            {
+                await temp.DisposeAsync().ConfigureAwait(false);
+            }
+            TryDeleteTemp(path);
+            throw;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_ownsStream)
+        {
+            await _stream.DisposeAsync().ConfigureAwait(false);
+            if (_tempPath is not null)
+            {
+                TryDeleteTemp(_tempPath);
+            }
+        }
+    }
+
+    private static void TryDeleteTemp(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException)
+        {
+            // 文件已随 DeleteOnClose 清理或被系统释放。
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    /// <summary>单遍流式扫描并校验至 EOF（可直接作用于不可定位流，供 <c>InspectAsync</c> 零落盘复用）。</summary>
+    public static Task<WxrScanResult> ScanStreamAsync(Stream stream, TimeZoneInfo zone, CancellationToken cancellationToken) =>
+        ScanInternalAsync(stream, zone, cancellationToken);
+
+    /// <summary>第一遍扫描并校验整份 XML 至 EOF；任一位置语法损坏都在任何数据库写入前抛出 <see cref="WxrFormatException"/>。</summary>
+    public Task<WxrScanResult> ScanAsync(CancellationToken cancellationToken)
+    {
+        _stream.Position = _startPosition;
+        return ScanInternalAsync(_stream, _zone, cancellationToken);
+    }
+
+    /// <summary>按第一遍得到的序号集合流式逐条读取命中的 <c>&lt;item&gt;</c>；未命中的条目直接跳过，不分配正文或评论对象。</summary>
+    public async IAsyncEnumerable<(int Index, WxrItem Item)> ReadItemsAsync(Func<int, bool> includeIndex, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(includeIndex);
+        _stream.Position = _startPosition;
+        using var reader = XmlReader.Create(_stream, CreateReaderSettings());
+        var (wpNs, excerptNs, contentNs, dcNs) = await MoveToChannelAsync(reader, cancellationToken).ConfigureAwait(false);
+        var channelDepth = reader.Depth;
+        var itemIndex = 0;
+        if (reader.IsEmptyElement)
+        {
+            yield break;
+        }
+
+        while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+        {
+            if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == channelDepth)
+            {
+                break;
+            }
+            if (reader.NodeType != XmlNodeType.Element || reader.Depth != channelDepth + 1)
+            {
+                continue;
+            }
+            if (reader.NamespaceURI.Length == 0 && reader.LocalName == "item")
+            {
+                var currentIndex = itemIndex++;
+                if (includeIndex(currentIndex))
+                {
+                    var item = await ReadItemAsync(reader, wpNs, excerptNs, contentNs, dcNs, _zone, cancellationToken).ConfigureAwait(false);
+                    yield return (currentIndex, item);
+                }
+                else
+                {
+                    await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            else
+            {
+                await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static XmlReaderSettings CreateReaderSettings() => new()
+    {
+        DtdProcessing = DtdProcessing.Prohibit,
+        Async = true,
+        IgnoreProcessingInstructions = true,
+        IgnoreComments = true,
+        MaxCharactersFromEntities = 1024,
+        MaxCharactersInDocument = 0,
+        CloseInput = false,
+    };
+
+    private static async Task<WxrScanResult> ScanInternalAsync(Stream stream, TimeZoneInfo zone, CancellationToken cancellationToken)
+    {
+        _ = zone;
+        using var reader = XmlReader.Create(stream, CreateReaderSettings());
+        var (wpNs, _, _, dcNs) = await MoveToChannelAsync(reader, cancellationToken).ConfigureAwait(false);
+        var channelDepth = reader.Depth;
+
+        string? title = null;
+        string? link = null;
+        string? baseSiteUrl = null;
+        string? version = null;
+        var authors = new List<WxrAuthorRecord>();
+        var creatorSet = new HashSet<string>(StringComparer.Ordinal);
+        var creatorLogins = new List<string>();
+        var terms = new List<WxrTermRecord>();
+        var inlineTermSet = new HashSet<WxrItemTerm>();
+        var inlineTerms = new List<WxrItemTerm>();
+        var itemLinks = new List<WxrItemLinkRef>();
+        var seenIds = new HashSet<long>();
+        var ambiguousIds = new HashSet<long>();
+        var attachmentIndexes = new HashSet<int>();
+        var patternIndexes = new HashSet<int>();
+        var counts = new ScanCounts();
+        var itemIndex = 0;
+
+        if (!reader.IsEmptyElement)
+        {
+            while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == channelDepth)
+                {
+                    break;
+                }
+                if (reader.NodeType != XmlNodeType.Element || reader.Depth != channelDepth + 1)
+                {
+                    continue;
+                }
+
+                var ns = reader.NamespaceURI;
+                var local = reader.LocalName;
+                if (ns.Length == 0)
+                {
+                    if (local == "title")
+                    {
+                        var text = await ReadInnerTextAsync(reader, new CharacterBudget(MaxHeaderElementCharacters), cancellationToken).ConfigureAwait(false);
+                        title ??= Text(text);
+                    }
+                    else if (local == "link")
+                    {
+                        var text = await ReadInnerTextAsync(reader, new CharacterBudget(MaxHeaderElementCharacters), cancellationToken).ConfigureAwait(false);
+                        link ??= Text(text);
+                    }
+                    else if (local == "item")
+                    {
+                        var currentIndex = itemIndex++;
+                        await ScanItemAsync(reader, wpNs, dcNs, currentIndex, creatorSet, creatorLogins, inlineTermSet, inlineTerms, itemLinks, seenIds, ambiguousIds, attachmentIndexes, patternIndexes, counts, cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                else if (ns == wpNs)
+                {
+                    if (local == "base_site_url")
+                    {
+                        var text = await ReadInnerTextAsync(reader, new CharacterBudget(MaxHeaderElementCharacters), cancellationToken).ConfigureAwait(false);
+                        baseSiteUrl ??= Text(text);
+                    }
+                    else if (local == "wxr_version")
+                    {
+                        var text = await ReadInnerTextAsync(reader, new CharacterBudget(MaxHeaderElementCharacters), cancellationToken).ConfigureAwait(false);
+                        version ??= Text(text);
+                    }
+                    else if (local == "author")
+                    {
+                        if (await ReadAuthorAsync(reader, wpNs, cancellationToken).ConfigureAwait(false) is { } author)
+                        {
+                            authors.Add(author);
+                        }
+                    }
+                    else if (local is "category" or "tag" or "term")
+                    {
+                        terms.Add(await ReadTermAsync(reader, wpNs, local, cancellationToken).ConfigureAwait(false));
+                    }
+                    else
+                    {
+                        await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                else
+                {
+                    await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        // 继续读至真正 EOF，确保 channel / rss 尾部截断或损坏 XML 在任何写库动作前失败。
+        while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+        {
+        }
+
+        return new WxrScanResult
+        {
+            Title = title,
+            Link = link,
+            BaseSiteUrl = baseSiteUrl ?? link,
+            Version = version,
+            Authors = authors,
+            CreatorLogins = creatorLogins,
+            Terms = terms,
+            InlineTerms = inlineTerms,
+            ItemLinks = itemLinks,
+            AmbiguousIds = ambiguousIds,
+            AttachmentIndexes = attachmentIndexes,
+            PatternIndexes = patternIndexes,
+            Posts = counts.Posts,
+            Pages = counts.Pages,
+            Attachments = counts.Attachments,
+            Others = counts.Others,
+            TotalComments = counts.TotalComments,
+        };
+    }
+
+    private static async Task<(string WpNs, string ExcerptNs, string ContentNs, string DcNs)> MoveToChannelAsync(XmlReader reader, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await reader.MoveToContentAsync().ConfigureAwait(false);
         }
         catch (XmlException ex)
         {
             throw new WxrFormatException("文件不是合法的 XML：" + ex.Message, ex);
         }
 
-        var rss = xml.Root;
-        if (rss is null || rss.Name.LocalName != "rss" || rss.Element("channel") is not { } channel)
+        if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "rss")
         {
             throw new WxrFormatException("文件不是 WordPress 导出文件（WXR）：没有 rss/channel。");
         }
 
-        var wp = rss.Attributes().Where(static a => a.IsNamespaceDeclaration && a.Value.StartsWith(WxrNamespaces.WpPrefix, StringComparison.Ordinal) && !a.Value.Contains("/excerpt/", StringComparison.Ordinal))
-            .Select(static a => (XNamespace)a.Value)
-            .FirstOrDefault() ?? throw new WxrFormatException("文件不是 WordPress 导出文件（WXR）：没有 wordpress.org/export 命名空间。");
-
-        var excerpt = rss.Attributes().Where(static a => a.IsNamespaceDeclaration && a.Value.StartsWith(WxrNamespaces.WpPrefix, StringComparison.Ordinal) && a.Value.Contains("/excerpt/", StringComparison.Ordinal))
-            .Select(static a => (XNamespace)a.Value)
-            .FirstOrDefault() ?? WxrNamespaces.Excerpt;
-        var content = WxrNamespaces.Content;
-        var dc = WxrNamespaces.Dc;
-
-        var authors = channel.Elements(wp + "author").Select(a => new WxrAuthorRecord(
-            Long(a.Element(wp + "author_id")?.Value),
-            Text(a.Element(wp + "author_login")?.Value) ?? "",
-            Text(a.Element(wp + "author_email")?.Value),
-            Text(a.Element(wp + "author_display_name")?.Value) ?? Text(a.Element(wp + "author_login")?.Value) ?? ""))
-            .Where(static a => a.Login.Length > 0)
-            .ToList();
-
-        var terms = new List<WxrTermRecord>();
-        foreach (var category in channel.Elements(wp + "category"))
+        string? wpNs = null;
+        string? excerptNs = null;
+        if (reader.HasAttributes)
         {
-            terms.Add(new WxrTermRecord(Long(category.Element(wp + "term_id")?.Value), "category", Text(category.Element(wp + "category_nicename")?.Value) ?? "", Text(category.Element(wp + "cat_name")?.Value) ?? "", Text(category.Element(wp + "category_parent")?.Value), Text(category.Element(wp + "category_description")?.Value)));
-        }
-
-        foreach (var tag in channel.Elements(wp + "tag"))
-        {
-            terms.Add(new WxrTermRecord(Long(tag.Element(wp + "term_id")?.Value), "post_tag", Text(tag.Element(wp + "tag_slug")?.Value) ?? "", Text(tag.Element(wp + "tag_name")?.Value) ?? "", null, Text(tag.Element(wp + "tag_description")?.Value)));
-        }
-
-        foreach (var term in channel.Elements(wp + "term"))
-        {
-            terms.Add(new WxrTermRecord(Long(term.Element(wp + "term_id")?.Value), Text(term.Element(wp + "term_taxonomy")?.Value) ?? "", Text(term.Element(wp + "term_slug")?.Value) ?? "", Text(term.Element(wp + "term_name")?.Value) ?? "", Text(term.Element(wp + "term_parent")?.Value), Text(term.Element(wp + "term_description")?.Value)));
-        }
-
-        var items = new List<WxrItem>();
-        foreach (var item in channel.Elements("item"))
-        {
-            var type = Text(item.Element(wp + "post_type")?.Value) ?? "post";
-            var commentStatus = Text(item.Element(wp + "comment_status")?.Value);
-            var comments = item.Elements(wp + "comment").Select(c => new WxrComment
+            while (reader.MoveToNextAttribute())
             {
-                Id = Long(c.Element(wp + "comment_id")?.Value),
-                Author = Text(c.Element(wp + "comment_author")?.Value) ?? "",
-                Email = Text(c.Element(wp + "comment_author_email")?.Value),
-                Url = Text(c.Element(wp + "comment_author_url")?.Value),
-                Ip = Text(c.Element(wp + "comment_author_IP")?.Value),
-                Date = Date(c.Element(wp + "comment_date_gmt")?.Value, c.Element(wp + "comment_date")?.Value, zone),
-                Content = c.Element(wp + "comment_content")?.Value ?? "",
-                Approved = Text(c.Element(wp + "comment_approved")?.Value) ?? "1",
-                Type = Text(c.Element(wp + "comment_type")?.Value) ?? "",
-                Parent = Long(c.Element(wp + "comment_parent")?.Value),
-                UserId = Long(c.Element(wp + "comment_user_id")?.Value),
-                Meta = c.Elements(wp + "commentmeta").Select(m => new WxrMeta(
-                    m.Element(wp + "meta_key")?.Value ?? "", m.Element(wp + "meta_value")?.Value ?? "")).ToList(),
-            }).ToList();
-
-            var body = item.Element(content + "encoded");
-            items.Add(new WxrItem
-            {
-                Title = Text(item.Element("title")?.Value) ?? "",
-                Link = Text(item.Element("link")?.Value),
-                Creator = Text(item.Element(dc + "creator")?.Value),
-                Guid = Text(item.Element("guid")?.Value),
-                Content = body?.Value ?? "",
-                HasContent = body is not null,
-                Excerpt = Text(item.Element(excerpt + "encoded")?.Value),
-                Id = Long(item.Element(wp + "post_id")?.Value),
-                Date = Date(item.Element(wp + "post_date_gmt")?.Value, item.Element(wp + "post_date")?.Value, zone),
-                Modified = Date(item.Element(wp + "post_modified_gmt")?.Value, item.Element(wp + "post_modified")?.Value, zone),
-                CommentsOpen = commentStatus is null
-                    ? type switch { "attachment" => null, "page" => false, _ => true }
-                    : !string.Equals(commentStatus, "closed", StringComparison.OrdinalIgnoreCase),
-                Slug = Text(item.Element(wp + "post_name")?.Value),
-                Status = Text(item.Element(wp + "status")?.Value) ?? "publish",
-                Parent = Long(item.Element(wp + "post_parent")?.Value),
-                MenuOrder = (int)Long(item.Element(wp + "menu_order")?.Value),
-                Type = type,
-                Password = Text(item.Element(wp + "post_password")?.Value),
-                Sticky = Long(item.Element(wp + "is_sticky")?.Value) == 1,
-                AttachmentUrl = Text(item.Element(wp + "attachment_url")?.Value),
-                Terms = item.Elements("category").Select(static c => new WxrItemTerm(c.Attribute("domain")?.Value ?? "category", c.Attribute("nicename")?.Value ?? "", c.Value.Trim())).Where(static t => t.Slug.Length > 0 || t.Name.Length > 0).ToList(),
-                Meta = item.Elements(wp + "postmeta").Select(m => new WxrMeta(m.Element(wp + "meta_key")?.Value ?? "", m.Element(wp + "meta_value")?.Value ?? "")).Where(static m => m.Key.Length > 0).ToList(),
-                Comments = comments,
-            });
+                if (reader.Prefix == "xmlns" || (reader.Prefix.Length == 0 && reader.LocalName == "xmlns"))
+                {
+                    var value = reader.Value;
+                    if (value.StartsWith(WxrNamespaces.WpPrefix, StringComparison.Ordinal))
+                    {
+                        if (value.Contains("/excerpt/", StringComparison.Ordinal))
+                        {
+                            excerptNs ??= value;
+                        }
+                        else
+                        {
+                            wpNs ??= value;
+                        }
+                    }
+                }
+            }
+            reader.MoveToElement();
         }
 
-        return new WxrDocument
+        if (reader.IsEmptyElement)
         {
-            Title = Text(channel.Element("title")?.Value),
-            Link = Text(channel.Element("link")?.Value),
-            BaseSiteUrl = Text(channel.Element(wp + "base_site_url")?.Value) ?? Text(channel.Element("link")?.Value),
-            Version = Text(channel.Element(wp + "wxr_version")?.Value),
-            Authors = authors,
-            Terms = terms,
-            Items = items,
+            throw new WxrFormatException("文件不是 WordPress 导出文件（WXR）：没有 rss/channel。");
+        }
+
+        var rssDepth = reader.Depth;
+        var foundChannel = false;
+        while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+        {
+            if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == rssDepth)
+            {
+                break;
+            }
+            if (reader.NodeType == XmlNodeType.Element && reader.Depth == rssDepth + 1)
+            {
+                if (reader.NamespaceURI.Length == 0 && reader.LocalName == "channel")
+                {
+                    foundChannel = true;
+                    break;
+                }
+                await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        if (!foundChannel)
+        {
+            throw new WxrFormatException("文件不是 WordPress 导出文件（WXR）：没有 rss/channel。");
+        }
+
+        if (wpNs is null)
+        {
+            throw new WxrFormatException("文件不是 WordPress 导出文件（WXR）：没有 wordpress.org/export 命名空间。");
+        }
+
+        return (wpNs, excerptNs ?? WxrNamespaces.Excerpt.NamespaceName, WxrNamespaces.Content.NamespaceName, WxrNamespaces.Dc.NamespaceName);
+    }
+
+    private sealed class ScanCounts
+    {
+        public int Posts;
+        public int Pages;
+        public int Attachments;
+        public int Others;
+        public int TotalComments;
+    }
+
+    private sealed class CharacterBudget(long remaining)
+    {
+        private long _remaining = remaining;
+
+        public void Consume(int count)
+        {
+            _remaining -= count;
+            if (_remaining < 0)
+            {
+                throw new WxrFormatException("单条 WXR 内容超过允许的最大字符数限制。");
+            }
+        }
+    }
+
+    private static async Task ScanItemAsync(
+        XmlReader reader,
+        string wpNs,
+        string dcNs,
+        int itemIndex,
+        HashSet<string> creatorSet,
+        List<string> creatorLogins,
+        HashSet<WxrItemTerm> inlineTermSet,
+        List<WxrItemTerm> inlineTerms,
+        List<WxrItemLinkRef> itemLinks,
+        HashSet<long> seenIds,
+        HashSet<long> ambiguousIds,
+        HashSet<int> attachmentIndexes,
+        HashSet<int> patternIndexes,
+        ScanCounts counts,
+        CancellationToken cancellationToken)
+    {
+        var budget = new CharacterBudget(MaxCharactersPerItem);
+        string? link = null;
+        string? creator = null;
+        string? postIdRaw = null;
+        string? postTypeRaw = null;
+        if (!reader.IsEmptyElement)
+        {
+            var depth = reader.Depth;
+            while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)
+                {
+                    break;
+                }
+                if (reader.NodeType != XmlNodeType.Element || reader.Depth != depth + 1)
+                {
+                    continue;
+                }
+
+                var ns = reader.NamespaceURI;
+                var local = reader.LocalName;
+                if (ns.Length == 0)
+                {
+                    if (local == "link")
+                    {
+                        var text = await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                        link ??= Text(text);
+                    }
+                    else if (local == "category")
+                    {
+                        var domain = reader.GetAttribute("domain") ?? "category";
+                        var nicename = reader.GetAttribute("nicename") ?? "";
+                        var name = (await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false)).Trim();
+                        if (nicename.Length > 0 || name.Length > 0)
+                        {
+                            var entry = new WxrItemTerm(domain, nicename, name);
+                            if (inlineTermSet.Add(entry))
+                            {
+                                inlineTerms.Add(entry);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        await SkipElementCountingBudgetAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                else if (ns == dcNs && local == "creator")
+                {
+                    var text = await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                    creator ??= Text(text);
+                }
+                else if (ns == wpNs)
+                {
+                    if (local == "post_id")
+                    {
+                        var text = await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                        postIdRaw ??= text;
+                    }
+                    else if (local == "post_type")
+                    {
+                        var text = await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                        postTypeRaw ??= text;
+                    }
+                    else if (local == "comment")
+                    {
+                        counts.TotalComments++;
+                        await SkipElementCountingBudgetAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await SkipElementCountingBudgetAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                else
+                {
+                    await SkipElementCountingBudgetAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        var type = Text(postTypeRaw) ?? "post";
+        var id = Long(postIdRaw);
+        if (id > 0 && !seenIds.Add(id))
+        {
+            ambiguousIds.Add(id);
+        }
+        if (!string.IsNullOrEmpty(creator) && creatorSet.Add(creator))
+        {
+            creatorLogins.Add(creator);
+        }
+        if (!string.IsNullOrEmpty(link))
+        {
+            itemLinks.Add(new WxrItemLinkRef(id, type, link));
+        }
+
+        switch (type)
+        {
+            case "post":
+                counts.Posts++;
+                break;
+            case "page":
+                counts.Pages++;
+                break;
+            case "attachment":
+                counts.Attachments++;
+                attachmentIndexes.Add(itemIndex);
+                break;
+            default:
+                counts.Others++;
+                if (type == TaxonomyNames.WordPressPattern)
+                {
+                    patternIndexes.Add(itemIndex);
+                }
+                break;
+        }
+    }
+
+    private static async Task<WxrAuthorRecord?> ReadAuthorAsync(XmlReader reader, string wpNs, CancellationToken cancellationToken)
+    {
+        var budget = new CharacterBudget(MaxHeaderElementCharacters);
+        string? idRaw = null;
+        string? loginRaw = null;
+        string? emailRaw = null;
+        string? displayNameRaw = null;
+        if (!reader.IsEmptyElement)
+        {
+            var depth = reader.Depth;
+            while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)
+                {
+                    break;
+                }
+                if (reader.NodeType != XmlNodeType.Element || reader.Depth != depth + 1)
+                {
+                    continue;
+                }
+                if (reader.NamespaceURI == wpNs)
+                {
+                    switch (reader.LocalName)
+                    {
+                        case "author_id":
+                            idRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "author_login":
+                            loginRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "author_email":
+                            emailRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "author_display_name":
+                            displayNameRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        default:
+                            await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                            break;
+                    }
+                }
+                else
+                {
+                    await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        var login = Text(loginRaw) ?? "";
+        if (login.Length == 0)
+        {
+            return null;
+        }
+
+        return new WxrAuthorRecord(Long(idRaw), login, Text(emailRaw), Text(displayNameRaw) ?? login);
+    }
+
+    private static async Task<WxrTermRecord> ReadTermAsync(XmlReader reader, string wpNs, string kind, CancellationToken cancellationToken)
+    {
+        var budget = new CharacterBudget(MaxHeaderElementCharacters);
+        string? idRaw = null;
+        string? taxonomyRaw = null;
+        string? slugRaw = null;
+        string? nameRaw = null;
+        string? parentRaw = null;
+        string? descriptionRaw = null;
+        if (!reader.IsEmptyElement)
+        {
+            var depth = reader.Depth;
+            while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)
+                {
+                    break;
+                }
+                if (reader.NodeType != XmlNodeType.Element || reader.Depth != depth + 1)
+                {
+                    continue;
+                }
+                if (reader.NamespaceURI == wpNs)
+                {
+                    switch (reader.LocalName)
+                    {
+                        case "term_id":
+                            idRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "term_taxonomy":
+                            taxonomyRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "category_nicename":
+                        case "tag_slug":
+                        case "term_slug":
+                            slugRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "cat_name":
+                        case "tag_name":
+                        case "term_name":
+                            nameRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "category_parent":
+                        case "term_parent":
+                            parentRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "category_description":
+                        case "tag_description":
+                        case "term_description":
+                            descriptionRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        default:
+                            await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                            break;
+                    }
+                }
+                else
+                {
+                    await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        var taxonomy = kind switch
+        {
+            "category" => "category",
+            "tag" => "post_tag",
+            _ => Text(taxonomyRaw) ?? "",
         };
+        return new WxrTermRecord(Long(idRaw), taxonomy, Text(slugRaw) ?? "", Text(nameRaw) ?? "", kind == "tag" ? null : Text(parentRaw), Text(descriptionRaw));
+    }
+
+    private static async Task<WxrItem> ReadItemAsync(XmlReader reader, string wpNs, string excerptNs, string contentNs, string dcNs, TimeZoneInfo zone, CancellationToken cancellationToken)
+    {
+        var budget = new CharacterBudget(MaxCharactersPerItem);
+        string? titleRaw = null;
+        string? linkRaw = null;
+        string? creatorRaw = null;
+        string? guidRaw = null;
+        string? contentRaw = null;
+        var hasContent = false;
+        string? excerptRaw = null;
+        string? postIdRaw = null;
+        string? postDateRaw = null;
+        string? postDateGmtRaw = null;
+        string? postModifiedRaw = null;
+        string? postModifiedGmtRaw = null;
+        string? commentStatusRaw = null;
+        string? postNameRaw = null;
+        string? statusRaw = null;
+        string? parentRaw = null;
+        string? menuOrderRaw = null;
+        string? typeRaw = null;
+        string? passwordRaw = null;
+        string? stickyRaw = null;
+        string? attachmentUrlRaw = null;
+        var terms = new List<WxrItemTerm>();
+        var meta = new List<WxrMeta>();
+        var comments = new List<WxrComment>();
+
+        if (!reader.IsEmptyElement)
+        {
+            var depth = reader.Depth;
+            while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)
+                {
+                    break;
+                }
+                if (reader.NodeType != XmlNodeType.Element || reader.Depth != depth + 1)
+                {
+                    continue;
+                }
+
+                var ns = reader.NamespaceURI;
+                var local = reader.LocalName;
+                if (ns.Length == 0)
+                {
+                    switch (local)
+                    {
+                        case "title":
+                            titleRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "link":
+                            linkRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "guid":
+                            guidRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "category":
+                            var domain = reader.GetAttribute("domain") ?? "category";
+                            var nicename = reader.GetAttribute("nicename") ?? "";
+                            var name = (await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false)).Trim();
+                            if (nicename.Length > 0 || name.Length > 0)
+                            {
+                                terms.Add(new WxrItemTerm(domain, nicename, name));
+                            }
+                            break;
+                        default:
+                            await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                            break;
+                    }
+                }
+                else if (ns == contentNs && local == "encoded")
+                {
+                    if (!hasContent)
+                    {
+                        contentRaw = await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                        hasContent = true;
+                    }
+                    else
+                    {
+                        await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                else if (ns == excerptNs && local == "encoded")
+                {
+                    excerptRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                }
+                else if (ns == dcNs && local == "creator")
+                {
+                    creatorRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                }
+                else if (ns == wpNs)
+                {
+                    switch (local)
+                    {
+                        case "post_id":
+                            postIdRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "post_date":
+                            postDateRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "post_date_gmt":
+                            postDateGmtRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "post_modified":
+                            postModifiedRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "post_modified_gmt":
+                            postModifiedGmtRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_status":
+                            commentStatusRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "post_name":
+                            postNameRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "status":
+                            statusRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "post_parent":
+                            parentRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "menu_order":
+                            menuOrderRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "post_type":
+                            typeRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "post_password":
+                            passwordRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "is_sticky":
+                            stickyRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "attachment_url":
+                            attachmentUrlRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "postmeta":
+                            var entry = await ReadMetaAsync(reader, wpNs, budget, cancellationToken).ConfigureAwait(false);
+                            if (entry.Key.Length > 0)
+                            {
+                                meta.Add(entry);
+                            }
+                            break;
+                        case "comment":
+                            comments.Add(await ReadCommentAsync(reader, wpNs, zone, budget, cancellationToken).ConfigureAwait(false));
+                            break;
+                        default:
+                            await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                            break;
+                    }
+                }
+                else
+                {
+                    await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        var type = Text(typeRaw) ?? "post";
+        var commentStatus = Text(commentStatusRaw);
+        return new WxrItem
+        {
+            Title = Text(titleRaw) ?? "",
+            Link = Text(linkRaw),
+            Creator = Text(creatorRaw),
+            Guid = Text(guidRaw),
+            Content = contentRaw ?? "",
+            HasContent = hasContent,
+            Excerpt = Text(excerptRaw),
+            Id = Long(postIdRaw),
+            Date = Date(postDateGmtRaw, postDateRaw, zone),
+            Modified = Date(postModifiedGmtRaw, postModifiedRaw, zone),
+            CommentsOpen = commentStatus is null
+                ? type switch { "attachment" => null, "page" => false, _ => true }
+                : !string.Equals(commentStatus, "closed", StringComparison.OrdinalIgnoreCase),
+            Slug = Text(postNameRaw),
+            Status = Text(statusRaw) ?? "publish",
+            Parent = Long(parentRaw),
+            MenuOrder = (int)Long(menuOrderRaw),
+            Type = type,
+            Password = Text(passwordRaw),
+            Sticky = Long(stickyRaw) == 1,
+            AttachmentUrl = Text(attachmentUrlRaw),
+            Terms = terms,
+            Meta = meta,
+            Comments = comments,
+        };
+    }
+
+    private static async Task<WxrComment> ReadCommentAsync(XmlReader reader, string wpNs, TimeZoneInfo zone, CharacterBudget budget, CancellationToken cancellationToken)
+    {
+        string? idRaw = null;
+        string? authorRaw = null;
+        string? emailRaw = null;
+        string? urlRaw = null;
+        string? ipRaw = null;
+        string? dateRaw = null;
+        string? dateGmtRaw = null;
+        string? contentRaw = null;
+        string? approvedRaw = null;
+        string? typeRaw = null;
+        string? parentRaw = null;
+        string? userIdRaw = null;
+        var meta = new List<WxrMeta>();
+
+        if (!reader.IsEmptyElement)
+        {
+            var depth = reader.Depth;
+            while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)
+                {
+                    break;
+                }
+                if (reader.NodeType != XmlNodeType.Element || reader.Depth != depth + 1)
+                {
+                    continue;
+                }
+                if (reader.NamespaceURI == wpNs)
+                {
+                    switch (reader.LocalName)
+                    {
+                        case "comment_id":
+                            idRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_author":
+                            authorRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_author_email":
+                            emailRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_author_url":
+                            urlRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_author_IP":
+                            ipRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_date":
+                            dateRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_date_gmt":
+                            dateGmtRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_content":
+                            contentRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_approved":
+                            approvedRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_type":
+                            typeRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_parent":
+                            parentRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "comment_user_id":
+                            userIdRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                            break;
+                        case "commentmeta":
+                            meta.Add(await ReadMetaAsync(reader, wpNs, budget, cancellationToken).ConfigureAwait(false));
+                            break;
+                        default:
+                            await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                            break;
+                    }
+                }
+                else
+                {
+                    await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        return new WxrComment
+        {
+            Id = Long(idRaw),
+            Author = Text(authorRaw) ?? "",
+            Email = Text(emailRaw),
+            Url = Text(urlRaw),
+            Ip = Text(ipRaw),
+            Date = Date(dateGmtRaw, dateRaw, zone),
+            Content = contentRaw ?? "",
+            Approved = Text(approvedRaw) ?? "1",
+            Type = Text(typeRaw) ?? "",
+            Parent = Long(parentRaw),
+            UserId = Long(userIdRaw),
+            Meta = meta,
+        };
+    }
+
+    private static async Task<WxrMeta> ReadMetaAsync(XmlReader reader, string wpNs, CharacterBudget budget, CancellationToken cancellationToken)
+    {
+        string? keyRaw = null;
+        string? valueRaw = null;
+        if (!reader.IsEmptyElement)
+        {
+            var depth = reader.Depth;
+            while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)
+                {
+                    break;
+                }
+                if (reader.NodeType != XmlNodeType.Element || reader.Depth != depth + 1)
+                {
+                    continue;
+                }
+                if (reader.NamespaceURI == wpNs && reader.LocalName == "meta_key")
+                {
+                    keyRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                }
+                else if (reader.NamespaceURI == wpNs && reader.LocalName == "meta_value")
+                {
+                    valueRaw ??= await ReadInnerTextAsync(reader, budget, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    await SkipCurrentElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        return new WxrMeta(keyRaw ?? "", valueRaw ?? "");
+    }
+
+    private static async Task<bool> ReadNextAsync(XmlReader reader, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            return await reader.ReadAsync().ConfigureAwait(false);
+        }
+        catch (XmlException ex)
+        {
+            throw new WxrFormatException("文件不是合法的 XML：" + ex.Message, ex);
+        }
+    }
+
+    private static async Task SkipCurrentElementAsync(XmlReader reader, CancellationToken cancellationToken)
+    {
+        if (reader.IsEmptyElement)
+        {
+            return;
+        }
+
+        var depth = reader.Depth;
+        while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+        {
+            if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)
+            {
+                return;
+            }
+        }
+    }
+
+    private static async Task SkipElementCountingBudgetAsync(XmlReader reader, CharacterBudget budget, CancellationToken cancellationToken)
+    {
+        if (reader.IsEmptyElement)
+        {
+            return;
+        }
+
+        var depth = reader.Depth;
+        while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+        {
+            if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)
+            {
+                return;
+            }
+            if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
+            {
+                var chunk = await reader.GetValueAsync().ConfigureAwait(false);
+                budget.Consume(chunk.Length);
+            }
+        }
+    }
+
+    private static async Task<string> ReadInnerTextAsync(XmlReader reader, CharacterBudget budget, CancellationToken cancellationToken)
+    {
+        if (reader.IsEmptyElement)
+        {
+            return "";
+        }
+
+        var depth = reader.Depth;
+        StringBuilder? sb = null;
+        string? single = null;
+        while (await ReadNextAsync(reader, cancellationToken).ConfigureAwait(false))
+        {
+            if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)
+            {
+                break;
+            }
+            if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
+            {
+                var chunk = await reader.GetValueAsync().ConfigureAwait(false);
+                budget.Consume(chunk.Length);
+                if (sb is not null)
+                {
+                    sb.Append(chunk);
+                }
+                else if (single is null)
+                {
+                    single = chunk;
+                }
+                else
+                {
+                    sb = new StringBuilder(single.Length + chunk.Length);
+                    sb.Append(single).Append(chunk);
+                    single = null;
+                }
+            }
+        }
+
+        return sb?.ToString() ?? single ?? "";
     }
 
     private static string? Text(string? value)

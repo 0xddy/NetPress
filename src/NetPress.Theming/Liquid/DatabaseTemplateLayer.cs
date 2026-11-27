@@ -33,6 +33,9 @@ public sealed class DatabaseTemplateLayer : IFileProvider
     /// <returns>路径。</returns>
     public IReadOnlyCollection<string> Paths => Volatile.Read(ref _files).Keys;
 
+    /// <summary>当前快照里是否包含指定的归一化路径。</summary>
+    internal bool Contains(string normalizedPath) => Volatile.Read(ref _files).ContainsKey(normalizedPath);
+
     /// <inheritdoc />
     public IFileInfo GetFileInfo(string subpath)
     {

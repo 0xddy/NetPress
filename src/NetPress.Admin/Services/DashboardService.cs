@@ -153,7 +153,7 @@ public sealed class DashboardService(
 
         var names = editable.Select(static e => e.Type.Name).ToList();
         var published = names.Count == 0 ? [] : await ActivityAsync(ContentQuery.For(names).WithStatus(ContentStatus.Published).OrderBy(ContentOrder.PublishedDescending), editable, cancellationToken);
-        var scheduled = names.Count == 0 ? [] : await ActivityAsync(ContentQuery.For(names).WithStatus(ContentStatus.Scheduled).OrderBy(ContentOrder.PublishedAscending), editable, cancellationToken);
+        var scheduled = names.Count == 0 ? [] : await ScheduledActivityAsync(editable, cancellationToken);
 
         var commentsEnabled = admin.Descriptor.Plugins.Any(static p => p.Id == CommentsModuleId);
         var canModerate = commentsEnabled && owned.Contains(Capabilities.CommentsModerate) && services.GetService(typeof(ICommentStore)) is ICommentStore;
@@ -245,13 +245,55 @@ public sealed class DashboardService(
     private async Task<IReadOnlyList<DashboardActivityItem>> ActivityAsync(ContentQuery query, List<(ContentTypeDefinition Type, bool Others)> editable, CancellationToken cancellationToken)
     {
         var page = await contents.QueryAsync(query.Paged(1, ActivityCount) with { NoCache = true }, cancellationToken);
-        return [.. page.Items.Select(c =>
+        return ToActivityItems(page.Items, editable);
+    }
+
+    private async Task<IReadOnlyList<DashboardActivityItem>> ScheduledActivityAsync(List<(ContentTypeDefinition Type, bool Others)> editable, CancellationToken cancellationToken)
+    {
+        var othersTypes = editable.Where(static e => e.Others).Select(static e => e.Type.Name).ToList();
+        var ownTypes = editable.Where(static e => !e.Others).Select(static e => e.Type.Name).ToList();
+
+        if (ownTypes.Count == 0)
+        {
+            return othersTypes.Count == 0 ? [] : await ActivityAsync(ContentQuery.For(othersTypes).WithStatus(ContentStatus.Scheduled).OrderBy(ContentOrder.PublishedAscending), editable, cancellationToken);
+        }
+
+        if (othersTypes.Count == 0)
+        {
+            return admin.UserId is not { } onlyOwnUserId
+                ? []
+                : await ActivityAsync(ContentQuery.For(ownTypes).WithStatus(ContentStatus.Scheduled).OrderBy(ContentOrder.PublishedAscending) with { AuthorId = onlyOwnUserId }, editable, cancellationToken);
+        }
+
+        var combined = new List<Content>(ActivityCount * 2);
+        var othersPage = await contents.QueryAsync(ContentQuery.For(othersTypes).WithStatus(ContentStatus.Scheduled).OrderBy(ContentOrder.PublishedAscending).Paged(1, ActivityCount) with { NoCache = true }, cancellationToken);
+        combined.AddRange(othersPage.Items);
+        if (admin.UserId is { } userId)
+        {
+            var ownPage = await contents.QueryAsync(ContentQuery.For(ownTypes).WithStatus(ContentStatus.Scheduled).OrderBy(ContentOrder.PublishedAscending).Paged(1, ActivityCount) with { AuthorId = userId, NoCache = true }, cancellationToken);
+            combined.AddRange(ownPage.Items);
+        }
+
+        combined.Sort(static (left, right) =>
+        {
+            var cmp = (left.PublishedAt ?? left.UpdatedAt).CompareTo(right.PublishedAt ?? right.UpdatedAt);
+            return cmp != 0 ? cmp : left.Id.CompareTo(right.Id);
+        });
+        if (combined.Count > ActivityCount)
+        {
+            combined.RemoveRange(ActivityCount, combined.Count - ActivityCount);
+        }
+
+        return ToActivityItems(combined, editable);
+    }
+
+    private IReadOnlyList<DashboardActivityItem> ToActivityItems(IReadOnlyList<Content> items, List<(ContentTypeDefinition Type, bool Others)> editable) =>
+        [.. items.Select(c =>
         {
             var at = c.PublishedAt ?? c.UpdatedAt;
             var canEdit = editable.Any(e => e.Type.Name == c.Type && (e.Others || c.AuthorId == admin.UserId));
             return new DashboardActivityItem(ActivityText(at), at, string.IsNullOrEmpty(c.Title) ? translator["PublishPanel.NoTitle"].Value : c.Title, canEdit ? AdminPaths.ContentEdit(c.Type, c.Id) : null);
         })];
-    }
 
     private async Task<IReadOnlyList<DashboardComment>> RecentCommentsAsync(ICommentStore store, CancellationToken cancellationToken)
     {

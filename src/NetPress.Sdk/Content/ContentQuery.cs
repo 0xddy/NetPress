@@ -148,6 +148,9 @@ public enum ContentOrder
 
     /// <summary>更新时间正序。</summary>
     UpdatedAscending,
+
+    /// <summary>手动排序值倒序，再按标题倒序。</summary>
+    SortOrderDescending,
 }
 
 /// <summary>
@@ -201,6 +204,9 @@ public sealed record ContentQuery
 
     /// <summary>前台列表从仅已发布的查询扩展为当前登录者可读的私密内容，并按当前密码授权搜索正文。</summary>
     public bool VisitorVisibility { get; init; }
+
+    /// <summary>在数据库计数与分页前排除带密码保护的内容。</summary>
+    public bool ExcludeProtected { get; init; }
 
     /// <summary>搜索词。缺省按字面匹配标题和摘要。</summary>
     public string? Search { get; init; }

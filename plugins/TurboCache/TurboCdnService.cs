@@ -135,6 +135,9 @@ internal sealed partial class TurboCdnService(
     private const string CloudflareEndpoint = "https://api.cloudflare.com/client/v4/zones/";
     private const string BunnyEndpoint = "https://api.bunny.net/";
     private const string FastlyEndpoint = "https://api.fastly.com/";
+    internal const int CloudflareMaxUrlsPerPurge = 30;
+    internal const int BunnyMaxUrlsPerPurge = 10;
+    internal const int FastlyMaxUrlsPerPurge = 10;
 
     public static bool IsSupportedProvider(string? provider) =>
         TurboSettingsStore.NormalizeCdnProvider(provider) is "none" or "cloudflare" or "bunny" or "fastly" or "webhook";
@@ -159,11 +162,25 @@ internal sealed partial class TurboCdnService(
             return Task.FromResult(new TurboCdnPurgeView(false, "none", "No CDN provider is selected for edge purging."));
         }
 
+        var targeted = paths is not null;
         var rawTargets = paths?.Where(static p => !string.IsNullOrWhiteSpace(p)).Select(static p => p.Trim()).ToArray() ?? [];
         var (targetPaths, targetUrls) = NormalizeTargets(rawTargets);
-        if (rawTargets.Length > 0 && targetPaths.Length == 0 && targetUrls.Length == 0)
+        if (targeted && (rawTargets.Length == 0 || (provider == "webhook" ? targetPaths.Length == 0 && targetUrls.Length == 0 : targetUrls.Length == 0)))
         {
-            return Task.FromResult(new TurboCdnPurgeView(false, provider, "No valid site paths or HTTPS URLs were provided for CDN purge."));
+            return Task.FromResult(new TurboCdnPurgeView(false, provider, "At least one valid site path or HTTPS URL is required for targeted CDN purge."));
+        }
+
+        var maxUrls = provider switch
+        {
+            "cloudflare" => CloudflareMaxUrlsPerPurge,
+            "bunny" => BunnyMaxUrlsPerPurge,
+            "fastly" => FastlyMaxUrlsPerPurge,
+            _ => 0,
+        };
+        if (targeted && maxUrls > 0 && targetUrls.Length > maxUrls)
+        {
+            return Task.FromResult(new TurboCdnPurgeView(false, provider,
+                $"Too many URLs for {provider} purge: received {targetUrls.Length}, maximum allowed per request is {maxUrls}."));
         }
 
         return provider switch
@@ -187,11 +204,11 @@ internal sealed partial class TurboCdnService(
 
         var endpoint = CloudflareEndpoint + Uri.EscapeDataString(zoneId) + "/purge_cache";
         var payload = urls.Length > 0
-            ? JsonSerializer.Serialize(new TurboCloudflarePurgeFiles(urls.Take(30).ToArray()), TurboCacheJson.Default.TurboCloudflarePurgeFiles)
+            ? JsonSerializer.Serialize(new TurboCloudflarePurgeFiles(urls), TurboCacheJson.Default.TurboCloudflarePurgeFiles)
             : JsonSerializer.Serialize(new TurboCloudflarePurgeAll(true), TurboCacheJson.Default.TurboCloudflarePurgeAll);
 
         var successMessage = urls.Length > 0
-            ? $"Cloudflare accepted purge for {Math.Min(urls.Length, 30)} URLs."
+            ? $"Cloudflare accepted purge for {urls.Length} URLs."
             : "Cloudflare accepted full-zone cache purge.";
 
         return await SendRequestAsync("cloudflare", "Cloudflare", endpoint, payload,
@@ -217,7 +234,7 @@ internal sealed partial class TurboCdnService(
         }
 
         var count = 0;
-        foreach (var url in urls.Take(10))
+        foreach (var url in urls)
         {
             var endpoint = BunnyEndpoint + "purge?url=" + Uri.EscapeDataString(url);
             var step = await SendRequestAsync("bunny", "Bunny.net", endpoint, null,
@@ -253,7 +270,7 @@ internal sealed partial class TurboCdnService(
         }
 
         var count = 0;
-        foreach (var url in urls.Take(10))
+        foreach (var url in urls)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed))
                 continue;

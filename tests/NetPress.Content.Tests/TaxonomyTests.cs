@@ -151,6 +151,22 @@ public sealed class TermStoreAndRevisionTests
         Assert.Equal(tech.Id, (await store.GetAsync(efcore.Id, Ct))!.ParentId);
         Assert.Equal([$"term-deleted:category/{dotnet.Id}"], factory.Recorder.Events);
 
+        // 分层术语后代计数支持对象缓存并在新文章发布到子分类后自动失效更新。
+        var initialDescCounts = await store.PublishedCountsAsync("category", includeDescendants: true, Ct);
+        Assert.Equal(0, initialDescCounts[tech.Id]);
+        var cachedDescCounts = await store.PublishedCountsAsync("category", includeDescendants: true, Ct);
+        Assert.Same(initialDescCounts, cachedDescCounts);
+        var childPost = (await contents.SaveAsync(new ContentDraft("post")
+        {
+            Title = "后代计数文",
+            Status = ContentStatus.Published,
+            Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [efcore.Id] },
+        }, Ct)).Content!;
+        var updatedDescCounts = await store.PublishedCountsAsync("category", includeDescendants: true, Ct);
+        Assert.Equal(1, updatedDescCounts[tech.Id]);
+        Assert.Equal(1, updatedDescCounts[efcore.Id]);
+        Assert.True(await contents.DeleteAsync(childPost.Id, Ct));
+
         // —— 步骤：内容挂术语校验关联并维护计数 ——
         var science = (await store.SaveAsync(new TermDraft("category") { Name = "科学" }, Ct)).Term!;
         var a = (await store.SaveAsync(new TermDraft("tag") { Name = "a" }, Ct)).Term!;

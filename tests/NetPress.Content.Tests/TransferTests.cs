@@ -448,6 +448,73 @@ public sealed class TransferTests
             var third = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(resumeWxr)), new WxrImportOptions(), Ct);
             Assert.Equal((0, 0, 1), (third.Contents, third.Comments, third.Skipped));
             Assert.Single((await comments.QueryAsync(new CommentQuery { ContentId = preCreated.Id }, Ct)).Items);
+
+            // 流式两遍导入校验：不可定位流可正常检查与导入；尾部截断损坏 XML 必须在任何写库前抛出 WxrFormatException。
+            var nonSeekableInspect = await importer.InspectAsync(new NonSeekableStream(Encoding.UTF8.GetBytes(resumeWxr)), Ct);
+            Assert.Equal((1, 1), (nonSeekableInspect.Posts, nonSeekableInspect.Comments));
+            var nonSeekableImport = await importer.ImportAsync(new NonSeekableStream(Encoding.UTF8.GetBytes(resumeWxr)), new WxrImportOptions(), Ct);
+            Assert.Equal((0, 0, 1), (nonSeekableImport.Contents, nonSeekableImport.Comments, nonSeekableImport.Skipped));
+
+            const string tailCorruptWxr = """
+                <?xml version="1.0" encoding="UTF-8" ?>
+                <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wp="http://wordpress.org/export/1.2/">
+                <channel>
+                  <title>尾部损坏</title>
+                  <link>https://corrupt.example.com</link>
+                  <wp:wxr_version>1.2</wp:wxr_version>
+                  <wp:base_site_url>https://corrupt.example.com</wp:base_site_url>
+                  <wp:author><wp:author_id>901</wp:author_id><wp:author_login><![CDATA[ghost-author]]></wp:author_login></wp:author>
+                  <wp:category><wp:term_id>902</wp:term_id><wp:category_nicename><![CDATA[ghost-cat]]></wp:category_nicename><wp:cat_name><![CDATA[幽灵分类]]></wp:cat_name></wp:category>
+                  <item>
+                    <title>不应写入的文章</title>
+                    <dc:creator><![CDATA[ghost-author]]></dc:creator>
+                    <content:encoded><![CDATA[<p>前半合法</p>]]></content:encoded>
+                    <wp:post_id>903</wp:post_id>
+                    <wp:post_name><![CDATA[ghost-post]]></wp:post_name>
+                    <wp:status><![CDATA[publish]]></wp:status>
+                    <wp:post_type><![CDATA[post]]></wp:post_type>
+                  </item>
+                  <item><title>截断在尾部
+                """;
+            await Assert.ThrowsAsync<WxrFormatException>(() => importer.ImportAsync(new NonSeekableStream(Encoding.UTF8.GetBytes(tailCorruptWxr)), new WxrImportOptions(), Ct));
+            Assert.Null(await scope.ServiceProvider.GetRequiredService<IUserDirectory>().FindByNameAsync("ghost-author", Ct));
+            Assert.Null(await terms.FindAsync("category", "ghost-cat", Ct));
+            Assert.Null(await contents.FindAsync("post", "ghost-post", Ct));
+
+            // 导出按年月下推过滤：只命中 2024-03 的中断文章，排除 2025-10 的 hello-world。
+            using var marchOnly = new MemoryStream();
+            var marchCount = await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(marchOnly, new WxrExportOptions
+            {
+                Content = "post",
+                From = new DateOnly(2024, 3, 1),
+                To = new DateOnly(2024, 3, 1),
+            }, Ct);
+            Assert.Equal(1, marchCount);
+            var marchXml = Encoding.UTF8.GetString(marchOnly.ToArray());
+            Assert.Contains("interrupted-post", marchXml, StringComparison.Ordinal);
+            Assert.DoesNotContain("hello-world", marchXml, StringComparison.Ordinal);
+        }
+    }
+
+    private sealed class NonSeekableStream(byte[] bytes) : Stream
+    {
+        private readonly MemoryStream _inner = new(bytes);
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() => _inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => _inner.ReadAsync(buffer, cancellationToken);
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _inner.Dispose();
+            base.Dispose(disposing);
         }
     }
 

@@ -237,8 +237,8 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         var query = ContentQuery.For(type).WithStatus(ContentStatus.Published).Paged(1, Math.Clamp(attrs.PerPage ?? 10, 1, 100)).OrderBy(attrs.OrderBy switch
         {
             "title" => attrs.Order == "desc" ? ContentOrder.TitleDescending : ContentOrder.TitleAscending,
-            "modified" => ContentOrder.UpdatedDescending,
-            "menu_order" => ContentOrder.SortOrder,
+            "modified" => attrs.Order == "asc" ? ContentOrder.UpdatedAscending : ContentOrder.UpdatedDescending,
+            "menu_order" => attrs.Order == "desc" ? ContentOrder.SortOrderDescending : ContentOrder.SortOrder,
             _ => attrs.Order == "asc" ? ContentOrder.PublishedAscending : ContentOrder.PublishedDescending,
         });
         query = query with { ParentIds = attrs.Parents ?? [], ExcludeIds = attrs.Exclude ?? [] };

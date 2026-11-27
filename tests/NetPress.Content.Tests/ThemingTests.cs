@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using Fluid;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
@@ -524,6 +525,21 @@ public sealed class ThemingTests
         Assert.Contains("<nav class=\"np-menu np-menu-primary\" aria-label=\"主导航\" data-menu=\"primary\"></nav>", html, StringComparison.Ordinal);
         Assert.Contains("2026年1月1日", html, StringComparison.Ordinal);
         Assert.Contains("<aside class=\"author-box\">", html, StringComparison.Ordinal);
+
+        // 朴素固定链接（/?p=id）的规范地址必须包含查询参数而非退化为站根 /。
+        long helloId;
+        await using (var scope = site.CreateScope())
+        {
+            helloId = (await scope.ServiceProvider.GetRequiredService<IContentStore>().FindAsync("post", "hello-world", Ct))!.Id;
+            await scope.ServiceProvider.GetRequiredService<NetPress.Settings.ISettingStore>().SaveAsync(
+                PermalinkSettings.Key,
+                PermalinkSettingsProvider.ToJson(new PermalinkSettings("", null, null)),
+                cancellationToken: Ct);
+            await scope.ServiceProvider.GetRequiredService<PermalinkSettingsProvider>().RefreshAsync(Ct);
+        }
+        var plainResponse = await site.SendAsync($"/?p={helloId}", Ct);
+        Assert.Equal(200, plainResponse.StatusCode);
+        Assert.Contains($"<link rel=\"canonical\" href=\"https://example.test/?p={helloId}\">", plainResponse.Body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -607,6 +623,37 @@ public sealed class ThemingTests
             Assert.DoesNotContain("主题内部样板保密", allQuery, StringComparison.Ordinal);
             var internalOnlyQuery = runtime.RenderString("{% query type: 'pattern' as parts %}{% for x in parts %}{{ x.title }}|{% endfor %}", c => c.AmbientValues[PageContext.AmbientKey] = queryPage);
             Assert.Equal("", internalOnlyQuery);
+
+            // {% query %} 的 exclude 必须下推数据库，确保返回满页条数且不包含被排除项。
+            var firstPost = (await queryStore.QueryAsync(new ContentQuery { Types = ["post"], Statuses = [ContentStatus.Published], PageSize = 1 }, Ct)).Items[0];
+            var excludedQuery = runtime.RenderString(
+                $"{{% query type: 'post', limit: 3, page: 1, exclude: {firstPost.Id} as paged %}}{{{{ paged.size }}}}|{{% for x in paged %}}{{{{ x.id }}}},{{% endfor %}}",
+                c => c.AmbientValues[PageContext.AmbientKey] = queryPage);
+            Assert.StartsWith("3|", excludedQuery, StringComparison.Ordinal);
+            Assert.DoesNotContain($",{firstPost.Id},", "," + excludedQuery.Split('|')[1], StringComparison.Ordinal);
+
+            // 附件父内容为草稿时，匿名视角下的 AttachmentView 不得泄露父内容 ID、标题与链接。
+            var draftParent = (await queryStore.SaveAsync(new ContentDraft("post") { Title = "保密草稿父文", Status = ContentStatus.Draft }, Ct)).Content!;
+            var mediaLib = queryScope.ServiceProvider.GetRequiredService<NetPress.Media.IMediaLibrary>();
+            var attachedMedia = (await mediaLib.UploadAsync(new NetPress.Media.MediaUpload { FileName = "draft-pic.png", Content = new MemoryStream(ApiClient.Pixel), Title = "草稿插图" }, Ct)).Item!;
+            Assert.Equal(draftParent.Id, (await mediaLib.AttachAsync(attachedMedia.Id, draftParent.Id, Ct))!.AttachedTo);
+            var reloadedMedia = (await mediaLib.GetAsync(attachedMedia.Id, Ct))!;
+            var httpAccessor = site.HostServices.GetRequiredService<IHttpContextAccessor>();
+            var previousHttp = httpAccessor.HttpContext;
+            try
+            {
+                httpAccessor.HttpContext = new DefaultHttpContext { User = NetPress.Users.NetPressClaims.Anonymous };
+                await using var anonScope = site.CreateScope();
+                var views = anonScope.ServiceProvider.GetRequiredService<NetPress.Theming.Views.ContentViewFactory>();
+                var anonAttachmentView = await views.AttachmentViewOfAsync(reloadedMedia, Ct);
+                Assert.Null(anonAttachmentView.ParentId);
+                Assert.Null(anonAttachmentView.ParentTitle);
+                Assert.Null(anonAttachmentView.ParentUrl);
+            }
+            finally
+            {
+                httpAccessor.HttpContext = previousHttp;
+            }
         }
 
         // —— 步骤：换到 starter，主题缺的模板由核心兜底；没有主题时全用核心；未知主题照常构建 ——

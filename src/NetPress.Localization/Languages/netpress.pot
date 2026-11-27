@@ -29,7 +29,7 @@ msgstr ""
 msgid "Ability.ListAbilitiesAvailableToTheCurrentUser"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:307
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:320
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:88
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:159
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:296
@@ -2569,27 +2569,29 @@ msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:32
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:251
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:404
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:505
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:272
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:417
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:518
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:537
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:570
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:596
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:624
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:531
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:545
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:578
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:604
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:632
 msgid "BlockPreviewContext.ContentDoesNotExist"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:44
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:45
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:46
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:132
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:245
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:337
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:398
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:499
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:531
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:564
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:590
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:618
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:350
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:411
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:512
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:539
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:572
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:598
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:626
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:82
 #: src/NetPress.Api/Endpoints/TypeEndpoints.cs:56
 msgid "BlockPreviewContext.ContentTypeIsNotRegistered"
 msgstr ""
@@ -5657,7 +5659,7 @@ msgstr ""
 msgid "Content.Autosave"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:607
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:615
 msgid "Content.ContentHasNoRevisionNumbered"
 msgstr ""
 
@@ -6126,35 +6128,35 @@ msgstr ""
 msgid "ContentEdit.YouDoNotHavePermissionToPublishSoYouCan"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:183
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:188
 msgid "ContentEmbed.CloseSharing"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:64
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:70
 msgid "ContentEmbed.ContinueReading"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:180
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:185
 msgid "ContentEmbed.CopyHtml"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:176
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:181
 msgid "ContentEmbed.CopyUrl"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:172
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:177
 msgid "ContentEmbed.HtmlTab"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:171
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:176
 msgid "ContentEmbed.LinkTab"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:96
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:101
 msgid "ContentEmbed.Share"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:168
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:173
 msgid "ContentEmbed.SharingOptions"
 msgstr ""
 
@@ -8641,7 +8643,7 @@ msgstr ""
 msgid "EditorNotes.Invalid"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:272
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:284
 #: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs:184
 msgid "EditorNotes.InvalidSearch"
 msgstr ""
@@ -12545,7 +12547,7 @@ msgid "Labels.FullWidth"
 msgstr ""
 
 #: client/editor/src/inspector/labels.ts:49
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:143
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:133
 msgid "Labels.Large"
 msgstr ""
 
@@ -12573,7 +12575,7 @@ msgid "Labels.Right"
 msgstr ""
 
 #: client/editor/src/inspector/labels.ts:43
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:141
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:131
 msgid "Labels.Thumbnail"
 msgstr ""
 
@@ -13713,13 +13715,13 @@ msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:570
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:576
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:104
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:105
 msgid "Media.Album"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:566
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:572
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:103
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:104
 msgid "Media.Artist"
 msgstr ""
 
@@ -13734,7 +13736,7 @@ msgstr ""
 #: client/npui/src/behaviors/media-picker.ts:598
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:599
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:619
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:102
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:103
 msgid "Media.AttachmentDescription"
 msgstr ""
 
@@ -13745,37 +13747,37 @@ msgstr ""
 msgid "Media.Audio"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:392
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:382
 msgid "Media.CannotCreateImageCopy"
 msgstr ""
 
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:265
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:288
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:278
 msgid "Media.CannotUpdateImageDetails"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:1481
 #: client/npui/src/media/native-player.ts:20
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:506
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:108
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:109
 msgid "Media.Duration"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:345
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:402
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:335
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:392
 msgid "Media.FlipMustBeHorizontalOrVertical"
 msgstr ""
 
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:107
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:108
 msgid "Media.Genre"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:92
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:94
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:192
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:226
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:390
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:449
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:82
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:84
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:182
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:216
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:380
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:439
 msgid "Media.MediaDoesNotExist"
 msgstr ""
 
@@ -13799,18 +13801,18 @@ msgstr ""
 msgid "Media.SearchVideos"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:340
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:330
 msgid "Media.TargetMustBeAllThumbnailOrAllButThumbnail"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:160
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:276
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:313
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:396
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:150
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:266
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:303
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:386
 msgid "Media.TheUploadedToContentDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:106
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:107
 msgid "Media.TrackNumber"
 msgstr ""
 
@@ -13818,7 +13820,7 @@ msgstr ""
 msgid "Media.UploadedToLabel"
 msgstr ""
 
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:105
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:106
 msgid "Media.Year"
 msgstr ""
 
@@ -14695,7 +14697,7 @@ msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:1863
 #: client/npui/src/behaviors/media-picker.ts:1904
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:242
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:232
 msgid "Mediapicker.FileTypeNotAllowed"
 msgstr ""
 
@@ -18668,7 +18670,7 @@ msgstr ""
 msgid "PostAuthorName.UnsupportedType"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:152
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:157
 #: src/NetPress.Blocks/Core/PostCommentsBlocks.cs:52
 msgid "PostComments.Comments"
 msgid_plural "PostComments.Comments"
@@ -19149,7 +19151,7 @@ msgstr ""
 msgid "PostPassword.Enter"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:307
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:320
 #: src/NetPress.Routing/ContentPasswordGate.cs:103
 msgid "PostPassword.Invalid"
 msgstr ""
@@ -19911,8 +19913,8 @@ msgstr ""
 #: src/NetPress.Admin/Services/ContentListService.cs:731
 #: src/NetPress.Admin/Services/ContentListService.cs:740
 #: src/NetPress.Admin/Services/DashboardService.cs:216
-#: src/NetPress.Admin/Services/DashboardService.cs:252
-#: src/NetPress.Admin/Services/DashboardService.cs:265
+#: src/NetPress.Admin/Services/DashboardService.cs:295
+#: src/NetPress.Admin/Services/DashboardService.cs:307
 #: src/NetPress.Admin/Services/MediaListService.cs:192
 #: src/NetPress.Admin/Services/MenuEditorService.cs:696
 #: src/NetPress.Admin/Services/MenuEditorService.cs:787
@@ -20686,7 +20688,7 @@ msgstr ""
 #: client/editor/src/schema/query-definitions.ts:71
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:394
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:683
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1708
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1735
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
 msgid "Querypagination.NextPage"
@@ -20705,8 +20707,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:25
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryPager.razor:5
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:647
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:133
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1685
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:134
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1712
 msgid "Querypagination.Pagination"
 msgstr ""
 
@@ -20716,7 +20718,7 @@ msgstr ""
 #: client/editor/src/schema/query-definitions.ts:57
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:387
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:661
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1692
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1719
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
 msgid "Querypagination.PreviousPage"
@@ -22827,7 +22829,7 @@ msgstr ""
 msgid "Site.TheFrontPageAndThePostsPageCannotBeThe"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:724
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:729
 msgid "Site.TheSearchTermQIsRequired"
 msgstr ""
 
@@ -23052,7 +23054,7 @@ msgstr ""
 msgid "SiteEditor.FrontPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:457
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:470
 msgid "SiteEditor.FutureDateRequired"
 msgstr ""
 
@@ -23074,7 +23076,7 @@ msgstr ""
 msgid "SiteEditor.Identity"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:441
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:454
 msgid "SiteEditor.InvalidParent"
 msgstr ""
 
@@ -23168,7 +23170,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Endpoints/TemplateWorkbenchEndpoints.cs:108
 #: src/NetPress.Admin/Endpoints/TemplateWorkbenchEndpoints.cs:112
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:436
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:449
 msgid "SiteEditor.ReadingTemplateLocked"
 msgstr ""
 
@@ -23905,7 +23907,7 @@ msgstr ""
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:603
 #: client/npui/src/behaviors/password-field.ts:36
 #: client/npui/src/behaviors/password.ts:24
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:142
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:132
 #: src/NetPress.Theming/core/templates/account-reset-password.liquid:19
 msgid "Sizes.Medium"
 msgstr ""
@@ -27502,15 +27504,15 @@ msgstr ""
 msgid "ThemesPage.WithAssembliesActivatingRebuildsTheSiteRuntime"
 msgstr ""
 
-#: src/NetPress.Theming/FluidPageRenderer.cs:770
+#: src/NetPress.Theming/FluidPageRenderer.cs:772
 msgid "Theming.NotFoundTitle"
 msgstr ""
 
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1699
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1726
 msgid "Theming.PageFraction"
 msgstr ""
 
-#: src/NetPress.Theming/FluidPageRenderer.cs:780
+#: src/NetPress.Theming/FluidPageRenderer.cs:782
 msgid "Theming.SearchTitle"
 msgstr ""
 
@@ -27607,15 +27609,15 @@ msgstr ""
 msgid "Toolsdialog.InsertALineBreak"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:143
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:156
 msgid "Transfer.AuthorsIsNotValidJSON"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:97
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:114
 msgid "Transfer.ExportedWXRContentItemsScope"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:177
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:190
 msgid "Transfer.ImportedWXRContentMediaCommentsTermsUsersSkippedIssues"
 msgstr ""
 
@@ -27628,7 +27630,7 @@ msgstr ""
 msgid "Transfer.TheFileIsNotAValidWXRFile"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:184
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:197
 msgid "Transfer.TheImportExportSubsystemIsNotInstalledOnThisSite"
 msgstr ""
 
@@ -27640,7 +27642,7 @@ msgstr ""
 msgid "Transfer.ThisSiteDoesNotHaveTheImportExportSubsystemInstalled"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:75
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:76
 msgid "Transfer.UnknownStatus"
 msgstr ""
 

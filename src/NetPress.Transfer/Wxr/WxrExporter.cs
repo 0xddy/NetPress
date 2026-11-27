@@ -91,85 +91,95 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(options);
+        var types = ResolveTypes(options);
         var site = _site.Current;
         var zone = TimeZones.Resolve(site.TimeZone);
-        var items = await LoadAsync(options, zone, cancellationToken);
-        var commentsByContent = new Dictionary<long, List<Comment>>();
-        if (_comments is not null)
-        {
-            foreach (var content in items)
-            {
-                for (var page = 1; ; page++)
-                {
-                    var comments = await _comments.QueryAsync(new CommentQuery { ContentId = content.Id, Page = page, PageSize = CommentQuery.MaxPageSize, Order = CommentOrder.OldestFirst }, cancellationToken);
-                    if (comments.Items.Count > 0)
-                    {
-                        if (!commentsByContent.TryGetValue(content.Id, out var entries))
-                        {
-                            commentsByContent[content.Id] = entries = [];
-                        }
-                        entries.AddRange(comments.Items);
-                    }
-                    if (comments.Items.Count < CommentQuery.MaxPageSize)
-                    {
-                        break;
-                    }
-                }
-            }
-        }
-        var editorNotes = new Dictionary<long, List<Comment>>();
-        if (_editorNotes is not null)
-        {
-            foreach (var content in items)
-            {
-                for (var page = 1; ; page++)
-                {
-                    var notes = await _editorNotes.QueryAsync(content.Id, page, CommentQuery.MaxPageSize, cancellationToken);
-                    if (notes.Items.Count > 0)
-                    {
-                        if (!editorNotes.TryGetValue(content.Id, out var entries))
-                        {
-                            editorNotes[content.Id] = entries = [];
-                        }
-                        entries.AddRange(notes.Items);
-                    }
-                    if (notes.Items.Count < notes.PageSize)
-                    {
-                        break;
-                    }
-                }
-            }
-        }
-        var avatarUsers = items.SelectMany(static content => content.Body.Flatten()).Where(static block => block.Type == "core/avatar")
-            .Select(AvatarTransfer.UserId).Where(static id => id is > 0).Select(static id => id!.Value);
-        var queries = items.SelectMany(static content => content.Body.Flatten()).Where(static block => block.Type == "core/query").ToArray();
-        var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Concat(avatarUsers).Concat(queries.SelectMany(QueryTransfer.ReferencedAuthors))
-            .Concat(commentsByContent.Values.SelectMany(static comments => comments).Where(static comment => comment.UserId.HasValue).Select(static comment => comment.UserId!.Value))
-            .Concat(editorNotes.Values.SelectMany(static notes => notes).Where(static note => note.UserId.HasValue).Select(static note => note.UserId!.Value))
-            .Concat(editorNotes.Values.SelectMany(static notes => notes).SelectMany(static note => EditorNoteTransfer.MentionedUsers(note.Body))).Distinct().ToList();
-        var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await _users.ForIdsAsync(authorIds, cancellationToken);
-        var termsByContent = items.Count == 0 ? new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>() : await _terms.ForContentsAsync([.. items.Select(static c => c.Id)], cancellationToken);
-        var terms = await TermsToExportAsync(options, termsByContent, cancellationToken);
-        // 受限类型导出也携带查询筛选依赖，不要求这些术语恰好关联宿主页面。
-        var exportedTerms = terms.ToDictionary(static term => term.Id);
-        foreach (var query in queries)
-        {
-            foreach (var id in await QueryTransfer.ReferencedTermsAsync(query, _terms, cancellationToken).ConfigureAwait(false))
-            {
-                var current = id;
-                while (!exportedTerms.ContainsKey(current) && await _terms.GetAsync(current, cancellationToken).ConfigureAwait(false) is { } term)
-                {
-                    exportedTerms[term.Id] = term;
-                    if (term.ParentId is not { } parent)
-                        break;
-                    current = parent;
-                }
-            }
-        }
-        terms = [.. exportedTerms.Values.OrderBy(static term => term.ParentId is null ? 0 : 1).ThenBy(static term => term.Taxonomy, StringComparer.Ordinal).ThenBy(static term => term.Id)];
-        var mediaIds = items.Where(static c => c.Type == MediaContentType.Name).Select(static c => c.Id).ToList();
-        var media = _media is null || mediaIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(mediaIds, cancellationToken);
 
+        // 第一遍游标分批扫描轻量元数据（作者 ID、术语与查询块依赖），不把全部正文和评论驻留在内存中。
+        var authorIds = new HashSet<long>();
+        var exportedTerms = new Dictionary<long, Term>();
+        var queryReferencedTermIds = new HashSet<long>();
+        foreach (var type in types)
+        {
+            var query = BuildQuery(type, options, zone);
+            await foreach (var batch in QueryBatchesAsync(query, cancellationToken).ConfigureAwait(false))
+            {
+                foreach (var content in batch)
+                {
+                    if (content.AuthorId is { } authorId)
+                    {
+                        authorIds.Add(authorId);
+                    }
+
+                    foreach (var block in content.Body.Flatten())
+                    {
+                        if (block.Type == "core/avatar" && AvatarTransfer.UserId(block) is > 0 and var avatarUserId)
+                        {
+                            authorIds.Add(avatarUserId);
+                        }
+                        else if (block.Type == "core/query")
+                        {
+                            foreach (var referencedAuthor in QueryTransfer.ReferencedAuthors(block))
+                            {
+                                authorIds.Add(referencedAuthor);
+                            }
+                            foreach (var referencedTerm in await QueryTransfer.ReferencedTermsAsync(block, _terms, cancellationToken).ConfigureAwait(false))
+                            {
+                                queryReferencedTermIds.Add(referencedTerm);
+                            }
+                        }
+                    }
+
+                    if (_comments is not null)
+                    {
+                        await CollectCommentAuthorsAsync(content.Id, authorIds, cancellationToken).ConfigureAwait(false);
+                    }
+                    if (_editorNotes is not null)
+                    {
+                        await CollectEditorNoteAuthorsAsync(content.Id, authorIds, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                if (!options.IsAll && batch.Count > 0)
+                {
+                    var batchTerms = await _terms.ForContentsAsync([.. batch.Select(static c => c.Id)], cancellationToken).ConfigureAwait(false);
+                    foreach (var term in batchTerms.Values.SelectMany(static t => t.Values).SelectMany(static t => t))
+                    {
+                        exportedTerms[term.Id] = term;
+                    }
+                }
+            }
+        }
+
+        var authors = authorIds.Count == 0
+            ? new Dictionary<long, User>()
+            : new Dictionary<long, User>(await _users.ForIdsAsync([.. authorIds], cancellationToken).ConfigureAwait(false));
+        if (options.IsAll)
+        {
+            await LoadAllTermsAsync(exportedTerms, cancellationToken).ConfigureAwait(false);
+        }
+
+        // 受限类型导出也携带查询筛选依赖，不要求这些术语恰好关联宿主页面。
+        foreach (var id in queryReferencedTermIds)
+        {
+            var current = id;
+            while (!exportedTerms.ContainsKey(current) && await _terms.GetAsync(current, cancellationToken).ConfigureAwait(false) is { } term)
+            {
+                exportedTerms[term.Id] = term;
+                if (term.ParentId is not { } parent)
+                    break;
+                current = parent;
+            }
+        }
+
+        // 父术语排在子术语前面（WordPress 导入器按出现顺序建，父不在就先留空再补）
+        var terms = exportedTerms.Values
+            .OrderBy(static term => term.ParentId is null ? 0 : 1)
+            .ThenBy(static term => term.Taxonomy, StringComparer.Ordinal)
+            .ThenBy(static term => term.Id)
+            .ToList();
+
+        var exportedCount = 0;
         var settings = new XmlWriterSettings { Async = true, Indent = true, Encoding = new UTF8Encoding(false), CloseOutput = false };
         var writer = XmlWriter.Create(output, settings);
         await using (writer.ConfigureAwait(false))
@@ -243,10 +253,50 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
 
             await writer.WriteElementStringAsync(null, "generator", null, "https://github.com/netpress NetPress");
 
-            foreach (var content in items)
+            // 第二遍按相同游标分批读取并直接流式写入 <item>，每批刷新到输出流。
+            foreach (var type in types)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                await WriteItemAsync(writer, content, authors, termsByContent.GetValueOrDefault(content.Id), media.GetValueOrDefault(content.Id), site, zone, commentsByContent.GetValueOrDefault(content.Id) ?? [], editorNotes.GetValueOrDefault(content.Id) ?? [], cancellationToken);
+                var query = BuildQuery(type, options, zone);
+                await foreach (var batch in QueryBatchesAsync(query, cancellationToken).ConfigureAwait(false))
+                {
+                    var batchIds = batch.Select(static c => c.Id).ToList();
+                    var batchTerms = await _terms.ForContentsAsync(batchIds, cancellationToken).ConfigureAwait(false);
+                    var batchMediaIds = batch.Where(static c => c.Type == MediaContentType.Name).Select(static c => c.Id).ToList();
+                    var batchMedia = _media is null || batchMediaIds.Count == 0
+                        ? new Dictionary<long, MediaItem>()
+                        : await _media.ForIdsAsync(batchMediaIds, cancellationToken).ConfigureAwait(false);
+                    var batchPermalinks = _router is IBatchPermalinkRouter batchRouter
+                        ? await batchRouter.PermalinkForBatchAsync(batch, cancellationToken).ConfigureAwait(false)
+                        : null;
+
+                    var missingAuthors = batch
+                        .Where(c => c.AuthorId is { } id && !authors.ContainsKey(id))
+                        .Select(static c => c.AuthorId!.Value)
+                        .Distinct()
+                        .ToList();
+                    if (missingAuthors.Count > 0)
+                    {
+                        foreach (var (id, user) in await _users.ForIdsAsync(missingAuthors, cancellationToken).ConfigureAwait(false))
+                        {
+                            authors[id] = user;
+                        }
+                    }
+
+                    for (var i = 0; i < batch.Count; i++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var content = batch[i];
+                        var comments = await LoadCommentsAsync(content.Id, cancellationToken).ConfigureAwait(false);
+                        var notes = await LoadEditorNotesAsync(content.Id, cancellationToken).ConfigureAwait(false);
+                        var permalink = batchPermalinks is not null
+                            ? batchPermalinks[i]
+                            : _router.PermalinkFor(content);
+                        await WriteItemAsync(writer, content, authors, batchTerms.GetValueOrDefault(content.Id), batchMedia.GetValueOrDefault(content.Id), permalink, site, zone, comments, notes, cancellationToken);
+                        exportedCount++;
+                    }
+
+                    await writer.FlushAsync();
+                }
             }
 
             await writer.WriteEndElementAsync();   // channel
@@ -255,120 +305,222 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
             await writer.FlushAsync();
         }
 
-        TransferLog.Exported(_logger, items.Count, options.Content);
-        return items.Count;
+        TransferLog.Exported(_logger, exportedCount, options.Content);
+        return exportedCount;
     }
 
-    /// <summary>要导的内容：「所有内容」是每个非内部类型加媒体；按类型导时再按作者 / 日期 / 状态 / 分类过滤。都不走查询缓存，按发布时间正序。</summary>
-    private async Task<List<Content>> LoadAsync(WxrExportOptions options, TimeZoneInfo zone, CancellationToken cancellationToken)
+    private List<string> ResolveTypes(WxrExportOptions options)
     {
-        List<string> types;
         if (options.IsAll)
         {
-            types = [.. _types.All.Where(static t => t.IsPublic || t.ShowInAdmin || t.Name is MediaContentType.Name or NavigationContent.Type or NavigationOverlayTemplate.Type).Select(static t => t.Name)];
+            var types = _types.All
+                .Where(static t => t.IsPublic || t.ShowInAdmin || t.Name is MediaContentType.Name or NavigationContent.Type or NavigationOverlayTemplate.Type)
+                .Select(static t => t.Name)
+                .ToList();
             if (_types.Find(MediaContentType.Name) is not null && !types.Contains(MediaContentType.Name, StringComparer.Ordinal))
             {
                 types.Add(MediaContentType.Name);
             }
-        }
-        else
-        {
-            if (_types.Find(options.Content) is null)
-            {
-                throw new ContentException($"内容类型 {options.Content} 未注册");
-            }
-
-            types = [options.Content];
+            return types;
         }
 
-        var result = new List<Content>();
-        foreach (var type in types)
+        if (_types.Find(options.Content) is null)
         {
-            var query = new ContentQuery { Types = [type], NoCache = true, PageSize = PageSize, Order = ContentOrder.PublishedAscending };
-            if (!options.IsAll)
+            throw new ContentException($"内容类型 {options.Content} 未注册");
+        }
+
+        return [options.Content];
+    }
+
+    /// <summary>构造单类型的游标基础查询：按类型导时下推作者、状态、分类与站点时区年月范围，都不走查询缓存，按发布时间正序。</summary>
+    private static ContentQuery BuildQuery(string type, WxrExportOptions options, TimeZoneInfo zone)
+    {
+        var query = new ContentQuery { Types = [type], NoCache = true, Page = 1, PageSize = PageSize, Order = ContentOrder.PublishedAscending };
+        if (!options.IsAll)
+        {
+            if (options.AuthorId is { } author)
             {
-                if (options.AuthorId is { } author)
-                {
-                    query = query with { AuthorId = author };
-                }
-
-                if (options.Status is { Length: > 0 } status)
-                {
-                    query = query with { Statuses = [status] };
-                }
-
-                if (options.Category is { Length: > 0 } category && type == PostTypeName)
-                {
-                    query = query.InTerm(TaxonomyNames.Category, category);
-                }
+                query = query with { AuthorId = author };
             }
 
-            for (var page = 1; ; page++)
+            if (options.Status is { Length: > 0 } status)
             {
-                var result0 = await _contents.QueryAsync(query with { Page = page }, cancellationToken);
-                result.AddRange(result0.Items);
-                if (!result0.HasNext)
-                {
-                    break;
-                }
+                query = query with { Statuses = [status] };
+            }
+
+            if (options.Category is { Length: > 0 } category && type == PostTypeName)
+            {
+                query = query.InTerm(TaxonomyNames.Category, category);
+            }
+
+            if (options.From is { } from)
+            {
+                query = query with { PublicationFrom = LocalMonthStartUtc(from.Year, from.Month, zone) };
+            }
+
+            if (options.To is { } to)
+            {
+                var nextMonth = new DateOnly(to.Year, to.Month, 1).AddMonths(1);
+                query = query with { PublicationUntil = LocalMonthStartUtc(nextMonth.Year, nextMonth.Month, zone) };
             }
         }
 
-        if (!options.IsAll && (options.From is not null || options.To is not null))
+        return query;
+    }
+
+    private static DateTimeOffset LocalMonthStartUtc(int year, int month, TimeZoneInfo zone)
+    {
+        var local = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        while (zone.IsInvalidTime(local))
         {
-            // 日期范围按站点时区的年月：From 是那个月第一天起，To 是那个月最后一天止（WordPress 同）
-            result.RemoveAll(c =>
+            local = local.AddMinutes(1);
+        }
+
+        var offset = zone.IsAmbiguousTime(local)
+            ? zone.GetAmbiguousTimeOffsets(local).Max()
+            : zone.GetUtcOffset(local);
+        return new DateTimeOffset(local, offset).ToUniversalTime();
+    }
+
+    private async IAsyncEnumerable<IReadOnlyList<Content>> QueryBatchesAsync(ContentQuery baseQuery, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        ContentCursor? cursor = null;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var page = await _contents.QueryAsync(cursor is null ? baseQuery : baseQuery with { PublishedAfterCursor = cursor }, cancellationToken).ConfigureAwait(false);
+            if (page.Items.Count == 0)
             {
-                var local = TimeZoneInfo.ConvertTime(c.PublishedAt ?? c.CreatedAt, zone);
-                var day = DateOnly.FromDateTime(local.DateTime);
-                return (options.From is { } from && day < new DateOnly(from.Year, from.Month, 1))
-                    || (options.To is { } to && day >= new DateOnly(to.Year, to.Month, 1).AddMonths(1));
-            });
+                yield break;
+            }
+
+            yield return page.Items;
+            if (page.Items.Count < PageSize)
+            {
+                yield break;
+            }
+
+            var last = page.Items[^1];
+            cursor = new ContentCursor(last.PublishedAt ?? last.CreatedAt, last.Id);
+        }
+    }
+
+    private async Task CollectCommentAuthorsAsync(long contentId, HashSet<long> authorIds, CancellationToken cancellationToken)
+    {
+        for (var page = 1; ; page++)
+        {
+            var comments = await _comments!.QueryAsync(new CommentQuery { ContentId = contentId, Page = page, PageSize = CommentQuery.MaxPageSize, Order = CommentOrder.OldestFirst }, cancellationToken).ConfigureAwait(false);
+            foreach (var comment in comments.Items)
+            {
+                if (comment.UserId is { } userId)
+                {
+                    authorIds.Add(userId);
+                }
+            }
+            if (comments.Items.Count < CommentQuery.MaxPageSize)
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task CollectEditorNoteAuthorsAsync(long contentId, HashSet<long> authorIds, CancellationToken cancellationToken)
+    {
+        for (var page = 1; ; page++)
+        {
+            var notes = await _editorNotes!.QueryAsync(contentId, page, CommentQuery.MaxPageSize, cancellationToken).ConfigureAwait(false);
+            foreach (var note in notes.Items)
+            {
+                if (note.UserId is { } userId)
+                {
+                    authorIds.Add(userId);
+                }
+                foreach (var mentioned in EditorNoteTransfer.MentionedUsers(note.Body))
+                {
+                    authorIds.Add(mentioned);
+                }
+            }
+            if (notes.Items.Count < notes.PageSize)
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task<List<Comment>> LoadCommentsAsync(long contentId, CancellationToken cancellationToken)
+    {
+        var result = new List<Comment>();
+        if (_comments is null)
+        {
+            return result;
+        }
+
+        for (var page = 1; ; page++)
+        {
+            var comments = await _comments.QueryAsync(new CommentQuery { ContentId = contentId, Page = page, PageSize = CommentQuery.MaxPageSize, Order = CommentOrder.OldestFirst }, cancellationToken).ConfigureAwait(false);
+            if (comments.Items.Count > 0)
+            {
+                result.AddRange(comments.Items);
+            }
+            if (comments.Items.Count < CommentQuery.MaxPageSize)
+            {
+                break;
+            }
         }
 
         return result;
     }
 
-    /// <summary>「所有内容」导全部分类法的全部术语；按类型导只导挂在导出内容上的。</summary>
-    private async Task<List<Term>> TermsToExportAsync(WxrExportOptions options, IReadOnlyDictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>> termsByContent, CancellationToken cancellationToken)
+    private async Task<List<Comment>> LoadEditorNotesAsync(long contentId, CancellationToken cancellationToken)
     {
-        var terms = new Dictionary<long, Term>();
-        if (options.IsAll)
+        var result = new List<Comment>();
+        if (_editorNotes is null)
         {
-            foreach (var taxonomy in _taxonomies.All)
-            {
-                for (var page = 1; ; page++)
-                {
-                    var result = await _terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, Page = page, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Slug }, cancellationToken);
-                    foreach (var term in result.Items)
-                    {
-                        terms[term.Id] = term;
-                    }
+            return result;
+        }
 
-                    if (result.Items.Count < TermQuery.MaxPageSize)
-                    {
-                        break;
-                    }
+        for (var page = 1; ; page++)
+        {
+            var notes = await _editorNotes.QueryAsync(contentId, page, CommentQuery.MaxPageSize, cancellationToken).ConfigureAwait(false);
+            if (notes.Items.Count > 0)
+            {
+                result.AddRange(notes.Items);
+            }
+            if (notes.Items.Count < notes.PageSize)
+            {
+                break;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>「所有内容」导全部分类法的全部术语。</summary>
+    private async Task LoadAllTermsAsync(Dictionary<long, Term> terms, CancellationToken cancellationToken)
+    {
+        foreach (var taxonomy in _taxonomies.All)
+        {
+            for (var page = 1; ; page++)
+            {
+                var result = await _terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, Page = page, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Slug }, cancellationToken).ConfigureAwait(false);
+                foreach (var term in result.Items)
+                {
+                    terms[term.Id] = term;
+                }
+
+                if (result.Items.Count < TermQuery.MaxPageSize)
+                {
+                    break;
                 }
             }
         }
-        else
-        {
-            foreach (var term in termsByContent.Values.SelectMany(static t => t.Values).SelectMany(static t => t))
-            {
-                terms[term.Id] = term;
-            }
-        }
-
-        // 父术语排在子术语前面（WordPress 导入器按出现顺序建，父不在就先留空再补）
-        return [.. terms.Values.OrderBy(static t => t.ParentId is null ? 0 : 1).ThenBy(static t => t.Taxonomy, StringComparer.Ordinal).ThenBy(static t => t.Id)];
     }
 
-    private async Task WriteItemAsync(XmlWriter writer, Content content, IReadOnlyDictionary<long, User> authors, IReadOnlyDictionary<string, IReadOnlyList<Term>>? terms, MediaItem? media, SiteInfo site, TimeZoneInfo zone, IReadOnlyList<Comment> comments, IReadOnlyList<Comment> editorNotes, CancellationToken cancellationToken)
+    private async Task WriteItemAsync(XmlWriter writer, Content content, Dictionary<long, User> authors, IReadOnlyDictionary<string, IReadOnlyList<Term>>? terms, MediaItem? media, string? permalink, SiteInfo site, TimeZoneInfo zone, IReadOnlyList<Comment> comments, IReadOnlyList<Comment> editorNotes, CancellationToken cancellationToken)
     {
         var isMedia = content.Type == MediaContentType.Name;
         var published = content.PublishedAt ?? content.CreatedAt;
-        var link = _router.PermalinkFor(content) is { } permalink ? site.Absolute(permalink) : site.Absolute(string.Create(CultureInfo.InvariantCulture, $"/?p={content.Id}"));
+        var link = permalink is not null ? site.Absolute(permalink) : site.Absolute(string.Create(CultureInfo.InvariantCulture, $"/?p={content.Id}"));
 
         await writer.WriteStartElementAsync(null, "item", null);
         await writer.WriteElementStringAsync(null, "title", null, content.Title);

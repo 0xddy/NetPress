@@ -75,14 +75,14 @@ internal sealed class MemcachedObjectCache(MemcachedBackend backend, TimeProvide
     {
         using var storage = backend.Acquire();
         var physical = Key(storage, key);
-        Unpack(storage, physical, storage.Read(physical), includeValue: false, CancellationToken.None);
+        Unpack(storage, physical, storage.Read(physical), includeValue: false, forceRefresh: true, CancellationToken.None);
     }
 
     public async Task RefreshAsync(string key, CancellationToken token = default)
     {
         using var storage = backend.Acquire();
         var physical = Key(storage, key);
-        await UnpackAsync(storage, physical, await storage.ReadAsync(physical, token), includeValue: false, token);
+        await UnpackAsync(storage, physical, await storage.ReadAsync(physical, token), includeValue: false, forceRefresh: true, token);
     }
 
     public void Remove(string key)
@@ -97,21 +97,27 @@ internal sealed class MemcachedObjectCache(MemcachedBackend backend, TimeProvide
         await storage.RemoveAsync(Key(storage, key), token);
     }
 
-    private byte[]? Unpack(MemcachedStorage storage, string physical, IGetOperationResult<byte[]> result, bool includeValue, CancellationToken token)
+    private byte[]? Unpack(MemcachedStorage storage, string physical, IGetOperationResult<byte[]> result, bool includeValue, CancellationToken token) =>
+        Unpack(storage, physical, result, includeValue, forceRefresh: false, token);
+
+    private byte[]? Unpack(MemcachedStorage storage, string physical, IGetOperationResult<byte[]> result, bool includeValue, bool forceRefresh, CancellationToken token)
     {
-        if (TryPrepareRefresh(result, out var entry, out var next, out var lifetime) && entry is not null)
+        if (TryPrepareRefresh(result, forceRefresh, out var entry, out _, out var lifetime) && entry is not null)
             storage.Refresh(physical, entry, lifetime, result.Cas, token);
         return includeValue && entry is not null ? entry[HeaderLength..] : null;
     }
 
-    private async ValueTask<byte[]?> UnpackAsync(MemcachedStorage storage, string physical, IGetOperationResult<byte[]> result, bool includeValue, CancellationToken token)
+    private ValueTask<byte[]?> UnpackAsync(MemcachedStorage storage, string physical, IGetOperationResult<byte[]> result, bool includeValue, CancellationToken token) =>
+        UnpackAsync(storage, physical, result, includeValue, forceRefresh: false, token);
+
+    private async ValueTask<byte[]?> UnpackAsync(MemcachedStorage storage, string physical, IGetOperationResult<byte[]> result, bool includeValue, bool forceRefresh, CancellationToken token)
     {
-        if (TryPrepareRefresh(result, out var entry, out _, out var lifetime) && entry is not null)
+        if (TryPrepareRefresh(result, forceRefresh, out var entry, out _, out var lifetime) && entry is not null)
             await storage.RefreshAsync(physical, entry, lifetime, result.Cas, token);
         return includeValue && entry is not null ? entry[HeaderLength..] : null;
     }
 
-    private bool TryPrepareRefresh(IGetOperationResult<byte[]> result, out byte[]? entry, out long next, out TimeSpan lifetime)
+    private bool TryPrepareRefresh(IGetOperationResult<byte[]> result, bool forceRefresh, out byte[]? entry, out long next, out TimeSpan lifetime)
     {
         entry = null;
         next = 0;
@@ -130,9 +136,9 @@ internal sealed class MemcachedObjectCache(MemcachedBackend backend, TimeProvide
         next = Earlier(absolute, Add(now, sliding));
         if (next <= expires)
             return false;
-        // 避免每次读取都触发 CAS 写风暴：仅当剩余窗口推进超过阈限（滑动期 1/4 或接近过期）时刷新。
+        // 普通读取避免每次触发 CAS 写风暴；显式 Refresh / RefreshAsync 跳过节流直接顺延滑动窗口。
         var threshold = sliding >= TimeSpan.FromSeconds(4).Ticks ? sliding / 4 : TimeSpan.FromSeconds(1).Ticks;
-        if (next - expires < threshold && expires - now > threshold)
+        if (!forceRefresh && next - expires < threshold && expires - now > threshold)
             return false;
         BinaryPrimitives.WriteInt64LittleEndian(buffer.AsSpan(16), next);
         lifetime = TimeSpan.FromTicks(next - now);

@@ -21,7 +21,7 @@ namespace NetPress.Routing;
 /// 固定链接设置（<see cref="PermalinkSettings"/>，同 WordPress「设置 → 固定链接」）改写两处：文章（<c>post</c>）的链接结构——WordPress 的结构标签，
 /// 空串是「朴素」<c>/?p=123</c>——与分类目录 / 标签归档的前缀。设置每次从 <see cref="PermalinkSettingsProvider"/> 取，改了不用重建 Shell。
 /// </summary>
-public sealed partial class PermalinkRouter : ISlugPermalinkRouter
+public sealed partial class PermalinkRouter : ISlugPermalinkRouter, IBatchPermalinkRouter
 {
     private const string SearchSegment = "search";
     private const string PageSegment = "page";
@@ -39,13 +39,14 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
     private readonly ISiteInfo? _site;
     private readonly IServiceScopeFactory? _scopes;
     private readonly TimeProvider _time;
+    private readonly bool _searchEnabled;
     private Tables? _tables;
 
     /// <summary>由注册表构建（不读固定链接设置：各类型用自己声明的固定链接）。</summary>
     /// <param name="types">冻结后的内容类型注册表。</param>
     /// <param name="taxonomies">冻结后的分类法注册表。</param>
     public PermalinkRouter(IContentTypeRegistry types, ITaxonomyRegistry taxonomies)
-        : this(types, taxonomies, null, null, null, null)
+        : this(types, taxonomies, null, null, null, null, true)
     {
     }
 
@@ -57,6 +58,11 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
     /// <param name="scopes">作用域工厂（<c>%category%</c> / <c>%author%</c> 要查术语与作者的 slug）；<see langword="null"/> 时这两个标签用占位。</param>
     /// <param name="time">时间源（新建内容的链接样例用「现在」）；<see langword="null"/> 为系统时间。</param>
     public PermalinkRouter(IContentTypeRegistry types, ITaxonomyRegistry taxonomies, PermalinkSettingsProvider? settings, ISiteInfo? site, IServiceScopeFactory? scopes, TimeProvider? time)
+        : this(types, taxonomies, settings, site, scopes, time, true)
+    {
+    }
+
+    internal PermalinkRouter(IContentTypeRegistry types, ITaxonomyRegistry taxonomies, PermalinkSettingsProvider? settings, ISiteInfo? site, IServiceScopeFactory? scopes, TimeProvider? time, bool searchEnabled)
     {
         ArgumentNullException.ThrowIfNull(types);
         ArgumentNullException.ThrowIfNull(taxonomies);
@@ -84,6 +90,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         _site = site;
         _scopes = scopes;
         _time = time ?? TimeProvider.System;
+        _searchEnabled = searchEnabled;
     }
 
     /// <inheritdoc />
@@ -117,7 +124,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
                 return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = ["page"], ContentId = pageId, Page = contentPage };
             }
             if (query?.ContainsKey("s") == true)
-                return Search(raw, query["s"].ToString(), query, page);
+                return _searchEnabled ? Search(raw, query["s"].ToString(), query, page) : RouteValues.NotFound(raw);
 
             if (query?["post_format"].ToString() is { Length: > 0 } format
                 && tables.TermArchives.FirstOrDefault(static a => a.Taxonomy == PostFormats.Taxonomy) is { } formatArchive)
@@ -131,7 +138,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
             return new RouteValues { Kind = RouteKind.FrontPage, Path = raw, Types = _frontTypes, Page = QueryPage(query, "paged") ?? page };
         }
 
-        if (segments.Length == 1 && segments[0] == SearchSegment)
+        if (_searchEnabled && segments.Length == 1 && segments[0] == SearchSegment)
             return Search(raw, query?["q"].ToString(), query, page);
 
         if (TryMatchDate(segments, out var date))
@@ -199,7 +206,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
 
         // 还没有内容（新建页的固定链接样例）：日期用现在，ID 用 0，分类 / 作者用占位
         return Current().Structures.TryGetValue(type, out var structure)
-            ? Expand(structure, slug, 0, _time.GetUtcNow(), null, null)
+            ? Expand(structure, slug, 0, _time.GetUtcNow(), (Content?)null, null)
             : permalink.Replace(SlugToken, Uri.EscapeDataString(slug), StringComparison.Ordinal);
     }
 
@@ -213,6 +220,143 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         }
 
         return Expand(structure, content.Slug, content.Id, content.PublishedAt ?? content.CreatedAt, content, content.AuthorId);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string?>> PermalinkForBatchAsync(IReadOnlyList<Content> items, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        var tables = Current();
+        var needsCategory = false;
+        var needsAuthor = false;
+        foreach (var content in items)
+        {
+            if (content.Type != MediaContentType.Name && tables.Structures.TryGetValue(content.Type, out var structure)
+                && _types.TryGetValue(content.Type, out var definition) && definition.IsPublic)
+            {
+                needsCategory |= structure.Contains("%category%", StringComparison.Ordinal);
+                needsAuthor |= structure.Contains("%author%", StringComparison.Ordinal);
+            }
+        }
+
+        Dictionary<long, string>? categorySlugs = null;
+        string? defaultCategorySlug = null;
+        Dictionary<long, string>? authorSlugs = null;
+        IHooks? hooks = null;
+
+        if ((needsCategory || needsAuthor) && _scopes is not null)
+        {
+            await using var scope = _scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetService<NetPressDbContext>();
+            hooks = scope.ServiceProvider.GetService<IHooks>();
+            if (db is not null)
+            {
+                if (needsCategory)
+                {
+                    var termIds = new HashSet<long>();
+                    foreach (var content in items)
+                    {
+                        if (content.Terms.TryGetValue(PermalinkSettings.CategoryTaxonomy, out var ids))
+                        {
+                            foreach (var id in ids)
+                            {
+                                termIds.Add(id);
+                            }
+                        }
+                    }
+
+                    categorySlugs = new Dictionary<long, string>(termIds.Count);
+                    foreach (var chunk in termIds.Chunk(500))
+                    {
+                        var rows = await db.Terms.AsNoTracking()
+                            .Where(t => t.Taxonomy == PermalinkSettings.CategoryTaxonomy && chunk.Contains(t.Id))
+                            .Select(static t => new { t.Id, t.Slug })
+                            .ToListAsync(cancellationToken);
+                        foreach (var row in rows)
+                        {
+                            categorySlugs[row.Id] = row.Slug;
+                        }
+                    }
+
+                    defaultCategorySlug = await db.Terms.AsNoTracking()
+                        .Where(static t => t.Taxonomy == PermalinkSettings.CategoryTaxonomy)
+                        .OrderBy(static t => t.Id)
+                        .Select(static t => t.Slug)
+                        .FirstOrDefaultAsync(cancellationToken);
+                }
+
+                if (needsAuthor)
+                {
+                    var authorIds = items.Where(static c => c.AuthorId.HasValue).Select(static c => c.AuthorId!.Value).Distinct().ToArray();
+                    authorSlugs = new Dictionary<long, string>(authorIds.Length);
+                    foreach (var chunk in authorIds.Chunk(500))
+                    {
+                        var rows = await db.UserProfiles.AsNoTracking()
+                            .Where(u => chunk.Contains(u.UserId))
+                            .Select(static u => new { u.UserId, u.Slug })
+                            .ToListAsync(cancellationToken);
+                        foreach (var row in rows)
+                        {
+                            authorSlugs[row.UserId] = row.Slug;
+                        }
+                    }
+                }
+            }
+        }
+
+        var results = new string?[items.Count];
+        for (var i = 0; i < items.Count; i++)
+        {
+            var content = items[i];
+            if (content.Type == MediaContentType.Name || !tables.Structures.TryGetValue(content.Type, out var structure)
+                || !_types.TryGetValue(content.Type, out var definition) || !definition.IsPublic)
+            {
+                results[i] = PermalinkFor(content.Type, content.Slug);
+                continue;
+            }
+
+            results[i] = Expand(structure, content.Slug, content.Id, content.PublishedAt ?? content.CreatedAt,
+                () => ResolveBatchCategorySlug(content, categorySlugs, defaultCategorySlug, hooks),
+                () => content.AuthorId is { } authorId && authorSlugs is not null && authorSlugs.TryGetValue(authorId, out var slug) ? slug : null);
+        }
+
+        return results;
+    }
+
+    private static string? ResolveBatchCategorySlug(Content content, Dictionary<long, string>? categorySlugs, string? defaultCategorySlug, IHooks? hooks)
+    {
+        if (categorySlugs is not null && content.Terms.TryGetValue(PermalinkSettings.CategoryTaxonomy, out var ids) && ids.Count > 0)
+        {
+            var fallback = ids.Min();
+            var selected = hooks?.Apply(PermalinkHooks.PrimaryTerm.For(PermalinkSettings.CategoryTaxonomy), fallback, content) ?? fallback;
+            if (ids.Contains(selected) && categorySlugs.TryGetValue(selected, out var chosen))
+            {
+                return chosen;
+            }
+
+            long bestId = long.MaxValue;
+            string? bestSlug = null;
+            foreach (var id in ids)
+            {
+                if (id < bestId && categorySlugs.TryGetValue(id, out var slug))
+                {
+                    bestId = id;
+                    bestSlug = slug;
+                }
+            }
+
+            if (bestSlug is not null)
+            {
+                return bestSlug;
+            }
+        }
+
+        return defaultCategorySlug;
     }
 
     /// <inheritdoc />
@@ -432,7 +576,10 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         "/" + string.Join('/', Split(template.Replace("%postname%", SlugToken, StringComparison.Ordinal)));
 
     /// <summary>按结构标签展开一条文章的链接。</summary>
-    private string Expand(string structure, string slug, long id, DateTimeOffset at, Content? content, long? authorId)
+    private string Expand(string structure, string slug, long id, DateTimeOffset at, Content? content, long? authorId) =>
+        Expand(structure, slug, id, at, () => CategorySlug(content), () => AuthorSlug(authorId));
+
+    private string Expand(string structure, string slug, long id, DateTimeOffset at, Func<string?> categorySlug, Func<string?> authorSlug)
     {
         if (structure.Length == 0)
         {
@@ -455,8 +602,8 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
                 "%second%" => local.ToString("ss", CultureInfo.InvariantCulture),
                 "%post_id%" => id.ToString(CultureInfo.InvariantCulture),
                 "%postname%" or SlugToken => Uri.EscapeDataString(slug),
-                "%category%" => Uri.EscapeDataString(CategorySlug(content) ?? "uncategorized"),
-                "%author%" => Uri.EscapeDataString(AuthorSlug(authorId) ?? "author"),
+                "%category%" => Uri.EscapeDataString(categorySlug() ?? "uncategorized"),
+                "%author%" => Uri.EscapeDataString(authorSlug() ?? "author"),
                 _ => token.Value,
             });
             position = token.Index + token.Length;

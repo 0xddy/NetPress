@@ -456,6 +456,28 @@ public sealed class TurboCacheScenarioTests
         Assert.Equal(RenderMarker(await PageAsync(Article)), RenderMarker(await PageAsync(Article)));
         Assert.Equal(afterWarmRender, RenderCount(factory));
 
+        // 10b. 复杂 Accept-Encoding（带 q=0 拒绝权重）绕过 L0 回源，不误回客户端拒收的压缩体；
+        // 定向 CDN 清理空列表与超单批上限必须显式返回 400 且不发外网请求。
+        var complexEncoding = await SendRawAsync(site, Article, ("Accept-Encoding", "gzip;q=0, br;q=0.5"));
+        Assert.Equal(StatusCodes.Status200OK, complexEncoding.StatusCode);
+        Assert.NotEqual("HIT-L0; gzip", complexEncoding.Headers["X-Turbo-Cache"].ToString());
+        Assert.NotEqual("gzip", complexEncoding.Headers.ContentEncoding.ToString());
+
+        var cdnPurgeUrl = ApiPrefix + "/cdn/purge";
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdn = new { provider = "cloudflare", zoneId = "zone-test", apiToken = "token-test" },
+        }, headers: admin, cancellationToken: Ct)).StatusCode);
+        var beforeCdnCalls = cdnSender.Requests.Count;
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", cdnPurgeUrl, new { paths = Array.Empty<string>() }, headers: admin, cancellationToken: Ct)).StatusCode);
+        var tooManyPaths = Enumerable.Range(1, 31).Select(static i => $"/p-{i}").ToArray();
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", cdnPurgeUrl, new { paths = tooManyPaths }, headers: admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(beforeCdnCalls, cdnSender.Requests.Count);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdn = new { provider = "none" },
+        }, headers: admin, cancellationToken: Ct)).StatusCode);
+
         // 11. 停用开关与卸载插件后彻底旁路且接口 404
         var disabled = await ApiClient.SendAsync(site, "PUT", Settings, new { enabled = false }, headers: admin, cancellationToken: Ct);
         AssertSettings(disabled, enabled: false, preset: "custom", lifetimeSeconds: 3600);

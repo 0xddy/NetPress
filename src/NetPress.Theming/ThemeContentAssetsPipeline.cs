@@ -34,31 +34,31 @@ internal sealed class ThemeContentAssetsPipeline : IShellPipelineContributor
     public void Configure(IApplicationBuilder app, ShellBuildContext context)
     {
         var directory = context.HostServices.GetRequiredService<ThemeDirectory>().ForShell(context);
-        var assetsRoots = new ConcurrentDictionary<string, (string CandidateDirectory, DateTime ManifestStamp, string? AssetsRoot)>(StringComparer.Ordinal);
+        var assetsRoots = new ConcurrentDictionary<string, (string CandidateDirectory, DateTime ManifestStamp, string? AssetsRoot, string? AssetVersion)>(StringComparer.Ordinal);
         app.Use(async (http, next) =>
         {
             if (!(HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)) ||
-                Find(directory, assetsRoots, http.Request.Path.Value) is not { } file || !ContentTypes.TryGetContentType(file, out var contentType))
+                Find(directory, assetsRoots, http.Request.Path.Value) is not { } found || !ContentTypes.TryGetContentType(found.File, out var contentType))
             {
                 await next(http);
                 return;
             }
 
-            var info = new FileInfo(file);
-            var tag = new EntityTagHeaderValue(string.Create(CultureInfo.InvariantCulture, $"\"{info.LastWriteTimeUtc.Ticks:x}-{info.Length:x}\""));
+            var info = new FileInfo(found.File);
+            var tag = new EntityTagHeaderValue(string.Create(CultureInfo.InvariantCulture, $"\"{found.AssetVersion}-{info.LastWriteTimeUtc.Ticks:x}-{info.Length:x}\""));
             http.Response.Headers.CacheControl = "public,no-cache";
             http.Response.Headers.XContentTypeOptions = "nosniff";
-            if (Path.GetExtension(file).Equals(".svg", StringComparison.OrdinalIgnoreCase))
+            if (Path.GetExtension(found.File).Equals(".svg", StringComparison.OrdinalIgnoreCase))
             {
                 http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
             }
-            await Results.File(file, contentType, lastModified: new DateTimeOffset(info.LastWriteTimeUtc), entityTag: tag, enableRangeProcessing: true).ExecuteAsync(http);
+            await Results.File(found.File, contentType, lastModified: new DateTimeOffset(info.LastWriteTimeUtc), entityTag: tag, enableRangeProcessing: true).ExecuteAsync(http);
         });
     }
 
-    private static string? Find(
+    private static (string File, string AssetVersion)? Find(
         ThemeDirectory directory,
-        ConcurrentDictionary<string, (string CandidateDirectory, DateTime ManifestStamp, string? AssetsRoot)> assetsRoots,
+        ConcurrentDictionary<string, (string CandidateDirectory, DateTime ManifestStamp, string? AssetsRoot, string? AssetVersion)> assetsRoots,
         string? path)
     {
         if (path is null || !path.StartsWith(Prefix, StringComparison.Ordinal) || path.Contains('\\', StringComparison.Ordinal))
@@ -75,8 +75,7 @@ internal sealed class ThemeContentAssetsPipeline : IShellPipelineContributor
         {
             return null;
         }
-        var assetsRoot = ResolveAssetsRoot(directory, assetsRoots, parts[0]);
-        if (assetsRoot is null)
+        if (ResolveAssetsRoot(directory, assetsRoots, parts[0]) is not { AssetsRoot: { } assetsRoot, AssetVersion: { } assetVersion })
         {
             return null;
         }
@@ -101,12 +100,12 @@ internal sealed class ThemeContentAssetsPipeline : IShellPipelineContributor
             }
         }
 
-        return file;
+        return (file, assetVersion);
     }
 
-    private static string? ResolveAssetsRoot(
+    private static (string? AssetsRoot, string? AssetVersion) ResolveAssetsRoot(
         ThemeDirectory directory,
-        ConcurrentDictionary<string, (string CandidateDirectory, DateTime ManifestStamp, string? AssetsRoot)> cache,
+        ConcurrentDictionary<string, (string CandidateDirectory, DateTime ManifestStamp, string? AssetsRoot, string? AssetVersion)> cache,
         string themeId)
     {
         var candidateDirectory = directory.CurrentDirectory(themeId) ?? Path.Combine(directory.Root, themeId);
@@ -116,7 +115,7 @@ internal sealed class ThemeContentAssetsPipeline : IShellPipelineContributor
             string.Equals(cached.CandidateDirectory, candidateDirectory, StringComparison.Ordinal) &&
             cached.ManifestStamp == manifestStamp)
         {
-            return cached.AssetsRoot;
+            return (cached.AssetsRoot, cached.AssetVersion);
         }
 
         if (cache.Count > 128)
@@ -124,8 +123,10 @@ internal sealed class ThemeContentAssetsPipeline : IShellPipelineContributor
             cache.Clear();
         }
 
-        var resolved = directory.Find(themeId) is { } theme ? Path.GetFullPath(theme.Path("assets")) : null;
-        cache[themeId] = (candidateDirectory, manifestStamp, resolved);
-        return resolved;
+        var theme = directory.Find(themeId);
+        var resolved = theme is not null ? Path.GetFullPath(theme.Path("assets")) : null;
+        var assetVersion = theme?.AssetVersion;
+        cache[themeId] = (candidateDirectory, manifestStamp, resolved, assetVersion);
+        return (resolved, assetVersion);
     }
 }

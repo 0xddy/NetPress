@@ -48,10 +48,10 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     private int _revision;
     private readonly SemaphoreSlim _refreshSettings = new(1, 1);
     internal SemaphoreSlim TemplateRefresh { get; } = new(1, 1);
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
+    private System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
     private readonly IReadOnlyList<string> _patternDirectories;
     private readonly Microsoft.Extensions.Localization.IStringLocalizer? _translator;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> _translationTables = new(StringComparer.OrdinalIgnoreCase);
+    private System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> _translationTables = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<Blocks.BlockPattern>? _inserterPatterns;
 
     internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger, NetPress.Liquid.ILiquidRegistry? liquid = null, IReadOnlyList<string>? patternDirectories = null, Microsoft.Extensions.Localization.IStringLocalizer? translator = null, IHttpContextAccessor? http = null)
@@ -74,10 +74,12 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
             layers.Add(provider);
         }
 
+        var activePluginTemplates = new List<string>(pluginTemplateDirectories.Count);
         foreach (var directory in pluginTemplateDirectories)
         {
             if (Directory.Exists(directory))
             {
+                activePluginTemplates.Add(directory);
                 var layer = new PluginTemplateLayer(directory);
                 _disposables.Add(layer);
                 layers.Add(layer);
@@ -137,7 +139,27 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
 
         templateOptions.TemplateCache = new ThemeTemplateCache();
         Renderer = new FluidViewRenderer(Options);
-        Resolver = new TemplateResolver(Files)
+        var overridesLayer = TemplateResolver.TemplateLayerIndex.FromOverrides(Overrides);
+        var coreLayer = TemplateResolver.TemplateLayerIndex.FromPaths(Core.Paths.Where(static p => p.StartsWith("templates/", StringComparison.Ordinal)));
+        Resolver = new TemplateResolver(Files, () =>
+        {
+            var index = new List<TemplateResolver.TemplateLayerIndex>(chain.Count + activePluginTemplates.Count + 2)
+            {
+                overridesLayer,
+            };
+            foreach (var theme in chain)
+            {
+                index.Add(TemplateResolver.TemplateLayerIndex.FromTemplatesDirectory(Path.Combine(theme.Directory, "templates")));
+            }
+
+            foreach (var directory in activePluginTemplates)
+            {
+                index.Add(TemplateResolver.TemplateLayerIndex.FromTemplatesDirectory(directory));
+            }
+
+            index.Add(coreLayer);
+            return index;
+        })
         {
             CacheTemplates = options.CacheTemplates,
             UseTwentyTwentyFiveHierarchy = chain.Any(static item => item.Manifest.Id == VisualTemplateFormat.TwentyTwentyFiveFrame),
@@ -515,7 +537,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     /// <param name="culture">区域性。</param>
     private IReadOnlyDictionary<string, string> TranslationsFor(CultureInfo culture) =>
         _cacheTemplates
-            ? _translationTables.GetOrAdd(culture.Name, _ => LoadTranslations(_layers, culture))
+            ? Volatile.Read(ref _translationTables).GetOrAdd(culture.Name, _ => LoadTranslations(_layers, culture))
             : LoadTranslations(_layers, culture);
 
     /// <summary>核心兜底模板。</summary>
@@ -590,9 +612,9 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         Interlocked.Increment(ref _revision);
         Files.Invalidate();
         Resolver.Invalidate();
-        _patterns.Clear();
+        Volatile.Write(ref _patterns, new(StringComparer.Ordinal));
         Volatile.Write(ref _blockTemplates, new(StringComparer.Ordinal));
-        _translationTables.Clear();
+        Volatile.Write(ref _translationTables, new(StringComparer.OrdinalIgnoreCase));
         _inserterPatterns = null;
         Options.TemplateOptions.TemplateCache = new ThemeTemplateCache();   // 片段缓存整体换掉（见 ThemeTemplateCache）
         Renderer = new FluidViewRenderer(Options);
@@ -757,7 +779,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
             return null;
         }
 
-        return _cacheTemplates ? _patterns.GetOrAdd(normalized, LoadPattern) : LoadPattern(normalized);
+        return _cacheTemplates ? Volatile.Read(ref _patterns).GetOrAdd(normalized, LoadPattern) : LoadPattern(normalized);
 
         Blocks.BlockTree? LoadPattern(string key)
         {
@@ -1434,10 +1456,13 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
                     query = query with { Types = allowed };
                 }
 
-                query = query with { PageSize = excluded.Count == 0 ? limit : Math.Min(limit + excluded.Count, Contents.ContentQuery.MaxPageSize) };
+                query = query with
+                {
+                    ExcludeIds = excluded.Count == 0 ? [] : [.. excluded.Order()],
+                    PageSize = limit,
+                };
                 var result = await contents.QueryAsync(query, page.CancellationToken);
-                var items = result.Items.Where(c => !excluded.Contains(c.Id)).Take(limit).ToList();
-                context.SetValue(variable, await views.CreateAsync(items, page.CancellationToken));
+                context.SetValue(variable, await views.CreateAsync(result.Items, page.CancellationToken));
             }
             catch (Contents.ContentException ex)
             {
@@ -1590,9 +1615,11 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
                 "published" or "published_desc" or "newest" => query.OrderBy(Contents.ContentOrder.PublishedDescending),
                 "published_asc" or "oldest" => query.OrderBy(Contents.ContentOrder.PublishedAscending),
                 "updated" or "updated_desc" => query.OrderBy(Contents.ContentOrder.UpdatedDescending),
+                "updated_asc" => query.OrderBy(Contents.ContentOrder.UpdatedAscending),
                 "title" => query.OrderBy(Contents.ContentOrder.TitleAscending),
                 "title_desc" => query.OrderBy(Contents.ContentOrder.TitleDescending),
                 "sort" or "sort_order" => query.OrderBy(Contents.ContentOrder.SortOrder),
+                "sort_desc" or "sort_order_desc" => query.OrderBy(Contents.ContentOrder.SortOrderDescending),
                 var field => query.OrderByFieldValue(field, descending),
             };
         }

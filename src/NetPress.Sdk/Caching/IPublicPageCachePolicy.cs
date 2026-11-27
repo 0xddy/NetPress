@@ -19,6 +19,9 @@ public sealed record PublicPageCacheRule(TimeSpan Lifetime, string Partition = "
     /// <summary>普通文案编辑后，允许在条目原有有效期内使用旧输出。访问条件或其它公开依赖发生变化时立即失效。</summary>
     public bool KeepDuringEditorialChanges { get; init; }
 
+    /// <summary>条目过期或普通编辑后的后台静默刷新（SWR）宽限时长；非正值表示不启用或沿用默认策略。</summary>
+    public TimeSpan StaleWhileRevalidate { get; init; }
+
     /// <summary>策略附带的依赖标签，随条目一起写入输出缓存与入口极速缓存，便于按策略统一清理。</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
 }

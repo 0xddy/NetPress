@@ -15,6 +15,7 @@ using NetPress.Hooks;
 using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Sites;
+using NetPress.Users;
 
 namespace NetPress.Media;
 
@@ -41,6 +42,9 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
     private readonly ILogger<MediaLibrary> _logger;
     private readonly IObjectCache? _cache;
     private readonly bool _hasDeleteParticipant;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IContentTypeRegistry? _contentTypes;
+    private readonly ICapabilityChecker? _capabilities;
 
     /// <summary>创建媒体库。</summary>
     /// <param name="db">核心数据库上下文。</param>
@@ -86,12 +90,18 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         ISiteInfo? site,
         IStringLocalizer? translator,
         IObjectCache? cache = null,
-        bool hasDeleteParticipant = false)
+        bool hasDeleteParticipant = false,
+        ICurrentUser? currentUser = null,
+        IContentTypeRegistry? contentTypes = null,
+        ICapabilityChecker? capabilities = null)
     {
         _site = site;
         _translator = translator ?? I18n.Source;
         _cache = cache;
         _hasDeleteParticipant = hasDeleteParticipant;
+        _currentUser = currentUser;
+        _contentTypes = contentTypes;
+        _capabilities = capabilities;
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(contents);
@@ -380,6 +390,74 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             // 按站点时区的那个月（同 WordPress 的 m=yyyymm 按 post_date）
             var (from, to) = MonthRange(year, month);
             source = source.Where(x => x.Content.CreatedAt >= from && x.Content.CreatedAt < to);
+        }
+
+        if (query.EnforceParentVisibility)
+        {
+            var user = _currentUser?.Principal;
+            if (user is null || !user.Identities.Any(static identity => identity.IsAuthenticated))
+            {
+                source = source.Where(x => x.File.AttachedTo == null || !_db.Contents.Any(p => p.Id == x.File.AttachedTo && (p.Status != ContentStatus.Published || p.Password != null)));
+            }
+            else if (!user.IsSystem())
+            {
+                var owned = _capabilities is null ? null : await _capabilities.CapabilitiesAsync(user, cancellationToken);
+                var allTypes = _contentTypes?.All ?? [];
+                var othersPrivate = new List<string>();
+                var othersPublished = new List<string>();
+                var othersUnpublished = new List<string>();
+                var ownPublished = new List<string>();
+                var ownUnpublished = new List<string>();
+                if (owned is not null)
+                {
+                    foreach (var definition in allTypes)
+                    {
+                        var group = definition.EffectiveCapabilityType;
+                        var canEditOthers = owned.Contains(Capabilities.Content(group, Capabilities.EditOthers));
+                        var canEditPublished = owned.Contains(Capabilities.Content(group, Capabilities.EditPublished));
+                        var canReadPrivate = owned.Contains(Capabilities.Content(group, Capabilities.ReadPrivate));
+                        var canEditOwn = owned.Contains(Capabilities.Content(group, Capabilities.Edit));
+
+                        if (canEditOthers && canEditPublished && canReadPrivate)
+                        {
+                            othersPrivate.Add(definition.Name);
+                        }
+                        else if (canEditOthers && canEditPublished)
+                        {
+                            othersPublished.Add(definition.Name);
+                        }
+                        else if (canEditOthers)
+                        {
+                            othersUnpublished.Add(definition.Name);
+                        }
+
+                        if (canEditOwn && canEditPublished)
+                        {
+                            ownPublished.Add(definition.Name);
+                        }
+                        else if (canEditOwn)
+                        {
+                            ownUnpublished.Add(definition.Name);
+                        }
+                    }
+                }
+
+                var userId = user.GetUserId();
+                var othersPrivateTypes = othersPrivate.ToArray();
+                var othersPublishedTypes = othersPublished.ToArray();
+                var othersUnpublishedTypes = othersUnpublished.ToArray();
+                var ownPublishedTypes = ownPublished.ToArray();
+                var ownUnpublishedTypes = ownUnpublished.ToArray();
+
+                source = source.Where(x => x.File.AttachedTo == null || !_db.Contents.Any(p => p.Id == x.File.AttachedTo && !(
+                    (p.Status == ContentStatus.Published && p.Password == null)
+                    || othersPrivateTypes.Contains(p.Type)
+                    || (p.Status != ContentStatus.Private && othersPublishedTypes.Contains(p.Type))
+                    || (p.Status != ContentStatus.Published && p.Status != ContentStatus.Scheduled && p.Status != ContentStatus.Private && othersUnpublishedTypes.Contains(p.Type))
+                    || (userId != null && p.AuthorId == userId && (
+                        ownPublishedTypes.Contains(p.Type)
+                        || (p.Status != ContentStatus.Published && p.Status != ContentStatus.Scheduled && p.Status != ContentStatus.Private && ownUnpublishedTypes.Contains(p.Type)))))));
+            }
         }
 
         var total = await source.CountAsync(cancellationToken);

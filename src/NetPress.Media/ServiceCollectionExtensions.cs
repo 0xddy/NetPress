@@ -78,7 +78,8 @@ public static class ServiceCollectionExtensions
                 provider.GetRequiredService<MediaOptions>(), provider.GetRequiredService<ILogger<MediaLibrary>>(),
                 provider.GetService<ISiteOptions>(), provider.GetService<IImageResizer>(), provider.GetService<IImageSizeRegistry>(),
                 provider.GetService<ISiteInfo>(), provider.GetService<IStringLocalizer>(),
-                provider.GetService<IObjectCache>(), hasDeleteParticipant: true));
+                provider.GetService<IObjectCache>(), hasDeleteParticipant: true,
+                provider.GetService<ICurrentUser>(), provider.GetService<IContentTypeRegistry>(), provider.GetService<ICapabilityChecker>()));
             shell.AddScoped<IMediaUsageQuery, MediaUsageQuery>();
         }));
         services.AddSingleton<IShellPipelineContributor, UploadsPipeline>();

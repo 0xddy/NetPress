@@ -37,9 +37,15 @@ internal static class ContentEmbedEndpoints
             return Results.NotFound();
         }
 
-        var origin = $"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}";
+        var site = sites.Current.ForPublic();
+        var publicBase = site.PublicUrl.TrimEnd('/');
+        var origin = string.IsNullOrWhiteSpace(publicBase)
+            ? $"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}"
+            : site.UrlFromRequest
+                ? publicBase + http.Request.PathBase.Value
+                : publicBase;
         var root = new Uri(origin + "/");
-        var canonical = origin + path;
+        var canonical = origin + (path.StartsWith('/') ? path : "/" + path);
         var options = new BlockRenderOptions
         {
             Context = new Dictionary<string, object?>
@@ -68,7 +74,6 @@ internal static class ContentEmbedEndpoints
         }, options, cancellationToken).ConfigureAwait(false)).Html.Value;
         var (picture, wide) = await PictureAsync(content, media, root, canonical, cancellationToken).ConfigureAwait(false);
         var commentLink = await CommentsAsync(http.RequestServices, content, type, canonical, translator, cancellationToken).ConfigureAwait(false);
-        var site = sites.Current;
         var icon = site.IconId is { } iconId && await media.GetAsync(iconId, cancellationToken).ConfigureAwait(false) is { IsImage: true } siteIcon &&
             ImageUrl(root, media, siteIcon, "thumbnail") is { } iconUrl
                 ? $"<img class=\"wp-embed-site-icon\" src=\"{Html.Escape(iconUrl)}\" alt=\"\" width=\"25\" height=\"25\">" : "";

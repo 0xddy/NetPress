@@ -29,18 +29,21 @@ internal sealed class TurboPagePolicy(TurboSettingsStore settings) : IPublicPage
         var partition = TurboPresets.BuildPartition(config, variant.Partition);
         http.Items[typeof(TurboPagePolicy)] = config;
 
+        var allowSwr = config.SwrGraceSeconds > 0
+            && variant.Partition.Length == 0
+            && !http.Request.PathBase.HasValue
+            && http.Request.Headers.Authorization.Count == 0
+            && http.User.Identity?.IsAuthenticated != true
+            && !http.Request.QueryString.HasValue;
+
         return new PublicPageCacheRule(TimeSpan.FromSeconds(config.LifetimeSeconds), partition)
         {
             StoreKey = config.Storage == "memory" ? null : config.Storage,
             PublicCookies = variant.Cookies,
             VaryByHeaders = vary,
             Tags = [config.Tag],
-            KeepDuringEditorialChanges = config.SwrGraceSeconds > 0
-                && variant.Partition.Length == 0
-                && !http.Request.PathBase.HasValue
-                && http.Request.Headers.Authorization.Count == 0
-                && http.User.Identity?.IsAuthenticated != true
-                && !http.Request.QueryString.HasValue,
+            KeepDuringEditorialChanges = allowSwr,
+            StaleWhileRevalidate = allowSwr ? TimeSpan.FromSeconds(config.SwrGraceSeconds) : TimeSpan.Zero,
         };
     }
 }

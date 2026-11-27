@@ -80,11 +80,12 @@ internal sealed record QueryPaginationState(ContentPage Result, Func<int, string
             var separator = target.IndexOf('?', StringComparison.Ordinal);
             var path = separator < 0 ? target : target[..separator];
             var values = new Dictionary<string, StringValues>(query, StringComparer.OrdinalIgnoreCase);
+            // 目标路由决定最终页码表示，移除已消费的旧 paged 参数避免拼出 /page/3?paged=2。
+            values.Remove("paged");
             if (request.IsSearch)
             {
-                // 搜索分页链接使用标准路径和 q；旧的页码会覆盖目标路径。
+                // 搜索分页链接使用标准路径和 q；旧的 s 参数由目标路径替代。
                 values.Remove("s");
-                values.Remove("paged");
             }
             if (separator >= 0)
             {

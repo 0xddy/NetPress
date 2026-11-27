@@ -427,16 +427,25 @@ public sealed class UserDirectory : IUserDirectory
             return UserSaveResult.Rejected(errors);
         }
 
+        var previousHash = account.PasswordHash;
         account.PasswordHash = _users.PasswordHasher.HashPassword(account, password);
-        await _users.UpdateSecurityStampAsync(account);
-        var updated = await _users.UpdateAsync(account);
-        if (!updated.Succeeded)
+        await using (var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null)
         {
-            return UserSaveResult.Rejected([.. updated.Errors.Select(static e => e.Description)]);
+            var stamped = await _users.UpdateSecurityStampAsync(account);
+            if (!stamped.Succeeded)
+            {
+                account.PasswordHash = previousHash;
+                return UserSaveResult.Rejected([.. stamped.Errors.Select(static e => e.Description)]);
+            }
+
+            await RevokeAccessTokensAsync(id, cancellationToken);
+            if (tx is not null)
+            {
+                await tx.CommitAsync(cancellationToken);
+            }
         }
 
         AuthContext?.Invalidate(id);
-        await RevokeAccessTokensAsync(id, cancellationToken);
         var user = (await GetAsync(id, cancellationToken))!;
         await _hooks.DoAsync(UserHooks.PasswordChanged, new UserPasswordChanged(user, ByReset: false), cancellationToken);
         return UserSaveResult.Saved(user);
@@ -479,16 +488,24 @@ public sealed class UserDirectory : IUserDirectory
             return UserSaveResult.Rejected(["这个链接已失效。"]);
         }
 
-        // Identity 的 ResetPasswordAsync 自己验令牌、跑密码校验器、改哈希并更新安全戳（所有会话失效）
-        var result = await _users.ResetPasswordAsync(account, token, password);
-        if (!result.Succeeded)
+        await using (var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null)
         {
-            var messages = result.Errors.Select(static e => e.Code == "InvalidToken" ? "这个链接已失效，重新申请一次。" : e.Description).Distinct(StringComparer.Ordinal).ToList();
-            return UserSaveResult.Rejected(messages);
+            // Identity 的 ResetPasswordAsync 自己验令牌、跑密码校验器、改哈希并更新安全戳（所有会话失效）
+            var result = await _users.ResetPasswordAsync(account, token, password);
+            if (!result.Succeeded)
+            {
+                var messages = result.Errors.Select(static e => e.Code == "InvalidToken" ? "这个链接已失效，重新申请一次。" : e.Description).Distinct(StringComparer.Ordinal).ToList();
+                return UserSaveResult.Rejected(messages);
+            }
+
+            await RevokeAccessTokensAsync(id, cancellationToken);
+            if (tx is not null)
+            {
+                await tx.CommitAsync(cancellationToken);
+            }
         }
 
         AuthContext?.Invalidate(id);
-        await RevokeAccessTokensAsync(id, cancellationToken);
         var user = (await GetAsync(id, cancellationToken))!;
         await _hooks.DoAsync(UserHooks.PasswordChanged, new UserPasswordChanged(user, ByReset: true), cancellationToken);
         return UserSaveResult.Saved(user);

@@ -734,6 +734,11 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             rows = rows.Where(c => c.Status != ContentStatus.Private || c.AuthorId == privateAuthor);
         }
 
+        if (query.ExcludeProtected)
+        {
+            rows = rows.Where(static c => EF.Property<string?>(c, nameof(ContentRecord.Password)) == null);
+        }
+
         if (query.Slug is { } slug)
         {
             rows = rows.Where(c => c.Slug == slug);
@@ -797,7 +802,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         {
             var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim().ToLowerInvariant()) + "%";
             rows = rows.Where(c => EF.Functions.Like(ContentSearchFunctions.Fold(c.Title)!, pattern, DatabaseDialect.LikeEscape)
-                || (c.Excerpt != null && EF.Functions.Like(ContentSearchFunctions.Fold(c.Excerpt)!, pattern, DatabaseDialect.LikeEscape)));
+                || (EF.Property<string?>(c, nameof(ContentRecord.Password)) == null && c.Excerpt != null && EF.Functions.Like(ContentSearchFunctions.Fold(c.Excerpt)!, pattern, DatabaseDialect.LikeEscape)));
         }
 
         if (query.PublishedBefore is { } publishedBefore)
@@ -1009,6 +1014,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             ContentOrder.TitleAscending => rows.OrderBy(c => c.Title).ThenBy(c => c.Id),
             ContentOrder.TitleDescending => rows.OrderByDescending(c => c.Title).ThenByDescending(c => c.Id),
             ContentOrder.SortOrder => rows.OrderBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
+            ContentOrder.SortOrderDescending => rows.OrderByDescending(c => c.SortOrder).ThenByDescending(c => c.Title).ThenByDescending(c => c.Id),
             ContentOrder.PublishedDescending when publishedOnly => rows.OrderByDescending(c => c.PublishedAt).ThenByDescending(c => c.Id),
             _ => rows.OrderByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
         };
@@ -1030,6 +1036,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             ContentOrder.TitleAscending => rows.ThenBy(c => c.Title).ThenBy(c => c.Id),
             ContentOrder.TitleDescending => rows.ThenByDescending(c => c.Title).ThenByDescending(c => c.Id),
             ContentOrder.SortOrder => rows.ThenBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
+            ContentOrder.SortOrderDescending => rows.ThenByDescending(c => c.SortOrder).ThenByDescending(c => c.Title).ThenByDescending(c => c.Id),
             ContentOrder.PublishedDescending when publishedOnly => rows.ThenByDescending(c => c.PublishedAt).ThenByDescending(c => c.Id),
             _ => rows.ThenByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
         };
@@ -1065,7 +1072,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         text.AppendJoin(',', query.AuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.AppendJoin(',', query.ExcludeAuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         AppendValue(query.Search).Append('|');
-        text.Append(query.SearchBody ? 'b' : '-').Append(query.VisitorVisibility ? 'v' : '-').Append('|');
+        text.Append(query.SearchBody ? 'b' : '-').Append(query.VisitorVisibility ? 'v' : '-').Append(query.ExcludeProtected ? 'p' : '-').Append('|');
         text.Append(query.Page.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.PageSize.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.Offset.ToString(CultureInfo.InvariantCulture)).Append('|');
@@ -1668,7 +1675,17 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     {
         var source = database ?? _db;
         var taxonomy = _taxonomies.Find(filter.Taxonomy) ?? throw new ContentException($"分类法 {filter.Taxonomy} 没有注册");
-        var key = string.Create(CultureInfo.InvariantCulture, $"terms:resolve:{taxonomy.Name}:{(filter.IncludeChildren ? 1 : 0)}:{string.Join(',', filter.Slugs)}:{string.Join(',', filter.Ids)}");
+        var keyBuilder = new StringBuilder(64);
+        keyBuilder.Append("terms:resolve:")
+            .Append(taxonomy.Name.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(taxonomy.Name).Append('|')
+            .Append(filter.IncludeChildren ? '1' : '0').Append('|');
+        foreach (var slug in filter.Slugs)
+        {
+            keyBuilder.Append(slug.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(slug).Append(',');
+        }
+
+        keyBuilder.Append('|').AppendJoin(',', filter.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture)));
+        var key = keyBuilder.ToString();
         return bypass ? await ReadAsync(cancellationToken) : await _cache.GetOrCreateAsync(key, ReadAsync, [CacheTags.Terms], TermResolveTtl, cancellationToken);
 
         async ValueTask<IReadOnlyList<long>> ReadAsync(CancellationToken ct)

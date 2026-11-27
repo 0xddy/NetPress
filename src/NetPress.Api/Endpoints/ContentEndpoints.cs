@@ -9,6 +9,7 @@ using Microsoft.Extensions.Primitives;
 using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Contents;
+using NetPress.Media;
 using NetPress.Settings;
 using NetPress.Users;
 
@@ -69,6 +70,11 @@ public static class ContentEndpoints
         }
 
         var anonFieldFilter = !RequestIdentity.IsAuthenticated(http.User) && query.FieldFilters.Count > 0;
+        if (anonFieldFilter)
+        {
+            query = query with { ExcludeProtected = true };
+        }
+
         if (definition.IsPublic && !query.NoCache && !anonFieldFilter && await PublicRestResponseCache.ReadAsync(http) is { } cached)
         {
             return cached;
@@ -80,24 +86,18 @@ public static class ContentEndpoints
             query = query with { NoCache = true };
         }
         var result = await contents.QueryAsync(query, cancellationToken);
-        IReadOnlyList<Content> visibleItems = anonFieldFilter
-            ? [.. result.Items.Where(static item => !item.IsProtected)]
-            : result.Items;
-        var visibleTotal = anonFieldFilter
-            ? Math.Max(0, result.Total - (result.Items.Count - visibleItems.Count))
-            : result.Total;
         if (anonFieldFilter || result.Items.Any(static item => item.IsProtected))
         {
             http.Response.Headers.CacheControl = "private, no-store";
             PublicRestResponseCache.Exclude(http);
         }
-        Paging.WriteHeaders(http, result.Page, result.PageSize, visibleTotal);
-        var items = await writer.WriteAsync(visibleItems, IncludeSet.Parse(Value(q["include"])), http, cancellationToken);
+        Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
+        var items = await writer.WriteAsync(result.Items, IncludeSet.Parse(Value(q["include"])), http, cancellationToken);
         if (items.Any(HasEditorFields))
         {
             PublicRestResponseCache.Exclude(http);
         }
-        return Results.Ok(new PageResponse<System.Text.Json.Nodes.JsonObject>(items, result.Page, result.PageSize, visibleTotal));
+        return Results.Ok(new PageResponse<System.Text.Json.Nodes.JsonObject>(items, result.Page, result.PageSize, result.Total));
     }
 
     private static async Task<IResult> CustomFieldKeysAsync(HttpContext http, string type, long? id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
@@ -263,6 +263,18 @@ public static class ContentEndpoints
             return Denied(http, authorizer, ContentOperation.Read, content, translator);
         }
 
+        var attachedParent = false;
+        if (content.Type == MediaContentType.Name && http.RequestServices.GetService<IMediaLibrary>() is { } media
+            && await media.GetAsync(id, cancellationToken) is { } attachment)
+        {
+            if (!await MediaEndpoints.CanViewAttachmentAsync(http.User, attachment.AttachedTo, new Dictionary<long, Content?>(), contents, authorizer, cancellationToken))
+            {
+                return Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", id);
+            }
+
+            attachedParent = attachment.AttachedTo is not null;
+        }
+
         if (quickEdit && http.Request.Query.TryGetValue("parentSearch", out var parentSearch))
         {
             http.Response.Headers.CacheControl = "private, no-store";
@@ -293,9 +305,10 @@ public static class ContentEndpoints
 
         var include = IncludeSet.Parse(Value(http.Request.Query["include"]));
         // 关联数据、密码和修订权限可以在文章版本不变时改变响应。
-        if (include != IncludeSet.None || content.IsProtected || quickEdit || type == PatternContent.Type && editContext || http.Request.Query["revisionCount"] == "1")
+        if (include != IncludeSet.None || content.IsProtected || attachedParent || quickEdit || type == PatternContent.Type && editContext || http.Request.Query["revisionCount"] == "1")
         {
             http.Response.Headers.CacheControl = "private, no-store";
+            PublicRestResponseCache.Exclude(http);
         }
         else if (Etags.NotModified(http, content.Version))
         {
@@ -308,7 +321,7 @@ public static class ContentEndpoints
 
         // 保留写入时 If-Match 所需的版本标签。
         Etags.Write(http, content.Version);
-        if (include == IncludeSet.None && definition.IsPublic && !content.IsProtected && !quickEdit && !editContext && statuses.Find(content.Status)?.IsPublic == true
+        if (include == IncludeSet.None && definition.IsPublic && !content.IsProtected && !attachedParent && !quickEdit && !editContext && statuses.Find(content.Status)?.IsPublic == true
             && await PublicRestResponseCache.ReadAsync(http, content.Version.ToString(CultureInfo.InvariantCulture)) is { } cached)
         {
             return cached;
@@ -512,15 +525,10 @@ public static class ContentEndpoints
 
         if (Etags.PreconditionFails(http, existing.Version))
             return Problems.PreconditionFailed();
-        if (http.Request.Headers.IfMatch.Count > 0 && http.Request.Headers.IfMatch != "*" && contents is IVersionedContentDeletion versioned)
-        {
-            if (!await versioned.DeleteVersionAsync(id, existing.Version, cancellationToken))
-                return Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", id);
-        }
-        else
-        {
-            await contents.DeleteAsync(id, cancellationToken);
-        }
+        if (contents is not IVersionedContentDeletion versioned)
+            return Results.StatusCode(StatusCodes.Status501NotImplemented);
+        if (!await versioned.DeleteVersionAsync(id, existing.Version, cancellationToken))
+            return Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", id);
         return Results.NoContent();
     }
 
@@ -741,9 +749,11 @@ public static class ContentEndpoints
     {
         "published_asc" or "oldest" => ContentOrder.PublishedAscending,
         "updated_desc" or "updated" => ContentOrder.UpdatedDescending,
+        "updated_asc" => ContentOrder.UpdatedAscending,
         "title" or "title_asc" => ContentOrder.TitleAscending,
         "title_desc" => ContentOrder.TitleDescending,
         "sort" or "sort_order" => ContentOrder.SortOrder,
+        "sort_desc" or "sort_order_desc" => ContentOrder.SortOrderDescending,
         _ => ContentOrder.PublishedDescending,
     };
 

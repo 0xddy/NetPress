@@ -93,12 +93,12 @@ internal static class SeoDiscovery
             if (settings.LlmsMode is not ("auto" or "manual"))
                 return Takeover.Unhandled<IResult>();
 
-            var discovery = new DiscoverySite(services, site, router, settings, reading, token);
+            var discovery = new DiscoverySite(services, site, router, settings, reading, cache, cachePrefix, token);
             var body = await CachedAsync(cache, cachePrefix + path, async _ => await discovery.LlmsAsync(), token);
             return Text(body ?? "", "text/plain", "noindex");
         }
 
-        var maps = new DiscoverySite(services, site, router, settings, reading, token);
+        var maps = new DiscoverySite(services, site, router, settings, reading, cache, cachePrefix, token);
         var route = maybeChild ? maps.MatchMap(path) : null;
         if (!index && route is null)
         {
@@ -228,6 +228,10 @@ internal static class SeoDiscovery
 
     private sealed record MapEntry(string Url, DateTimeOffset? LastModified = null, long? FeaturedMediaId = null, string? SocialImage = null, BlockTree? Body = null);
 
+    private sealed record ContentShard(int Page, DateTimeOffset? LastModified, ContentCursor? StartAfterCursor, int SkipLeading);
+
+    private sealed record ContentShardDirectory(IReadOnlyList<ContentShard> Shards);
+
     private sealed class DiscoverySite
     {
         private readonly IServiceProvider _services;
@@ -235,16 +239,20 @@ internal static class SeoDiscovery
         private readonly IPermalinkRouter _router;
         private readonly SeoSettings _settings;
         private readonly ReadingSettings _reading;
+        private readonly IObjectCache? _cache;
+        private readonly string _cachePrefix;
         private readonly CancellationToken _token;
         private readonly ContentTypeDefinition[] _types;
 
-        public DiscoverySite(IServiceProvider services, SiteInfo site, IPermalinkRouter router, SeoSettings settings, ReadingSettings reading, CancellationToken token)
+        public DiscoverySite(IServiceProvider services, SiteInfo site, IPermalinkRouter router, SeoSettings settings, ReadingSettings reading, IObjectCache? cache, string cachePrefix, CancellationToken token)
         {
             _services = services;
             _site = site;
             _router = router;
             _settings = settings;
             _reading = reading;
+            _cache = cache;
+            _cachePrefix = cachePrefix;
             _token = token;
             _types = [.. services.GetRequiredService<IContentTypeRegistry>().All
                 .Where(static type => type.IsPublic && type.Permalink is not null && type.Name != MediaContentType.Name)
@@ -280,6 +288,14 @@ internal static class SeoDiscovery
                 if (group.Kind == MapKind.Taxonomy && !includeTaxonomies)
                     continue;
 
+                if (group.Kind == MapKind.Content)
+                {
+                    var directory = await GetContentShardsAsync(group.Name);
+                    foreach (var shard in directory.Shards)
+                        AppendMap(xml, group, shard.Page, shard.LastModified);
+                    continue;
+                }
+
                 var count = 0;
                 var page = 1;
                 DateTimeOffset? lastModified = null;
@@ -311,19 +327,56 @@ internal static class SeoDiscovery
             }
 
             var entries = new List<MapEntry>(EntriesPerMap);
-            var skip = (long)(route.Page - 1) * EntriesPerMap;
-            var remaining = skip;
-            await foreach (var entry in EntriesAsync(route.Group, skip))
+            if (route.Group.Kind == MapKind.Content)
             {
-                if (remaining > 0)
+                var directory = await GetContentShardsAsync(route.Group.Name);
+                if (route.Page > directory.Shards.Count)
+                    return null;
+                var shard = directory.Shards[route.Page - 1];
+                if (shard.SkipLeading == 0)
                 {
-                    remaining--;
-                    continue;
+                    foreach (var leading in LeadingContentEntries(route.Group.Name))
+                    {
+                        entries.Add(leading);
+                        if (entries.Count == EntriesPerMap)
+                            break;
+                    }
                 }
+                if (entries.Count < EntriesPerMap)
+                {
+                    await foreach (var batch in ReadContentCursorBatchesAsync(route.Group.Name, shard.StartAfterCursor))
+                    {
+                        var urls = await ResolveIndexableUrlsAsync(batch);
+                        for (var i = 0; i < batch.Count; i++)
+                        {
+                            if (urls[i] is not { } url)
+                                continue;
+                            var content = batch[i];
+                            entries.Add(new MapEntry(url, content.UpdatedAt, content.FeaturedMediaId, content.Fields.GetText(SeoFields.OpenGraphImage), content.Body));
+                            if (entries.Count == EntriesPerMap)
+                                break;
+                        }
+                        if (entries.Count == EntriesPerMap)
+                            break;
+                    }
+                }
+            }
+            else
+            {
+                var skip = (long)(route.Page - 1) * EntriesPerMap;
+                var remaining = skip;
+                await foreach (var entry in EntriesAsync(route.Group, skip))
+                {
+                    if (remaining > 0)
+                    {
+                        remaining--;
+                        continue;
+                    }
 
-                entries.Add(entry);
-                if (entries.Count == EntriesPerMap)
-                    break;
+                    entries.Add(entry);
+                    if (entries.Count == EntriesPerMap)
+                        break;
+                }
             }
             if (entries.Count == 0)
                 return null;
@@ -438,23 +491,139 @@ internal static class SeoDiscovery
             _ => AuthorEntriesAsync(),
         };
 
-        private async IAsyncEnumerable<MapEntry> ContentEntriesAsync(string type, long skip = 0)
+        private List<MapEntry> LeadingContentEntries(string type)
         {
-            var firstType = _types.FirstOrDefault(static type => type.ShowOnFrontPage) ?? _types.FirstOrDefault();
-            var leading = 0L;
+            var leading = new List<MapEntry>(2);
+            var firstType = _types.FirstOrDefault(static item => item.ShowOnFrontPage) ?? _types.FirstOrDefault();
             if ((_reading.FrontPage != FrontPageMode.Page || _reading.FrontPageId is null) && _settings.Home.Index
                 && firstType?.Name == type && SeoText.Url(_site, _router.FrontPage()) is { } home)
             {
-                leading++;
-                yield return new MapEntry(home);
+                leading.Add(new MapEntry(home));
             }
             if (_settings.ForType(type).Index && SeoText.Url(_site, _router.ArchiveFor(type), canonical: true) is { } archive)
             {
-                leading++;
-                yield return new MapEntry(archive);
+                leading.Add(new MapEntry(archive));
+            }
+            return leading;
+        }
+
+        private async Task<ContentShardDirectory> GetContentShardsAsync(string type)
+        {
+            if (_cache is null)
+                return await BuildContentShardsAsync(type, _token);
+            var key = _cachePrefix + "shards:content:" + type;
+            return await _cache.GetOrCreateAsync(key, ct => new ValueTask<ContentShardDirectory>(BuildContentShardsAsync(type, ct)),
+                [CacheTags.AnyType, CacheTags.Contents, CacheTags.Terms, SeoToolsPlugin.Id], TimeSpan.FromMinutes(5), _token);
+        }
+
+        private async Task<ContentShardDirectory> BuildContentShardsAsync(string type, CancellationToken ct)
+        {
+            var leading = LeadingContentEntries(type);
+            var shards = new List<ContentShard>();
+            var page = 1;
+            var count = leading.Count;
+            DateTimeOffset? lastModified = null;
+            ContentCursor? shardStartCursor = null;
+            var shardSkipLeading = 0;
+            ContentCursor? lastSeenCursor = null;
+
+            await foreach (var batch in ReadContentCursorBatchesAsync(type, startAfter: null, ct))
+            {
+                var urls = await ResolveIndexableUrlsAsync(batch, ct);
+                for (var i = 0; i < batch.Count; i++)
+                {
+                    var content = batch[i];
+                    if (urls[i] is not null)
+                    {
+                        if (count == 0)
+                        {
+                            shardStartCursor = lastSeenCursor;
+                            shardSkipLeading = leading.Count;
+                        }
+                        if (lastModified is null || content.UpdatedAt > lastModified)
+                            lastModified = content.UpdatedAt;
+                        count++;
+                        if (count == EntriesPerMap)
+                        {
+                            shards.Add(new ContentShard(page++, lastModified, shardStartCursor, shardSkipLeading));
+                            count = 0;
+                            lastModified = null;
+                        }
+                    }
+                    lastSeenCursor = new ContentCursor(content.PublishedAt ?? content.CreatedAt, content.Id);
+                }
+            }
+            if (count > 0)
+                shards.Add(new ContentShard(page, lastModified, shardStartCursor, shardSkipLeading));
+            return new ContentShardDirectory(shards);
+        }
+
+        private async IAsyncEnumerable<IReadOnlyList<Content>> ReadContentCursorBatchesAsync(string type, ContentCursor? startAfter, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        {
+            var token = ct == default ? _token : ct;
+            var store = _services.GetRequiredService<IContentStore>();
+            var baseQuery = ContentQuery.For(type).WithStatus(ContentStatus.Published).OrderBy(ContentOrder.PublishedAscending) with
+            {
+                NoCache = true,
+                Page = 1,
+                PageSize = ContentQuery.MaxPageSize,
+            };
+            var cursor = startAfter;
+            while (true)
+            {
+                var result = await store.QueryAsync(baseQuery with { PublishedAfterCursor = cursor }, token);
+                if (result.Items.Count == 0)
+                    yield break;
+                yield return result.Items;
+                if (result.Items.Count < ContentQuery.MaxPageSize)
+                    yield break;
+                var last = result.Items[^1];
+                cursor = new ContentCursor(last.PublishedAt ?? last.CreatedAt, last.Id);
+            }
+        }
+
+        private async Task<string?[]> ResolveIndexableUrlsAsync(IReadOnlyList<Content> batch, CancellationToken ct = default)
+        {
+            var token = ct == default ? _token : ct;
+            var urls = new string?[batch.Count];
+            if (_router is not IBatchPermalinkRouter batchRouter)
+            {
+                for (var i = 0; i < batch.Count; i++)
+                    urls[i] = ContentUrl(batch[i]);
+                return urls;
             }
 
-            var minContentCount = skip > leading ? skip - leading + 1 : 0;
+            var needRouter = new List<Content>(batch.Count);
+            var needIndices = new List<int>(batch.Count);
+            for (var i = 0; i < batch.Count; i++)
+            {
+                var content = batch[i];
+                if (!content.IsPublished || content.IsProtected || !SeoFields.Indexable(content.Fields, _settings.ForType(content.Type)))
+                    continue;
+                if (content.Type == "page" && _reading.FrontPage == FrontPageMode.Page && _reading.FrontPageId == content.Id)
+                {
+                    urls[i] = CanonicalUrl(_site, _router.FrontPage(), content.Fields.GetText(SeoFields.Canonical));
+                    continue;
+                }
+                needRouter.Add(content);
+                needIndices.Add(i);
+            }
+            if (needRouter.Count > 0)
+            {
+                var links = await batchRouter.PermalinkForBatchAsync(needRouter, token);
+                for (var i = 0; i < needRouter.Count; i++)
+                    urls[needIndices[i]] = CanonicalUrl(_site, links[i], needRouter[i].Fields.GetText(SeoFields.Canonical));
+            }
+            return urls;
+        }
+
+        private async IAsyncEnumerable<MapEntry> ContentEntriesAsync(string type, long skip = 0)
+        {
+            var leading = LeadingContentEntries(type);
+            foreach (var entry in leading)
+                yield return entry;
+
+            var minContentCount = skip > leading.Count ? skip - leading.Count + 1 : 0;
             await foreach (var content in ReadContentAsync(ContentQuery.For(type).OrderBy(ContentOrder.PublishedAscending), minTotal: minContentCount))
             {
                 if (content.Type == type && ContentUrl(content) is { } url)

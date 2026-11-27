@@ -115,6 +115,27 @@ public sealed class ModuleTests
         Assert.Contains("<meta name=\"twitter:site\" content=\"@np\">", tuned, StringComparison.Ordinal);
         Assert.Contains($"<meta property=\"og:image\" content=\"{BaseUrl}/img/default.png\">", tuned, StringComparison.Ordinal);
         Assert.Contains("<meta name=\"twitter:card\" content=\"summary_large_image\">", tuned, StringComparison.Ordinal);
+
+        // —— 步骤：内置搜索模块（netpress.search）存在目录时，启用/停用真实控制 /search、/?s= 与 /api/v1/search ——
+        var searchEntry = new NetPress.Kernel.Plugins.TypePluginSource.Entry(
+            typeof(SearchModuleStub),
+            new NetPress.Plugins.PluginManifest
+            {
+                Id = "netpress.search",
+                Name = "搜索",
+                Version = "0.0.0",
+                Assembly = typeof(SearchModuleStub).Assembly.GetName().Name + ".dll",
+            });
+        Assert.True((await site.ReloadAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(ApiPlugin), searchEntry], Ct)).Succeeded);
+        Assert.Equal(200, (await site.SendAsync("/search?q=Hello", Ct)).StatusCode);
+        Assert.Equal(200, (await site.SendAsync("/?s=Hello", Ct)).StatusCode);
+        Assert.Equal(200, (await ApiClient.GetAsync(site, "/api/v1/search?q=Hello", cancellationToken: Ct)).StatusCode);
+
+        // 从启用列表移除 netpress.search（但仍在目录中）：三处公开搜索入口同时返回 404。
+        Assert.True((await site.ReloadAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(ApiPlugin)], Ct)).Succeeded);
+        Assert.Equal(404, (await site.SendAsync("/search?q=Hello", Ct)).StatusCode);
+        Assert.Equal(404, (await site.SendAsync("/?s=Hello", Ct)).StatusCode);
+        Assert.Equal(404, (await ApiClient.GetAsync(site, "/api/v1/search?q=Hello", cancellationToken: Ct)).StatusCode);
     }
 
     [Fact]
@@ -211,6 +232,24 @@ public sealed class ModuleTests
         Assert.Equal(2, Count(full.Body, "<item>"));
         Assert.Contains("<content:encoded>", full.Body, StringComparison.Ordinal);
         Assert.Contains("&lt;p&gt;你好，世界&lt;/p&gt;", full.Body, StringComparison.Ordinal);
+
+        // 批量固定链接解析器（%category% + %author%）输出必须与逐条 PermalinkFor 完全一致。
+        await using (var batchScope = site.CreateScope())
+        {
+            var settingsStore = batchScope.ServiceProvider.GetRequiredService<ISettingStore>();
+            var permalinks = batchScope.ServiceProvider.GetRequiredService<PermalinkSettingsProvider>();
+            await settingsStore.SaveAsync(PermalinkSettings.Key, PermalinkSettingsProvider.ToJson(new PermalinkSettings("/%category%/%author%/%postname%/", null, null)), cancellationToken: Ct);
+            await permalinks.RefreshAsync(Ct);
+            var batchContents = (await batchScope.ServiceProvider.GetRequiredService<IContentStore>().QueryAsync(new ContentQuery { Types = [PostsPlugin.PostType], Statuses = [ContentStatus.Published], PageSize = 20 }, Ct)).Items;
+            var router = batchScope.ServiceProvider.GetRequiredService<NetPress.Routing.IPermalinkRouter>();
+            var batchRouter = Assert.IsAssignableFrom<NetPress.Routing.IBatchPermalinkRouter>(router);
+            var expectedUrls = batchContents.Select(router.PermalinkFor).ToArray();
+            var batchUrls = await batchRouter.PermalinkForBatchAsync(batchContents, Ct);
+            Assert.Equal(expectedUrls, batchUrls);
+            Assert.Contains(batchUrls, static url => url is not null && url.Contains("/tech/alice/hello-world/", StringComparison.Ordinal));
+            await settingsStore.SaveAsync(PermalinkSettings.Key, PermalinkSettingsProvider.ToJson(new PermalinkSettings(null, null, null)), cancellationToken: Ct);
+            await permalinks.RefreshAsync(Ct);
+        }
 
         // —— 步骤：robots.txt 指向索引；索引列出每种公开类型与每个公开分类法；类型地图第 1 页带首页；未知类型与空页 404 ——
         var robots = await site.SendAsync("/robots.txt", Ct);
@@ -516,5 +555,10 @@ public sealed class ModuleTests
         }
 
         return count;
+    }
+
+    private sealed class SearchModuleStub : Plugin
+    {
+        public override void Configure(IShellBuilder shell) => ArgumentNullException.ThrowIfNull(shell);
     }
 }

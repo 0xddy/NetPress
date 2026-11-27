@@ -26,6 +26,8 @@ public sealed class ContentViewFactory
     private readonly IContentStore? _contents;
     private readonly TimeProvider _time;
     private readonly ICommentPendingAccess? _pendingAccess;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IContentAuthorizer? _authorizer;
 
     /// <summary>创建工厂。</summary>
     /// <param name="hooks">钩子。</param>
@@ -41,7 +43,9 @@ public sealed class ContentViewFactory
     /// <param name="time">时钟（算自动关闭）。</param>
     /// <param name="contents">内容存储（附件页取「上传至」的那条内容）；没有就不给父内容。</param>
     /// <param name="pendingAccess">本人待审读取凭据及同文章的链接保留。</param>
-    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null, IContentStore? contents = null, ICommentPendingAccess? pendingAccess = null)
+    /// <param name="currentUser">当前用户（核对非公开父内容的可见性）。</param>
+    /// <param name="authorizer">内容授权器（核对非公开父内容的可见性）。</param>
+    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null, IContentStore? contents = null, ICommentPendingAccess? pendingAccess = null, ICurrentUser? currentUser = null, IContentAuthorizer? authorizer = null)
     {
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(blocks);
@@ -64,6 +68,8 @@ public sealed class ContentViewFactory
         _contents = contents;
         _time = time ?? TimeProvider.System;
         _pendingAccess = pendingAccess;
+        _currentUser = currentUser;
+        _authorizer = authorizer;
     }
 
     /// <summary>一批内容的视图（顺序不变），关联已填好。</summary>
@@ -97,9 +103,22 @@ public sealed class ContentViewFactory
         var mediaIds = items.Where(static c => c.FeaturedMediaId is not null).Select(static c => c.FeaturedMediaId!.Value).Distinct().ToList();
         var media = mediaIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(mediaIds, cancellationToken);
         var counts = await _comments.CountsAsync(ids, cancellationToken);
-        // 附件页：媒体类型的内容带上文件信息（列表里一般没有媒体，这一步通常是空的）
+        // 附件页：媒体类型的内容带上文件信息（列表里一般没有媒体，这一步通常是空的），父内容按去重 ID 一次批量读取
         var attachmentIds = items.Where(static c => c.Type == MediaContentType.Name).Select(static c => c.Id).Distinct().ToList();
         var attachments = attachmentIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(attachmentIds, cancellationToken);
+        var attachmentParents = new Dictionary<long, Content>();
+        if (attachments.Count > 0 && _contents is not null)
+        {
+            var parentIds = attachments.Values.Where(static file => file.AttachedTo is not null).Select(static file => file.AttachedTo!.Value).Distinct().ToList();
+            foreach (var batch in parentIds.Chunk(ContentQuery.MaxPageSize))
+            {
+                var loaded = await _contents.QueryAsync(new ContentQuery { Ids = batch, PageSize = batch.Length, NoCache = true }, cancellationToken);
+                foreach (var parent in loaded.Items)
+                {
+                    attachmentParents[parent.Id] = parent;
+                }
+            }
+        }
 
         for (var i = 0; i < views.Count; i++)
         {
@@ -129,7 +148,8 @@ public sealed class ContentViewFactory
 
             if (attachments.TryGetValue(content.Id, out var file))
             {
-                view.Attachment = await AttachmentViewOfAsync(file, cancellationToken);
+                var parent = file.AttachedTo is { } parentId ? attachmentParents.GetValueOrDefault(parentId) : null;
+                view.Attachment = await BuildAttachmentViewAsync(file, parent, cancellationToken);
             }
 
             view.CommentCount = counts.GetValueOrDefault(content.Id);
@@ -363,7 +383,7 @@ public sealed class ContentViewFactory
         };
     }
 
-    /// <summary>附件视图：文件信息加「上传至」的父内容（已发布的才给地址）。</summary>
+    /// <summary>附件视图：文件信息加「上传至」的可见父内容（未公开或受密码保护的父内容仅对有权访问者展示）。</summary>
     /// <param name="item">媒体。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>视图。</returns>
@@ -371,6 +391,12 @@ public sealed class ContentViewFactory
     {
         ArgumentNullException.ThrowIfNull(item);
         Content? parent = item.AttachedTo is { } parentId && _contents is not null ? await _contents.GetAsync(parentId, cancellationToken) : null;
+        return await BuildAttachmentViewAsync(item, parent, cancellationToken);
+    }
+
+    private async Task<AttachmentView> BuildAttachmentViewAsync(MediaItem item, Content? parent, CancellationToken cancellationToken)
+    {
+        var exposeParent = _contents is not null && await CanExposeParentAsync(parent, cancellationToken);
         return new AttachmentView
         {
             Id = item.Id,
@@ -384,10 +410,36 @@ public sealed class ContentViewFactory
             Width = item.Width ?? 0,
             Height = item.Height ?? 0,
             Sizes = item.Variants.Keys.ToDictionary(static k => k, k => _media.UrlFor(item, k), StringComparer.Ordinal),
-            ParentId = item.AttachedTo,
-            ParentUrl = parent is { IsPublished: true } ? _router.PermalinkFor(parent) : null,
-            ParentTitle = parent?.Title,
+            ParentId = exposeParent ? parent!.Id : (_contents is null ? item.AttachedTo : null),
+            ParentUrl = exposeParent && parent is { IsPublished: true } ? _router.PermalinkFor(parent) : null,
+            ParentTitle = exposeParent ? parent!.Title : null,
         };
+    }
+
+    private async ValueTask<bool> CanExposeParentAsync(Content? parent, CancellationToken cancellationToken)
+    {
+        if (parent is null || parent.Status == ContentStatus.Trashed)
+        {
+            return false;
+        }
+
+        if (parent.IsPublished && !parent.IsProtected)
+        {
+            return true;
+        }
+
+        if (parent.IsPublished && parent.IsProtected && _passwordGate is not null && !_passwordGate.IsLocked(parent))
+        {
+            return true;
+        }
+
+        if (_currentUser?.IsAuthenticated != true || _authorizer is null)
+        {
+            return false;
+        }
+
+        var operation = parent.Status == ContentStatus.Private ? ContentOperation.Read : ContentOperation.Edit;
+        return await _authorizer.CanAsync(_currentUser.Principal, operation, parent, cancellationToken);
     }
 
     /// <summary>图片视图。</summary>

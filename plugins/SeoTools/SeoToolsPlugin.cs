@@ -128,6 +128,8 @@ public sealed class SeoToolsPlugin : Plugin
         shell.Hooks.FilterAsync(FeedHooks.Entry, SeoFeed.ApplyAsync, id: "feed-content");
         shell.Hooks.FilterAsync(FeedHooks.Discovery, static async (advertise, route, context) =>
             advertise && SeoDiscovery.FeedAvailable(route, await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken)), id: "feed-links");
+        shell.Hooks.FilterAsync(FeedHooks.Available, static async (available, route, context) =>
+            available && SeoDiscovery.FeedAvailable(route, await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken)), id: "feed-available");
         shell.Liquid.Tag("seo_breadcrumbs", SeoBreadcrumbs.TagAsync);
         shell.Jobs.AddRecurring<SeoAssessmentBackfill>(SeoAssessmentBackfill.JobType, "*/5 * * * *");
         shell.Jobs.Add<SeoLinkCommit, long>(SeoLinkCommit.JobType);

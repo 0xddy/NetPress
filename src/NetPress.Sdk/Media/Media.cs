@@ -284,6 +284,9 @@ public sealed record MediaQuery
     /// <summary>只要没挂在任何内容下的（WordPress 媒体库的「未附加」）。</summary>
     public bool Unattached { get; init; }
 
+    /// <summary>按当前请求身份在数据库计数与分页前过滤不可见父内容下的附件。</summary>
+    public bool EnforceParentVisibility { get; init; }
+
     /// <summary>只要这一年的（按站点时区的上传时间）；与 <see cref="Month"/> 一起用。</summary>
     public int? Year { get; init; }
 

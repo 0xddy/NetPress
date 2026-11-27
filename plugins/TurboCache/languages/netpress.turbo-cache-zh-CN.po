@@ -428,6 +428,10 @@ msgid "One per line for Purge Selected."
 msgstr "每行一条，供「清理指定项」使用。"
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "One per line for Purge Selected (up to %d URLs per request)."
+msgstr "每行一条，供「清理指定项」使用（单次最多 %d 个 URL）。"
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "One per line, supports /exact and /prefix/* for public query cache bypass."
 msgstr "每行一条规则，支持 /exact 与 /prefix/*，命中路径将跳过公开查询缓存。"
 

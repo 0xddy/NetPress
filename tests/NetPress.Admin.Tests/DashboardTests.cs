@@ -216,13 +216,15 @@ public sealed partial class DashboardTests
             Assert.Equal("无法创建标题和内容为空的草稿文章。", failed.RootElement.GetProperty("message").GetString());
         }
 
-        // —— 步骤：动态列出最近发布与即将发布 ——
+        // —— 步骤：动态列出最近发布与即将发布（定时文章遵循 EditOthers 边界） ——
         await using (var scope = site.Site.CreateScope())
         {
             var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            var authorId = site.Admin.GetUserId();
-            Assert.False((await contents.SaveAsync(new ContentDraft("post") { Title = "已经发了", Status = ContentStatus.Published, AuthorId = authorId }, Ct)).Vetoed);
-            Assert.False((await contents.SaveAsync(new ContentDraft("post") { Title = "明天再发", Status = ContentStatus.Scheduled, PublishedAt = DateTimeOffset.UtcNow.AddDays(3), AuthorId = authorId }, Ct)).Vetoed);
+            var adminId = site.Admin.GetUserId();
+            var authorId = site.Author.GetUserId();
+            Assert.False((await contents.SaveAsync(new ContentDraft("post") { Title = "已经发了", Status = ContentStatus.Published, AuthorId = adminId }, Ct)).Vetoed);
+            Assert.False((await contents.SaveAsync(new ContentDraft("post") { Title = "明天再发", Status = ContentStatus.Scheduled, PublishedAt = DateTimeOffset.UtcNow.AddDays(3), AuthorId = adminId }, Ct)).Vetoed);
+            Assert.False((await contents.SaveAsync(new ContentDraft("post") { Title = "作者定时", Status = ContentStatus.Scheduled, PublishedAt = DateTimeOffset.UtcNow.AddDays(2), AuthorId = authorId }, Ct)).Vetoed);
         }
 
         var html = (await site.GetAsync(AdminPaths.Root, site.Admin, Ct)).Body;
@@ -230,8 +232,13 @@ public sealed partial class DashboardTests
         Assert.Contains("<h3>即将发布</h3>", html, StringComparison.Ordinal);
         Assert.Contains(">已经发了</a>", html, StringComparison.Ordinal);
         Assert.Contains(">明天再发</a>", html, StringComparison.Ordinal);
+        Assert.Contains(">作者定时</a>", html, StringComparison.Ordinal);
         Assert.Contains("1 篇已发布的文章", html, StringComparison.Ordinal);
         Assert.DoesNotContain("还没有任何动态！", html, StringComparison.Ordinal);
+
+        var authorHtml = (await site.GetAsync(AdminPaths.Root, site.Author, Ct)).Body;
+        Assert.Contains(">作者定时</a>", authorHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain(">明天再发</a>", authorHtml, StringComparison.Ordinal);
     }
 
     private static Dictionary<string, string> Headers(string cookie) => new(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };

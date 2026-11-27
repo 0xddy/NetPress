@@ -153,9 +153,16 @@ internal static class TurboApi
         TurboCdnService cdn)
     {
         TurboCdnPurgeRequest? payload = null;
-        if (http.Request.ContentLength > 0 && http.Request.HasJsonContentType())
+        if (http.Request.HasJsonContentType() && http.Request.ContentLength != 0)
         {
-            payload = await http.Request.ReadFromJsonAsync(TurboCacheJson.Default.TurboCdnPurgeRequest, http.RequestAborted);
+            try
+            {
+                payload = await http.Request.ReadFromJsonAsync(TurboCacheJson.Default.TurboCdnPurgeRequest, http.RequestAborted);
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new TurboCdnPurgeView(false, "none", "Invalid JSON payload for CDN purge."));
+            }
         }
 
         var config = await settings.ReadAsync(http.RequestAborted);

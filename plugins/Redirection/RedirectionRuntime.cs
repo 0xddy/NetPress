@@ -93,8 +93,7 @@ internal sealed partial class RedirectionRuntime(
         var exact = _index.Exact.TryGetValue(key, out var found) ? found : [];
         var candidates = exact.Concat(_index.Regex)
             .OrderBy(static entry => entry.Rule.Position).ThenBy(static entry => entry.Rule.Id);
-        var regexElapsed = TimeSpan.Zero;
-        var regexBudgetExceeded = false;
+        var regexBudget = new RegexBudgetTracker();
         foreach (var entry in candidates)
         {
             ct.ThrowIfCancellationRequested();
@@ -102,7 +101,7 @@ internal sealed partial class RedirectionRuntime(
             // 与原版两阶段一致：先判定阶段与正则预算，再执行匹配与条件，避免 404 规则消耗正常请求预算。
             if ((rule.Match == "page") != (is404 is not null))
                 continue;
-            if (rule.Regex && regexBudgetExceeded)
+            if (rule.Regex && regexBudget.Exceeded)
             {
                 ExcludeFromCache(http);
                 continue;
@@ -113,15 +112,13 @@ internal sealed partial class RedirectionRuntime(
                 var matchedUrl = UrlMatching.Match(rule, entry.Pattern, path, query, out var captures);
                 if (rule.Regex)
                 {
-                    regexElapsed += clock.GetElapsedTime(start);
-                    if (regexElapsed >= RegexBudget)
-                        regexBudgetExceeded = true;
+                    regexBudget.Add(clock.GetElapsedTime(start));
                 }
                 if (!matchedUrl)
                     continue;
                 if (rule.Match is not ("url" or "page"))
                     ExcludeFromCache(http);
-                var matched = await ConditionAsync(rule, http, is404 == true, ct);
+                var matched = await ConditionAsync(rule, http, is404 == true, regexBudget, ct);
                 var target = matched ? rule.Target : rule.UnmatchedTarget;
                 if (rule.Action is "url" or "pass")
                 {
@@ -158,11 +155,9 @@ internal sealed partial class RedirectionRuntime(
             catch (RegexMatchTimeoutException)
             {
                 ExcludeFromCache(http);
-                if (rule.Regex)
+                if (rule.Regex || rule.Condition.Regex)
                 {
-                    regexElapsed += TimeSpan.FromMilliseconds(50);
-                    if (regexElapsed >= RegexBudget)
-                        regexBudgetExceeded = true;
+                    regexBudget.Add(TimeSpan.FromMilliseconds(50));
                 }
                 RegexTimeout(logger, rule.Id);
             }
@@ -170,7 +165,16 @@ internal sealed partial class RedirectionRuntime(
         return null;
     }
 
-    private async Task<bool> ConditionAsync(RedirectRule rule, HttpContext http, bool is404, CancellationToken ct)
+    private sealed class RegexBudgetTracker
+    {
+        private TimeSpan _elapsed;
+
+        public bool Exceeded => _elapsed >= RegexBudget;
+
+        public void Add(TimeSpan duration) => _elapsed += duration;
+    }
+
+    private async Task<bool> ConditionAsync(RedirectRule rule, HttpContext http, bool is404, RegexBudgetTracker regexBudget, CancellationToken ct)
     {
         var condition = rule.Condition;
         var expected = condition.Value;
@@ -217,7 +221,17 @@ internal sealed partial class RedirectionRuntime(
                     "header" => http.Request.Headers[condition.Name].ToString(),
                     _ => "",
                 };
-                return condition.Regex ? Regex.IsMatch(actual, Uri.UnescapeDataString(expected), RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(50)) : string.Equals(actual, expected, StringComparison.Ordinal);
+                if (!condition.Regex)
+                    return string.Equals(actual, expected, StringComparison.Ordinal);
+                if (regexBudget.Exceeded)
+                {
+                    ExcludeFromCache(http);
+                    return false;
+                }
+                var conditionStart = clock.GetTimestamp();
+                var conditionMatched = Regex.IsMatch(actual, Uri.UnescapeDataString(expected), RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(50));
+                regexBudget.Add(clock.GetElapsedTime(conditionStart));
+                return conditionMatched;
         }
     }
 
@@ -267,37 +281,40 @@ internal sealed partial class RedirectionRuntime(
             ApplyHeaders(_http);
         try
         {
-            var recorded = _executed.Where(static x => x.Rule is not null).DistinctBy(static x => x.Rule!.Id).ToArray();
-            foreach (var decision in recorded)
-                await store.RecordAsync(decision.Rule, null, _settings, ct);
-            if (_excludeLogs)
-                return;
-            var own = _executed.LastOrDefault(static x => x.Action != "nothing");
-            var is404 = completed.StatusCode == 404;
-            var kind = is404 ? "404" : "redirect";
-            var retain = is404 ? _settings.NotFoundLogDays : _settings.RedirectLogDays;
-            var externalRedirect = _settings.LogExternalRedirects && completed.StatusCode is >= 300 and < 400 && _http.Response.Headers.Location.Count > 0;
-            if (retain == 0 || (!is404 && own is null && !externalRedirect))
-                return;
-            var ip = ClientIp(_http, _settings);
-            var headers = _settings.LogHeaders ? _http.Request.Headers.Where(static header => !SensitiveHeader(header.Key))
-                .Take(50).ToDictionary(static header => header.Key, static header => Limit(header.Value.ToString(), 1000), StringComparer.OrdinalIgnoreCase) : new Dictionary<string, string>();
-            await store.RecordAsync(null, new LogRow
+            var recorded = _executed.Where(static x => x.Rule is not null).Select(static x => x.Rule!).DistinctBy(static x => x.Id).ToArray();
+            LogRow? logRow = null;
+            if (!_excludeLogs)
             {
-                Kind = kind,
-                RuleId = own?.Rule?.Id,
-                Url = Limit(_originalUrl, 4096),
-                Target = Limit(_http.Response.Headers.Location.Count > 0 ? _http.Response.Headers.Location.ToString() : own?.Target ?? "", 4096),
-                Code = completed.StatusCode,
-                Method = Limit(_http.Request.Method, 16),
-                Agent = Limit(_http.Request.Headers.UserAgent.ToString(), 1000),
-                Referrer = Limit(_http.Request.Headers.Referer.ToString(), 4096),
-                Ip = _settings.IpLogging == "none" || ip is null ? "" : _settings.IpLogging == "anonymize" ? Anonymize(ip) : ip.ToString(),
-                IpAnonymized = _settings.IpLogging == "anonymize",
-                Domain = Limit(_http.Request.Scheme + "://" + _http.Request.Host, 512),
-                RedirectBy = own is not null ? "redirection" : is404 ? "" : Limit(_http.Response.Headers["X-Redirect-By"].ToString().ToLowerInvariant() is { Length: > 0 } source ? source : "netpress", 200),
-                Headers = JsonSerializer.Serialize(headers, RedirectionJson.Default.DictionaryStringString),
-            }, _settings, ct);
+                var own = _executed.LastOrDefault(static x => x.Action != "nothing");
+                var is404 = completed.StatusCode == 404;
+                var kind = is404 ? "404" : "redirect";
+                var retain = is404 ? _settings.NotFoundLogDays : _settings.RedirectLogDays;
+                var externalRedirect = _settings.LogExternalRedirects && completed.StatusCode is >= 300 and < 400 && _http.Response.Headers.Location.Count > 0;
+                if (retain != 0 && (is404 || own is not null || externalRedirect))
+                {
+                    var ip = ClientIp(_http, _settings);
+                    var headers = _settings.LogHeaders ? _http.Request.Headers.Where(static header => !SensitiveHeader(header.Key))
+                        .Take(50).ToDictionary(static header => header.Key, static header => Limit(header.Value.ToString(), 1000), StringComparer.OrdinalIgnoreCase) : new Dictionary<string, string>();
+                    logRow = new LogRow
+                    {
+                        Kind = kind,
+                        RuleId = own?.Rule?.Id,
+                        Url = Limit(_originalUrl, 4096),
+                        Target = Limit(_http.Response.Headers.Location.Count > 0 ? _http.Response.Headers.Location.ToString() : own?.Target ?? "", 4096),
+                        Code = completed.StatusCode,
+                        Method = Limit(_http.Request.Method, 16),
+                        Agent = Limit(_http.Request.Headers.UserAgent.ToString(), 1000),
+                        Referrer = Limit(_http.Request.Headers.Referer.ToString(), 4096),
+                        Ip = _settings.IpLogging == "none" || ip is null ? "" : _settings.IpLogging == "anonymize" ? Anonymize(ip) : ip.ToString(),
+                        IpAnonymized = _settings.IpLogging == "anonymize",
+                        Domain = Limit(_http.Request.Scheme + "://" + _http.Request.Host, 512),
+                        RedirectBy = own is not null ? "redirection" : is404 ? "" : Limit(_http.Response.Headers["X-Redirect-By"].ToString().ToLowerInvariant() is { Length: > 0 } source ? source : "netpress", 200),
+                        Headers = JsonSerializer.Serialize(headers, RedirectionJson.Default.DictionaryStringString),
+                    };
+                }
+            }
+            if (recorded.Length > 0 || logRow is not null)
+                await store.RecordAsync(recorded, logRow, _settings, ct);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

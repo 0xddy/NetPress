@@ -23,6 +23,7 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
     public const string DefaultTermsKey = "netpress.default-terms";
 
     private const string FallbackSlug = "term";
+    private static readonly TimeSpan PublishedCountsTtl = TimeSpan.FromMinutes(5);
 
     private readonly NetPressDbContext _db;
     private readonly ITaxonomyRegistry _taxonomies;
@@ -383,16 +384,39 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
     public async Task<IReadOnlyDictionary<long, int>> PublishedCountsAsync(string taxonomy, bool includeDescendants = false, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
+        var aggregateDescendants = includeDescendants && _taxonomies.Find(taxonomy)?.Hierarchical == true;
+        if (!aggregateDescendants)
+        {
+            return await ComputePublishedCountsAsync(taxonomy, aggregateDescendants: false, cancellationToken);
+        }
+
+        // 活跃事务内绕过共享缓存，避免缓存未提交计数或掩盖事务内改动。
+        if (_db.Database.CurrentTransaction is not null)
+        {
+            return await ComputePublishedCountsAsync(taxonomy, aggregateDescendants: true, cancellationToken);
+        }
+
+        var cacheKey = $"terms:published-counts:{taxonomy}:desc";
+        return await _cache.GetOrCreateAsync<IReadOnlyDictionary<long, int>>(
+            cacheKey,
+            async ct => await ComputePublishedCountsAsync(taxonomy, aggregateDescendants: true, ct),
+            [CacheTags.Terms, CacheTags.AnyType],
+            PublishedCountsTtl,
+            cancellationToken);
+    }
+
+    private async Task<IReadOnlyDictionary<long, int>> ComputePublishedCountsAsync(string taxonomy, bool aggregateDescendants, CancellationToken cancellationToken)
+    {
         var terms = await _db.Terms.AsNoTracking().Where(term => term.Taxonomy == taxonomy)
             .Select(term => new { term.Id, term.ParentId, term.Count }).ToListAsync(cancellationToken);
         var result = terms.ToDictionary(static term => term.Id, static term => term.Count);
-        if (!includeDescendants || _taxonomies.Find(taxonomy)?.Hierarchical != true)
-            return result;
+        if (!aggregateDescendants)
+            return result.AsReadOnly();
         var parents = terms.ToDictionary(static term => term.Id, static term => term.ParentId);
         var totals = terms.Where(term => term.ParentId.HasValue && parents.ContainsKey(term.ParentId.Value))
             .Select(static term => term.ParentId!.Value).Distinct().ToDictionary(static id => id, static _ => new HashSet<long>());
         if (totals.Count == 0)
-            return result;
+            return result.AsReadOnly();
         var ancestors = terms.ToDictionary(static term => term.Id, term =>
         {
             var path = new List<long>();
@@ -420,7 +444,7 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         }
         foreach (var (id, contentIds) in totals)
             result[id] = contentIds.Count;
-        return result;
+        return result.AsReadOnly();
     }
 
     /// <inheritdoc />

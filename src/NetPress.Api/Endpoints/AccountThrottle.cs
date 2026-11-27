@@ -31,10 +31,24 @@ internal sealed class AccountThrottle
     /// <summary>一个窗口里同一来源地址最多几次申请。</summary>
     public const int AddressLimit = 5;
 
+    /// <summary>定时清理的最小间隔，避免每次请求全表扫描。</summary>
+    public static readonly TimeSpan PruneInterval = TimeSpan.FromSeconds(30);
+
+    /// <summary>同一来源地址最多保留的活跃限速桶数（防止单 IP 随机用户名爆内存）。</summary>
+    public const int MaxBucketsPerAddress = 64;
+
+    /// <summary>全局最多保留的活跃限速桶数。</summary>
+    public const int MaxBuckets = 10_000;
+
+    /// <summary>全局最多保留的账号重置信限速记录数。</summary>
+    public const int MaxAccountEntries = 10_000;
+
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, List<DateTimeOffset>> _addresses = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AddressBucket> _addresses = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _bucketsByIp = new(StringComparer.Ordinal);
     private readonly Dictionary<long, DateTimeOffset> _accounts = new();
     private readonly TimeProvider _time;
+    private DateTimeOffset _lastPrune = DateTimeOffset.MinValue;
 
     /// <summary>创建。</summary>
     /// <param name="time">时钟。</param>
@@ -54,25 +68,36 @@ internal sealed class AccountThrottle
     {
         ArgumentException.ThrowIfNullOrEmpty(scope);
         // 双栈监听时同一来源会是 ::ffff:a.b.c.d：归一后再分桶（反向代理后面由宿主的转发头中间件先换成真实来源）
-        var key = scope + "|" + (Kernel.Http.ClientAddresses.Normalize(address) ?? "-");
+        var ipKey = Kernel.Http.ClientAddresses.Normalize(address) ?? "-";
+        var key = scope + "|" + ipKey;
         var now = _time.GetUtcNow();
         var effectiveWindow = window ?? AddressWindow;
         lock (_gate)
         {
-            Prune(now);
-            if (!_addresses.TryGetValue(key, out var hits))
+            MaybePrune(now);
+            if (_addresses.TryGetValue(key, out var bucket))
             {
-                hits = [];
-                _addresses[key] = hits;
+                bucket.Hits.RemoveAll(t => now - t >= effectiveWindow);
+                if (bucket.Hits.Count >= limit)
+                {
+                    return false;
+                }
+
+                bucket.Hits.Add(now);
+                return true;
             }
 
-            hits.RemoveAll(t => now - t >= effectiveWindow);
-            if (hits.Count >= limit)
+            if (_addresses.Count >= MaxBuckets || _bucketsByIp.GetValueOrDefault(ipKey) >= MaxBucketsPerAddress)
             {
-                return false;
+                Prune(now);
+                if (_addresses.Count >= MaxBuckets || _bucketsByIp.GetValueOrDefault(ipKey) >= MaxBucketsPerAddress)
+                {
+                    return false;
+                }
             }
 
-            hits.Add(now);
+            _addresses[key] = new AddressBucket(ipKey, effectiveWindow, [now]);
+            _bucketsByIp[ipKey] = _bucketsByIp.GetValueOrDefault(ipKey) + 1;
             return true;
         }
     }
@@ -89,10 +114,25 @@ internal sealed class AccountThrottle
         var now = _time.GetUtcNow();
         lock (_gate)
         {
-            Prune(now);
-            if (_accounts.TryGetValue(id, out var last) && now - last < AccountInterval)
+            MaybePrune(now);
+            if (_accounts.TryGetValue(id, out var last))
             {
-                return false;
+                if (now - last < AccountInterval)
+                {
+                    return false;
+                }
+
+                _accounts[id] = now;
+                return true;
+            }
+
+            if (_accounts.Count >= MaxAccountEntries)
+            {
+                Prune(now);
+                if (_accounts.Count >= MaxAccountEntries)
+                {
+                    return false;
+                }
             }
 
             _accounts[id] = now;
@@ -100,14 +140,34 @@ internal sealed class AccountThrottle
         }
     }
 
+    private void MaybePrune(DateTimeOffset now)
+    {
+        if (now - _lastPrune >= PruneInterval || now < _lastPrune)
+        {
+            Prune(now);
+        }
+    }
+
     private void Prune(DateTimeOffset now)
     {
-        foreach (var (key, hits) in _addresses)
+        _lastPrune = now;
+        foreach (var (key, bucket) in _addresses)
         {
-            hits.RemoveAll(hit => now - hit >= AddressWindow);
-            if (hits.Count == 0)
+            bucket.Hits.RemoveAll(hit => now - hit >= bucket.Window);
+            if (bucket.Hits.Count == 0)
             {
                 _addresses.Remove(key);
+                if (_bucketsByIp.TryGetValue(bucket.IpKey, out var count))
+                {
+                    if (count <= 1)
+                    {
+                        _bucketsByIp.Remove(bucket.IpKey);
+                    }
+                    else
+                    {
+                        _bucketsByIp[bucket.IpKey] = count - 1;
+                    }
+                }
             }
         }
 
@@ -119,4 +179,6 @@ internal sealed class AccountThrottle
             }
         }
     }
+
+    private sealed record AddressBucket(string IpKey, TimeSpan Window, List<DateTimeOffset> Hits);
 }

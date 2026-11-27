@@ -716,6 +716,11 @@ public static class SiteEndpoints
 
     private static async Task<IResult> SearchAsync(HttpContext http, IContentTypeRegistry types, IContentStore contents, IPermalinkRouter router, ApiOptions options, IStringLocalizer translator, CancellationToken cancellationToken)
     {
+        if (router.Match("/search").Kind != RouteKind.Search)
+        {
+            return Results.NotFound();
+        }
+
         var q = ContentEndpoints.Value(http.Request.Query["q"]) ?? ContentEndpoints.Value(http.Request.Query["search"]);
         var suggestions = string.Equals(http.Request.Query["suggestions"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
         var suggestionType = suggestions ? ContentEndpoints.Value(http.Request.Query["type"]) : null;

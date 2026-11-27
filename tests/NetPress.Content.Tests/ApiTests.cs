@@ -302,11 +302,15 @@ public sealed class ContentApiTests
         }
 
         Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "带分类", status = "published", terms = new Dictionary<string, long[]> { ["category"] = [tech] } }, users.Editor, cancellationToken: Ct)).StatusCode);
-        var big = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/event?field.capacity=gte:100", cancellationToken: Ct));
+        // 匿名带字段筛选时，密码保护内容必须在数据库分页前排除，不能虚高 total。
+        Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/event", new { title = "密码活动", status = "published", password = "event-secret", fields = new { capacity = 600, starts_at = "2026-12-02T10:00:00Z" } }, users.Editor, cancellationToken: Ct)).StatusCode);
+        var big = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/event?field.capacity=gte:100&pageSize=1", cancellationToken: Ct));
+        Assert.Equal(1, big.GetProperty("total").GetInt32());
         Assert.Equal(["大活动"], big.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("title").GetString()));
+        Assert.Equal(2, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/event?field.capacity=gte:100", users.Editor, cancellationToken: Ct)).GetProperty("total").GetInt32());
         Assert.Equal(["a", "c"], big.GetProperty("items")[0].GetProperty("fields").GetProperty("tags").EnumerateArray().Select(static t => t.GetString()));   // 多值字段（数组）能序列化
         var ordered = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/event?orderBy=capacity:desc", cancellationToken: Ct));
-        Assert.Equal(["大活动", "小活动"], ordered.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("title").GetString()));
+        Assert.Equal(["密码活动", "大活动", "小活动"], ordered.GetProperty("items").EnumerateArray().Select(static i => i.GetProperty("title").GetString()));
         var tagged = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post?term.category=tech&include=terms", cancellationToken: Ct));
         Assert.Equal(1, tagged.GetProperty("total").GetInt32());
         Assert.Equal("技术", tagged.GetProperty("items")[0].GetProperty("termDetails").GetProperty("category")[0].GetProperty("name").GetString());
@@ -504,6 +508,8 @@ public sealed class AuthApiTests
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", "/api/v1/me/password", new { currentPassword = "wrong", newPassword = "another-pass-2" }, headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "POST", "/api/v1/me/password", new { currentPassword = TestUsers.Password, newPassword = "another-pass-2" }, headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct)).StatusCode);
+        // 改密必须在同一事务中同步吊销所有既有 PAT。
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: scopedBearer, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "author", password = TestUsers.Password }, cancellationToken: Ct)).StatusCode);
         var logout = await ApiClient.SendAsync(site, "POST", "/api/v1/account/logout", null, headers: tokenHeaders, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status204NoContent, logout.StatusCode);
@@ -688,6 +694,26 @@ public sealed class ResourceApiTests
         Assert.Equal(description.description, updatedMedia.GetProperty("description").GetString());
         Assert.Equal("新说明", updatedMedia.GetProperty("caption").GetString());
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "PUT", descriptionPath, new { description = "" }, users.Author, cancellationToken: Ct)).StatusCode);
+
+        // 挂载在草稿父内容上的附件：/api/v1/content/media/{id} 与 /api/v1/media 列表均对匿名隐藏且分页 total 准确。
+        var hiddenParent = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "草稿父文", status = "draft" }, users.Editor, cancellationToken: Ct)).GetProperty("id").GetInt64();
+        var (hiddenBody, hiddenContentType) = ApiClient.Multipart("file", "draft-secret.png", ApiClient.Pixel, "image/png", ("title", "草稿附件"));
+        var hiddenUpload = await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = hiddenBody, ContentType = hiddenContentType, User = users.Editor }, Ct);
+        Assert.Equal(StatusCodes.Status201Created, hiddenUpload.StatusCode);
+        var hiddenMediaId = ApiClient.Json(hiddenUpload).GetProperty("id").GetInt64();
+        await using (var attachScope = site.CreateScope())
+        {
+            Assert.Equal(hiddenParent, (await attachScope.ServiceProvider.GetRequiredService<NetPress.Media.IMediaLibrary>().AttachAsync(hiddenMediaId, hiddenParent, Ct))!.AttachedTo);
+        }
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, $"/api/v1/content/media/{hiddenMediaId}", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, $"/api/v1/content/media/{hiddenMediaId}", users.Editor, cancellationToken: Ct)).StatusCode);
+        var anonMediaPage = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?mime=image/&pageSize=1", cancellationToken: Ct));
+        Assert.Equal(1, anonMediaPage.GetProperty("total").GetInt32());
+        Assert.Equal(mediaId, anonMediaPage.GetProperty("items")[0].GetProperty("id").GetInt64());
+        Assert.Equal(2, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/media?mime=image/", users.Editor, cancellationToken: Ct)).GetProperty("total").GetInt32());
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/media/{hiddenMediaId}", null, users.Editor, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{hiddenParent}", null, users.Editor, cancellationToken: Ct)).StatusCode);
+
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/media/{mediaId}", null, users.Author, cancellationToken: Ct)).StatusCode);
 
         // —— 步骤：菜单 ——
@@ -834,6 +860,11 @@ public sealed class ResourceApiTests
         var fixedSite = ApiClient.Json(await ApiClient.SendAsync(site, "GET", "/api/v1/settings/site", headers: ApiClient.Headers(("Host", "mirror.example.test")), cancellationToken: Ct));
         Assert.Equal("https://new.example.com", fixedSite.GetProperty("url").GetString());
         Assert.False(fixedSite.GetProperty("urlFromRequest").GetBoolean());
+        // 关闭 UrlFromRequest 后，文章嵌入文档必须坚持主域名，不采信伪造 Host。
+        var fixedEmbed = await ApiClient.SendAsync(site, "GET", $"/api/v1/embeds/{post.GetProperty("id").GetInt64()}", headers: ApiClient.Headers(("Host", "evil.example.test")), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, fixedEmbed.StatusCode);
+        Assert.Contains("https://new.example.com/hello", fixedEmbed.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("evil.example.test", fixedEmbed.Body, StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/general", new { urlFromRequest = true }, users.Admin, cancellationToken: Ct)).StatusCode);
 
         // 站点身份在多个区块间共用；只提交勾选字段，不会覆盖其它编辑器刚改过的副标题。
@@ -958,6 +989,9 @@ public sealed class ResourceApiTests
         });
         var filteredSuggestions = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/search?suggestions=true&q=" + Uri.EscapeDataString("链接建议"), cancellationToken: Ct));
         Assert.Equal(1, filteredSuggestions.GetProperty("total").GetInt32());
+        // 密码保护文章的摘要不得通过公开搜索或建议接口作为盲注探测 oracle 命中。
+        Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("建议接口不能输出"), cancellationToken: Ct)).GetProperty("total").GetInt32());
+        Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/search?suggestions=true&q=" + Uri.EscapeDataString("建议接口不能输出"), cancellationToken: Ct)).GetProperty("total").GetInt32());
 
         // —— 步骤：用户 ——
         // 列表要 users:list；自己读自己带邮箱、读别人不带；创建要 users:create，给角色要 users:promote

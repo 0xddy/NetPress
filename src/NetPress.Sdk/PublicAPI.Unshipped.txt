@@ -4257,3 +4257,13 @@ override NetPress.Rendering.PageRenderOptions.GetHashCode() -> int
 override NetPress.Rendering.PageRenderOptions.ToString() -> string!
 static NetPress.Rendering.PageRenderOptions.operator !=(NetPress.Rendering.PageRenderOptions? left, NetPress.Rendering.PageRenderOptions? right) -> bool
 static NetPress.Rendering.PageRenderOptions.operator ==(NetPress.Rendering.PageRenderOptions? left, NetPress.Rendering.PageRenderOptions? right) -> bool
+NetPress.Contents.ContentOrder.SortOrderDescending = 16 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentQuery.ExcludeProtected.get -> bool
+NetPress.Contents.ContentQuery.ExcludeProtected.init -> void
+NetPress.Media.MediaQuery.EnforceParentVisibility.get -> bool
+NetPress.Media.MediaQuery.EnforceParentVisibility.init -> void
+NetPress.Caching.PublicPageCacheRule.StaleWhileRevalidate.get -> System.TimeSpan
+NetPress.Caching.PublicPageCacheRule.StaleWhileRevalidate.init -> void
+static readonly NetPress.Sites.FeedHooks.Available -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Routing.RouteValues!>!
+NetPress.Routing.IBatchPermalinkRouter
+NetPress.Routing.IBatchPermalinkRouter.PermalinkForBatchAsync(System.Collections.Generic.IReadOnlyList<NetPress.Contents.Content!>! items, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string?>!>!

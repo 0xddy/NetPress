@@ -10,6 +10,9 @@ public static class FeedHooks
     /// <summary>当前页面是否公布其列表订阅链接。全站和评论订阅不受此开关影响。</summary>
     public static readonly AsyncFilterHook<bool, RouteValues> Discovery = new("feed.discovery");
 
+    /// <summary>当前目标路由对应的订阅是否允许对外提供（含路径后缀与查询参数形式）。返回 <see langword="false"/> 时返回 404。</summary>
+    public static readonly AsyncFilterHook<bool, RouteValues> Available = new("feed.available");
+
     /// <summary>变换 RSS、Atom 条目的摘要和全文。受密码保护的内容不调用此钩子。</summary>
     public static readonly AsyncFilterHook<FeedEntryText, FeedEntryArgs> Entry = new("feed.entry");
 }

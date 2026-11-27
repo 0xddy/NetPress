@@ -101,6 +101,11 @@ internal static partial class FeedHandler
             return Takeover.Unhandled<IResult>();
         }
 
+        if (!await services.GetRequiredService<IHooks>().ApplyAsync(FeedHooks.Available, true, target, cancellationToken))
+        {
+            return Takeover.Handled<IResult>(new DisabledFeedResult());
+        }
+
         var settings = await services.GetRequiredService<ISettingStore>().GetAsync(FeedSettings.Key, FeedJsonContext.Default.FeedSettings, cancellationToken) ?? new FeedSettings();
         var query = (ContentQuery.FromRoute(target) with { VisitorVisibility = true })
             .OrderBy(ContentOrder.PublishedDescending).Paged(1, Math.Clamp(settings.ItemCount, 1, 100));
@@ -268,13 +273,17 @@ internal static partial class FeedHandler
     {
         var authors = await services.GetRequiredService<IUserDirectory>().ForIdsAsync(contents.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList(), cancellationToken);
         var terms = await services.GetRequiredService<ITermStore>().ForContentsAsync(contents.Select(static c => c.Id).ToList(), cancellationToken);
+        var permalinks = router is IBatchPermalinkRouter batchRouter
+            ? await batchRouter.PermalinkForBatchAsync(contents, cancellationToken)
+            : null;
         var passwordGate = services.GetService<IContentPasswordGate>();
         var hooks = services.GetRequiredService<IHooks>();
         var blocks = fullText ? services.GetRequiredService<IBlockRenderer>() : null;
         var items = new List<FeedItem>(contents.Count);
-        foreach (var content in contents)
+        for (var i = 0; i < contents.Count; i++)
         {
-            var link = site.Absolute(router.PermalinkFor(content) ?? "/");
+            var content = contents[i];
+            var link = site.Absolute((permalinks is not null ? permalinks[i] : router.PermalinkFor(content)) ?? "/");
             var categories = terms.TryGetValue(content.Id, out var byTaxonomy) ? byTaxonomy.Values.SelectMany(static t => t).Select(static t => t.Name).ToList() : [];
             var author = content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var user) ? user.DisplayName : null;
             var locked = content.IsProtected && (passwordGate?.IsLocked(content) ?? true);
@@ -303,6 +312,19 @@ internal static partial class FeedHandler
         }
 
         return items;
+    }
+
+    private sealed class DisabledFeedResult : IResult
+    {
+        public Task ExecuteAsync(HttpContext context)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            context.Response.ContentType = "text/plain; charset=utf-8";
+            context.Response.ContentLength = 0;
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Headers["X-Robots-Tag"] = "noindex";
+            return Task.CompletedTask;
+        }
     }
 
     internal static string? Plain(string? text)

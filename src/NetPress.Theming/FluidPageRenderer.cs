@@ -477,9 +477,11 @@ public sealed partial class FluidPageRenderer : IPageRenderer
             $"<input type=\"hidden\" name=\"{tokens.Value.FormFieldName}\" value=\"{WebUtility.HtmlEncode(tokens.Value.RequestToken)}\">"));
 
         var title = _hooks.Apply(RenderHooks.Title, DocumentTitle(request, content, site.Name), request);
+        var canonicalPath = CanonicalPath(request);
+        var canonicalBase = baseUrl.TrimEnd('/');
         var metadata = new PageMetadata(title,
             content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,
-            baseUrl + route.Path, Html.Empty);
+            canonicalBase + (canonicalPath.StartsWith('/') ? canonicalPath : "/" + canonicalPath), Html.Empty);
         var renderedMetadata = await _hooks.TakeoverAsync(RenderHooks.Metadata, new PageMetadataArgs(request, metadata), cancellationToken);
         if (renderedMetadata is { Handled: true, Value: { } replacement })
             metadata = replacement;
@@ -886,6 +888,32 @@ public sealed partial class FluidPageRenderer : IPageRenderer
         }
 
         return string.Join(' ', classes);
+    }
+
+    private string CanonicalPath(IRequestContext request)
+    {
+        var route = request.Route;
+        if (request.Is404 || route.Kind == RouteKind.Custom)
+        {
+            return route.Path;
+        }
+
+        if (request.Content is { } singular)
+        {
+            var path = route.StaticFrontPage ? _router.FrontPage() : (_router.PermalinkFor(singular) ?? route.Path);
+            return request.Page > 1
+                ? Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(path, "page", request.Page.ToString(CultureInfo.InvariantCulture))
+                : path;
+        }
+
+        return route.Kind switch
+        {
+            RouteKind.FrontPage => _router.FrontPage(request.Page),
+            RouteKind.TermArchive when request.Term is { } term => _router.TermArchiveFor(term.Taxonomy, term.Slug, request.Page) ?? route.Path,
+            RouteKind.AuthorArchive when request.Author is { } author => _router.AuthorArchiveFor(author.Slug, request.Page),
+            RouteKind.Archive or RouteKind.DateArchive or RouteKind.Search => _router.PageFor(route, request.Page),
+            _ => route.Path,
+        };
     }
 
     private string PageUrl(RouteValues route, int page) => _router.PageFor(route, page);

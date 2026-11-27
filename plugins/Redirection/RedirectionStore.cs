@@ -15,9 +15,12 @@ internal sealed record CompiledRule(RedirectRule Rule, Regex? Pattern);
 /// <summary>缓存仅持有只读规则与预编译正则；每次匹配重新计算身份、头部和条件。</summary>
 internal sealed record RuleIndex(RedirectionSettings Settings, long SettingsVersion, ImmutableDictionary<string, ImmutableArray<CompiledRule>> Exact, ImmutableArray<CompiledRule> Regex);
 
-internal sealed class RedirectionCacheMode(TimeProvider clock)
+internal sealed class RedirectionCacheMode(TimeProvider clock, IPublicOutputRevision? revision = null) : IDisposable
 {
+    private readonly SemaphoreSlim _gate = new(1, 1);
     private long _bypassUntilTicks;
+    private long _epoch;
+    private CachedIndex? _cached;
 
     public bool IsBypassed => clock.GetUtcNow().UtcTicks < Volatile.Read(ref _bypassUntilTicks);
 
@@ -25,17 +28,65 @@ internal sealed class RedirectionCacheMode(TimeProvider clock)
         Volatile.Write(ref _bypassUntilTicks, objectCacheEnabled ? 0 : clock.GetUtcNow().AddSeconds(5).UtcTicks);
 
     public void Reset() => Volatile.Write(ref _bypassUntilTicks, 0);
+
+    public void Invalidate()
+    {
+        Interlocked.Increment(ref _epoch);
+        Volatile.Write(ref _cached, null);
+        Reset();
+    }
+
+    public async ValueTask<RuleIndex> GetOrCreateAsync(Func<CancellationToken, ValueTask<RuleIndex>> build, CancellationToken ct)
+    {
+        if (IsBypassed)
+            return await build(ct);
+
+        var now = clock.GetUtcNow().UtcTicks;
+        var epoch = Volatile.Read(ref _epoch);
+        long? immediateRevision = revision is not null ? (await revision.ReadAsync(ct)).ImmediateRevision : null;
+        var snapshot = Volatile.Read(ref _cached);
+        if (snapshot is not null && snapshot.Epoch == epoch && snapshot.ImmediateRevision == immediateRevision && now < snapshot.ExpiresAtUtcTicks)
+            return snapshot.Index;
+
+        await _gate.WaitAsync(ct);
+        try
+        {
+            now = clock.GetUtcNow().UtcTicks;
+            epoch = Volatile.Read(ref _epoch);
+            immediateRevision = revision is not null ? (await revision.ReadAsync(ct)).ImmediateRevision : null;
+            snapshot = Volatile.Read(ref _cached);
+            if (snapshot is not null && snapshot.Epoch == epoch && snapshot.ImmediateRevision == immediateRevision && now < snapshot.ExpiresAtUtcTicks)
+                return snapshot.Index;
+
+            var built = await build(ct);
+            if (!built.Settings.ObjectCache)
+            {
+                Update(false);
+                Volatile.Write(ref _cached, null);
+                return built;
+            }
+
+            if (Volatile.Read(ref _epoch) == epoch)
+            {
+                Volatile.Write(ref _cached, new CachedIndex(built, epoch, immediateRevision, clock.GetUtcNow().AddSeconds(30).UtcTicks));
+            }
+            return built;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public void Dispose() => _gate.Dispose();
+
+    private sealed record CachedIndex(RuleIndex Index, long Epoch, long? ImmediateRevision, long ExpiresAtUtcTicks);
 }
 
 /// <summary>规则管理、分页与原子统计；不引用任何宿主实现程序集。</summary>
-internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cache, RedirectionCacheMode cacheMode, TimeProvider clock, ISiteInfo site)
+internal sealed class RedirectionStore(RedirectionDbContext db, RedirectionCacheMode cacheMode, TimeProvider clock, ISiteInfo site)
 {
-    private const string CacheKey = "netpress.redirection:index";
-    public void Invalidate()
-    {
-        cacheMode.Reset();
-        cache.Remove(CacheKey);
-    }
+    public void Invalidate() => cacheMode.Invalidate();
 
     public async Task<RedirectionSettings> SettingsAsync(CancellationToken ct)
     {
@@ -63,19 +114,8 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         return settings;
     }
 
-    public async ValueTask<RuleIndex> IndexAsync(CancellationToken ct)
-    {
-        if (cacheMode.IsBypassed)
-            return await BuildIndexAsync(ct);
-
-        var index = await cache.GetOrCreateAsync(CacheKey, BuildIndexAsync, [CacheKey], TimeSpan.FromSeconds(30), ct);
-        if (!index.Settings.ObjectCache)
-        {
-            cacheMode.Update(false);
-            cache.Remove(CacheKey);
-        }
-        return index;
-    }
+    public ValueTask<RuleIndex> IndexAsync(CancellationToken ct) =>
+        cacheMode.GetOrCreateAsync(BuildIndexAsync, ct);
 
     private async ValueTask<RuleIndex> BuildIndexAsync(CancellationToken token)
     {
@@ -406,12 +446,24 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
 
     private static RedirectRule CloneRule(RedirectRule rule) => JsonSerializer.Deserialize(JsonSerializer.Serialize(rule, RedirectionJson.Default.RedirectRule), RedirectionJson.Default.RedirectRule)!;
 
-    public async Task RecordAsync(RedirectRule? rule, LogRow? log, RedirectionSettings settings, CancellationToken ct)
+    public Task RecordAsync(RedirectRule? rule, LogRow? log, RedirectionSettings settings, CancellationToken ct) =>
+        RecordAsync(rule is null ? [] : [rule], log, settings, ct);
+
+    public async Task RecordAsync(IReadOnlyList<RedirectRule> rules, LogRow? log, RedirectionSettings settings, CancellationToken ct)
     {
+        var trackStats = rules.Count > 0 && (settings.TrackHits || settings.TrackLastAccess);
+        if (!trackStats && log is null)
+            return;
+
         var now = clock.GetUtcNow().UtcDateTime;
-        if (rule is not null && (settings.TrackHits || settings.TrackLastAccess))
+        var needTx = trackStats && log is not null && db.Database.CurrentTransaction is null;
+        await using var tx = needTx ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (trackStats)
         {
-            var rows = db.Rules.Where(x => x.Id == rule.Id);
+            var ids = rules.Select(static r => r.Id).Distinct().ToArray();
+            var rows = ids.Length == 1
+                ? db.Rules.Where(x => x.Id == ids[0])
+                : db.Rules.Where(x => ids.Contains(x.Id));
             if (settings.TrackHits && settings.TrackLastAccess)
                 await rows.ExecuteUpdateAsync(set => set.SetProperty(static x => x.Hits, static x => x.Hits + 1).SetProperty(static x => x.LastAccess, now), ct);
             else if (settings.TrackHits)
@@ -426,6 +478,8 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
             db.Logs.Add(log);
             await db.SaveChangesAsync(ct);
         }
+        if (tx is not null)
+            await tx.CommitAsync(ct);
     }
 
     public async Task<int> CleanupAsync(CancellationToken ct)

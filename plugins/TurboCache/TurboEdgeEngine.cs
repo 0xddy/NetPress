@@ -483,7 +483,8 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
         if (req.QueryString.HasValue || http.User.Identities.Any(static identity => identity.IsAuthenticated)
             || req.Headers.ContainsKey(HeaderNames.Authorization)
             || req.Headers.ContainsKey(HeaderNames.Range)
-            || req.Headers.ContainsKey(HeaderNames.Pragma))
+            || req.Headers.ContainsKey(HeaderNames.Pragma)
+            || HasComplexAcceptEncoding(req.Headers.AcceptEncoding))
         {
             return false;
         }
@@ -740,6 +741,18 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
         foreach (var tag in tags)
         {
             if (tag.Compare(parsedSlot, useStrongComparison: false))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool HasComplexAcceptEncoding(StringValues headerValues)
+    {
+        foreach (var raw in headerValues)
+        {
+            if (string.IsNullOrEmpty(raw))
+                continue;
+            if (raw.Contains(';', StringComparison.Ordinal) || raw.Contains('*', StringComparison.Ordinal))
                 return true;
         }
         return false;

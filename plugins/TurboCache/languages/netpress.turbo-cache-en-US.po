@@ -428,6 +428,10 @@ msgid "One per line for Purge Selected."
 msgstr "One per line for Purge Selected."
 
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
+msgid "One per line for Purge Selected (up to %d URLs per request)."
+msgstr "One per line for Purge Selected (up to %d URLs per request)."
+
+#: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "One per line, supports /exact and /prefix/* for public query cache bypass."
 msgstr "One per line, supports /exact and /prefix/* for public query cache bypass."
 

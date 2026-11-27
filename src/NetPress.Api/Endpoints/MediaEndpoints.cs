@@ -61,28 +61,18 @@ public static class MediaEndpoints
             OrderByTitle = q["orderBy"] == "title",
             Ascending = q["order"] == "asc",
             Unattached = unattached,
+            EnforceParentVisibility = true,
             Year = year,
             Month = monthNumber,
             Page = page,
             PageSize = size,
         }, cancellationToken);
-        var parentCache = new Dictionary<long, Content?>();
-        var visible = new List<MediaItem>(result.Items.Count);
-        foreach (var entry in result.Items)
-        {
-            if (await CanViewAttachmentAsync(http.User, entry, parentCache, contents, authorizer, cancellationToken))
-            {
-                visible.Add(entry);
-            }
-        }
-
-        var visibleTotal = Math.Max(0, result.Total - (result.Items.Count - visible.Count));
-        if (visible.Count != result.Items.Count)
+        if (RequestIdentity.IsAuthenticated(http.User) || result.Items.Any(static item => item.AttachedTo is not null))
         {
             http.Response.Headers.CacheControl = "private, no-store";
         }
-        Paging.WriteHeaders(http, result.Page, result.PageSize, visibleTotal);
-        return Results.Ok(new PageResponse<MediaResponse>([.. visible.Select(i => Mappers.ToResponse(i, media, router))], result.Page, result.PageSize, visibleTotal));
+        Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
+        return Results.Ok(new PageResponse<MediaResponse>([.. result.Items.Select(i => Mappers.ToResponse(i, media, router))], result.Page, result.PageSize, result.Total));
     }
 
     private static async Task<IResult> GetAsync(HttpContext http, long id, IMediaLibrary media, IPermalinkRouter router, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker capabilities, IUserDirectory users, CancellationToken cancellationToken)
@@ -462,23 +452,32 @@ public static class MediaEndpoints
         return await authorizer.CanAsync(http.User, operation, content, cancellationToken) ? null : CapabilityEndpointExtensions.Forbidden(authorizer.RequiredCapabilities(http.User, operation, content.Type, content));
     }
 
-    private static async Task<bool> CanViewAttachmentAsync(
+    private static Task<bool> CanViewAttachmentAsync(
         System.Security.Claims.ClaimsPrincipal user,
         MediaItem item,
         Dictionary<long, Content?> parentCache,
         IContentStore contents,
         IContentAuthorizer authorizer,
+        CancellationToken cancellationToken) =>
+        CanViewAttachmentAsync(user, item.AttachedTo, parentCache, contents, authorizer, cancellationToken);
+
+    internal static async Task<bool> CanViewAttachmentAsync(
+        System.Security.Claims.ClaimsPrincipal user,
+        long? parentId,
+        Dictionary<long, Content?> parentCache,
+        IContentStore contents,
+        IContentAuthorizer authorizer,
         CancellationToken cancellationToken)
     {
-        if (item.AttachedTo is not { } parentId)
+        if (parentId is not { } targetId)
         {
             return true;
         }
 
-        if (!parentCache.TryGetValue(parentId, out var parent))
+        if (!parentCache.TryGetValue(targetId, out var parent))
         {
-            parent = await contents.GetAsync(parentId, cancellationToken);
-            parentCache[parentId] = parent;
+            parent = await contents.GetAsync(targetId, cancellationToken);
+            parentCache[targetId] = parent;
         }
 
         if (parent is null || (parent.Status == ContentStatus.Published && !parent.IsProtected))

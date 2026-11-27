@@ -53,7 +53,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
 
         var rule = Rule(page, settings);
         var presentation = Describe(page, settings, site, rule, primaryCategory: await PrimaryCategoryAsync(content, cancellationToken));
-        var image = await ImageAsync(page, settings, cancellationToken);
+        var image = await ImageAsync(page, settings, site, cancellationToken);
         return await BuildGraphAsync(page, settings, site, rule, presentation, image, cancellationToken);
     }
 
@@ -118,7 +118,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
                 Meta(html, "name", tag, settings.Verification.GetValueOrDefault(service));
         }
 
-        var image = await ImageAsync(page, settings, cancellationToken);
+        var image = await ImageAsync(page, settings, site, cancellationToken);
         var ogTitle = expand(fields?.GetText(SeoFields.OpenGraphTitle)) ?? expand(rule.SocialTitle) ?? title;
         var ogDescription = expand(fields?.GetText(SeoFields.OpenGraphDescription)) ?? expand(rule.SocialDescription) ?? description ?? excerpt ?? SeoText.Plain(site.Description);
         var ogImage = SeoText.Url(site, fields?.GetText(SeoFields.OpenGraphImage)) ?? SeoText.Url(site, rule.SocialImage) ?? image;
@@ -222,7 +222,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         var representative = await RepresentativeAsync(settings, site, cancellationToken);
         var trail = await breadcrumbs.ForAsync(page, settings, cancellationToken);
         var portrait = settings.Representation == "person" ? SeoText.Url(site, settings.RepresentativeImage) ?? representative?.Image : null;
-        var logo = portrait ?? SeoText.Url(site, settings.Logo) ?? (site.LogoId is { } logoId ? await ImageAsync(logoId, cancellationToken) : null);
+        var logo = portrait ?? SeoText.Url(site, settings.Logo) ?? (site.LogoId is { } logoId ? await ImageAsync(logoId, site, cancellationToken) : null);
         var publisher = SeoText.Plain(settings.DisplayName) ?? presentation.SiteName;
         var facts = new SeoGraphFacts(presentation.Url, presentation.Title, presentation.Description, presentation.SiteName,
             publisher, logo, image, author, representative, trail);
@@ -250,7 +250,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         var profiles = profile.Profiles.Concat(platformUrls).Prepend(author.Website)
             .Append(x is null ? null : "https://x.com/" + x[1..]).Select(value => SeoText.Url(site, value))
             .OfType<string>().Where(value => value != archive).Distinct(StringComparer.Ordinal).ToArray();
-        var image = author.AvatarMediaId is { } mediaId ? await ImageAsync(mediaId, cancellationToken) : null;
+        var image = author.AvatarMediaId is { } mediaId ? await ImageAsync(mediaId, site, cancellationToken) : null;
         return _authors[id] = new SeoAuthorFacts(site.Absolute("/") + "#author-" + id.ToString(CultureInfo.InvariantCulture),
             SeoText.Plain(author.DisplayName) ?? "", archive, SeoText.Plain(author.Bio), SeoText.Plain(profile.Pronouns), image, profiles,
             SeoText.Url(site, profile.Social?.GetValueOrDefault("facebook")), x);
@@ -287,20 +287,20 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         _ => new SeoRule { Title = "" },
     };
 
-    private async Task<string?> ImageAsync(SeoPage page, SeoSettings settings, CancellationToken cancellationToken)
+    private async Task<string?> ImageAsync(SeoPage page, SeoSettings settings, SiteInfo site, CancellationToken cancellationToken)
     {
-        if (page.Content?.FeaturedMediaId is { } id && await ImageAsync(id, cancellationToken) is { } featured)
+        if (page.Content?.FeaturedMediaId is { } id && await ImageAsync(id, site, cancellationToken) is { } featured)
             return featured;
-        if (page.Content is { } content && SeoText.BodyImages(content.Body.Blocks, sites.Current).FirstOrDefault() is { } image)
+        if (page.Content is { } content && SeoText.BodyImages(content.Body.Blocks, site).FirstOrDefault() is { } image)
             return image;
-        if (page.Author?.AvatarMediaId is { } avatar && await ImageAsync(avatar, cancellationToken) is { } portrait)
+        if (page.Author?.AvatarMediaId is { } avatar && await ImageAsync(avatar, site, cancellationToken) is { } portrait)
             return portrait;
-        return SeoText.Url(sites.Current, page.Attachment?.Url) ?? SeoText.Url(sites.Current, settings.DefaultImage);
+        return SeoText.Url(site, page.Attachment?.Url) ?? SeoText.Url(site, settings.DefaultImage);
     }
 
-    private async Task<string?> ImageAsync(long id, CancellationToken cancellationToken) =>
+    private async Task<string?> ImageAsync(long id, SiteInfo site, CancellationToken cancellationToken) =>
         await media.GetAsync(id, cancellationToken) is { } image && image.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
-            ? SeoText.Url(sites.Current, image.Url) : null;
+            ? SeoText.Url(site, image.Url) : null;
 
     private static string? ArchiveDate(RouteValues route) => route.Year is { } year
         ? string.Create(CultureInfo.InvariantCulture, $"{year:D4}{(route.Month is { } month ? $"-{month:D2}" : "")}{(route.Day is { } day ? $"-{day:D2}" : "")}") : null;

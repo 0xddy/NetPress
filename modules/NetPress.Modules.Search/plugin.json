@@ -3,7 +3,7 @@
   "id": "netpress.search",
   "name": "搜索",
   "version": "0.0.0",
-  "description": "内置搜索：应用侧分词，PostgreSQL tsvector / SQLite FTS5。",
+  "description": "内置站点搜索：控制前台 /search、/?s= 路由与公开 /api/v1/search 端点。",
   "authors": [ "NetPress" ],
   "license": "Apache-2.0",
   "requires": { "netpress": ">=0.1.0" },

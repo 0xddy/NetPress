@@ -174,14 +174,15 @@ internal static partial class SitemapHandler
             Url(xml, site.Absolute(router.FrontPage()), result.Items.Count > 0 ? result.Items.Max(static c => c.UpdatedAt) : null);
         }
 
-        foreach (var content in result.Items)
+        var indexable = result.Items.Where(static c => !c.IsProtected).ToList();
+        var permalinks = router is IBatchPermalinkRouter batchRouter
+            ? await batchRouter.PermalinkForBatchAsync(indexable, cancellationToken)
+            : null;
+        for (var i = 0; i < indexable.Count; i++)
         {
-            if (content.IsProtected)
-            {
-                continue;
-            }
-
-            if (router.PermalinkFor(content) is { } permalink)
+            var content = indexable[i];
+            var permalink = permalinks is not null ? permalinks[i] : router.PermalinkFor(content);
+            if (permalink is not null)
             {
                 Url(xml, site.Absolute(permalink), content.UpdatedAt);
             }

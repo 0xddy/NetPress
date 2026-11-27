@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Localization;
+using Microsoft.Net.Http.Headers;
 using NetPress.Api.Models;
 using NetPress.Audit;
 using NetPress.Contents;
@@ -45,11 +46,11 @@ public static class TransferEndpoints
             .WithPackageUploadLimit();
     }
 
-    private static async Task<IResult> ExportAsync(HttpContext http, [FromServices] IWxrExporter? exporter, ISiteInfo site, TimeProvider time, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static Task<IResult> ExportAsync(HttpContext http, [FromServices] IWxrExporter? exporter, IContentTypeRegistry types, ISiteInfo site, TimeProvider time, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (exporter is null)
         {
-            return NotInstalled(translator);
+            return Task.FromResult(NotInstalled(translator));
         }
 
         var query = http.Request.Query;
@@ -72,36 +73,48 @@ public static class TransferEndpoints
         };
         if (options.Status is { } status && !ContentStatus.All.Contains(status, StringComparer.Ordinal))
         {
-            return Problems.BadRequest("Transfer.UnknownStatus", status);
+            return Task.FromResult(Problems.BadRequest("Transfer.UnknownStatus", status));
         }
 
-        // 先导进内存再发：导出中途出错（类型未注册）要能回 4xx，而不是半截 XML
-        var buffer = new MemoryStream();
-        int count;
-        try
+        // 写响应头前完成类型校验，确保未注册内容类型仍回 400 而不是半截 XML。
+        if (!options.IsAll && types.Find(options.Content) is null)
         {
-            count = await exporter.ExportAsync(buffer, options, cancellationToken);
+            return Task.FromResult(Problems.BadRequest("BlockPreviewContext.ContentTypeIsNotRegistered", options.Content));
         }
-        catch (ContentException ex)
-        {
-            await buffer.DisposeAsync();
-            return Problems.BadRequestDetail(ex.Message);
-        }
-
-        buffer.Position = 0;
-        await PackageAudit.WriteAsync(http, new AuditEntryDraft
-        {
-            Action = AuditActions.Export,
-            ObjectType = AuditObjectTypes.Site,
-            ObjectTitle = site.Current.Name,
-            Summary = translator["Transfer.ExportedWXRContentItemsScope", count, content],
-            Details = PackageAudit.Details(("content", content), ("count", count.ToString(CultureInfo.InvariantCulture))),
-        });
 
         // 文件名照 WordPress：{站点名}.WordPress.{日期}.xml
-        var stem = string.Concat(site.Current.Name.ToLowerInvariant().Where(static c => char.IsLetterOrDigit(c) || c is '-' or '_'));
+        var siteName = site.Current.Name;
+        var stem = string.Concat(siteName.ToLowerInvariant().Where(static c => char.IsLetterOrDigit(c) || c is '-' or '_'));
         var fileName = $"{(stem.Length == 0 ? "netpress" : stem)}.WordPress.{time.GetUtcNow():yyyy-MM-dd}.xml";
-        return Results.File(buffer, "application/xml; charset=utf-8", fileName);
+        return Task.FromResult<IResult>(new StreamingWxrResult(exporter, options, content, siteName, fileName, translator, cancellationToken));
+    }
+
+    private sealed class StreamingWxrResult(
+        IWxrExporter exporter,
+        WxrExportOptions options,
+        string content,
+        string siteName,
+        string fileName,
+        IStringLocalizer translator,
+        CancellationToken cancellationToken) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext http)
+        {
+            var disposition = new ContentDispositionHeaderValue("attachment");
+            disposition.SetHttpFileName(fileName);
+            http.Response.ContentType = "application/xml; charset=utf-8";
+            http.Response.Headers.ContentDisposition = disposition.ToString();
+
+            var count = await exporter.ExportAsync(http.Response.Body, options, cancellationToken).ConfigureAwait(false);
+            await PackageAudit.WriteAsync(http, new AuditEntryDraft
+            {
+                Action = AuditActions.Export,
+                ObjectType = AuditObjectTypes.Site,
+                ObjectTitle = siteName,
+                Summary = translator["Transfer.ExportedWXRContentItemsScope", count, content],
+                Details = PackageAudit.Details(("content", content), ("count", count.ToString(CultureInfo.InvariantCulture))),
+            }).ConfigureAwait(false);
+        }
     }
 
     private static async Task<IResult> InspectAsync(IFormFile file, [FromServices] IWxrImporter? importer, IStringLocalizer translator, CancellationToken cancellationToken)

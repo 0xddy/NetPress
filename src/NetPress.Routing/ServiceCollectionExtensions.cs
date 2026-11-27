@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
+using NetPress.Data;
 using NetPress.Kernel.Shells;
 using NetPress.Media;
 using NetPress.Rendering;
@@ -16,10 +17,21 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddNetPressRouting(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, _) =>
+        services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, context) =>
         {
-            shell.AddSingleton<PermalinkRouter>();
+            var catalog = context.HostServices.GetService<NetPress.Kernel.Plugins.IPluginCatalog>();
+            var searchEnabled = catalog is null || catalog.Find("netpress.search").Count == 0
+                || context.Descriptor.Plugins.Any(static p => string.Equals(p.Id, "netpress.search", StringComparison.Ordinal));
+            shell.AddSingleton(sp => new PermalinkRouter(
+                sp.GetRequiredService<IContentTypeRegistry>(),
+                sp.GetRequiredService<Contents.Taxonomies.ITaxonomyRegistry>(),
+                sp.GetService<PermalinkSettingsProvider>(),
+                sp.GetService<Sites.ISiteInfo>(),
+                sp.GetService<IServiceScopeFactory>(),
+                sp.GetService<TimeProvider>(),
+                searchEnabled));
             shell.AddSingleton<IPermalinkRouter>(static sp => sp.GetRequiredService<PermalinkRouter>());
+            shell.AddSingleton<IBatchPermalinkRouter>(static sp => sp.GetRequiredService<PermalinkRouter>());
             shell.AddScoped<RequestContext>();
             shell.AddScoped<IRequestContext>(static sp => sp.GetRequiredService<RequestContext>());
             shell.AddScoped<IContentImageRenderer, ContentImageRenderer>();
