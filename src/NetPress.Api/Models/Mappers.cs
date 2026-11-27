@@ -195,7 +195,7 @@ public static class Mappers
     public static JobResponse ToResponse(Job job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        return new JobResponse(job.Id, job.PluginId, job.Type, job.Payload, job.UniqueKey, job.RunAt, job.Attempts, job.MaxAttempts, job.Status, job.LeaseUntil, job.LastError, job.CreatedAt, job.CompletedAt);
+        return new JobResponse(job.Id, job.PluginId, job.Type, job.UniqueKey, job.RunAt, job.Attempts, job.MaxAttempts, job.Status, job.LeaseUntil, job.LastError, job.CreatedAt, job.CompletedAt);
     }
 
     /// <summary>搜索命中。</summary>

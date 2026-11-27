@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
 using NetPress.Caching;
 using NetPress.Data;
+using NetPress.Kernel.Users;
 using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.UI;
@@ -75,6 +76,8 @@ public sealed record SiteSettingsOutcome(IReadOnlyDictionary<string, string> Fie
 /// <param name="time">时间源（时区预览）。</param>
 /// <param name="translator">翻译器。</param>
 /// <param name="cache">站点图标变更时失效前台缓存。</param>
+/// <param name="currentUser">当前用户（校验默认角色与开放注册的权限）。</param>
+/// <param name="capabilities">能力检查器。</param>
 public sealed class SiteSettingsService(
     SiteStore store,
     SiteSnapshotProvider snapshots,
@@ -86,7 +89,9 @@ public sealed class SiteSettingsService(
     NetPressDbContext db,
     TimeProvider time,
     IStringLocalizer translator,
-    IObjectCache cache)
+    IObjectCache cache,
+    ICurrentUser currentUser,
+    ICapabilityChecker capabilities)
 {
     /// <summary>日期 / 时间格式单选里「自定义」那一项的值（同 WordPress 的 <c>\c\u\s\t\o\m</c>）。</summary>
     public const string Custom = "custom";
@@ -254,6 +259,21 @@ public sealed class SiteSettingsService(
         if (await roles.FindAsync(input.DefaultRole, cancellationToken) is null)
         {
             errors["defaultRole"] = translator["SiteSettings.RoleDoesNotExist", input.DefaultRole].Value;
+        }
+        else
+        {
+            var existingGeneral = await general.GetAsync(cancellationToken);
+            if (await UserSecurityPolicy.RequiresPromoteForRegistrationSettingsAsync(
+                    currentUser.Principal,
+                    existingGeneral.Membership,
+                    existingGeneral.DefaultRole,
+                    input.Membership,
+                    input.DefaultRole,
+                    capabilities,
+                    cancellationToken))
+            {
+                errors["defaultRole"] = translator["SiteSettings.ChangingRegistrationRoleRequiresPromote"].Value;
+            }
         }
 
         if (!AdminClock.IsValidFormat(input.DateFormat))

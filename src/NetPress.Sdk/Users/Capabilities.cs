@@ -86,6 +86,9 @@ public static partial class Capabilities
     /// <summary>诊断页。</summary>
     public const string SiteDiagnostics = "site:diagnostics";
 
+    /// <summary>后台任务管理（入队、手动执行、重试与删除任务）。</summary>
+    public const string SiteJobs = "site:jobs";
+
     /// <summary>导入（WordPress 的 <c>import</c>：工具 → 导入）。</summary>
     public const string SiteImport = "site:import";
 

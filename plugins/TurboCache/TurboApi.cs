@@ -176,7 +176,7 @@ internal static class TurboApi
     {
         var provider = TurboSettingsStore.NormalizeCdnProvider(config.CdnProvider);
         var tokenSaved = !string.IsNullOrWhiteSpace(config.ProtectedCdnApiToken);
-        var tokenFromConfig = cdn.HasDeploymentToken(provider);
+        var tokenFromConfig = cdn.HasDeploymentToken(provider, config.CdnWebhookUrl);
         var tokenConfigured = tokenSaved || tokenFromConfig;
         var safeConfig = config with
         {

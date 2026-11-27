@@ -101,6 +101,25 @@ public sealed partial class SetupTests
         {
             SetupProbePlugin.VetoUsers = null;
         }
+
+        // —— 步骤：并发安装互斥序列化，只成功一次且不产生重复管理员 ——
+        await using var racing = await AdminSite.CreateUninstalledAsync([typeof(PostsPlugin)], Ct);
+        var first = Task.Run(async () =>
+        {
+            await using var s = racing.Site.CreateScope();
+            return await s.ServiceProvider.GetRequiredService<SiteInstaller>().InstallAsync(Request(), Ct);
+        }, Ct);
+        var second = Task.Run(async () =>
+        {
+            await using var s = racing.Site.CreateScope();
+            return await s.ServiceProvider.GetRequiredService<SiteInstaller>().InstallAsync(Request() with { AdminUserName = "other", AdminEmail = "other@shanhai.example.com" }, Ct);
+        }, Ct);
+        var results = await Task.WhenAll(first, second);
+        Assert.Single(results, static r => r.Outcome == SiteInstallOutcome.Installed);
+        Assert.Single(results, static r => r.Outcome == SiteInstallOutcome.AlreadyInstalled);
+        await using var settled = racing.Site.CreateScope();
+        var allUsers = await settled.ServiceProvider.GetRequiredService<IUserDirectory>().QueryAsync(new UserQuery { PageSize = 10 }, Ct);
+        Assert.Equal(1, allUsers.Total);
     }
 
     private static SiteInstallRequest Request() => new()

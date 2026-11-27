@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Data.Entities;
+using NetPress.Kernel.Users;
 using NetPress.Users;
 
 namespace NetPress.Admin.Services;
@@ -31,10 +32,12 @@ public static class AdminSessions
             return false;
         }
 
-        // 先取当前 cookie 的属性（换戳之后再认证就不认了）
-        var current = http.User.GetUserId() == userId ? await CurrentAsync(http) : null;
+        // 先取当前 cookie 的属性（换戳之后再认证就不认了）；仅直接 Cookie 会话且与目标用户一致时才保留当前浏览器
+        var current = !UserSecurityPolicy.IsTokenAuthenticated(http.User, http.Request) && http.User.GetUserId() == userId
+            ? await CurrentAsync(http)
+            : null;
         await users.UpdateSecurityStampAsync(account);
-        if (current is not null)
+        if (current is not null && UserSecurityPolicy.IsDirectCookieSession(http, current, userId))
         {
             await ReissueAsync(http, current, userId, account.UserName ?? "");
         }
@@ -51,7 +54,7 @@ public static class AdminSessions
         return http.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     }
 
-    /// <summary>安全戳换过之后，用新戳重发当前浏览器的登录 cookie（签发时 cookie 事件会写进最新的安全戳），保留「记住我」；不是 cookie 登录就什么都不做。</summary>
+    /// <summary>安全戳换过之后，用新戳重发当前浏览器的登录 cookie（签发时 cookie 事件会写进最新的安全戳），保留「记住我」；不是目标用户本人的直接 cookie 登录就什么都不做。</summary>
     /// <param name="http">当前请求。</param>
     /// <param name="current">换戳之前取的 <see cref="CurrentAsync"/>。</param>
     /// <param name="userId">当前用户。</param>
@@ -61,7 +64,14 @@ public static class AdminSessions
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(current);
-        return current.Succeeded ? SignInAsync(http, userId, userName, current.Properties) : Task.CompletedTask;
+        if (!UserSecurityPolicy.IsDirectCookieSession(http, current, userId))
+        {
+            return Task.CompletedTask;
+        }
+
+        var cookieUserId = current.Principal!.GetUserId()!.Value;
+        var cookieUserName = current.Principal!.FindFirst(NetPressClaims.UserName)?.Value is { Length: > 0 } name ? name : userName;
+        return SignInAsync(http, cookieUserId, cookieUserName, current.Properties);
     }
 
     private static Task SignInAsync(HttpContext http, long userId, string userName, AuthenticationProperties? properties)

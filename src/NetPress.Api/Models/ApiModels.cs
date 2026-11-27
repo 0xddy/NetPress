@@ -167,6 +167,9 @@ public sealed class UserWriteRequest
     /// <summary>密码（创建时）。</summary>
     public string? Password { get; set; }
 
+    /// <summary>当前密码（本人修改邮箱时用于再次核验身份）。</summary>
+    public string? CurrentPassword { get; set; }
+
     /// <summary>并发版本。</summary>
     public int? Version { get; set; }
 }
@@ -2013,8 +2016,8 @@ public sealed record DescriptorResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? AutoEnabled = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null);
 
-/// <summary>任务。</summary>
-public sealed record JobResponse(long Id, string PluginId, string Type, JsonElement Payload, string? UniqueKey, DateTimeOffset RunAt, int Attempts, int MaxAttempts, string Status, DateTimeOffset? LeaseUntil, string? LastError, DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt);
+/// <summary>任务（出于凭据最小暴露原则，不包含原始负载内容）。</summary>
+public sealed record JobResponse(long Id, string PluginId, string Type, string? UniqueKey, DateTimeOffset RunAt, int Attempts, int MaxAttempts, string Status, DateTimeOffset? LeaseUntil, string? LastError, DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt);
 
 /// <summary>入队任务。</summary>
 public sealed class JobEnqueueRequest

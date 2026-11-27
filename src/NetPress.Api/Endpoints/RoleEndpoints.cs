@@ -16,13 +16,14 @@ namespace NetPress.Api.Endpoints;
 /// </summary>
 public static class RoleEndpoints
 {
-    /// <summary>管理员角色里不能去掉的能力：站点管理四项与改角色（去掉就再也进不来改回去）。</summary>
+    /// <summary>管理员角色里不能去掉的能力：站点管理项与改角色（去掉就再也进不来改回去）。</summary>
     public static IReadOnlyList<string> AdministratorLocks { get; } =
     [
         Capabilities.SiteSettings,
         Capabilities.SiteThemes,
         Capabilities.SitePlugins,
         Capabilities.SiteDiagnostics,
+        Capabilities.SiteJobs,
         Capabilities.UsersPromote,
     ];
 

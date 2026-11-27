@@ -139,8 +139,8 @@ internal sealed partial class TurboCdnService(
     public static bool IsSupportedProvider(string? provider) =>
         TurboSettingsStore.NormalizeCdnProvider(provider) is "none" or "cloudflare" or "bunny" or "fastly" or "webhook";
 
-    public bool HasDeploymentToken(string? provider) =>
-        !string.IsNullOrWhiteSpace(DeploymentToken(TurboSettingsStore.NormalizeCdnProvider(provider)));
+    public bool HasDeploymentToken(string? provider, string? webhookUrl = null) =>
+        !string.IsNullOrWhiteSpace(DeploymentToken(TurboSettingsStore.NormalizeCdnProvider(provider), webhookUrl));
 
     public static string EffectiveResourceId(TurboConfiguration config)
     {
@@ -353,11 +353,21 @@ internal sealed partial class TurboCdnService(
             }
         }
 
-        return DeploymentToken(provider);
+        return DeploymentToken(provider, config.CdnWebhookUrl);
     }
 
-    private string? DeploymentToken(string provider)
+    private string? DeploymentToken(string provider, string? webhookUrl = null)
     {
+        if (provider == "webhook")
+        {
+            var configuredUrl = TurboSettingsStore.NormalizeWebhookEndpoint(configuration["TurboCache:Webhook:Url"]);
+            var targetUrl = TurboSettingsStore.NormalizeWebhookEndpoint(webhookUrl);
+            if (configuredUrl is null || targetUrl is null || !string.Equals(configuredUrl, targetUrl, StringComparison.Ordinal))
+            {
+                return null;
+            }
+        }
+
         var raw = provider switch
         {
             "cloudflare" => configuration["TurboCache:Cloudflare:ApiToken"],

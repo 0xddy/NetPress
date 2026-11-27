@@ -183,6 +183,14 @@ public abstract class BlockRenderer
 
     /// <summary>属性的 JSON 选项：camelCase、大小写不敏感、数字可来自字符串（定义里的缺省值、变体、渲染器的属性都用它）。</summary>
     public static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web) { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString };
+
+    /// <summary>渲染器反序列化属性用的严格选项：camelCase、大小写敏感、数字可来自字符串，防止大小写变体绕过清洗。</summary>
+    internal static JsonSerializerOptions StrictJsonOptions { get; } = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = false,
+        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString,
+    };
 }
 
 /// <summary>带类型属性的 C# 渲染器：属性按 camelCase 从 JSON 反序列化成 <typeparamref name="TAttrs"/>。</summary>
@@ -198,7 +206,7 @@ public abstract class BlockRenderer<TAttrs> : BlockRenderer
     public sealed override async ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var attrs = context.Attrs.ValueKind == JsonValueKind.Object ? context.Attrs.Deserialize<TAttrs>(JsonOptions) : default;
+        var attrs = context.Attrs.ValueKind == JsonValueKind.Object ? context.Attrs.Deserialize<TAttrs>(StrictJsonOptions) : default;
         var typed = new BlockRenderContext<TAttrs>(context, attrs!);
         var html = await RenderAsync(typed).ConfigureAwait(false);
         foreach (var tag in typed.CacheTags)

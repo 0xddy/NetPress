@@ -336,6 +336,22 @@ public sealed partial class RedirectionScenariosTests
         await db.SaveChangesAsync(Ct);
         await AssertCacheAsync("fwd=uri-miss");
 
+        // 条件型重定向规则命中的 URL 在未触发拦截而放行时必须排除公开页面缓存，避免 TurboCache L0 缓存普通 200 而绕过后续条件拦截
+        var condGroup = await GroupAsync(site, users.Admin, "条件缓存隔离");
+        var condRule = await RuleAsync(site, users.Admin, condGroup.Id, "/", "", rule =>
+        {
+            rule.Match = "header";
+            rule.Condition = new RuleCondition { Name = "X-Block-Access", Value = "deny" };
+            rule.Action = "error";
+            rule.Code = StatusCodes.Status403Forbidden;
+        });
+        var allowedHome = await site.SendAsync("/", Ct);
+        Assert.Equal(StatusCodes.Status200OK, allowedHome.StatusCode);
+        Assert.Contains("no-store", allowedHome.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+        var blockedHome = await site.SendAsync(new TestRequest("/") { Headers = ApiClient.Headers(("X-Block-Access", "deny")) }, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, blockedHome.StatusCode);
+        Assert.Equal(200, (await ApiClient.SendAsync(site, "POST", RedirectionIds.Api + "/rules/bulk", new { action = "delete", ids = new[] { condRule.Id } }, users.Admin, cancellationToken: Ct)).StatusCode);
+
         async Task AssertCacheAsync(string status)
         {
             var home = await site.SendAsync("/", Ct);

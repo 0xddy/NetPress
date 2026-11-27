@@ -457,6 +457,12 @@ msgstr "显示名称 （必填）"
 msgid "AccountPage.EmailRequired"
 msgstr "邮箱 （必填）"
 
+#. 修改邮箱时需填写下方的当前密码以验证身份。
+#: src/NetPress.Admin/Components/Pages/AccountPage.razor:75
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:125
+msgid "AccountPage.ChangingYourEmailRequiresYourCurrentPassword"
+msgstr "修改邮箱时需填写下方的当前密码以验证身份。"
+
 #. 过期日期
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:138
 msgid "AccountPage.ExpirationDate"
@@ -2921,6 +2927,11 @@ msgstr "提交不经清洗的 HTML"
 #: src/NetPress.Identity/CapabilityRegistry.cs:46
 msgid "CapabilityRegistry.ViewDiagnostics"
 msgstr "诊断页"
+
+#. 管理后台任务
+#: src/NetPress.Identity/CapabilityRegistry.cs:47
+msgid "CapabilityRegistry.ManageJobs"
+msgstr "管理后台任务"
 
 #. 设计
 #: client/editor/src/inserter/catalog.ts:69
@@ -17376,6 +17387,11 @@ msgstr "语言 {0} 不存在。"
 msgid "SiteSettings.RoleDoesNotExist"
 msgstr "角色 {0} 不存在。"
 
+#. 更改新用户默认角色或开启非订阅者开放注册需要「改用户角色」（users:promote）权限。
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:274
+msgid "SiteSettings.ChangingRegistrationRoleRequiresPromote"
+msgstr "更改新用户默认角色或开启非订阅者开放注册需要「改用户角色」（users:promote）权限。"
+
 #. 日期格式不对。
 #: src/NetPress.Admin/Services/SiteSettingsService.cs:211
 msgid "SiteSettings.TheDateFormatIsInvalid"
@@ -19456,6 +19472,11 @@ msgstr "登录失败"
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:215
 msgid "User.TheCurrentPasswordIsWrong"
 msgstr "当前密码不对"
+
+#. 修改邮箱必须使用密码登录的会话，不能通过访问令牌或 OAuth 凭据修改。
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:160
+msgid "User.EmailChangeRequiresDirectLogin"
+msgstr "修改邮箱必须使用密码登录的会话，不能通过访问令牌或 OAuth 凭据修改。"
 
 #. 令牌要有名字
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:246

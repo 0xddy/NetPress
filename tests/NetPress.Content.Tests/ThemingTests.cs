@@ -578,6 +578,37 @@ public sealed class ThemingTests
         Assert.Equal("/_themes/aurora/0.1.0/main.css|", runtime.RenderString("{{ 'main.css' | asset_url }}|{{ 'nope.css' | asset_url }}"));
         Assert.Throws<InvalidOperationException>(() => runtime.RenderString("{% for i in (1..100000) %}{% for j in (1..100000) %}x{% endfor %}{% endfor %}"));
 
+        // Liquid {% query %} 无论省略类型还是显式指定内部类型（pattern），均只返回公开内容类型
+        await using (var queryScope = site.CreateScope())
+        {
+            var queryStore = queryScope.ServiceProvider.GetRequiredService<IContentStore>();
+            Assert.False((await queryStore.SaveAsync(new ContentDraft(NetPress.Blocks.PatternContent.Type)
+            {
+                Title = "主题内部样板保密",
+                Slug = "theme-secret-pattern",
+                Status = ContentStatus.Published,
+                Body = NetPress.Blocks.BlockTree.FromText("内部样板片段"),
+            }, Ct)).Vetoed);
+            var queryPage = new PageContext
+            {
+                Title = "query",
+                Canonical = null,
+                Assets = new NetPress.Theming.Assets.PageAssets(
+                    queryScope.ServiceProvider.GetRequiredService<NetPress.Assets.IAssetRegistry>(),
+                    queryScope.ServiceProvider.GetRequiredService<NetPress.Theming.Assets.AssetQueue>()),
+                HeadHtml = Html.Empty,
+                FooterHtml = Html.Empty,
+                Principal = NetPress.Users.NetPressClaims.Anonymous,
+                Services = queryScope.ServiceProvider,
+                CancellationToken = Ct,
+            };
+            var allQuery = runtime.RenderString("{% query limit: 50 as items %}{% for x in items %}{{ x.title }}|{% endfor %}", c => c.AmbientValues[PageContext.AmbientKey] = queryPage);
+            Assert.Contains("P1|", allQuery, StringComparison.Ordinal);
+            Assert.DoesNotContain("主题内部样板保密", allQuery, StringComparison.Ordinal);
+            var internalOnlyQuery = runtime.RenderString("{% query type: 'pattern' as parts %}{% for x in parts %}{{ x.title }}|{% endfor %}", c => c.AmbientValues[PageContext.AmbientKey] = queryPage);
+            Assert.Equal("", internalOnlyQuery);
+        }
+
         // —— 步骤：换到 starter，主题缺的模板由核心兜底；没有主题时全用核心；未知主题照常构建 ——
         var toStarter = await site.ShellHost.ReloadAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1, Theme = "starter" }, Ct);
         Assert.True(toStarter.Succeeded, toStarter.Error?.Message);

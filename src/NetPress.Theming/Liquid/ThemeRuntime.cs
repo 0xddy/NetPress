@@ -1352,7 +1352,9 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
                 return Completion.Normal;
             }
 
+            var types = services.GetService(typeof(Contents.IContentTypeRegistry)) as Contents.IContentTypeRegistry;
             var query = new Contents.ContentQuery { Statuses = [Contents.ContentStatus.Published] };
+            var specifiedTypes = false;
             var excluded = new HashSet<long>();
             var limit = Contents.ContentQuery.DefaultPageSize;
             try
@@ -1363,6 +1365,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
                     switch (argumentName)
                     {
                         case "type" or "types":
+                            specifiedTypes = true;
                             query = query with { Types = [.. Strings(value)] };
                             break;
                         case "search":
@@ -1414,6 +1417,21 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
                         default:
                             break;
                     }
+                }
+
+                if (types is not null)
+                {
+                    var publicTypes = types.All.Where(static t => t.IsPublic).Select(static t => t.Name).ToHashSet(StringComparer.Ordinal);
+                    string[] allowed = specifiedTypes
+                        ? [.. query.Types.Where(publicTypes.Contains).Distinct(StringComparer.Ordinal)]
+                        : [.. publicTypes];
+                    if (allowed.Length == 0)
+                    {
+                        context.SetValue(variable, new List<ContentView>());
+                        return Completion.Normal;
+                    }
+
+                    query = query with { Types = allowed };
                 }
 
                 query = query with { PageSize = excluded.Count == 0 ? limit : Math.Min(limit + excluded.Count, Contents.ContentQuery.MaxPageSize) };

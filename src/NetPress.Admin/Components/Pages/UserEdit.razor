@@ -119,6 +119,12 @@
       <NpSettingsRow For="np-user-email" Label="@T["AccountPage.EmailRequired"].Value">
         <NpInput Id="np-user-email" Name="email" Type="email" Value="@input.Email" aria-required="true" MaxLength="200" Error="@Error(m, "email")" />
       </NpSettingsRow>
+      @if (m.IsSelf)
+      {
+        <NpSettingsRow For="np-user-current-password" Label="@T["AccountPage.CurrentPassword"].Value">
+          <NpInput Id="np-user-current-password" Name="currentPassword" Type="password" ShowPassword Error="@Error(m, "currentPassword")" Help="@T["AccountPage.ChangingYourEmailRequiresYourCurrentPassword"].Value" autocomplete="current-password" />
+        </NpSettingsRow>
+      }
       <NpSettingsRow For="np-user-website" Label="@T["AccountPage.Site"].Value">
         <NpInput Id="np-user-website" Name="website" Type="url" Value="@input.Website" MaxLength="200" Mono />
       </NpSettingsRow>

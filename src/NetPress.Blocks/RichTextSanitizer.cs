@@ -239,6 +239,14 @@ public sealed class BlockSanitizer : IBlockSanitizer
         List<Block>? upgraded = null;
         if (definition is not null && block.Attrs is { ValueKind: JsonValueKind.Object } element)
         {
+            var strippedElement = BlockSchema.StripCaseVariantAttributes(definition, element, out var stripped);
+            if (stripped)
+            {
+                element = strippedElement;
+                attrs = JsonNode.Parse(element.GetRawText()) as JsonObject ?? [];
+                attrsChanged = true;
+            }
+
             JsonObject Mutable() => attrs ??= JsonNode.Parse(element.GetRawText()) as JsonObject ?? [];
 
             if (block.Type == "core/button" && block.GetString("tagName") == "button" &&

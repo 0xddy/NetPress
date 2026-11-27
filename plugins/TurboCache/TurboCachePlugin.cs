@@ -116,6 +116,8 @@ public sealed class TurboCachePlugin : Plugin
                 || saved.Before is null
                 || !saved.Content.IsPublished
                 || saved.Before.Status != saved.Content.Status
+                || saved.Before.IsProtected != saved.Content.IsProtected
+                || !string.Equals(saved.Before.Password, saved.Content.Password, StringComparison.Ordinal)
                 || !string.Equals(saved.Before.Slug, saved.Content.Slug, StringComparison.Ordinal);
 
             if (structural)

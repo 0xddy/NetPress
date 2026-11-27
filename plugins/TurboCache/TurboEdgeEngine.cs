@@ -231,6 +231,9 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
         if (!config.Enabled)
             return;
 
+        if (entry.Revision < _observedRevision.ImmediateRevision)
+            return;
+
         var rawBytes = Encoding.UTF8.GetBytes(entry.Html);
         var budgetBytes = Math.Clamp(config.MaxMemoryMb, 8, 1024) * 1024L * 1024L;
         if (rawBytes.Length > budgetBytes / 2)
@@ -318,8 +321,8 @@ internal sealed partial class TurboEdgeEngine : IFastPageCache, IDisposable
             }
         }
 
-        Interlocked.Exchange(ref _verifiedWriteSequence, _revision.LocalWriteSequence);
-        Interlocked.Exchange(ref _lastRevisionCheckTimestamp, Stopwatch.GetTimestamp());
+        // 严禁在此更新 _verifiedWriteSequence 或 _lastRevisionCheckTimestamp：
+        // 并发冷回源写入的旧快照不得掩盖期间发生的 ImmediateRevision 递增，仍由下次读取核对立即失效版本。
         if (entry.Revision > _observedRevision.Revision)
         {
             _observedRevision = new PublicOutputRevisionSnapshot(entry.Revision, _observedRevision.ImmediateRevision);

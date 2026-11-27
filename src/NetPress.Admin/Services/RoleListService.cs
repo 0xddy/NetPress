@@ -94,6 +94,7 @@ public sealed class RoleListService(IRoleDirectory roles, IUserDirectory users, 
         Capabilities.SiteThemes,
         Capabilities.SitePlugins,
         Capabilities.SiteDiagnostics,
+        Capabilities.SiteJobs,
         Capabilities.UsersPromote,
     ];
 
@@ -201,7 +202,8 @@ public sealed class RoleListService(IRoleDirectory roles, IUserDirectory users, 
         {
             if (capabilities.Contains(name) && taken.Add(name))
             {
-                items.Add(new RoleCapabilityItem(name, capabilities.GetDescription(name, translator), granted.Contains(name), IsLocked(role.Name, name)));
+                var locked = IsLocked(role.Name, name);
+                items.Add(new RoleCapabilityItem(name, capabilities.GetDescription(name, translator), granted.Contains(name) || locked, locked));
             }
         }
 

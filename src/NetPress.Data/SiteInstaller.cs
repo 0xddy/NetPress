@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Plugins;
 using NetPress.Shells;
 using NetPress.Users;
 
@@ -366,13 +367,13 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         }
 
         var steps = new List<SiteInstallStep>();
-        var sites = Sites();
+        var shells = services.GetService<ShellHost>();
 
         // 建库：连上（SQLite 这一步会建出库文件）
         var step = Stopwatch.GetTimestamp();
         try
         {
-            await using var scope = services.CreateAsyncScope();
+            await using var scope = ActiveServices(shells).CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.OpenConnectionAsync(cancellationToken);
             steps.Add(Done("database", "建库", $"{database.Name} · {target.Location}", step));
         }
@@ -384,12 +385,19 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         // 开始写库之后不再理会请求取消：中途停下会留下半装的站点（有描述没角色、有角色没管理员），不如做完
         cancellationToken = CancellationToken.None;
 
+        // 跨进程/跨并发请求互斥：PostgreSQL / MySQL 复用分布锁，本地 SQLite 文件叠加文件排他锁
+        await using var installLock = await AcquireInstallLockAsync(cancellationToken);
+
+        // 等待锁期间可能已有其他并发安装完成了 Shell 切换，后续统一使用当前活跃 Shell 容器（未就绪或未托管 ShellHost 时回退到注入容器）
+        var active = ActiveServices(shells);
+        var sites = Sites(active);
+
         // 执行迁移
         IReadOnlyList<string> migrated;
         step = Stopwatch.GetTimestamp();
         try
         {
-            migrated = await MigrateAsync(cancellationToken);
+            migrated = await MigrateCoreAsync(active, cancellationToken);
             steps.Add(Done("migrate", "执行迁移", migrated.Count == 0 ? "已是最新" : $"{migrated.Count} 项", step));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -400,7 +408,7 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         var installed = await sites.LoadAsync(cancellationToken);
         if (!request.Force && installed is not null)
         {
-            var current = Descriptors() is { } store ? await store.LoadAsync(cancellationToken) : null;
+            var current = Descriptors(active) is { } store ? await store.LoadAsync(cancellationToken) : null;
             return new SiteInstallResult
             {
                 Outcome = SiteInstallOutcome.AlreadyInstalled,
@@ -414,8 +422,7 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
 
         // 构建站点：默认描述先构建成功，再保存描述
         step = Stopwatch.GetTimestamp();
-        var shells = services.GetService<ShellHost>();
-        var descriptors = Descriptors();
+        var descriptors = Descriptors(active);
         if (shells is null || descriptors is null)
         {
             return Stop(steps, new SiteInstallStep("shell", "构建站点", null, false, "容器里没有 Shell 管理器或站点描述存储", Stopwatch.GetElapsedTime(step)), started);
@@ -457,69 +464,79 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
             return Stop(steps, Failed("roles", "建核心角色", ex, step), started);
         }
 
-        // 建管理员（命令行可以不建）
+        // 初始管理员与站点行在同一数据库事务内原子提交：任一步失败全部回滚，避免留下无站点行的孤立管理员
         User? admin = null;
-        if (request.AdminUserName is not null || request.AdminEmail is not null || request.AdminPassword is not null)
+        SiteSnapshot site;
+        var installDb = shell.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        await using (var tx = await installDb.Database.BeginTransactionAsync(cancellationToken))
         {
+            // 建管理员（命令行可以不建）
+            if (request.AdminUserName is not null || request.AdminEmail is not null || request.AdminPassword is not null)
+            {
+                step = Stopwatch.GetTimestamp();
+                UserSaveResult saved;
+                try
+                {
+                    saved = await shell.ServiceProvider.GetRequiredService<IUserDirectory>().SaveAsync(
+                        new UserDraft
+                        {
+                            UserName = request.AdminUserName ?? "",
+                            Email = request.AdminEmail ?? "",
+                            Roles = [CoreRoles.Administrator],
+                        },
+                        request.AdminPassword,
+                        cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                    return Stop(steps, Failed("admin", "建管理员", ex, step), started);
+                }
+
+                if (saved.Vetoed)
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                    var reason = string.Join("；", saved.Messages);
+                    steps.Add(new SiteInstallStep("admin", "建管理员", null, false, reason, Stopwatch.GetElapsedTime(step)));
+                    return new SiteInstallResult
+                    {
+                        Outcome = SiteInstallOutcome.Failed,
+                        Steps = steps,
+                        Messages = saved.Messages,
+                        Migrations = migrated,
+                        Roles = roles,
+                        Descriptor = next,
+                        Elapsed = Stopwatch.GetElapsedTime(started),
+                    };
+                }
+
+                admin = saved.User!;
+                steps.Add(Done("admin", "建管理员", $"{admin.DisplayName}（{admin.UserName}）", step));
+            }
+
+            // 写站点设置：与管理员在同一事务内提交，失败时同步回滚管理员与默认选项
             step = Stopwatch.GetTimestamp();
-            UserSaveResult saved;
             try
             {
-                saved = await shell.ServiceProvider.GetRequiredService<IUserDirectory>().SaveAsync(
-                    new UserDraft
-                    {
-                        UserName = request.AdminUserName ?? "",
-                        Email = request.AdminEmail ?? "",
-                        Roles = [CoreRoles.Administrator],
-                    },
-                    request.AdminPassword,
-                    cancellationToken);
+                if (installed is null && shell.ServiceProvider.GetService<NetPress.Settings.ISiteOptions>() is { } options)
+                {
+                    var media = await options.MediaAsync(cancellationToken);
+                    await options.SaveMediaAsync(media with { AttachmentPagesEnabled = false }, cancellationToken);
+                }
+
+                site = await SiteStore.SaveCoreAsync(installDb, request.Name.Trim(), request.Url.Trim(), request.Locale, request.TimeZone, string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(), cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+                steps.Add(Done("settings", "写设置", "站点名、主域名地址、语言、时区", step));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                return Stop(steps, Failed("admin", "建管理员", ex, step), started);
+                await tx.RollbackAsync(cancellationToken);
+                return Stop(steps, Failed("settings", "写设置", ex, step), started);
             }
-
-            if (saved.Vetoed)
-            {
-                var reason = string.Join("；", saved.Messages);
-                steps.Add(new SiteInstallStep("admin", "建管理员", null, false, reason, Stopwatch.GetElapsedTime(step)));
-                return new SiteInstallResult
-                {
-                    Outcome = SiteInstallOutcome.Failed,
-                    Steps = steps,
-                    Messages = saved.Messages,
-                    Migrations = migrated,
-                    Roles = roles,
-                    Descriptor = next,
-                    Elapsed = Stopwatch.GetElapsedTime(started),
-                };
-            }
-
-            admin = saved.User!;
-            steps.Add(Done("admin", "建管理员", $"{admin.DisplayName}（{admin.UserName}）", step));
         }
 
-        // 写站点设置：放在最后——有站点行才算装好，前面哪一步失败都不会留下半装的站点
-        SiteSnapshot site;
-        step = Stopwatch.GetTimestamp();
-        try
-        {
-            // 站点已经换成新 Shell，旧 Shell 的服务可能已被回收：站点存储与快照都从新 Shell 的作用域拿
-            if (installed is null && shell.ServiceProvider.GetService<NetPress.Settings.ISiteOptions>() is { } options)
-            {
-                var media = await options.MediaAsync(cancellationToken);
-                await options.SaveMediaAsync(media with { AttachmentPagesEnabled = false }, cancellationToken);
-            }
-            site = await Sites(shell.ServiceProvider).SaveAsync(request.Name.Trim(), request.Url.Trim(), request.Locale, request.TimeZone, string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(), cancellationToken);
-            shell.ServiceProvider.GetService<SiteSnapshotProvider>()?.Refresh();
-            steps.Add(Done("settings", "写设置", "站点名、主域名地址、语言、时区", step));
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return Stop(steps, Failed("settings", "写设置", ex, step), started);
-        }
-
+        // 事务提交后再刷新站点快照并初始化默认分类
+        shell.ServiceProvider.GetService<SiteSnapshotProvider>()?.Refresh();
         await shell.ServiceProvider.GetRequiredService<DefaultTermSeeder>().StartAsync(cancellationToken);
 
         return new SiteInstallResult
@@ -538,9 +555,12 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
     /// <summary>执行待执行的核心迁移。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>执行了的迁移名。</returns>
-    public async Task<IReadOnlyList<string>> MigrateAsync(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<string>> MigrateAsync(CancellationToken cancellationToken = default) =>
+        MigrateCoreAsync(services, cancellationToken);
+
+    private async Task<IReadOnlyList<string>> MigrateCoreAsync(IServiceProvider provider, CancellationToken cancellationToken)
     {
-        await using var scope = services.CreateAsyncScope();
+        await using var scope = provider.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToArray();
         await database.MigrateAsync(db, cancellationToken);
@@ -589,7 +609,100 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
     private SiteStore Sites(IServiceProvider? provider = null) =>
         (provider ?? services).GetService<SiteStore>() ?? new SiteStore((provider ?? services).GetRequiredService<IServiceScopeFactory>(), time);
 
-    private IShellDescriptorStore? Descriptors() => services.GetService<IShellDescriptorStore>();
+    private async Task<IAsyncDisposable> AcquireInstallLockAsync(CancellationToken cancellationToken)
+    {
+        IAsyncDisposable? distributed = null;
+        if (services.GetService<IDistributedLock>() is { } locker)
+        {
+            distributed = await locker.AcquireAsync("netpress:site-install", cancellationToken);
+        }
+
+        if (target.FilePath is not { } dbFile)
+        {
+            return distributed ?? EmptyAsyncDisposable.Instance;
+        }
+
+        var lockPath = dbFile + ".install.lock";
+        var directory = Path.GetDirectoryName(lockPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var deadline = time.GetTimestamp();
+        FileStream? fileLock = null;
+        while (fileLock is null)
+        {
+            try
+            {
+                fileLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (time.GetElapsedTime(deadline) < TimeSpan.FromSeconds(60))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50), time, cancellationToken);
+            }
+            catch
+            {
+                if (distributed is not null)
+                {
+                    await distributed.DisposeAsync();
+                }
+
+                throw;
+            }
+        }
+
+        return new InstallLockHandle(distributed, fileLock, lockPath);
+    }
+
+    private sealed class EmptyAsyncDisposable : IAsyncDisposable
+    {
+        public static EmptyAsyncDisposable Instance { get; } = new();
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class InstallLockHandle(IAsyncDisposable? distributed, FileStream fileLock, string lockPath) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            await fileLock.DisposeAsync();
+            try
+            {
+                File.Delete(lockPath);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
+            if (distributed is not null)
+            {
+                await distributed.DisposeAsync();
+            }
+        }
+    }
+
+    private IShellDescriptorStore? Descriptors(IServiceProvider? provider = null) => (provider ?? services).GetService<IShellDescriptorStore>();
+
+    private IServiceProvider ActiveServices(ShellHost? shells)
+    {
+        if (shells is null)
+        {
+            return services;
+        }
+
+        try
+        {
+            return shells.Current.Services;
+        }
+        catch (ShellNotReadyException)
+        {
+            return services;
+        }
+    }
 
     private static SiteInstallStep Done(string key, string label, string? detail, long started) =>
         new(key, label, detail, true, null, Stopwatch.GetElapsedTime(started));

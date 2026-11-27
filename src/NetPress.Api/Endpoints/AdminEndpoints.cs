@@ -82,13 +82,13 @@ public static class AdminEndpoints
         themes.MapPut("/{id}/settings", SaveSettingsAsync).WithName("SaveThemeSettings").WithSummary("整体替换整套设置，没给的属性按清空算；不合法 422");  // i18n: ignore
         themes.MapDelete("/{id}/settings", DeleteSettingsAsync).WithName("DeleteThemeSettings").WithSummary("清空某个主题存的设置，回到主题默认");  // i18n: ignore
 
-        var jobs = api.MapGroup("/admin/jobs").WithTags("管理 · 任务").RequireCapability(Capabilities.SiteDiagnostics);  // i18n: ignore
-        jobs.MapGet("/", ListJobsAsync).WithName("ListJobs").WithSummary("任务队列：status、type、page、pageSize");  // i18n: ignore
-        jobs.MapGet("/{id:long}", GetJobAsync).WithName("GetJob");
-        jobs.MapPost("/", EnqueueAsync).WithName("EnqueueJob").WithSummary("入队（type、payload、runAt、uniqueKey）");  // i18n: ignore
-        jobs.MapPost("/run", RunAsync).WithName("RunJobs").WithSummary("手动跑一轮：入队到点的周期任务并执行");  // i18n: ignore
-        jobs.MapPost("/{id:long}/retry", RetryAsync).WithName("RetryJob");
-        jobs.MapDelete("/{id:long}", DeleteJobAsync).WithName("DeleteJob");
+        var jobs = api.MapGroup("/admin/jobs").WithTags("管理 · 任务");  // i18n: ignore
+        jobs.MapGet("/", ListJobsAsync).RequireCapability(Capabilities.SiteDiagnostics).WithName("ListJobs").WithSummary("任务队列：status、type、page、pageSize");  // i18n: ignore
+        jobs.MapGet("/{id:long}", GetJobAsync).RequireCapability(Capabilities.SiteDiagnostics).WithName("GetJob");
+        jobs.MapPost("/", EnqueueAsync).RequireCapability(Capabilities.SiteJobs).WithName("EnqueueJob").WithSummary("入队（type、payload、runAt、uniqueKey）");  // i18n: ignore
+        jobs.MapPost("/run", RunAsync).RequireCapability(Capabilities.SiteJobs).WithName("RunJobs").WithSummary("手动跑一轮：入队到点的周期任务并执行");  // i18n: ignore
+        jobs.MapPost("/{id:long}/retry", RetryAsync).RequireCapability(Capabilities.SiteJobs).WithName("RetryJob");
+        jobs.MapDelete("/{id:long}", DeleteJobAsync).RequireCapability(Capabilities.SiteJobs).WithName("DeleteJob");
     }
 
     private static async Task<IResult> ListPluginsAsync(IPluginCatalog catalog, IPluginStateStore states, IPluginUpdater updater, ShellBuildContext context, CancellationToken cancellationToken)

@@ -125,7 +125,10 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
                 attrs = attrs with { PerPage = (await options.ReadingAsync(context.CancellationToken).ConfigureAwait(false)).PostsPerPage };
             }
             var query = Build(attrs);
-            if (context.Services.GetService<IContentTypeRegistry>()?.Find(query.Types[0]) is { } contentType
+            var contentTypes = context.Services.GetService<IContentTypeRegistry>();
+            var contentType = contentTypes?.Find(query.Types[0]);
+            var disallowedType = contentTypes is not null && (contentType is null || !contentType.IsPublic);
+            if (contentType is not null
                 && context.Services.GetService<ITaxonomyRegistry>() is { } taxonomies)
             {
                 var names = taxonomies.ForContentType(contentType).Select(static taxonomy => taxonomy.Name).ToHashSet(StringComparer.Ordinal);
@@ -141,9 +144,9 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
             }
 
             query = query with { Page = QueryPaginationState.RequestedPage(context, parameter, instance), Offset = Math.Max(attrs.Offset ?? 0, 0) };
-            var result = context.Services.GetService<IContentStore>() is { } store
-                ? await store.QueryAsync(query, context.CancellationToken).ConfigureAwait(false)
-                : ContentPage.Empty;
+            var result = disallowedType || context.Services.GetService<IContentStore>() is not { } store
+                ? ContentPage.Empty
+                : await store.QueryAsync(query, context.CancellationToken).ConfigureAwait(false);
             if (wordpress is not null)
             {
                 // WP_Query 只在有结果时计算 found_posts，且其计数不扣固定偏移量。

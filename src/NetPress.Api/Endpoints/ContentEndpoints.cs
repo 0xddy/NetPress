@@ -214,6 +214,10 @@ public static class ContentEndpoints
 
                 query = query with { AuthorId = self };
             }
+            else if (!await checker.HasAsync(user, Capabilities.Content(capabilityType, Capabilities.ReadPrivate), cancellationToken))
+            {
+                query = query with { PrivateAuthorId = user.GetUserId() ?? -1 };
+            }
 
             query = query with { NoCache = true };
         }

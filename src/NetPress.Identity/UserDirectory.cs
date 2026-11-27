@@ -121,7 +121,8 @@ public sealed class UserDirectory : IUserDirectory
             errors.Add($"slug「{slug}」不合法：不能为空，不能含空白、斜杠、?、#、%");
         }
 
-        var roles = draft.Roles is null ? (before?.Roles ?? [CoreRoles.Subscriber]) : [.. draft.Roles.Distinct(StringComparer.Ordinal)];
+        var rolesSpecified = draft.Roles is not null;
+        var roles = rolesSpecified ? [.. draft.Roles!.Distinct(StringComparer.Ordinal)] : (before?.Roles ?? [CoreRoles.Subscriber]);
         foreach (var role in roles)
         {
             if (await _roles.FindAsync(role, cancellationToken) is null)
@@ -158,6 +159,9 @@ public sealed class UserDirectory : IUserDirectory
             return UserSaveResult.Rejected(saving.VetoReasons);
         }
 
+        var hookChangedRoles = saving.Draft.Roles is not null
+            && !saving.Draft.Roles.OrderBy(static r => r, StringComparer.Ordinal).SequenceEqual(roles.OrderBy(static r => r, StringComparer.Ordinal), StringComparer.Ordinal);
+        var applyRoles = before is null || rolesSpecified || hookChangedRoles;
         draft = saving.Draft;
         await using (var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null)
         {
@@ -206,11 +210,15 @@ public sealed class UserDirectory : IUserDirectory
                 throw new UserConflictException($"用户 {account.Id} 的资料已被别人修改，请重新读取后再改", ex);
             }
 
-            var roleErrors = await ApplyRolesAsync(account, before?.Roles ?? [], draft.Roles!, cancellationToken);
-            if (roleErrors.Count > 0)
+            if (applyRoles)
             {
-                _db.ChangeTracker.Clear();
-                return UserSaveResult.Rejected(roleErrors);
+                var liveRoles = before is null ? [] : (await RolesForAsync([account.Id], cancellationToken)).GetValueOrDefault(account.Id) ?? [];
+                var roleErrors = await ApplyRolesAsync(account, liveRoles, draft.Roles!, cancellationToken);
+                if (roleErrors.Count > 0)
+                {
+                    _db.ChangeTracker.Clear();
+                    return UserSaveResult.Rejected(roleErrors);
+                }
             }
 
             if (tx is not null)

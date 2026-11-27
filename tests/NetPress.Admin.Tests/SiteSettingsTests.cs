@@ -271,6 +271,27 @@ public sealed partial class SiteSettingsTests
         Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
         Assert.Matches(@"<span\b[^>]*data-np-format-output[^>]*>" + Regex.Escape(today.ToString("yyyy/MM/dd", culture)) + "</span>", preview.Body);
         Assert.Equal("yyyy-MM-dd", (await GeneralAsync(site)).DateFormat);
+
+        // 仅有 site:settings 而无 users:promote 的角色不得修改新用户默认角色
+        await using (var roleScope = site.Site.CreateScope())
+        {
+            var roleDir = roleScope.ServiceProvider.GetRequiredService<NetPress.Users.IRoleDirectory>();
+            var userDir = roleScope.ServiceProvider.GetRequiredService<NetPress.Users.IUserDirectory>();
+            await roleDir.CreateAsync("settings-only", "仅设置", [NetPress.Users.Capabilities.SiteSettings], Ct);
+            var settingsUser = await userDir.SaveAsync(new NetPress.Users.UserDraft { UserName = "settings_only", Email = "settings-only@example.com", Roles = ["settings-only"] }, AdminSite.Password, Ct);
+            Assert.False(settingsUser.Vetoed);
+            var principal = NetPress.Users.NetPressClaims.ForUser(settingsUser.User!.Id, settingsUser.User.UserName);
+            var deniedRoleChange = await PostAsAsync(
+                site,
+                principal,
+                ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss@shanhai.example.com"),
+                ("membership", "on"), ("defaultRole", NetPress.Users.CoreRoles.Administrator),
+                ("dateFormat", "yyyy-MM-dd"), ("timeFormat", "HH:mm"),
+                ("weekStart", "0"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"));
+            Assert.Equal(StatusCodes.Status200OK, deniedRoleChange.StatusCode);
+            Assert.Contains("users:promote", deniedRoleChange.Body, StringComparison.Ordinal);
+            Assert.Equal("author", (await GeneralAsync(site)).DefaultRole);
+        }
     }
 
     /// <summary>设置表 netpress.general 里存着的常规设置（通知模块、后台时钟读的就是它）。</summary>
@@ -284,9 +305,12 @@ public sealed partial class SiteSettingsTests
     private static async Task<string?> AdminEmailAsync(AdminSite site) => (await GeneralAsync(site)).AdminEmail;
 
     /// <summary>先 GET 取防伪令牌与表单处理器名，再把字段 POST 回同一个地址。</summary>
-    private static async Task<Testing.TestResponse> PostAsync(AdminSite site, params (string Name, string Value)[] fields)
+    private static Task<Testing.TestResponse> PostAsync(AdminSite site, params (string Name, string Value)[] fields) =>
+        PostAsAsync(site, site.Admin, fields);
+
+    private static async Task<Testing.TestResponse> PostAsAsync(AdminSite site, System.Security.Claims.ClaimsPrincipal user, params (string Name, string Value)[] fields)
     {
-        var page = await site.GetAsync(Path, site.Admin, Ct);
+        var page = await site.GetAsync(Path, user, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         var token = TokenPattern().Match(page.Body).Groups[1].Value;
         Assert.NotEmpty(token);
@@ -300,7 +324,7 @@ public sealed partial class SiteSettingsTests
         };
         form.AddRange(fields.Select(static f => new KeyValuePair<string, string>(f.Name, f.Value)));
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
-        return await site.FormAsync(Path, form, site.Admin, headers, Ct);
+        return await site.FormAsync(Path, form, user, headers, Ct);
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]

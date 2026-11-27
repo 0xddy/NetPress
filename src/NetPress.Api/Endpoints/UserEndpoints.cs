@@ -145,10 +145,24 @@ public static class UserEndpoints
             return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersPromote]);
         }
 
-        if (!self && body.Password is { Length: > 0 } &&
-            await RequiresPromoteForPasswordChangeAsync(http, existing, users, checker, cancellationToken))
+        var emailChanged = Kernel.Users.UserSecurityPolicy.EmailChanged(existing.Email, body.Email);
+        if (!self && (body.Password is { Length: > 0 } || emailChanged) &&
+            await Kernel.Users.UserSecurityPolicy.RequiresPromoteForCredentialChangeAsync(http.User, existing, users, checker, cancellationToken))
         {
             return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersPromote]);
+        }
+
+        if (self && emailChanged)
+        {
+            if (Kernel.Users.UserSecurityPolicy.IsTokenAuthenticated(http.User, http.Request))
+            {
+                return Problems.Problem(StatusCodes.Status403Forbidden, "Ability.NoPermission", "User.EmailChangeRequiresDirectLogin");
+            }
+
+            if (string.IsNullOrEmpty(body.CurrentPassword) || await users.CheckPasswordAsync(existing.UserName, body.CurrentPassword, cancellationToken) is null)
+            {
+                return Problems.BadRequest("User.TheCurrentPasswordIsWrong", ["currentPassword"]);
+            }
         }
 
         if (self && body.UserName is { } userName && userName != existing.UserName && !await checker.HasAsync(http.User, Capabilities.UsersEdit, cancellationToken))
@@ -206,38 +220,13 @@ public static class UserEndpoints
             return Problems.NotFound("User.UserDoesNotExist", id);
         }
 
-        if (await RequiresPromoteForPasswordChangeAsync(http, existing, users, checker, cancellationToken))
+        if (await Kernel.Users.UserSecurityPolicy.RequiresPromoteForCredentialChangeAsync(http.User, existing, users, checker, cancellationToken))
         {
             return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersPromote]);
         }
 
         var result = await users.SetPasswordAsync(id, body.Password, cancellationToken);
         return result.Vetoed ? Problems.Rejected(result.Messages) : Results.NoContent();
-    }
-
-    private static async Task<bool> RequiresPromoteForPasswordChangeAsync(
-        HttpContext http,
-        User target,
-        IUserDirectory users,
-        ICapabilityChecker checker,
-        CancellationToken cancellationToken)
-    {
-        if (await checker.HasAsync(http.User, Capabilities.UsersPromote, cancellationToken))
-        {
-            return false;
-        }
-
-        if (target.Roles.Contains(CoreRoles.Administrator, StringComparer.Ordinal))
-        {
-            return true;
-        }
-
-        if (http.User.GetUserId() is not { } callerId || await users.GetAsync(callerId, cancellationToken) is not { } caller)
-        {
-            return true;
-        }
-
-        return target.Roles.Any(role => !caller.Roles.Contains(role, StringComparer.Ordinal));
     }
 
     private static async Task<IResult> MeAsync(HttpContext http, ICurrentUser current, ICapabilityChecker checker, IPermalinkRouter router, CancellationToken cancellationToken)
@@ -302,7 +291,7 @@ public static class UserEndpoints
             return CapabilityEndpointExtensions.Unauthenticated();
         }
 
-        if (http.User.HasClaim(static c => c.Type is NetPressClaims.TokenId or NetPressClaims.OAuthClientId))
+        if (Kernel.Users.UserSecurityPolicy.IsTokenAuthenticated(http.User, http.Request))
         {
             return Problems.Problem(StatusCodes.Status403Forbidden, "Ability.NoPermission", "User.ARequestAuthenticatedWithAPersonalAccessTokenCannotCreate");
         }
@@ -385,6 +374,6 @@ public static class UserEndpoints
         Website = body.Website ?? draft.Website,
         AvatarMediaId = body.AvatarMediaId ?? draft.AvatarMediaId,
         Fields = body.Fields is { } fields ? JsonFields.ToDictionary(fields) : draft.Fields,
-        Roles = body.Roles ?? draft.Roles,
+        Roles = body.Roles,
     };
 }

@@ -44,6 +44,7 @@ public sealed class CapabilityRegistry : ICapabilityRegistry, IFreezableRegistry
         Add(Users.Capabilities.SiteThemes, I18n.Mark("CapabilityRegistry.ManageThemes"), AdminOnly, RegistrySet.CorePluginId);
         Add(Users.Capabilities.SitePlugins, I18n.Mark("CapabilityRegistry.ManagePlugins"), AdminOnly, RegistrySet.CorePluginId);
         Add(Users.Capabilities.SiteDiagnostics, I18n.Mark("CapabilityRegistry.ViewDiagnostics"), AdminOnly, RegistrySet.CorePluginId);
+        Add(Users.Capabilities.SiteJobs, I18n.Mark("CapabilityRegistry.ManageJobs"), AdminOnly, RegistrySet.CorePluginId);
         Add(Users.Capabilities.SiteImport, I18n.Mark("ImportPage.Import"), AdminOnly, RegistrySet.CorePluginId);
         Add(Users.Capabilities.SiteExport, I18n.Mark("ExportPage.Export"), AdminOnly, RegistrySet.CorePluginId);
         Add(Users.Capabilities.HtmlUnfiltered, I18n.Mark("CapabilityRegistry.SubmitUnfilteredHTML"), AdminOnly, RegistrySet.CorePluginId);

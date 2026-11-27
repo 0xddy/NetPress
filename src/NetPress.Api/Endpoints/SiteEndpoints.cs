@@ -141,7 +141,7 @@ public static class SiteEndpoints
     /// 改常规设置：只改给了的字段，校验与后台常规选项页一致——角色要存在、日期与时间格式要能用来写时间、<c>weekStart</c> 是 0–6；
     /// 管理员邮箱给空串表示不单独指定（通知发给第一个管理员）。
     /// </summary>
-    private static async Task<IResult> UpdateGeneralAsync(GeneralSettingsRequest body, IGeneralSettings general, IRoleDirectory roles, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateGeneralAsync(HttpContext http, GeneralSettingsRequest body, IGeneralSettings general, IRoleDirectory roles, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var current = await general.GetAsync(cancellationToken);
         var adminEmail = body.AdminEmail is null ? current.AdminEmail : body.AdminEmail.Trim() is { Length: > 0 } given ? given : null;
@@ -154,6 +154,19 @@ public static class SiteEndpoints
         if (await roles.FindAsync(defaultRole, cancellationToken) is null)
         {
             return Problems.BadRequest("Role.RoleDoesNotExist", ["defaultRole"], defaultRole);
+        }
+
+        var membership = body.Membership ?? current.Membership;
+        if (await Kernel.Users.UserSecurityPolicy.RequiresPromoteForRegistrationSettingsAsync(
+                http.User,
+                current.Membership,
+                current.DefaultRole,
+                membership,
+                defaultRole,
+                checker,
+                cancellationToken))
+        {
+            return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersPromote]);
         }
 
         var dateFormat = body.DateFormat ?? current.DateFormat;

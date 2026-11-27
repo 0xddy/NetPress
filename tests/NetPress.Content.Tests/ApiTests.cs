@@ -478,6 +478,14 @@ public sealed class AuthApiTests
         Assert.Equal("author", ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/me", headers: bearer, cancellationToken: Ct)).GetProperty("userName").GetString());
         Assert.Equal(StatusCodes.Status201Created, (await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "令牌发的" }, headers: bearer, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/me/tokens", new { name = "again" }, headers: bearer, cancellationToken: Ct)).StatusCode);
+        // 改本人邮箱：令牌会话拒绝 403，Cookie 会话缺/错当前密码 400，带正确当前密码 200
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", "/api/v1/me", new { email = "token-hijack@example.com", currentPassword = TestUsers.Password }, headers: bearer, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", "/api/v1/me", new { email = "new-author@example.com" }, headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", "/api/v1/me", new { email = "new-author@example.com", currentPassword = "wrong" }, headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
+        var emailUpdated = await ApiClient.SendAsync(site, "PUT", "/api/v1/me", new { email = "new-author@example.com", currentPassword = TestUsers.Password }, headers: tokenHeaders, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, emailUpdated.StatusCode);
+        Assert.Equal("new-author@example.com", ApiClient.Json(emailUpdated).GetProperty("email").GetString());
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/me", new { email = "author@example.com", currentPassword = TestUsers.Password }, headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
         var scoped = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/me/tokens", new { name = "只读", scopes = new[] { "content:post:create" } }, headers: tokenHeaders, cancellationToken: Ct)).GetProperty("secret").GetString()!;
         var scopedBearer = ApiClient.Headers(("Authorization", "Bearer " + scoped));
         var scopedPost = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "限定令牌发的" }, headers: scopedBearer, cancellationToken: Ct);
@@ -853,6 +861,44 @@ public sealed class ResourceApiTests
         Assert.Contains("<p>", rendered, StringComparison.Ordinal);
         Assert.DoesNotContain("<script>", rendered, StringComparison.Ordinal);
 
+        // 非公开内部类型（如 pattern）不得通过 core/query 暴露
+        using (var internalScope = site.CreateScope())
+        {
+            var internalStore = internalScope.ServiceProvider.GetRequiredService<IContentStore>();
+            Assert.False((await internalStore.SaveAsync(new ContentDraft(NetPress.Blocks.PatternContent.Type)
+            {
+                Title = "内部样板机密标题",
+                Slug = "internal-secret-pattern",
+                Status = ContentStatus.Published,
+                Body = NetPress.Blocks.BlockTree.FromText("内部样板正文"),
+            }, Ct)).Vetoed);
+        }
+        var internalQueryBody = new
+        {
+            body = new
+            {
+                v = 1,
+                blocks = new object[]
+                {
+                    new
+                    {
+                        type = "core/query",
+                        attrs = new { postType = NetPress.Blocks.PatternContent.Type, perPage = 10 },
+                        children = new object[]
+                        {
+                            new
+                            {
+                                type = "core/post-template",
+                                children = new object[] { new { type = "core/post-title" } },
+                            },
+                        },
+                    },
+                },
+            },
+        };
+        var internalQueryHtml = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", internalQueryBody, users.Author, cancellationToken: Ct)).GetProperty("html").GetString()!;
+        Assert.DoesNotContain("内部样板机密标题", internalQueryHtml, StringComparison.Ordinal);
+
         // 链接预览要求内容编辑能力，拒绝无效地址及回环连接。
         const string loopback = "http://127.0.0.1/";
         Task<TestResponse> PreviewAsync(string url, ClaimsPrincipal? user = null) =>
@@ -920,12 +966,55 @@ public sealed class ResourceApiTests
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/users", new { userName = "x", email = "x@example.com", password = "secret-pass-1" }, users.Editor, cancellationToken: Ct)).StatusCode);
         var newUser = await ApiClient.SendAsync(site, "POST", "/api/v1/users", new { userName = "新人", email = "new@example.com", password = "secret-pass-1", roles = new[] { "author" } }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, newUser.StatusCode);
+        var newUserId = ApiClient.Json(newUser).GetProperty("id").GetInt64();
         Assert.Equal(["author"], ApiClient.Json(newUser).GetProperty("roles").EnumerateArray().Select(static r => r.GetString()));
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/users/{authorId}", new { roles = new[] { "administrator" } }, users.Author, cancellationToken: Ct)).StatusCode);
         Assert.Equal("作者本人", ApiClient.Json(await ApiClient.SendAsync(site, "PUT", "/api/v1/me", new { displayName = "作者本人" }, users.Author, cancellationToken: Ct)).GetProperty("displayName").GetString());
 
+        // 并发撤销角色后，不含 roles 的资料保存不得将旧角色写回；仅 users:edit 不能改管理员邮箱或重置密码；仅 site:settings 不能改 defaultRole；无 read_private 不能列表读他人私密文章
+        using (var secScope = site.CreateScope())
+        {
+            var secRoles = secScope.ServiceProvider.GetRequiredService<IRoleDirectory>();
+            var secUsers = secScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var secContents = secScope.ServiceProvider.GetRequiredService<IContentStore>();
+            await secUsers.SetRolesAsync(newUserId, [CoreRoles.Subscriber], Ct);
+            var concurrentProfile = await ApiClient.SendAsync(site, "PUT", $"/api/v1/users/{newUserId}", new { displayName = "降权后改名" }, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, concurrentProfile.StatusCode);
+            Assert.Equal([CoreRoles.Subscriber], ApiClient.Json(concurrentProfile).GetProperty("roles").EnumerateArray().Select(static r => r.GetString()));
+
+            await secRoles.CreateAsync("sec-limited", "受限运管",
+                [Capabilities.UsersList, Capabilities.UsersEdit, Capabilities.SiteSettings, Capabilities.SiteDiagnostics, Capabilities.Content("post", Capabilities.EditOthers)], Ct);
+            var limitedSaved = await secUsers.SaveAsync(new UserDraft { UserName = "limited_ops", Email = "limited@example.com", Roles = ["sec-limited"] }, TestUsers.Password, Ct);
+            Assert.False(limitedSaved.Vetoed);
+            var limitedPrincipal = NetPressClaims.ForUser(limitedSaved.User!.Id, limitedSaved.User.UserName);
+
+            var adminId = users.Admin.GetUserId()!.Value;
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/users/{adminId}", new { email = "takeover@example.com" }, limitedPrincipal, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", $"/api/v1/users/{adminId}/password", new { password = "new-admin-pass-1" }, limitedPrincipal, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/general", new { defaultRole = CoreRoles.Administrator, membership = true }, limitedPrincipal, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/general", new { dateFormat = "yyyy-MM-dd" }, limitedPrincipal, cancellationToken: Ct)).StatusCode);
+
+            var adminPrivate = await secContents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "管理员私密文章不泄漏",
+                AuthorId = adminId,
+                Status = ContentStatus.Private,
+                Body = NetPress.Blocks.BlockTree.FromText("私密正文"),
+            }, Ct);
+            Assert.False(adminPrivate.Vetoed);
+            var privList = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post?status=private", limitedPrincipal, cancellationToken: Ct));
+            Assert.DoesNotContain(privList.GetProperty("items").EnumerateArray(), static p => p.GetProperty("title").GetString() == "管理员私密文章不泄漏");
+            var allList = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post?status=all", limitedPrincipal, cancellationToken: Ct));
+            Assert.DoesNotContain(allList.GetProperty("items").EnumerateArray(), static p => p.GetProperty("title").GetString() == "管理员私密文章不泄漏");
+
+            // site:diagnostics 只读任务且响应不含 payload；写/执行/重试/删除任务要求 site:jobs
+            Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, "/api/v1/admin/jobs", limitedPrincipal, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/admin/jobs", new { type = "content.reindex-fields" }, limitedPrincipal, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/admin/jobs/run", null, limitedPrincipal, cancellationToken: Ct)).StatusCode);
+        }
+
         // —— 步骤：管理 ——
-        // 插件（site:plugins）、主题（site:themes）、任务（site:diagnostics）；订阅者 403
+        // 插件（site:plugins）、主题（site:themes）、任务只读（site:diagnostics）与任务操作（site:jobs）；订阅者 403
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, "/api/v1/admin/plugins", users.Subscriber, cancellationToken: Ct)).StatusCode);
         var plugins = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/plugins", users.Admin, cancellationToken: Ct));
         Assert.Contains(plugins.GetProperty("plugins").EnumerateArray(), static p => p.GetProperty("id").GetString() == "netpress.posts" && p.GetProperty("enabled").GetBoolean());
@@ -934,11 +1023,17 @@ public sealed class ResourceApiTests
         Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.SendAsync(site, "POST", "/api/v1/admin/themes/nope/activate", null, users.Admin, cancellationToken: Ct)).StatusCode);
         var enqueued = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/jobs", new { type = "content.reindex-fields", payload = new { type = "post" } }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, enqueued.StatusCode);
+        Assert.False(ApiClient.Json(enqueued).TryGetProperty("payload", out _));
+        var enqueuedJobId = ApiClient.Json(enqueued).GetProperty("id").GetInt64();
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", "/api/v1/admin/jobs", new { type = "acme.nope" }, users.Admin, cancellationToken: Ct)).StatusCode);
         var run = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/admin/jobs/run", null, users.Admin, cancellationToken: Ct));
         Assert.True(run.GetProperty("executed").GetInt32() >= 1);
-        Assert.Equal("succeeded", ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/jobs/{ApiClient.Json(enqueued).GetProperty("id").GetInt64()}", users.Admin, cancellationToken: Ct)).GetProperty("status").GetString());
-        Assert.True(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/jobs?status=succeeded", users.Admin, cancellationToken: Ct)).GetProperty("total").GetInt32() >= 1);
+        var fetchedJob = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/admin/jobs/{enqueuedJobId}", users.Admin, cancellationToken: Ct));
+        Assert.Equal("succeeded", fetchedJob.GetProperty("status").GetString());
+        Assert.False(fetchedJob.TryGetProperty("payload", out _));
+        var succeededJobs = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/admin/jobs?status=succeeded", users.Admin, cancellationToken: Ct));
+        Assert.True(succeededJobs.GetProperty("total").GetInt32() >= 1);
+        Assert.All(succeededJobs.GetProperty("items").EnumerateArray(), static item => Assert.False(item.TryGetProperty("payload", out _)));
 
         // —— 步骤：OpenAPI 文档与插件端点 ——
         var document = await ApiClient.GetAsync(site, "/api/openapi/v1.json", cancellationToken: Ct);

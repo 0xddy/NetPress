@@ -370,6 +370,76 @@ public sealed partial class UsersTests
             var content = await scope.ServiceProvider.GetRequiredService<IContentStore>().GetAsync(contentId, Ct);
             Assert.NotNull(content);
             Assert.Equal(recipient.Id, content.AuthorId);
+
+            // —— 步骤：凭据与会话安全底线（D3-BUG-01/02/03/04） ——
+            var roles = scope.ServiceProvider.GetRequiredService<IRoleDirectory>();
+            var userDir = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            await roles.CreateAsync("user-edit-only", "仅编辑用户", [Capabilities.UsersEdit, Capabilities.UsersList], Ct);
+            var editorOnly = (await userDir.SaveAsync(new UserDraft { UserName = "edit_only_op", Email = "edit-only@example.com", Roles = ["user-edit-only"] }, AdminSite.Password, Ct)).User!;
+            var editorOnlyPrincipal = NetPressClaims.ForUser(editorOnly.Id, editorOnly.UserName);
+
+            var editService = scope.ServiceProvider.GetRequiredService<Services.UserEditService>();
+            var adminUser = (await userDir.GetAsync(self.Id, Ct))!;
+            var resetForm = new FormCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
+            {
+                ["newPassword"] = "hijack-pass-1",
+                ["newPasswordConfirm"] = "hijack-pass-1",
+            });
+            var deniedReset = Assert.IsType<Services.UserEditOutcome.Denied>(await editService.ResetPasswordAsync(adminUser, resetForm, editorOnlyPrincipal, Ct));
+            Assert.Contains(Capabilities.UsersPromote, deniedReset.Required);
+
+            var emailForm = new FormCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
+            {
+                ["email"] = "admin-hijack@example.com",
+                ["displayName"] = adminUser.DisplayName,
+                ["version"] = adminUser.Version.ToString(CultureInfo.InvariantCulture),
+            });
+            var deniedEmail = Assert.IsType<Services.UserEditOutcome.Denied>(await editService.SaveAsync(adminUser, Services.UserEditService.Parse(emailForm, adminUser), emailForm, editorOnlyPrincipal, Ct));
+            Assert.Contains(Capabilities.UsersPromote, deniedEmail.Required);
+
+            // OAuth 委托身份不能在后台创建个人访问令牌
+            var oauthIdentity = new System.Security.Claims.ClaimsIdentity(
+                [new(NetPressClaims.UserId, Id(self)), new(NetPressClaims.UserName, self.UserName), new(NetPressClaims.OAuthClientId, "test-client")],
+                NetPressClaims.AuthenticationType);
+            var oauthPrincipal = new System.Security.Claims.ClaimsPrincipal(oauthIdentity);
+            Assert.True(NetPress.Kernel.Users.UserSecurityPolicy.IsTokenAuthenticated(oauthPrincipal));
+            var editModel = await editService.LoadAsync(self.Id, editorOnlyPrincipal, Ct);
+            Assert.NotNull(editModel);
+            Assert.False(editModel.CanResetPassword);
+
+            // 混合 Bearer + 他人 Cookie 调用 DestroyAsync 不得给 Bearer 用户签发新 Cookie
+            var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
+            var pat = await tokens.CreateAsync(self.Id, "mix-test", cancellationToken: Ct);
+            var victimLogin = await site.Site.SendAsync(new TestRequest("/api/v1/account/login")
+            {
+                Method = "POST",
+                ContentType = "application/json",
+                Body = System.Text.Json.JsonSerializer.Serialize(new { userName = recipient.UserName, password = AdminSite.Password }),
+            }, Ct);
+            var victimCookie = victimLogin.Headers.SetCookie.Select(static c => c!.Split(';')[0]).FirstOrDefault(static c => c.StartsWith("np_auth=", StringComparison.Ordinal));
+            var mixPage = await site.Site.SendAsync(new TestRequest("/admin/account")
+            {
+                Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["Authorization"] = "Bearer " + pat.Secret,
+                    ["Cookie"] = victimCookie ?? "",
+                },
+            }, Ct);
+            var mixCsrf = TokenPattern().Match(mixPage.Body).Groups[1].Value;
+            var mixCsrfCookie = mixPage.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+            var destroyMix = await site.Site.SendAsync(new TestRequest(AccountActionEndpoints.Path)
+            {
+                Method = "POST",
+                ContentType = "application/x-www-form-urlencoded",
+                Body = $"action={AccountActionEndpoints.DestroySessions}&ajax=1&__RequestVerificationToken={Uri.EscapeDataString(mixCsrf)}",
+                Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["Authorization"] = "Bearer " + pat.Secret,
+                    ["Cookie"] = string.IsNullOrEmpty(victimCookie) ? mixCsrfCookie : $"{victimCookie}; {mixCsrfCookie}",
+                },
+            }, Ct);
+            Assert.Equal(StatusCodes.Status200OK, destroyMix.StatusCode);
+            Assert.DoesNotContain(destroyMix.Headers.SetCookie, static c => c!.StartsWith("np_auth=", StringComparison.Ordinal));
         }
     }
 

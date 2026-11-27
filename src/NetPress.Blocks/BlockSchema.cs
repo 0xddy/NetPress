@@ -21,6 +21,143 @@ public static partial class BlockSchema
     private static readonly JsonElement EmptyObject = JsonDocument.Parse("{}").RootElement.Clone();
     private static readonly TimeSpan PatternTimeout = TimeSpan.FromSeconds(1);
 
+    /// <summary>剔除与声明属性名仅大小写不同的非规范键（含表格/标签行内的 <c>cells</c>/<c>label</c>），避免大小写变体绕过清洗或覆盖规范属性。</summary>
+    internal static JsonElement StripCaseVariantAttributes(BlockDefinition definition, JsonElement? attrs, out bool changed)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        changed = false;
+        if (attrs is not { ValueKind: JsonValueKind.Object } element)
+        {
+            return attrs ?? EmptyObject;
+        }
+
+        if (!HasCaseVariantCollision(definition, element))
+        {
+            return element;
+        }
+
+        var mutable = JsonNode.Parse(element.GetRawText()) as JsonObject ?? [];
+        foreach (var property in element.EnumerateObject())
+        {
+            if (IsCaseVariantOfDeclared(definition, property.Name))
+            {
+                changed |= mutable.Remove(property.Name);
+            }
+        }
+
+        foreach (var attribute in definition.Attributes)
+        {
+            if (attribute is not { Type: BlockAttributeType.List, Items: BlockAttributeType.Record } || mutable[attribute.Name] is not JsonArray rows)
+            {
+                continue;
+            }
+
+            var hasLabels = definition.Name == "core/tab-list" && attribute.Name == "tabs";
+            foreach (var row in rows)
+            {
+                if (row is not JsonObject obj)
+                {
+                    continue;
+                }
+
+                List<string>? toRemove = null;
+                foreach (var entry in obj)
+                {
+                    if (IsNestedCaseVariant(entry.Key, hasLabels))
+                    {
+                        (toRemove ??= []).Add(entry.Key);
+                    }
+                }
+
+                if (toRemove is not null)
+                {
+                    foreach (var key in toRemove)
+                    {
+                        changed |= obj.Remove(key);
+                    }
+                }
+            }
+        }
+
+        return changed ? JsonNodes.ToElement(mutable) : element;
+    }
+
+    private static bool HasCaseVariantCollision(BlockDefinition definition, JsonElement element)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            if (IsCaseVariantOfDeclared(definition, property.Name))
+            {
+                return true;
+            }
+        }
+
+        foreach (var attribute in definition.Attributes)
+        {
+            if (attribute is not { Type: BlockAttributeType.List, Items: BlockAttributeType.Record }
+                || !element.TryGetProperty(attribute.Name, out var rows)
+                || rows.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            var hasLabels = definition.Name == "core/tab-list" && attribute.Name == "tabs";
+            foreach (var row in rows.EnumerateArray())
+            {
+                if (row.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                foreach (var entry in row.EnumerateObject())
+                {
+                    if (IsNestedCaseVariant(entry.Name, hasLabels))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsCaseVariantOfDeclared(BlockDefinition definition, string name)
+    {
+        foreach (var attribute in definition.Attributes)
+        {
+            if (string.Equals(name, attribute.Name, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(name, attribute.Name, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        if (definition.Name is "core/html" or "core/freeform" && IsCaseVariant(name, "html"))
+        {
+            return true;
+        }
+
+        if (definition.Name == "core/footnotes" && IsCaseVariant(name, "notes"))
+        {
+            return true;
+        }
+
+        if (definition.Name == "core/list" && IsCaseVariant(name, "items"))
+        {
+            return true;
+        }
+
+        return IsCaseVariant(name, "customCss");
+    }
+
+    private static bool IsNestedCaseVariant(string name, bool hasLabels) =>
+        IsCaseVariant(name, "cells") || (hasLabels && IsCaseVariant(name, "label"));
+
+    private static bool IsCaseVariant(string actual, string canonical) =>
+        string.Equals(actual, canonical, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(actual, canonical, StringComparison.Ordinal);
+
     /// <summary>补缺省值：定义里有 <see cref="BlockAttributeDefinition.Default"/> 而属性里没有的键补上；已有的键与未声明的键都不动。</summary>
     /// <param name="definition">区块定义。</param>
     /// <param name="attrs">属性（可为 <see langword="null"/> 或非对象）。</param>

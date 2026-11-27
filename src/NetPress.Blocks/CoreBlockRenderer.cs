@@ -290,9 +290,10 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
                     activity.SetTag("netpress.block.attributes", string.Join(", ", attributes.EnumerateObject().Take(32).Select(static a => a.Name)));
             }
 
-            // 2. 属性：迁移、缺省值、Blocks.Attributes
+            // 2. 属性：迁移、剔除大小写变体、缺省值、Blocks.Attributes
             var migrated = BlockSchema.Migrate(definition, block);
-            var attrs = BlockSchema.ApplyDefaults(definition, migrated.Attrs);
+            var normalized = BlockSchema.StripCaseVariantAttributes(definition, migrated.Attrs, out _);
+            var attrs = BlockSchema.ApplyDefaults(definition, normalized);
             if (migrated.Bindings is { Count: > 0 })
             {
                 attrs = await BindAsync(definition, migrated, attrs, context).ConfigureAwait(false);

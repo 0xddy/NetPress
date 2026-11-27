@@ -953,5 +953,28 @@ public sealed class BlockSanitizerDefinitionTests
 
         var trusted = plain.Sanitize(codeTree, new SanitizeContext(AllowUnfilteredHtml: true));
         Assert.Equal("<div>x</div><script>z()</script>", trusted.Blocks[1].GetString("html"));
+
+        // —— 步骤：属性名大小写变体不能绕过清洗，历史未清洗数据渲染时也不得被大小写不敏感反序列化 ——
+        var caseVariantTree = BlockTree.Parse("""
+            {
+              "v": 1,
+              "blocks": [
+                { "type": "core/paragraph", "attrs": { "text": "安全", "Text": "<img src=x onerror=alert(1)>" } },
+                { "type": "core/html", "attrs": { "Html": "<script>alert(2)</script>" } },
+                { "type": "core/table", "attrs": { "rows": [ { "cells": ["<b>好</b>"], "Cells": ["<img src=x onerror=alert(3)>"] } ] } }
+              ]
+            }
+            """);
+        var sanitizedCaseVariant = plain.Sanitize(caseVariantTree, new SanitizeContext(AllowUnfilteredHtml: false));
+        Assert.False(sanitizedCaseVariant.Blocks[0].Attrs!.Value.TryGetProperty("Text", out _));
+        Assert.False(sanitizedCaseVariant.Blocks[1].Attrs!.Value.TryGetProperty("Html", out _));
+        Assert.False(sanitizedCaseVariant.Blocks[2].Attrs!.Value.GetProperty("rows")[0].TryGetProperty("Cells", out _));
+        var renderer = new CoreBlockRenderer();
+        foreach (var renderedHtml in new[] { renderer.Render(sanitizedCaseVariant).Value, renderer.Render(caseVariantTree).Value })
+        {
+            Assert.DoesNotContain("onerror", renderedHtml, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("<script>", renderedHtml, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("安全", renderedHtml, StringComparison.Ordinal);
+        }
     }
 }

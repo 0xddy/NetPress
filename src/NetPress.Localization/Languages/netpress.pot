@@ -29,9 +29,10 @@ msgstr ""
 msgid "Ability.ListAbilitiesAvailableToTheCurrentUser"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:303
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:307
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:88
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:307
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:159
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:296
 #: src/NetPress.Theming/core/templates/account-denied.liquid:3
 msgid "Ability.NoPermission"
 msgstr ""
@@ -93,15 +94,17 @@ msgstr ""
 msgid "Account.DismissThisNotice"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AccountService.cs:451
+#: src/NetPress.Admin/Services/AccountService.cs:485
 msgid "Account.EnterAnExpiryDate"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AccountService.cs:387
+#: src/NetPress.Admin/Services/AccountService.cs:372
+#: src/NetPress.Admin/Services/AccountService.cs:421
+#: src/NetPress.Admin/Services/UserEditService.cs:289
 msgid "Account.EnterYourCurrentPassword"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AccountService.cs:529
+#: src/NetPress.Admin/Services/AccountService.cs:563
 msgid "Account.Expired"
 msgstr ""
 
@@ -132,33 +135,35 @@ msgstr ""
 msgid "Account.NoTokensYet"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AccountService.cs:345
-#: src/NetPress.Admin/Services/AccountService.cs:382
-#: src/NetPress.Admin/Services/AccountService.cs:418
+#: src/NetPress.Admin/Services/AccountService.cs:358
+#: src/NetPress.Admin/Services/AccountService.cs:416
+#: src/NetPress.Admin/Services/AccountService.cs:452
 msgid "Account.PleaseLogInAgain"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AccountService.cs:438
+#: src/NetPress.Admin/Services/AccountService.cs:472
 msgid "Account.SelectAtLeastOneCapability"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AccountService.cs:392
+#: src/NetPress.Admin/Services/AccountService.cs:377
+#: src/NetPress.Admin/Services/AccountService.cs:426
+#: src/NetPress.Admin/Services/UserEditService.cs:295
 msgid "Account.TheCurrentPasswordIsIncorrect"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AccountService.cs:457
+#: src/NetPress.Admin/Services/AccountService.cs:491
 msgid "Account.TheExpirationDateMustBeAfterToday"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AccountService.cs:397
+#: src/NetPress.Admin/Services/AccountService.cs:431
 msgid "Account.TheNewPasswordMustBeAtLeastCharacters"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AccountService.cs:402
+#: src/NetPress.Admin/Services/AccountService.cs:436
 msgid "Account.ThePasswordsDoNotMatch"
 msgstr ""
 
-#: src/NetPress.Admin/Services/AccountService.cs:428
+#: src/NetPress.Admin/Services/AccountService.cs:462
 msgid "Account.TheTokenNeedsAName"
 msgstr ""
 
@@ -223,8 +228,8 @@ msgstr ""
 
 #: src/NetPress.Admin/Endpoints/AccountActionEndpoints.cs:125
 #: src/NetPress.Admin/Endpoints/UserActionEndpoints.cs:235
-#: src/NetPress.Admin/Services/UserEditService.cs:319
-#: src/NetPress.Admin/Services/UserEditService.cs:386
+#: src/NetPress.Admin/Services/UserEditService.cs:348
+#: src/NetPress.Admin/Services/UserEditService.cs:420
 msgid "AccountAction.ThisUserNoLongerExists"
 msgstr ""
 
@@ -314,7 +319,7 @@ msgid "AccountPage.AboutYourself"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:92
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:135
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:141
 msgid "AccountPage.AccountManagement"
 msgstr ""
 
@@ -333,19 +338,24 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:84
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:89
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:129
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:135
 msgid "AccountPage.BiographicalInfo"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/AccountPage.razor:75
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:125
+msgid "AccountPage.ChangingYourEmailRequiresYourCurrentPassword"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:100
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:167
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:304
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:310
 msgid "AccountPage.ConfirmPassword"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:101
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:168
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:305
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:311
 msgid "AccountPage.ConfirmUseOfWeakPassword"
 msgstr ""
 
@@ -369,6 +379,7 @@ msgid "AccountPage.CreateToken"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:104
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:124
 msgid "AccountPage.CurrentPassword"
 msgstr ""
 
@@ -413,14 +424,14 @@ msgid "AccountPage.LogOutEverywhereElse"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:207
-#: src/NetPress.Admin/Services/AccountService.cs:530
+#: src/NetPress.Admin/Services/AccountService.cs:564
 msgid "AccountPage.NeverExpires"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:94
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:32
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:139
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:155
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:145
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:161
 #: src/NetPress.Theming/core/templates/account-reset-password.liquid:14
 msgid "AccountPage.NewPassword"
 msgstr ""
@@ -430,17 +441,17 @@ msgid "AccountPage.NewTokenName"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:62
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:295
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:301
 #: src/NetPress.Admin/Components/Pages/UserList.razor:185
 msgid "AccountPage.NoRoleForThisSite"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:288
-#: src/NetPress.Admin/Services/AccountService.cs:406
+#: src/NetPress.Admin/Services/AccountService.cs:440
 msgid "AccountPage.PasswordChanged"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/AccountPage.razor:293
+#: src/NetPress.Admin/Components/Pages/AccountPage.razor:298
 msgid "AccountPage.PasswordChangedButTheProfileWasNotSaved"
 msgstr ""
 
@@ -466,12 +477,12 @@ msgid "AccountPage.Profile"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:87
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:312
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:318
 msgid "AccountPage.ProfilePicture"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:97
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:142
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:148
 msgid "AccountPage.RepeatNewPassword"
 msgstr ""
 
@@ -490,8 +501,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:13
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:16
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:131
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:276
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:281
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:282
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:287
 #: src/NetPress.Admin/Components/Pages/UserList.razor:182
 #: src/NetPress.Admin/Components/Pages/UserList.razor:390
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:194
@@ -514,14 +525,14 @@ msgid "AccountPage.Scope"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:107
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:146
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:152
 msgid "AccountPage.Sessions"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:95
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:9
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:14
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:140
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:146
 msgid "AccountPage.SetNewPassword"
 msgstr ""
 
@@ -533,9 +544,9 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:77
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:34
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:72
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:122
-#: src/NetPress.Admin/Services/RoleListService.cs:164
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:80
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:128
+#: src/NetPress.Admin/Services/RoleListService.cs:165
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:81
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:118
 msgid "AccountPage.Site"
 msgstr ""
@@ -576,7 +587,7 @@ msgid "AccountPage.UsernamesCannotBeChanged"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:162
-#: src/NetPress.Admin/Services/AccountService.cs:423
+#: src/NetPress.Admin/Services/AccountService.cs:457
 msgid "AccountPage.YouCannotCreateATokenWhileSignedInWithA"
 msgstr ""
 
@@ -619,13 +630,13 @@ msgid "AccountPages.ThePasswordsYouEnteredDoNotMatch"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/AccountPages.cs:137
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:344
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:333
 msgid "AccountPages.TheUsernameOrPasswordIsWrongOrTheAccountIs"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Register.razor:80
 #: src/NetPress.Api/Endpoints/AccountPages.cs:59
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:338
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:327
 msgid "AccountPages.TooManyRequestsPleaseTryAgainInAMoment"
 msgstr ""
 
@@ -1955,7 +1966,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/avatar.ts:16
 #: src/NetPress.Blocks/Core/AvatarBlock.cs:33
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:931
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:934
 msgid "Avatar.Default"
 msgstr ""
 
@@ -2553,28 +2564,28 @@ msgid "BlockPreviewContext.AContentTypeIsRequired"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:32
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:247
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:400
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:501
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:514
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:533
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:566
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:592
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:620
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:251
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:404
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:505
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:518
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:537
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:570
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:596
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:624
 msgid "BlockPreviewContext.ContentDoesNotExist"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:44
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:45
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:132
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:241
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:333
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:394
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:495
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:527
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:560
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:586
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:614
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:245
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:337
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:398
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:499
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:531
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:564
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:590
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:618
 #: src/NetPress.Api/Endpoints/TypeEndpoints.cs:56
 msgid "BlockPreviewContext.ContentTypeIsNotRegistered"
 msgstr ""
@@ -2588,81 +2599,81 @@ msgstr ""
 msgid "BlockRenameDialog.BlockNameResetTo"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:87
+#: src/NetPress.Blocks/BlockSchema.cs:224
 msgid "BlockSchema.CannotBeEmpty"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:347
+#: src/NetPress.Blocks/BlockSchema.cs:484
 msgid "BlockSchema.CannotBeGreaterThan"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:346
+#: src/NetPress.Blocks/BlockSchema.cs:483
 msgid "BlockSchema.CannotBeLessThan"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:110
-#: src/NetPress.Blocks/BlockSchema.cs:115
-#: src/NetPress.Blocks/BlockSchema.cs:330
+#: src/NetPress.Blocks/BlockSchema.cs:247
+#: src/NetPress.Blocks/BlockSchema.cs:252
+#: src/NetPress.Blocks/BlockSchema.cs:467
 msgid "BlockSchema.HasTheWrongFormat"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:348
+#: src/NetPress.Blocks/BlockSchema.cs:485
 msgid "BlockSchema.IsOutOfRange"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:325
+#: src/NetPress.Blocks/BlockSchema.cs:462
 msgid "BlockSchema.MayBeAtMostCharacters"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:254
+#: src/NetPress.Blocks/BlockSchema.cs:391
 msgid "BlockSchema.MustBe"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:299
+#: src/NetPress.Blocks/BlockSchema.cs:436
 msgid "BlockSchema.MustBeAColorNameFromThePalette"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:292
+#: src/NetPress.Blocks/BlockSchema.cs:429
 msgid "BlockSchema.MustBeAContentID"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:285
+#: src/NetPress.Blocks/BlockSchema.cs:422
 msgid "BlockSchema.MustBeAMediaID"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:238
+#: src/NetPress.Blocks/BlockSchema.cs:375
 msgid "BlockSchema.MustBeANumber"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:306
+#: src/NetPress.Blocks/BlockSchema.cs:443
 msgid "BlockSchema.MustBeAnAddress"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:259
+#: src/NetPress.Blocks/BlockSchema.cs:396
 msgid "BlockSchema.MustBeAnArrayOfValues"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:312
+#: src/NetPress.Blocks/BlockSchema.cs:449
 msgid "BlockSchema.MustBeAnHttpSAddressOrASiteAddress"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:229
+#: src/NetPress.Blocks/BlockSchema.cs:366
 msgid "BlockSchema.MustBeAnInteger"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:280
+#: src/NetPress.Blocks/BlockSchema.cs:417
 msgid "BlockSchema.MustBeAnObject"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:345
+#: src/NetPress.Blocks/BlockSchema.cs:482
 msgid "BlockSchema.MustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:219
+#: src/NetPress.Blocks/BlockSchema.cs:356
 msgid "BlockSchema.MustBeText"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:247
+#: src/NetPress.Blocks/BlockSchema.cs:384
 msgid "BlockSchema.MustBeYesOrNo"
 msgstr ""
 
@@ -3261,7 +3272,7 @@ msgstr ""
 msgid "Canvas.EditorCanvas"
 msgstr ""
 
-#: src/NetPress.Identity/CapabilityRegistry.cs:153
+#: src/NetPress.Identity/CapabilityRegistry.cs:154
 msgid "CapabilityRegistry.AssignTermsToContent"
 msgstr ""
 
@@ -3273,23 +3284,23 @@ msgstr ""
 msgid "CapabilityRegistry.CreateUsers"
 msgstr ""
 
-#: src/NetPress.Identity/CapabilityRegistry.cs:128
+#: src/NetPress.Identity/CapabilityRegistry.cs:129
 msgid "CapabilityRegistry.DeleteOthers"
 msgstr ""
 
-#: src/NetPress.Identity/CapabilityRegistry.cs:124
+#: src/NetPress.Identity/CapabilityRegistry.cs:125
 msgid "CapabilityRegistry.DeleteOwn"
 msgstr ""
 
-#: src/NetPress.Identity/CapabilityRegistry.cs:127
+#: src/NetPress.Identity/CapabilityRegistry.cs:128
 msgid "CapabilityRegistry.EditOthers"
 msgstr ""
 
-#: src/NetPress.Identity/CapabilityRegistry.cs:123
+#: src/NetPress.Identity/CapabilityRegistry.cs:124
 msgid "CapabilityRegistry.EditOwn"
 msgstr ""
 
-#: src/NetPress.Identity/CapabilityRegistry.cs:126
+#: src/NetPress.Identity/CapabilityRegistry.cs:127
 msgid "CapabilityRegistry.EditPublished"
 msgstr ""
 
@@ -3297,11 +3308,15 @@ msgstr ""
 msgid "CapabilityRegistry.ListUsers"
 msgstr ""
 
+#: src/NetPress.Identity/CapabilityRegistry.cs:47
+msgid "CapabilityRegistry.ManageJobs"
+msgstr ""
+
 #: src/NetPress.Identity/CapabilityRegistry.cs:45
 msgid "CapabilityRegistry.ManagePlugins"
 msgstr ""
 
-#: src/NetPress.Identity/CapabilityRegistry.cs:145
+#: src/NetPress.Identity/CapabilityRegistry.cs:146
 msgid "CapabilityRegistry.ManageTerms"
 msgstr ""
 
@@ -3309,11 +3324,11 @@ msgstr ""
 msgid "CapabilityRegistry.ManageThemes"
 msgstr ""
 
-#: src/NetPress.Identity/CapabilityRegistry.cs:125
+#: src/NetPress.Identity/CapabilityRegistry.cs:126
 msgid "CapabilityRegistry.Publish"
 msgstr ""
 
-#: src/NetPress.Identity/CapabilityRegistry.cs:129
+#: src/NetPress.Identity/CapabilityRegistry.cs:130
 msgid "CapabilityRegistry.ReadPrivate"
 msgstr ""
 
@@ -3321,7 +3336,7 @@ msgstr ""
 msgid "CapabilityRegistry.SiteSettings"
 msgstr ""
 
-#: src/NetPress.Identity/CapabilityRegistry.cs:49
+#: src/NetPress.Identity/CapabilityRegistry.cs:50
 msgid "CapabilityRegistry.SubmitUnfilteredHTML"
 msgstr ""
 
@@ -4089,7 +4104,7 @@ msgid "CommentEdit.EnterADisplayName"
 msgstr ""
 
 #: src/NetPress.Admin/Services/CommentEditService.cs:402
-#: src/NetPress.Admin/Services/UserEditService.cs:246
+#: src/NetPress.Admin/Services/UserEditService.cs:247
 msgid "CommentEdit.EnterAnEmailAddress"
 msgstr ""
 
@@ -4157,7 +4172,7 @@ msgid "CommentEdit.TheCommentSParentCannotBeChangedBecauseThreadedComments"
 msgstr ""
 
 #: src/NetPress.Admin/Services/CommentEditService.cs:406
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:251
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:256
 msgid "CommentEdit.TheEmailAddressIsInvalid"
 msgstr ""
 
@@ -4495,7 +4510,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:19
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:288
 #: src/NetPress.Admin/Services/ContentEditService.cs:603
-#: src/NetPress.Admin/Services/UserEditService.cs:291
+#: src/NetPress.Admin/Services/UserEditService.cs:320
 msgid "Comments.NothingWasSaved"
 msgstr ""
 
@@ -5638,7 +5653,7 @@ msgstr ""
 msgid "Content.Autosave"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:603
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:607
 msgid "Content.ContentHasNoRevisionNumbered"
 msgstr ""
 
@@ -5757,7 +5772,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/NetPress.Admin/Services/ContentDates.cs:51
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1077
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1080
 msgid "ContentDates.Week"
 msgid_plural "ContentDates.Week"
 msgstr[0] ""
@@ -5777,7 +5792,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/AdminCommandService.cs:40
 #: src/NetPress.Admin/Services/AdminMenuService.cs:112
 #: src/NetPress.Api/Endpoints/TypeEndpoints.cs:72
-#: src/NetPress.Identity/CapabilityRegistry.cs:122
+#: src/NetPress.Identity/CapabilityRegistry.cs:123
 msgid "ContentEdit.AddNew"
 msgstr ""
 
@@ -6290,7 +6305,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:123
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:210
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1087
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1090
 msgid "ContentRevisions.Ago"
 msgstr ""
 
@@ -7401,7 +7416,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:628
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:410
 #: src/NetPress.Admin/Services/ContentDates.cs:52
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1078
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1081
 msgid "Datepicker.Month"
 msgid_plural "Datepicker.Month"
 msgstr[0] ""
@@ -8277,12 +8292,12 @@ msgid "Discussion.FirstPage"
 msgstr ""
 
 #: src/NetPress.Admin/Services/SiteOptionsService.cs:262
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:316
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:329
 msgid "Discussion.InvalidAvatarDefault"
 msgstr ""
 
 #: src/NetPress.Admin/Services/SiteOptionsService.cs:257
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:311
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:324
 msgid "Discussion.InvalidAvatarRating"
 msgstr ""
 
@@ -8622,7 +8637,7 @@ msgstr ""
 msgid "EditorNotes.Invalid"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:268
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:272
 #: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs:184
 msgid "EditorNotes.InvalidSearch"
 msgstr ""
@@ -8746,8 +8761,8 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:296
 #: client/editor/src/canvas/views/embed.ts:577
 #: client/editor/src/canvas/views/embed.ts:616
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:684
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:695
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:697
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:708
 msgid "Embed.CannotEmbed"
 msgstr ""
 
@@ -9281,7 +9296,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:11
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:19
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:210
-#: src/NetPress.Identity/CapabilityRegistry.cs:48
+#: src/NetPress.Identity/CapabilityRegistry.cs:49
 msgid "ExportPage.Export"
 msgstr ""
 
@@ -11915,7 +11930,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ImportPage.razor:13
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:343
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:209
-#: src/NetPress.Identity/CapabilityRegistry.cs:47
+#: src/NetPress.Identity/CapabilityRegistry.cs:48
 msgid "ImportPage.Import"
 msgstr ""
 
@@ -12520,7 +12535,7 @@ msgstr ""
 #: client/editor/src/inspector/labels.ts:15
 #: client/editor/src/inspector/labels.ts:33
 #: client/npui/src/behaviors/media-picker.ts:255
-#: src/NetPress.Admin/Services/AccountService.cs:503
+#: src/NetPress.Admin/Services/AccountService.cs:537
 msgid "Labels.Middle"
 msgstr ""
 
@@ -12686,7 +12701,7 @@ msgstr ""
 #: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs:52
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:123
 #: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs:21
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:528
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:531
 #: src/NetPress.Blocks/Core/RssBlock.cs:83
 msgid "LatestPosts.WordCountType"
 msgstr ""
@@ -13255,7 +13270,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockToolbar.tsx:462
 #: client/editor/src/toolbar/BlockTools.tsx:456
 #: client/editor/src/toolbar/BlockTools.tsx:532
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:164
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:170
 msgid "ListView.Unlock"
 msgstr ""
 
@@ -14735,9 +14750,9 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:275
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:319
 #: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:160
-#: src/NetPress.Admin/Services/AccountService.cs:370
+#: src/NetPress.Admin/Services/AccountService.cs:404
 #: src/NetPress.Admin/Services/ContentEditService.cs:1040
-#: src/NetPress.Admin/Services/UserEditService.cs:311
+#: src/NetPress.Admin/Services/UserEditService.cs:340
 msgid "Mediapicker.Saved"
 msgstr ""
 
@@ -16495,7 +16510,7 @@ msgstr ""
 
 #: client/npui/src/behaviors/password-field.ts:39
 #: client/npui/src/behaviors/password.ts:27
-#: src/NetPress.Admin/Services/AccountService.cs:503
+#: src/NetPress.Admin/Services/AccountService.cs:537
 #: src/NetPress.Theming/core/templates/account-reset-password.liquid:19
 msgid "Passwordfield.Strong"
 msgstr ""
@@ -16507,7 +16522,7 @@ msgstr ""
 
 #: client/npui/src/behaviors/password-field.ts:33
 #: client/npui/src/behaviors/password.ts:21
-#: src/NetPress.Admin/Services/AccountService.cs:503
+#: src/NetPress.Admin/Services/AccountService.cs:537
 #: src/NetPress.Theming/core/templates/account-reset-password.liquid:19
 msgid "Passwordfield.Weak"
 msgstr ""
@@ -17013,8 +17028,8 @@ msgstr ""
 #: src/NetPress.Admin/Services/AuditListService.cs:182
 #: src/NetPress.Admin/Services/AuditListService.cs:282
 #: src/NetPress.Admin/Services/AuditListService.cs:308
-#: src/NetPress.Admin/Services/RoleListService.cs:163
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:79
+#: src/NetPress.Admin/Services/RoleListService.cs:164
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:80
 msgid "PatternsPanel.User"
 msgstr ""
 
@@ -18367,7 +18382,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:240
 #: src/NetPress.Admin/Services/PluginListService.cs:181
 #: src/NetPress.Admin/Services/PluginListService.cs:201
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:313
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:333
 msgid "Plugins.InstalledStatus"
 msgstr ""
 
@@ -18589,7 +18604,7 @@ msgstr ""
 msgid "Post.SavingFailed"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:915
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:918
 msgid "PostAuthor.TemplatePlaceholder"
 msgstr ""
 
@@ -18766,7 +18781,7 @@ msgstr ""
 msgid "PostContent.Title"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:465
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:468
 msgid "PostDate.TemplatePlaceholder"
 msgstr ""
 
@@ -18802,11 +18817,11 @@ msgstr ""
 msgid "PostDateSettings.FormatHelp"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1087
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1090
 msgid "PostDateSettings.FromNow"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1083
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1086
 msgid "PostDateSettings.Minutes"
 msgid_plural "PostDateSettings.Minutes"
 msgstr[0] ""
@@ -18848,7 +18863,7 @@ msgstr ""
 msgid "PostExcerpt.ExcerptText"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:520
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:523
 msgid "PostExcerpt.TemplatePlaceholder"
 msgstr ""
 
@@ -18953,7 +18968,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/post-leaf.tsx:77
 #: client/editor/src/canvas/views/post-leaf.tsx:298
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:562
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:565
 msgid "PostLeafSettings.NoExcerpt"
 msgstr ""
 
@@ -19103,7 +19118,7 @@ msgstr ""
 msgid "PostPassword.Enter"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:303
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:307
 #: src/NetPress.Routing/ContentPasswordGate.cs:103
 msgid "PostPassword.Invalid"
 msgstr ""
@@ -19329,11 +19344,11 @@ msgid_plural "PostTimeToRead.Words"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:962
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:965
 msgid "PostTitle.Private"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:960
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:963
 msgid "PostTitle.Protected"
 msgstr ""
 
@@ -19983,7 +19998,7 @@ msgid "Query.InheritedDescription"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1117
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1120
 msgid "QueryBlocks.ThereIsNoExcerptBecauseThisIsAProtectedPost"
 msgstr ""
 
@@ -20011,11 +20026,11 @@ msgstr ""
 msgid "QueryDesign.Standard"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:181
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:184
 msgid "QueryNavigation.Loaded"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:180
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:183
 msgid "QueryNavigation.Loading"
 msgstr ""
 
@@ -20638,7 +20653,7 @@ msgstr ""
 #: client/editor/src/schema/query-definitions.ts:71
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:394
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:683
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1690
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1708
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
 msgid "Querypagination.NextPage"
@@ -20658,7 +20673,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryPager.razor:5
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:647
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:133
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1667
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1685
 msgid "Querypagination.Pagination"
 msgstr ""
 
@@ -20668,7 +20683,7 @@ msgstr ""
 #: client/editor/src/schema/query-definitions.ts:57
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:387
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:661
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1674
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1692
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
 msgid "Querypagination.PreviousPage"
@@ -21122,40 +21137,40 @@ msgstr ""
 msgid "RichTextControl.BasicHTMLTagsAreAllowed"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:210
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:211
 msgid "Role.CannotBeDeleted"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:186
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:187
 msgid "Role.CannotBeRemovedFromTheAdministratorRole"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:142
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:143
 msgid "Role.RoleAlreadyExists"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:156
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:180
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:215
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:229
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:242
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:157
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:181
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:216
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:230
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:243
 #: src/NetPress.Api/Endpoints/SiteEndpoints.cs:156
 msgid "Role.RoleDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:224
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:225
 msgid "Role.RoleStillHasUsersUseReassignToToSpecifyWhichRole"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:210
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:211
 msgid "Role.TheCoreRoleCannotBeDeleted"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:148
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:149
 msgid "Role.TheRoleMustHaveADisplayName"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:137
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:138
 msgid "Role.TheRoleNameIsInvalidItMustStartWithA"
 msgstr ""
 
@@ -21227,22 +21242,22 @@ msgstr ""
 msgid "RoleAction.YouDoNotHavePermissionToManageRoles"
 msgstr ""
 
-#: src/NetPress.Admin/Services/RoleListService.cs:161
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:77
+#: src/NetPress.Admin/Services/RoleListService.cs:162
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:78
 msgid "RoleList.CategoriesAndTags"
 msgstr ""
 
-#: src/NetPress.Admin/Services/RoleListService.cs:162
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:78
+#: src/NetPress.Admin/Services/RoleListService.cs:163
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:79
 msgid "RoleList.MediaCommentsAndContentSecurity"
 msgstr ""
 
-#: src/NetPress.Admin/Services/RoleListService.cs:170
-#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:86
+#: src/NetPress.Admin/Services/RoleListService.cs:171
+#: src/NetPress.Api/Endpoints/RoleEndpoints.cs:87
 msgid "RoleList.Other"
 msgstr ""
 
-#: src/NetPress.Admin/Services/RoleListService.cs:177
+#: src/NetPress.Admin/Services/RoleListService.cs:178
 msgid "RoleList.SourceDeactivated"
 msgstr ""
 
@@ -21593,7 +21608,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/Terms.razor:144
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:69
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:112
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:319
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:325
 #: src/NetPress.Admin/Services/TermListService.cs:160
 msgid "Rows.Slug"
 msgstr ""
@@ -22442,8 +22457,8 @@ msgid "Setup.TheSiteIsAlreadyInstalledTheSetupAPIIsClosed"
 msgstr ""
 
 #: src/NetPress.Admin/Services/SetupService.cs:127
-#: src/NetPress.Admin/Services/UserEditService.cs:260
-#: src/NetPress.Admin/Services/UserEditService.cs:356
+#: src/NetPress.Admin/Services/UserEditService.cs:261
+#: src/NetPress.Admin/Services/UserEditService.cs:390
 msgid "Setup.TheTwoEntriesDoNotMatch"
 msgstr ""
 
@@ -22711,63 +22726,63 @@ msgstr ""
 msgid "Sidebar.ExpandMenu"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:633
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:646
 msgid "Site.ARegisteredBlockIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:291
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:304
 msgid "Site.AutoCloseDaysCannotBeNegative"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:301
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:314
 msgid "Site.CommentsPerPageMustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:225
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:238
 msgid "Site.FrontPageIdIsNotAPublishedPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:220
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:233
 msgid "Site.FrontPageIdIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:211
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:224
 msgid "Site.FrontPageMustBePostsOrPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:363
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:376
 msgid "Site.ImageDefaultAlignMustBeNoneLeftCenterOrRight"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:368
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:381
 msgid "Site.ImageDefaultLinkMustBeNoneFileOrCustom"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:373
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:386
 msgid "Site.ImageDefaultSizeIsASizeNameOrFull"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:306
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:319
 msgid "Site.MaxLinksCannotBeNegative"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:357
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:370
 msgid "Site.MustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:390
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:403
 msgid "Site.PolicyPageIdIsNotAPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:232
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:245
 msgid "Site.PostsPageIdIsNotAPublishedPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:243
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:256
 msgid "Site.PostsPerPageMustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:162
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:175
 msgid "Site.TheDateFormatIsWrong"
 msgstr ""
 
@@ -22775,11 +22790,11 @@ msgstr ""
 msgid "Site.TheEmailAddressIsInvalid"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:237
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:250
 msgid "Site.TheFrontPageAndThePostsPageCannotBeThe"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:711
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:724
 msgid "Site.TheSearchTermQIsRequired"
 msgstr ""
 
@@ -22787,20 +22802,20 @@ msgstr ""
 msgid "Site.TheSiteAddressMustBeAnAbsoluteHttpSAddress"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:168
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:181
 msgid "Site.TheTimeFormatIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:679
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:692
 msgid "Site.TheUrlIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:684
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:695
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:697
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:708
 msgid "Site.ThisAddressIsNotSupported"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:296
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:309
 msgid "Site.ThreadDepthMustBeBetweenAnd"
 msgstr ""
 
@@ -22808,7 +22823,7 @@ msgstr ""
 msgid "Site.TimeZoneDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:174
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:187
 msgid "Site.WeekStartsOnMustBe"
 msgstr ""
 
@@ -23004,7 +23019,7 @@ msgstr ""
 msgid "SiteEditor.FrontPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:453
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:457
 msgid "SiteEditor.FutureDateRequired"
 msgstr ""
 
@@ -23026,7 +23041,7 @@ msgstr ""
 msgid "SiteEditor.Identity"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:437
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:441
 msgid "SiteEditor.InvalidParent"
 msgstr ""
 
@@ -23120,7 +23135,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Endpoints/TemplateWorkbenchEndpoints.cs:108
 #: src/NetPress.Admin/Endpoints/TemplateWorkbenchEndpoints.cs:112
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:432
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:436
 msgid "SiteEditor.ReadingTemplateLocked"
 msgstr ""
 
@@ -23430,7 +23445,7 @@ msgstr ""
 msgid "SiteIcon.Change"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:204
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:209
 msgid "SiteIcon.ChangedElsewhere"
 msgstr ""
 
@@ -23441,8 +23456,8 @@ msgstr ""
 
 #: client/npui/src/behaviors/site-icon.ts:14
 #: client/npui/src/behaviors/site-icon.ts:110
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:203
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:236
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:208
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:241
 msgid "SiteIcon.ChooseSquareImage"
 msgstr ""
 
@@ -23696,47 +23711,51 @@ msgstr ""
 msgid "SiteOptions.YourRights"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:314
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:334
 msgid "SiteSettings.Available"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:275
+msgid "SiteSettings.ChangingRegistrationRoleRequiresPromote"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:238
 msgid "SiteSettings.CustomLabel"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:240
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:245
 msgid "SiteSettings.EnterASiteTitle"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:276
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:296
 msgid "SiteSettings.LanguageDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:256
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:261
 msgid "SiteSettings.RoleDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:261
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:281
 msgid "SiteSettings.TheDateFormatIsInvalid"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:245
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:250
 msgid "SiteSettings.TheSiteAddressMustBeAnAbsoluteHttpSURL"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:266
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:286
 msgid "SiteSettings.TheTimeFormatIsInvalid"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:281
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:301
 msgid "SiteSettings.TheTimezoneDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:271
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:291
 msgid "SiteSettings.TheWeekStartDayIsNotValid"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:345
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:365
 msgid "SiteSettings.UTCNow"
 msgstr ""
 
@@ -27454,7 +27473,7 @@ msgstr ""
 msgid "Theming.NotFoundTitle"
 msgstr ""
 
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1681
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1699
 msgid "Theming.PageFraction"
 msgstr ""
 
@@ -27472,7 +27491,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:274
 #: src/NetPress.Admin/Services/ContentDates.cs:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1076
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1079
 msgid "Time.DayCount"
 msgid_plural "Time.DayCount"
 msgstr[0] ""
@@ -27481,7 +27500,7 @@ msgstr[1] ""
 #: client/editor/src/app/sidebar/post/format.ts:271
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:506
 #: src/NetPress.Admin/Services/ContentDates.cs:49
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1075
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1078
 msgid "Time.HourCount"
 msgid_plural "Time.HourCount"
 msgstr[0] ""
@@ -27524,7 +27543,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:283
 #: client/npui/src/behaviors/datepicker.ts:496
 #: src/NetPress.Admin/Services/ContentDates.cs:53
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1079
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1082
 msgid "Time.YearCount"
 msgid_plural "Time.YearCount"
 msgstr[0] ""
@@ -27835,44 +27854,51 @@ msgstr ""
 msgid "UnknownBlock.Unavailable"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:307
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:296
 msgid "User.ARequestAuthenticatedWithAPersonalAccessTokenCannotCreate"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:333
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:322
 msgid "User.AUsernameAndPasswordAreRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:344
+#: src/NetPress.Admin/Services/AccountService.cs:365
+#: src/NetPress.Admin/Services/UserEditService.cs:283
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:159
+msgid "User.EmailChangeRequiresDirectLogin"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:333
 msgid "User.LoginFailed"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:281
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:164
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:270
 msgid "User.TheCurrentPasswordIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:312
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:301
 msgid "User.TheTokenMustHaveAName"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:326
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:315
 msgid "User.TokenDoesNotExistOrHasBeenRevoked"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:140
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:201
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:215
 msgid "User.UsePOSTApiV1MePasswordToChangeYourOwn"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:95
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:129
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:191
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:195
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:206
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:205
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:209
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:220
 msgid "User.UserDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:187
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:201
 msgid "User.YouCannotDeleteYourself"
 msgstr ""
 
@@ -27901,7 +27927,7 @@ msgid "UserAction.TheUserWhoWasToReceiveTheContentNoLonger"
 msgstr ""
 
 #: src/NetPress.Admin/Endpoints/UserActionEndpoints.cs:160
-#: src/NetPress.Admin/Services/UserEditService.cs:300
+#: src/NetPress.Admin/Services/UserEditService.cs:329
 msgid "UserAction.TheseRolesWereNotApplied"
 msgstr ""
 
@@ -27925,36 +27951,36 @@ msgstr ""
 msgid "UserAction.YouDoNotHavePermissionToDeleteUsers"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:127
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:133
 msgid "UserEdit.AboutTheUser"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:160
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:166
 msgid "UserEdit.AccountStatus"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:36
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:44
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:95
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:209
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:215
 #: src/NetPress.Admin/Components/Pages/UserList.razor:101
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:193
 msgid "UserEdit.AddUser"
 msgstr ""
 
-#: src/NetPress.Admin/Services/UserEditService.cs:311
+#: src/NetPress.Admin/Services/UserEditService.cs:340
 msgid "UserEdit.Added"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:322
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:328
 msgid "UserEdit.AuthorArchiveURLChangingItBreaksTheOldURL"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:321
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:327
 msgid "UserEdit.AuthorArchiveURLLeaveItEmptyToGenerateItFrom"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:157
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:163
 msgid "UserEdit.ChangeItIn"
 msgstr ""
 
@@ -27962,30 +27988,30 @@ msgstr ""
 msgid "UserEdit.CreateANewUserAndAddTheUserToThis"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:174
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:180
 msgid "UserEdit.DeleteThisUser"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:173
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:179
 #: src/NetPress.Admin/Components/Pages/UserList.razor:24
 #: src/NetPress.Identity/CapabilityRegistry.cs:41
 msgid "UserEdit.DeleteUsers"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:209
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:215
 #: src/NetPress.Identity/CapabilityRegistry.cs:40
 msgid "UserEdit.EditUser"
 msgstr ""
 
-#: src/NetPress.Admin/Services/UserEditService.cs:352
+#: src/NetPress.Admin/Services/UserEditService.cs:386
 msgid "UserEdit.EnterANewPassword"
 msgstr ""
 
-#: src/NetPress.Admin/Services/UserEditService.cs:241
+#: src/NetPress.Admin/Services/UserEditService.cs:242
 msgid "UserEdit.EnterAUsername"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:143
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:149
 msgid "UserEdit.EnterTheNewPasswordAgain"
 msgstr ""
 
@@ -27997,19 +28023,19 @@ msgstr ""
 msgid "UserEdit.LeaveEmptyToUseTheUsername"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:163
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:169
 msgid "UserEdit.Locked"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:148
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:154
 msgid "UserEdit.LogOutAllSessions"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:149
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:155
 msgid "UserEdit.LogOutAllSessionsOf"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:168
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:174
 msgid "UserEdit.Normal"
 msgstr ""
 
@@ -28017,11 +28043,11 @@ msgstr ""
 msgid "UserEdit.PasswordRequired"
 msgstr ""
 
-#: src/NetPress.Admin/Services/UserEditService.cs:367
+#: src/NetPress.Admin/Services/UserEditService.cs:401
 msgid "UserEdit.PasswordReset"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:157
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:163
 msgid "UserEdit.Profile"
 msgstr ""
 
@@ -28037,37 +28063,37 @@ msgstr ""
 msgid "UserEdit.SendUserNotification"
 msgstr ""
 
-#: src/NetPress.Admin/Services/UserEditService.cs:256
+#: src/NetPress.Admin/Services/UserEditService.cs:257
 msgid "UserEdit.SetAPassword"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:90
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:130
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:136
 msgid "UserEdit.ShareALittleBiographicalInformationAboutThisUserThisMay"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:313
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:319
 msgid "UserEdit.SquareAtLeast"
 msgstr ""
 
-#: src/NetPress.Admin/Services/UserEditService.cs:366
+#: src/NetPress.Admin/Services/UserEditService.cs:400
 msgid "UserEdit.ThePasswordWasNotChanged"
 msgstr ""
 
-#: src/NetPress.Admin/Services/UserEditService.cs:315
+#: src/NetPress.Admin/Services/UserEditService.cs:344
 msgid "UserEdit.ThisUserWasJustChangedBySomeoneElseReopenIt"
 msgstr ""
 
-#: src/NetPress.Admin/Services/UserEditService.cs:345
+#: src/NetPress.Admin/Services/UserEditService.cs:374
 msgid "UserEdit.ToChangeYourOwnPasswordGoToMyAccount"
 msgstr ""
 
-#: src/NetPress.Admin/Services/UserEditService.cs:389
+#: src/NetPress.Admin/Services/UserEditService.cs:423
 msgid "UserEdit.Unlocked"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:44
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:180
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:186
 msgid "UserEdit.UpdateUser"
 msgstr ""
 
@@ -28075,12 +28101,12 @@ msgstr ""
 msgid "UserEdit.UsernameRequired"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:296
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:302
 #: src/NetPress.Admin/Endpoints/UserActionEndpoints.cs:152
 msgid "UserEdit.YouCannotChangeYourOwnRole"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/UserEdit.razor:296
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor:302
 msgid "UserEdit.YouDoNotHavePermissionToChangeRoles"
 msgstr ""
 

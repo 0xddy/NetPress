@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Localization;
+using NetPress.Kernel.Users;
 using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Routing;
@@ -268,6 +269,34 @@ public sealed class UserEditService(
 
         var canPromote = await capabilities.HasAsync(principal, Capabilities.UsersPromote, cancellationToken);
         var isSelf = existing is not null && principal.GetUserId() == existing.Id;
+        var emailChanged = existing is not null && UserSecurityPolicy.EmailChanged(existing.Email, input.Email);
+        if (existing is not null && !isSelf && emailChanged &&
+            await UserSecurityPolicy.RequiresPromoteForCredentialChangeAsync(principal, existing, users, capabilities, cancellationToken))
+        {
+            return new UserEditOutcome.Denied([Capabilities.UsersPromote]);
+        }
+
+        if (existing is not null && isSelf && emailChanged)
+        {
+            if (UserSecurityPolicy.IsTokenAuthenticated(principal))
+            {
+                return new UserEditOutcome.Invalid([translator["User.EmailChangeRequiresDirectLogin"].Value], fieldErrors);
+            }
+
+            var currentPassword = Text(form, "currentPassword");
+            if (string.IsNullOrEmpty(currentPassword))
+            {
+                fieldErrors["currentPassword"] = translator["Account.EnterYourCurrentPassword"].Value;
+                return new UserEditOutcome.Invalid(errors, fieldErrors);
+            }
+
+            if (await users.CheckPasswordAsync(existing.UserName, currentPassword, cancellationToken) is null)
+            {
+                fieldErrors["currentPassword"] = translator["Account.TheCurrentPasswordIsIncorrect"].Value;
+                return new UserEditOutcome.Invalid(errors, fieldErrors);
+            }
+        }
+
         // 角色只在有 users:promote 且不是改自己时才算；页面没渲染时 Roles 为 null，伪造的 roles 字段一样被丢掉
         var wanted = canPromote && !isSelf ? input.Roles : null;
         var draft = (existing?.ToDraft() ?? new UserDraft()) with
@@ -279,7 +308,7 @@ public sealed class UserEditService(
             Bio = input.Bio,
             Website = input.Website ?? "",
             AvatarMediaId = input.AvatarMediaId,
-            Roles = existing is null ? wanted : existing.Roles,
+            Roles = existing is null ? wanted : null,
             Version = existing is null ? 0 : input.Version,
         };
 
@@ -343,6 +372,11 @@ public sealed class UserEditService(
         if (principal.GetUserId() == existing.Id)
         {
             return new UserEditOutcome.Invalid([translator["UserEdit.ToChangeYourOwnPasswordGoToMyAccount"].Value], Empty);
+        }
+
+        if (await UserSecurityPolicy.RequiresPromoteForCredentialChangeAsync(principal, existing, users, capabilities, cancellationToken))
+        {
+            return new UserEditOutcome.Denied([Capabilities.UsersPromote]);
         }
 
         var fieldErrors = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -444,6 +478,8 @@ public sealed class UserEditService(
         var canPromote = await capabilities.HasAsync(principal, Capabilities.UsersPromote, cancellationToken);
         var canEdit = await capabilities.HasAsync(principal, Capabilities.UsersEdit, cancellationToken);
         var canDelete = await capabilities.HasAsync(principal, Capabilities.UsersDelete, cancellationToken);
+        var canResetPassword = canEdit && !isSelf && existing is not null
+            && !await UserSecurityPolicy.RequiresPromoteForCredentialChangeAsync(principal, existing, users, capabilities, cancellationToken);
 
         (string?, string)? avatar = null;
         if (input.AvatarMediaId is { } mediaId && await media.GetAsync(mediaId, cancellationToken) is { } item)
@@ -461,7 +497,7 @@ public sealed class UserEditService(
             IsSelf = isSelf,
             CanEditRoles = canPromote && !isSelf,
             CanDelete = canDelete && !isSelf && existing is not null,
-            CanResetPassword = canEdit && !isSelf && existing is not null,
+            CanResetPassword = canResetPassword,
             Roles = await roles.AllAsync(cancellationToken),
             Avatar = avatar,
             DefaultRole = (await GeneralAsync(cancellationToken)).DefaultRole,

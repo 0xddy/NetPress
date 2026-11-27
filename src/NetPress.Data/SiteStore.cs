@@ -209,13 +209,20 @@ public sealed class SiteStore(IServiceScopeFactory scopes, TimeProvider timeProv
     /// <returns>保存后的快照。</returns>
     public async Task<SiteSnapshot> SaveAsync(string name, string primaryUrl, string locale, string timeZone, string? description = null, CancellationToken cancellationToken = default)
     {
+        _ = timeProvider;
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        return await SaveCoreAsync(db, name, primaryUrl, locale, timeZone, description, cancellationToken);
+    }
+
+    /// <summary>在调用方现有的数据库上下文与事务内创建或更新站点行，供首次安装原子提交使用。</summary>
+    internal static async Task<SiteSnapshot> SaveCoreAsync(NetPressDbContext db, string name, string primaryUrl, string locale, string timeZone, string? description = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(primaryUrl);
         ArgumentException.ThrowIfNullOrWhiteSpace(locale);
         ArgumentException.ThrowIfNullOrWhiteSpace(timeZone);
-        _ = timeProvider;
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         var site = await db.Sites.OrderBy(static s => s.Id).FirstOrDefaultAsync(cancellationToken);
         if (site is null)
         {

@@ -1,4 +1,5 @@
 #nullable enable
+const NetPress.Users.Capabilities.SiteJobs = "site:jobs" -> string!
 const NetPress.Jobs.CoreJobs.Prune = "jobs.prune" -> string!
 NetPress.Diagnostics.DbCommandCompleted
 NetPress.Diagnostics.DbCommandCompleted.Id.get -> System.Guid

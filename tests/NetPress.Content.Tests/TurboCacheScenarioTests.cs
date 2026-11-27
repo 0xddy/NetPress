@@ -226,6 +226,20 @@ public sealed class TurboCacheScenarioTests
             Assert.Equal("all", whDoc.RootElement.GetProperty("mode").GetString());
         }
 
+        // 更换 Webhook 目标地址而不重传新令牌时，必须自动清除旧令牌以防凭据外泄至新目标
+        var webhookRotatedUrl = await ApiClient.SendAsync(site, "PUT", Settings, new
+        {
+            cdnProvider = "webhook",
+            cdnWebhookUrl = "https://other-hooks.example.com/purge",
+        }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, webhookRotatedUrl.StatusCode);
+        Assert.False(ApiClient.Json(webhookRotatedUrl).GetProperty("cdnTokenSaved").GetBoolean());
+        var beforeRotatedPurge = cdnSender.Requests.Count;
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", ApiPrefix + "/cdn/purge", new { }, headers: admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(beforeRotatedPurge + 1, cdnSender.Requests.Count);
+        Assert.Equal("https://other-hooks.example.com/purge", cdnSender.Requests[^1].Url);
+        Assert.False(cdnSender.Requests[^1].Headers.ContainsKey("Authorization"));
+
         var clearedToken = await ApiClient.SendAsync(site, "PUT", Settings, new
         {
             cdnProvider = "webhook",
@@ -320,6 +334,17 @@ public sealed class TurboCacheScenarioTests
         }
         Assert.NotNull(refreshed);
         Assert.DoesNotContain("缓存原文", refreshed.Body, StringComparison.Ordinal);
+
+        // 6b. 即使开启 SWR 宽限，文章新增密码保护时必须立即结构性失效，禁止匿名请求继续命中未受保护的旧 HTML
+        var protectedRes = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{post.Id}",
+            new { password = "secret-password-1" }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, protectedRes.StatusCode);
+        var lockedView = await PageAsync(Article);
+        Assert.DoesNotContain("缓存原文", lockedView.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("turbo-swr", lockedView.Headers["Cache-Status"].ToString(), StringComparison.Ordinal);
+        Assert.NotEqual("NetPress; hit", lockedView.Headers["Cache-Status"].ToString());
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{post.Id}",
+            new { password = "" }, headers: admin, cancellationToken: Ct)).StatusCode);
 
         // 7. 极限预设 + 公开 Cookie 分区隔离 + 关闭 SWR 后立即失效
         var extreme = await ApiClient.SendAsync(site, "POST", ApiPrefix + "/preset/extreme", new { }, headers: admin, cancellationToken: Ct);

@@ -308,13 +308,18 @@ internal sealed partial class TurboSettingsStore(
             ? rid.Trim()
             : (nextProvider == "cloudflare" && edit.CloudflareZoneId is { } cfz ? cfz.Trim() : previous.CdnResourceId);
         var nextWebhookUrl = edit.CdnWebhookUrl is { } wh ? wh.Trim() : previous.CdnWebhookUrl;
+        var prevWebhookEndpoint = NormalizeWebhookEndpoint(previous.CdnWebhookUrl);
+        var nextWebhookEndpoint = NormalizeWebhookEndpoint(nextWebhookUrl);
+        var webhookEndpointChanged = nextProvider == "webhook"
+            && !string.IsNullOrWhiteSpace(previous.CdnWebhookUrl)
+            && !string.Equals(prevWebhookEndpoint, nextWebhookEndpoint, StringComparison.Ordinal);
 
         var nextProtectedToken = previous.ProtectedCdnApiToken;
         if (!string.IsNullOrWhiteSpace(edit.CdnApiToken))
         {
             nextProtectedToken = protection.CreateProtector(CdnTokenPurpose).Protect(edit.CdnApiToken.Trim());
         }
-        else if (edit.ClearCdnApiToken == true || providerChanged)
+        else if (edit.ClearCdnApiToken == true || providerChanged || webhookEndpointChanged)
         {
             nextProtectedToken = null;
         }
@@ -431,6 +436,26 @@ internal sealed partial class TurboSettingsStore(
         }
 
         return next;
+    }
+
+    /// <summary>归一化 CDN 清理 Webhook 端点（协议、主机、有效端口大小写归一，保留路径与查询串、忽略片段），供令牌绑定与变更检测使用。</summary>
+    internal static string? NormalizeWebhookEndpoint(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw) || !Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
+
+        if ((uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
+            || uri.UserInfo.Length > 0)
+        {
+            return null;
+        }
+
+        var scheme = uri.Scheme.ToLowerInvariant();
+        var host = uri.IdnHost.ToLowerInvariant();
+        var port = uri.IsDefaultPort ? "" : $":{uri.Port}";
+        return $"{scheme}://{host}{port}{uri.PathAndQuery}";
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "TurboCache 更新失效版本后，旧存储条目回收遇到非致命错误。")]

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Localization;
+using NetPress.Kernel.Users;
 using NetPress.Media;
 using NetPress.UI;
 using NetPress.Users;
@@ -30,6 +31,9 @@ public sealed record AccountProfileInput
 
     /// <summary>站点（个人网址）。</summary>
     public string? Website { get; init; }
+
+    /// <summary>当前密码（修改邮箱时用于再次核验身份）。</summary>
+    public string CurrentPassword { get; init; } = "";
 }
 
 /// <summary>改密码表单里的值。</summary>
@@ -255,7 +259,7 @@ public sealed class AccountService(
             Roles = [.. user.Roles.Select(r => all.FirstOrDefault(role => string.Equals(role.Name, r, StringComparison.Ordinal))?.Label is { Length: > 0 } label ? label : r)],
             Tokens = await RowsAsync(user.Id, cancellationToken),
             Capabilities = [.. capabilities.All.Where(c => owned.Contains(c.Name)).OrderBy(c => c.Name, StringComparer.Ordinal).Select(c => new NpOption(c.Name, c.Name) { Description = capabilities.GetDescription(c.Name, translator) })],
-            TokenSession = admin.Principal.HasClaim(static c => c.Type == NetPressClaims.TokenId),
+            TokenSession = UserSecurityPolicy.IsTokenAuthenticated(admin.Principal),
         };
     }
 
@@ -294,6 +298,7 @@ public sealed class AccountService(
             AvatarMediaId = Long(form, "avatarMediaId"),
             Email = Raw(form, "email") ?? "",
             Website = Text(form, "website"),
+            CurrentPassword = Raw(form, "currentPassword") ?? "",
         };
     }
 
@@ -333,16 +338,45 @@ public sealed class AccountService(
         };
     }
 
-    /// <summary>保存资料：角色与登录名不动，只写显示名、slug、简介、头像、邮箱。</summary>
+    /// <summary>保存资料：角色与登录名不动，只写显示名、slug、简介、头像、邮箱；修改邮箱需直接登录并核验当前密码。</summary>
     /// <param name="input">表单值。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>
-    public async Task<AccountOutcome> SaveProfileAsync(AccountProfileInput input, CancellationToken cancellationToken = default)
+    public Task<AccountOutcome> SaveProfileAsync(AccountProfileInput input, CancellationToken cancellationToken = default) =>
+        SaveProfileAsync(input, passwordVerified: false, cancellationToken);
+
+    /// <summary>保存资料：角色与登录名不动，只写显示名、slug、简介、头像、邮箱；同次请求已核验过密码时可跳过重复密码校验。</summary>
+    /// <param name="input">表单值。</param>
+    /// <param name="passwordVerified">同次提交中是否已核验过当前密码（例如同时改密时）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>结果。</returns>
+    public async Task<AccountOutcome> SaveProfileAsync(AccountProfileInput input, bool passwordVerified, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (await admin.GetUserAsync(cancellationToken) is not { } user)
         {
             return new AccountOutcome.Invalid([translator["Account.PleaseLogInAgain"].Value]);
+        }
+
+        if (UserSecurityPolicy.EmailChanged(user.Email, input.Email))
+        {
+            if (UserSecurityPolicy.IsTokenAuthenticated(admin.Principal))
+            {
+                return new AccountOutcome.Invalid([translator["User.EmailChangeRequiresDirectLogin"].Value]);
+            }
+
+            if (!passwordVerified)
+            {
+                if (input.CurrentPassword.Length == 0)
+                {
+                    return new AccountOutcome.Invalid([translator["Account.EnterYourCurrentPassword"].Value], Fields.Current);
+                }
+
+                if (await users.CheckPasswordAsync(user.UserName, input.CurrentPassword, cancellationToken) is null)
+                {
+                    return new AccountOutcome.Invalid([translator["Account.TheCurrentPasswordIsIncorrect"].Value], Fields.Current);
+                }
+            }
         }
 
         var draft = user.ToDraft() with
@@ -418,7 +452,7 @@ public sealed class AccountService(
             return new AccountOutcome.Invalid([translator["Account.PleaseLogInAgain"].Value]);
         }
 
-        if (admin.Principal.HasClaim(static c => c.Type == NetPressClaims.TokenId))
+        if (UserSecurityPolicy.IsTokenAuthenticated(admin.Principal))
         {
             return new AccountOutcome.Invalid([translator["AccountPage.YouCannotCreateATokenWhileSignedInWithA"].Value]);
         }

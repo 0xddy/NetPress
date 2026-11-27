@@ -72,7 +72,7 @@
   <h2 class="np-settings__title">@T["AccountPage.ContactInfo"].Value</h2>
   <NpSettings>
     <NpSettingsRow For="np-account-email" Label="@T["AccountPage.EmailRequired"].Value">
-      <NpInput Id="np-account-email" Name="email" Value="@profile.Email" Type="email" aria-required="true" />
+      <NpInput Id="np-account-email" Name="email" Value="@profile.Email" Type="email" aria-required="true" Help="@T["AccountPage.ChangingYourEmailRequiresYourCurrentPassword"].Value" />
     </NpSettingsRow>
     <NpSettingsRow For="np-account-website" Label="@T["AccountPage.Site"].Value">
       <NpInput Id="np-account-website" Name="website" Value="@profile.Website" Type="url" MaxLength="200" Mono />
@@ -100,8 +100,8 @@
     <NpSettingsRow Label="@T["AccountPage.ConfirmPassword"].Value" class="pg-user__weak" data-np-pw-weak="np-account-new" hidden>
       <label class="np-check"><input type="checkbox" name="pw_weak" /><span class="np-check__text">@T["AccountPage.ConfirmUseOfWeakPassword"].Value</span></label>
     </NpSettingsRow>
-    @* NetPress 改密码要先核对当前密码（WordPress 没有这一行）：密码区打开时才出现 *@
-    <NpSettingsRow For="np-account-current" Label="@T["AccountPage.CurrentPassword"].Value" data-np-pw-extra="np-account-new">
+    @* NetPress 改密码或改邮箱都要先核对当前密码：密码区打开或校验提示需要当前密码时显示 *@
+    <NpSettingsRow For="np-account-current" Label="@T["AccountPage.CurrentPassword"].Value" data-np-pw-extra="@(m.CurrentError is null ? "np-account-new" : null)">
       <NpInput Id="np-account-current" Name="currentPassword" Type="password" ShowPassword Error="@m.CurrentError" autocomplete="current-password" />
     </NpSettingsRow>
     <NpSettingsRow Label="@T["AccountPage.Sessions"].Value" class="pg-user__sessions">
@@ -280,7 +280,7 @@
             changed = true;
         }
 
-        var saved = await Account.SaveProfileAsync(input, Aborted);
+        var saved = await Account.SaveProfileAsync(input, passwordVerified: changed, Aborted);
         if (saved is AccountOutcome.Saved ok)
         {
             if (preference.Length > 0 && Editors.Plugin is { } plugin)
@@ -290,7 +290,13 @@
             return;
         }
 
-        _model = model with { Profile = input, ProfileErrors = Summary(saved), PasswordErrors = changed ? [T["AccountPage.PasswordChangedButTheProfileWasNotSaved"].Value] : [] };
+        _model = model with
+        {
+            Profile = input,
+            ProfileErrors = Summary(saved),
+            CurrentError = FieldError(saved, AccountService.Fields.Current),
+            PasswordErrors = changed ? [T["AccountPage.PasswordChangedButTheProfileWasNotSaved"].Value] : [],
+        };
     }
 
     private async Task CreateTokenAsync()

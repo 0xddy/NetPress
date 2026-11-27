@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
@@ -33,6 +34,7 @@ internal sealed partial class RedirectionRuntime(
     private string _originalUrl = "";
     private bool _stopped;
     private bool _excludeLogs;
+    private bool _cacheExcluded;
     private readonly List<RedirectDecision> _executed = [];
     private readonly HashSet<string> _visited = new(StringComparer.Ordinal);
 
@@ -101,7 +103,10 @@ internal sealed partial class RedirectionRuntime(
             if ((rule.Match == "page") != (is404 is not null))
                 continue;
             if (rule.Regex && regexBudgetExceeded)
+            {
+                ExcludeFromCache(http);
                 continue;
+            }
             try
             {
                 var start = rule.Regex ? clock.GetTimestamp() : 0;
@@ -114,6 +119,8 @@ internal sealed partial class RedirectionRuntime(
                 }
                 if (!matchedUrl)
                     continue;
+                if (rule.Match is not ("url" or "page"))
+                    ExcludeFromCache(http);
                 var matched = await ConditionAsync(rule, http, is404 == true, ct);
                 var target = matched ? rule.Target : rule.UnmatchedTarget;
                 if (rule.Action is "url" or "pass")
@@ -150,6 +157,7 @@ internal sealed partial class RedirectionRuntime(
             }
             catch (RegexMatchTimeoutException)
             {
+                ExcludeFromCache(http);
                 if (rule.Regex)
                 {
                     regexElapsed += TimeSpan.FromMilliseconds(50);
@@ -298,6 +306,16 @@ internal sealed partial class RedirectionRuntime(
         }
     }
 
+    private void ExcludeFromCache(HttpContext http)
+    {
+        _cacheExcluded = true;
+        http.Features.Get<IPageCacheFeature>()?.Exclude();
+        if (!http.Response.HasStarted)
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+        }
+    }
+
     private void ApplyHeaders(HttpContext http)
     {
         foreach (var header in _settings!.Site.Headers.OrderBy(static header => header.Location == "redirect" ? 1 : 0))
@@ -305,6 +323,11 @@ internal sealed partial class RedirectionRuntime(
             var redirect = http.Response.StatusCode is >= 300 and < 400;
             if (header.Location == "all" || (header.Location == "redirect" && redirect) || (header.Location == "site" && !redirect))
                 http.Response.Headers[header.Name] = header.Value;
+        }
+
+        if (_cacheExcluded)
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
         }
     }
 
