@@ -781,6 +781,7 @@ export const sourceMessages: Record<string, string> = {
   "Examples.TextInTheRightColumnDisplayedAlongsideTheLeftColumn": "\u53F3\u8FB9\u4E00\u680F\u7684\u6587\u5B57\uFF0C\u4E0E\u5DE6\u8FB9\u5E76\u6392\u663E\u793A\u3002",
   "Examples.TheOrderCanBeChanged": "\u987A\u5E8F\u53EF\u4EE5\u8C03\u6574",
   "Examples.WriteYourFirstParagraphHereParagraphsAreTheBasicBuilding": "\u5728\u8FD9\u91CC\u5199\u4E0B\u7B2C\u4E00\u6BB5\u6587\u5B57\u3002\u6BB5\u843D\u662F\u6587\u7AE0\u6700\u57FA\u672C\u7684\u7EC4\u6210\u90E8\u5206\uFF1A\u4E00\u4E2A\u60F3\u6CD5\u3001\u4E00\u6BB5\u53D9\u8FF0\uFF0C\u6216\u8005\u4E00\u53E5\u7B80\u77ED\u7684\u95EE\u5019\uFF0C\u90FD\u4ECE\u8FD9\u91CC\u5F00\u59CB\u3002",
+  "FeaturedImage.ImageDescription": "\u56FE\u7247\u63CF\u8FF0",
   "FileBlock.AddText": "\u6DFB\u52A0\u6587\u5B57\u2026",
   "FileBlock.AttachmentPage": "\u9644\u4EF6\u9875\u9762",
   "FileBlock.Description": "\u6DFB\u52A0\u53EF\u4E0B\u8F7D\u6587\u4EF6\u7684\u94FE\u63A5\u3002",

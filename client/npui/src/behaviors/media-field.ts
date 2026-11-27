@@ -32,6 +32,7 @@ export function init(): void {
   installed = true;
   document.addEventListener("click", onClick);
   document.addEventListener("input", onUrlInput);
+  document.addEventListener("keydown", onUrlKeyDown);
   document.addEventListener("toggle", onUrlBoxToggle, true);
   // 编辑器恢复共享草稿时，只更新字段显示，不触发录入事件。
   document.addEventListener("np:media-field-hydrate", (event) => {
@@ -43,6 +44,17 @@ export function init(): void {
 }
 
 function onClick(event: MouseEvent): void {
+  const apply = closestFrom(event.target, "[data-np-media-url-apply]");
+  if (apply !== null) {
+    const field = apply.closest<HTMLElement>("[data-np-media-field]");
+    if (field !== null) {
+      event.preventDefault();
+      applyUrl(field, true);
+    }
+
+    return;
+  }
+
   const clear = closestFrom(event.target, "[data-np-media-clear]");
   if (clear !== null) {
     const field = clear.closest<HTMLElement>("[data-np-media-field]");
@@ -89,10 +101,11 @@ async function choose(field: HTMLElement, mime: string): Promise<void> {
     const selected = siteIcon ? await chooseSiteIcon(field, first) : first;
     if (selected === null) return;
     write(field, { id: selected.id, url: siteIcon ? selected.url : first.thumbUrl ?? first.url, name: selected.title });
-    // 打开选择器的那个链接（「设置特色图片」）随之藏起来了：焦点落到现在看得见的那个（缩略图）上，别丢到 body
+    // 打开选择器的入口随之藏起来：焦点落到当前可见的更换入口或移除链接上，别丢到 body
     if (document.activeElement === document.body || document.activeElement === null) {
-      [...field.querySelectorAll<HTMLElement>("[data-np-media-pick]")]
+      ([...field.querySelectorAll<HTMLElement>("[data-np-media-pick]")]
         .find((pick) => pick.getClientRects().length > 0)
+        ?? field.querySelector<HTMLElement>("[data-np-media-clear]"))
         ?.focus();
     }
   }
@@ -123,6 +136,25 @@ function onUrlBoxToggle(event: Event): void {
   }
 }
 
+function onUrlKeyDown(event: KeyboardEvent): void {
+  if (event.key !== "Enter" || event.isComposing) {
+    return;
+  }
+
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement) || !target.matches("[data-np-media-url-confirm]")) {
+    return;
+  }
+
+  const field = target.closest<HTMLElement>("[data-np-media-field]");
+  if (field === null) {
+    return;
+  }
+
+  event.preventDefault();
+  applyUrl(field, true);
+}
+
 function onUrlInput(event: Event): void {
   const target = event.target;
   if (!(target instanceof HTMLInputElement)) {
@@ -145,15 +177,43 @@ function onUrlInput(event: Event): void {
     return;
   }
 
+  target.setCustomValidity("");
+  // 带 data-np-media-url-confirm 的字段只在点「确定」或按回车时确认加载，输入过程中不提前拉图。
+  if (target.hasAttribute("data-np-media-url-confirm")) {
+    return;
+  }
+
   const field = target.closest<HTMLElement>("[data-np-media-field]");
-  if (field === null) {
+  if (field !== null) {
+    applyUrl(field, false);
+  }
+}
+
+function applyUrl(field: HTMLElement, interactive: boolean): void {
+  const urlInput = field.querySelector<HTMLInputElement>("[data-np-media-url]");
+  if (urlInput === null) {
     return;
   }
 
   const hidden = field.querySelector<HTMLInputElement>("input[type='hidden']");
   const altInput = field.querySelector<HTMLInputElement>("[data-np-media-alt]");
   const altRow = field.querySelector<HTMLElement>("[data-np-media-alt-row]");
-  const url = target.value.trim();
+  const url = urlInput.value.trim();
+
+  if (interactive && url.length > 0 && !isSafeImageUrl(url)) {
+    if (!urlInput.checkValidity()) {
+      urlInput.reportValidity();
+    } else {
+      urlInput.focus({ preventScroll: true });
+    }
+
+    return;
+  }
+
+  if (interactive && urlInput.value !== url) {
+    urlInput.value = url;
+  }
+
   if (url.length > 0 && hidden !== null && hidden.value !== "" && hidden.value !== "0") {
     hidden.value = field.hasAttribute("data-np-site-icon") || hidden.dataset["npClearZero"] === "true" ? "0" : "";
     hidden.dispatchEvent(new Event("input", { bubbles: true }));
@@ -191,6 +251,10 @@ function onUrlInput(event: Event): void {
         thumb.append(placeholder());
       }
     }
+  }
+
+  if (interactive && !hasAny) {
+    urlInput.focus({ preventScroll: true });
   }
 }
 

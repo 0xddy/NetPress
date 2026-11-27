@@ -442,20 +442,32 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
             await picker.Locator(".np-picker__close").ClickAsync();
             await Assertions.Expect(picker).ToBeHiddenAsync();
 
-            // 经典编辑器特色图片框顶部直接展示图片 URL 输入框，底部为「从媒体库中选择」；填入外链后才显示替代文本，移除时清空并恢复空态。
+            // 经典编辑器特色图片框顶部直接展示图片 URL 输入框与右对齐「确定」按钮，输入过程不提前加载预览；
+            // 点「确定」后才展示「图片描述」与静态缩略图预览（不再提示点击图片更新），移除后清空并恢复空态。
             var urlWrap = page.Locator("[data-np-media-url-wrap]").First;
             var urlInput = urlWrap.Locator("[data-np-media-url]");
+            var applyBtn = urlWrap.Locator("[data-np-media-url-apply]");
             var altRow = urlWrap.Locator("[data-np-media-alt-row]");
+            var thumb = page.Locator("#postimagediv [data-np-media-thumb]").First;
             await Assertions.Expect(pick).ToHaveTextAsync("从媒体库中选择");
             await Assertions.Expect(urlWrap).ToBeVisibleAsync();
             await Assertions.Expect(urlInput).ToBeVisibleAsync();
+            await Assertions.Expect(applyBtn).ToHaveTextAsync("确定");
+            await Assertions.Expect(page.Locator("#postimagediv")).Not.ToContainTextAsync("点击图片来修改或更新");
             await Assertions.Expect(altRow).ToBeHiddenAsync();
             await urlInput.FillAsync("https://example.test/featured.png");
+            await Assertions.Expect(altRow).ToBeHiddenAsync();
+            await Assertions.Expect(pick).ToBeVisibleAsync();
+            await Assertions.Expect(thumb.Locator("img")).ToHaveCountAsync(0);
+            await applyBtn.ClickAsync();
             await Assertions.Expect(altRow).ToBeVisibleAsync();
+            await Assertions.Expect(altRow.Locator("label")).ToHaveTextAsync("图片描述");
             await Assertions.Expect(pick).ToBeHiddenAsync();
+            await Assertions.Expect(thumb.Locator("img")).ToHaveAttributeAsync("src", "https://example.test/featured.png");
             await page.Locator("[data-np-media-field] [data-np-media-clear]").First.ClickAsync();
             await Assertions.Expect(urlInput).ToHaveValueAsync("");
             await Assertions.Expect(altRow).ToBeHiddenAsync();
+            await Assertions.Expect(thumb.Locator("img")).ToHaveCountAsync(0);
             await Assertions.Expect(pick).ToBeVisibleAsync();
             Assert.Empty(pageErrors);
         }

@@ -29269,3 +29269,7 @@ msgstr "Unable to load external image preview; the URL will still be saved."
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor
 msgid "ContentEdit.ChooseFromMediaLibrary"
 msgstr "Choose from the media library"
+
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor
+msgid "FeaturedImage.ImageDescription"
+msgstr "Image description"

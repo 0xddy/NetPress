@@ -243,7 +243,7 @@ function FeaturedImage() {
           }}
         />
         <TextControl
-          label={__("Common.AlternativeText")}
+          label={__("FeaturedImage.ImageDescription")}
           value={altDraft}
           maxLength={MAX_FEATURED_ALT_LENGTH}
           onChange={setAltDraft}

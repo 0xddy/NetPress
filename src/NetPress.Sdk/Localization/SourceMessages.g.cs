@@ -1754,6 +1754,7 @@ internal static class SourceMessages
         ["ExportPage.ThisFormatIsCalledWordPressEXtendedRSSWXRAndContains"] = ["\u8FD9\u4E2A\u683C\u5F0F\u79F0\u4F5C WordPress eXtended RSS\uFF08WXR\uFF09\uFF0C\u5305\u542B\u60A8\u7684\u6587\u7AE0\u3001\u9875\u9762\u3001\u8BC4\u8BBA\u3001\u81EA\u5B9A\u4E49\u5B57\u6BB5\u3001\u5206\u7C7B\u76EE\u5F55\u548C\u6807\u7B7E\u3002"],
         ["ExportPage.ThisWillContainAllOfYourContentTypesMediaComments"] = ["\u8FD9\u5C06\u5305\u542B\u60A8\u5168\u90E8\u7684\u5185\u5BB9\u7C7B\u578B\u3001\u5A92\u4F53\u3001\u8BC4\u8BBA\u3001\u81EA\u5B9A\u4E49\u5B57\u6BB5\u4E0E\u672F\u8BED\uFF08\u5BFC\u822A\u83DC\u5355\u4E0D\u968F WXR \u5BFC\u51FA\uFF09\u3002"],
         ["ExportPage.WhenYouClickTheButtonBelowNetPressWillCreateAn"] = ["\u5F53\u60A8\u70B9\u51FB\u4E0B\u65B9\u7684\u6309\u94AE\u65F6\uFF0CNetPress \u4F1A\u751F\u6210\u4E00\u4E2A XML \u6587\u4EF6\u4F9B\u60A8\u4FDD\u5B58\u5230\u60A8\u7684\u7535\u8111\u3002"],
+        ["FeaturedImage.ImageDescription"] = ["\u56FE\u7247\u63CF\u8FF0"],
         ["Feed.CommentBy"] = ["\u4F5C\u8005\uFF1A{0}"],
         ["Feed.CommentOnBy"] = ["{1} \u5BF9\u300A{0}\u300B\u7684\u8BC4\u8BBA"],
         ["Feed.PostCommentsDiscovery"] = ["{0} \u00BB {1}\u7684\u8BC4\u8BBA\u8BA2\u9605"],
