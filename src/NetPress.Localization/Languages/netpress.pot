@@ -1305,7 +1305,7 @@ msgid "Api.TheFileExceedsTheMaximumSize"
 msgstr ""
 
 #: client/npui/src/api.ts:52
-#: client/npui/src/behaviors/media-picker.ts:1982
+#: client/npui/src/behaviors/media-picker.ts:1990
 msgid "Api.ThePageIsMissingAnAntiForgeryTokenPleaseReload"
 msgstr ""
 
@@ -3428,7 +3428,7 @@ msgstr ""
 #: client/editor/src/inserter/OpenversePanel.tsx:226
 #: client/editor/src/toolbar/SiteLogoControls.tsx:94
 #: client/editor/src/toolbar/VideoTracks.tsx:351
-#: client/npui/src/behaviors/media-picker.ts:1305
+#: client/npui/src/behaviors/media-picker.ts:1313
 msgid "Chrome.Uploading"
 msgstr ""
 
@@ -7424,7 +7424,7 @@ msgid "Datepicker.Hour"
 msgstr ""
 
 #: client/npui/src/behaviors/datepicker.ts:415
-#: client/npui/src/behaviors/media-picker.ts:1032
+#: client/npui/src/behaviors/media-picker.ts:1040
 #: src/NetPress.Admin/Services/MediaListService.cs:409
 msgid "Datepicker.Label"
 msgstr ""
@@ -11316,7 +11316,7 @@ msgstr ""
 #: client/editor/src/inspector/ImageBindingControls.tsx:132
 #: client/editor/src/schema/definitions.ts:609
 #: client/npui/src/behaviors/media-picker.ts:320
-#: client/npui/src/behaviors/media-picker.ts:2279
+#: client/npui/src/behaviors/media-picker.ts:2287
 #: src/NetPress.Admin/Services/MediaListService.cs:211
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:184
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:265
@@ -12347,7 +12347,7 @@ msgstr ""
 
 #: client/editor/src/inspector/Inspector.tsx:37
 #: client/npui/src/behaviors/media-picker.ts:338
-#: client/npui/src/behaviors/media-picker.ts:2290
+#: client/npui/src/behaviors/media-picker.ts:2298
 #: src/NetPress.Admin/Services/MediaListService.cs:214
 msgid "Inspector.Documents"
 msgstr ""
@@ -12568,7 +12568,7 @@ msgstr ""
 #: client/editor/src/inspector/CoverInspector.tsx:167
 #: client/editor/src/inspector/MediaTextPanel.tsx:309
 #: client/editor/src/inspector/labels.ts:52
-#: client/npui/src/behaviors/media-picker.ts:1654
+#: client/npui/src/behaviors/media-picker.ts:1662
 msgid "Labels.FullSize"
 msgstr ""
 
@@ -13773,7 +13773,7 @@ msgstr ""
 
 #: client/editor/src/inserter/media.ts:64
 #: client/npui/src/behaviors/media-picker.ts:326
-#: client/npui/src/behaviors/media-picker.ts:2287
+#: client/npui/src/behaviors/media-picker.ts:2295
 #: src/NetPress.Admin/Services/MediaListService.cs:212
 msgid "Media.Audio"
 msgstr ""
@@ -13787,7 +13787,7 @@ msgstr ""
 msgid "Media.CannotUpdateImageDetails"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:1515
+#: client/npui/src/behaviors/media-picker.ts:1523
 #: client/npui/src/media/native-player.ts:20
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:506
 #: src/NetPress.Media/ServiceCollectionExtensions.cs:109
@@ -14302,12 +14302,12 @@ msgstr ""
 msgid "MediaLibrary.YouAreAboutToPermanentlyDeleteTheseItemsFromYour"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:990
+#: client/npui/src/behaviors/media-picker.ts:998
 #: src/NetPress.Admin/Services/MediaListService.cs:216
 msgid "MediaList.Mine"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:989
+#: client/npui/src/behaviors/media-picker.ts:997
 #: src/NetPress.Admin/Services/MediaListService.cs:215
 msgid "MediaList.Orphaned"
 msgstr ""
@@ -14372,7 +14372,7 @@ msgstr ""
 
 #: client/editor/src/inserter/MediaPanel.tsx:123
 #: client/editor/src/inserter/PatternsPanel.tsx:138
-#: client/npui/src/behaviors/media-picker.ts:2325
+#: client/npui/src/behaviors/media-picker.ts:2333
 msgid "MediaPanel.RequestFailed"
 msgstr ""
 
@@ -14554,7 +14554,7 @@ msgstr ""
 
 #: client/npui/src/behaviors/media-library.ts:522
 #: client/npui/src/behaviors/media-library.ts:891
-#: client/npui/src/behaviors/media-picker.ts:1845
+#: client/npui/src/behaviors/media-picker.ts:1853
 msgid "Medialibrary.AnErrorOccurredWhileDeletingTheAttachment"
 msgstr ""
 
@@ -14593,30 +14593,30 @@ msgid "Medialibrary.ErrorDismissed"
 msgstr ""
 
 #: client/npui/src/behaviors/media-library.ts:1276
-#: client/npui/src/behaviors/media-picker.ts:1824
+#: client/npui/src/behaviors/media-picker.ts:1832
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:237
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:629
 msgid "Medialibrary.FileURLCopiedToClipboard"
 msgstr ""
 
 #: client/npui/src/behaviors/media-library.ts:1033
-#: client/npui/src/behaviors/media-picker.ts:1227
+#: client/npui/src/behaviors/media-picker.ts:1235
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:769
 msgid "Medialibrary.NoEntriesFound"
 msgstr ""
 
 #: client/npui/src/behaviors/media-library.ts:323
-#: client/npui/src/behaviors/media-picker.ts:1158
+#: client/npui/src/behaviors/media-picker.ts:1166
 msgid "Medialibrary.NoMediaItemsFoundPleaseSearchAgain"
 msgstr ""
 
 #: client/npui/src/behaviors/media-library.ts:327
-#: client/npui/src/behaviors/media-picker.ts:1162
+#: client/npui/src/behaviors/media-picker.ts:1170
 msgid "Medialibrary.NumberOfMediaItemsDisplayedScrollDownForMoreResults"
 msgstr ""
 
 #: client/npui/src/behaviors/media-library.ts:332
-#: client/npui/src/behaviors/media-picker.ts:1167
+#: client/npui/src/behaviors/media-picker.ts:1175
 msgid "Medialibrary.NumberOfMediaItemsFound"
 msgstr ""
 
@@ -14641,7 +14641,7 @@ msgid "Mediapicker.Alignment"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:523
-#: client/npui/src/behaviors/media-picker.ts:1027
+#: client/npui/src/behaviors/media-picker.ts:1035
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:142
 msgid "Mediapicker.AllDates"
 msgstr ""
@@ -14675,7 +14675,7 @@ msgstr ""
 msgid "Mediapicker.CloseDialog"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:1209
+#: client/npui/src/behaviors/media-picker.ts:1217
 msgid "Mediapicker.CouldNotLoadTheMediaLibrary"
 msgstr ""
 
@@ -14708,7 +14708,7 @@ msgstr ""
 msgid "Mediapicker.DescribeThePurposeOfTheImageLeaveEmptyIfThe"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:1295
+#: client/npui/src/behaviors/media-picker.ts:1303
 msgid "Mediapicker.Deselect"
 msgstr ""
 
@@ -14721,13 +14721,13 @@ msgstr ""
 msgid "Mediapicker.DropFilesHereToUpload"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:1895
-#: client/npui/src/behaviors/media-picker.ts:1953
+#: client/npui/src/behaviors/media-picker.ts:1903
+#: client/npui/src/behaviors/media-picker.ts:1961
 msgid "Mediapicker.FailedToUpload"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:1897
-#: client/npui/src/behaviors/media-picker.ts:1938
+#: client/npui/src/behaviors/media-picker.ts:1905
+#: client/npui/src/behaviors/media-picker.ts:1946
 #: src/NetPress.Api/Endpoints/MediaEndpoints.cs:232
 msgid "Mediapicker.FileTypeNotAllowed"
 msgstr ""
@@ -14747,11 +14747,11 @@ msgstr ""
 msgid "Mediapicker.FilterByType"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:1651
+#: client/npui/src/behaviors/media-picker.ts:1659
 msgid "Mediapicker.FullSize"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:2302
+#: client/npui/src/behaviors/media-picker.ts:2310
 msgid "Mediapicker.Label"
 msgstr ""
 
@@ -14783,7 +14783,7 @@ msgid "Mediapicker.MediaLibrary"
 msgstr ""
 
 #: client/editor/src/inserter/OpenversePanel.tsx:178
-#: client/npui/src/behaviors/media-picker.ts:1234
+#: client/npui/src/behaviors/media-picker.ts:1242
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:321
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:323
 msgid "Mediapicker.MediaList"
@@ -14796,7 +14796,7 @@ msgstr ""
 msgid "Mediapicker.Or"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:1523
+#: client/npui/src/behaviors/media-picker.ts:1531
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:510
 msgid "Mediapicker.Pixels"
 msgstr ""
@@ -14831,23 +14831,23 @@ msgstr ""
 msgid "Mediapicker.SelectOrUploadMedia"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:1700
+#: client/npui/src/behaviors/media-picker.ts:1708
 msgid "Mediapicker.Selected"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:2033
+#: client/npui/src/behaviors/media-picker.ts:2041
 msgid "Mediapicker.UploadCanceled"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:1312
+#: client/npui/src/behaviors/media-picker.ts:1320
 msgid "Mediapicker.UploadProgress"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:2017
+#: client/npui/src/behaviors/media-picker.ts:2025
 msgid "Mediapicker.UploadSucceededButTheMediaIDCouldNotBeRead"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:987
+#: client/npui/src/behaviors/media-picker.ts:995
 msgid "Mediapicker.UploadedToThisPost"
 msgstr ""
 
@@ -14855,7 +14855,7 @@ msgstr ""
 msgid "Mediapicker.UploadingFiles"
 msgstr ""
 
-#: client/npui/src/behaviors/media-picker.ts:1833
+#: client/npui/src/behaviors/media-picker.ts:1841
 #: client/npui/src/behaviors/roles.ts:43
 msgid "Mediapicker.YouAreAboutToPermanentlyDeleteThisItemFromYour"
 msgstr ""
@@ -19734,7 +19734,7 @@ msgstr ""
 #: client/editor/src/inspector/CategoriesPanel.tsx:152
 #: client/editor/src/inspector/LatestPostsPanel.tsx:513
 #: client/editor/src/main.ts:259
-#: client/npui/src/behaviors/media-picker.ts:1206
+#: client/npui/src/behaviors/media-picker.ts:1214
 #: client/npui/src/behaviors/template-wizard.ts:128
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:340
 #: src/NetPress.UI/NpText.cs:24
@@ -22445,7 +22445,7 @@ msgstr ""
 #: client/editor/src/autosave/autosave.ts:171
 #: client/editor/src/patterns/service.ts:208
 #: client/npui/src/api.ts:62
-#: client/npui/src/behaviors/media-picker.ts:2030
+#: client/npui/src/behaviors/media-picker.ts:2038
 msgid "Service.NetworkUnavailablePleaseTryAgainLater"
 msgstr ""
 
@@ -28305,7 +28305,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:956
 #: client/editor/src/toolbar/BlockTools.tsx:957
 #: client/npui/src/behaviors/media-picker.ts:332
-#: client/npui/src/behaviors/media-picker.ts:2283
+#: client/npui/src/behaviors/media-picker.ts:2291
 #: src/NetPress.Admin/Services/MediaListService.cs:213
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:393
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:410

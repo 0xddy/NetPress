@@ -812,6 +812,14 @@ function wire(ui: Parts, close: HTMLButtonElement): void {
     }
   });
 
+  // 桌面鼠标/触控板按下即切换，避免等松手（down→up 通常 90–140ms）才响应带来的迟滞感；键盘回车/空格与触屏仍走 click。
+  const onTabPointerDown = (library: boolean) => (event: PointerEvent): void => {
+    if (event.button === 0 && event.pointerType !== "touch") {
+      showTab(library);
+    }
+  };
+  ui.tabLibrary.addEventListener("pointerdown", onTabPointerDown(true));
+  ui.tabUpload.addEventListener("pointerdown", onTabPointerDown(false));
   ui.tabLibrary.addEventListener("click", () => showTab(true));
   ui.tabUpload.addEventListener("click", () => showTab(false));
 
@@ -2101,7 +2109,7 @@ function finish(value: MediaChoice[] | null): void {
   }
 
   if (back !== null && back.isConnected) {
-    back.focus();
+    back.focus({ preventScroll: true });
   }
 }
 

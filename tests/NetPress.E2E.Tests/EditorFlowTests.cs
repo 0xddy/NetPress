@@ -389,9 +389,15 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
 
             var uploadTab = picker.Locator("#np-picker-tab-upload");
             var libraryTab = picker.Locator("#np-picker-tab-library");
-            await uploadTab.ClickAsync();
+            // 桌面鼠标按下（pointerdown）即切换，无需等待松手后的 click。
+            var uploadBox = await uploadTab.BoundingBoxAsync();
+            Assert.NotNull(uploadBox);
+            await page.Mouse.MoveAsync(uploadBox.X + (uploadBox.Width / 2), uploadBox.Y + (uploadBox.Height / 2));
+            await page.Mouse.DownAsync();
             await Assertions.Expect(uploadTab).ToHaveAttributeAsync("aria-selected", "true");
             await Assertions.Expect(picker.Locator("#np-picker-panel-upload")).Not.ToHaveClassAsync(new Regex(@"\bis-hidden\b"));
+            await page.Mouse.UpAsync();
+            await Assertions.Expect(uploadTab).ToHaveAttributeAsync("aria-selected", "true");
             await libraryTab.ClickAsync();
             await Assertions.Expect(libraryTab).ToHaveAttributeAsync("aria-selected", "true");
             await picker.Locator(".np-picker__close").ClickAsync();
