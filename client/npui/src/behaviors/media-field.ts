@@ -142,12 +142,16 @@ function onUrlKeyDown(event: KeyboardEvent): void {
   }
 
   const target = event.target;
-  if (!(target instanceof HTMLInputElement) || !target.matches("[data-np-media-url-confirm]")) {
+  if (!(target instanceof HTMLInputElement)) {
     return;
   }
 
   const field = target.closest<HTMLElement>("[data-np-media-field]");
-  if (field === null) {
+  if (field === null || field.querySelector("[data-np-media-url-confirm]") === null) {
+    return;
+  }
+
+  if (!target.matches("[data-np-media-url-confirm], [data-np-media-alt]")) {
     return;
   }
 
@@ -253,8 +257,12 @@ function applyUrl(field: HTMLElement, interactive: boolean): void {
     }
   }
 
-  if (interactive && !hasAny) {
-    urlInput.focus({ preventScroll: true });
+  if (interactive) {
+    if (!hasAny) {
+      urlInput.focus({ preventScroll: true });
+    } else if (urlInput.getClientRects().length === 0) {
+      clear?.focus({ preventScroll: true });
+    }
   }
 }
 

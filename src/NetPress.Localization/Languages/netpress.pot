@@ -5032,7 +5032,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:569
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:605
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:635
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:812
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:817
 #: src/NetPress.UI/NpText.cs:13
 msgid "Common.Confirm"
 msgstr ""
@@ -5846,7 +5846,7 @@ msgstr ""
 msgid "ContentEdit.Browse"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:826
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:816
 msgid "ContentEdit.ChooseFromMediaLibrary"
 msgstr ""
 
@@ -5999,7 +5999,7 @@ msgstr ""
 msgid "ContentEdit.ReloadingDiscardsTheChangesYouJustMadeOverwritingReplacesThe"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:825
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:826
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:590
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:72
 msgid "ContentEdit.RemoveFeaturedImage"
@@ -9349,7 +9349,8 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:246
 #: client/editor/src/toolbar/PostFeaturedImageControls.tsx:219
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:815
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:812
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:813
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:82
 msgid "FeaturedImage.ImageDescription"
 msgstr ""
@@ -14008,7 +14009,7 @@ msgstr ""
 #: client/editor/src/canvas/views/video.ts:149
 #: client/editor/src/toolbar/FileControls.tsx:28
 #: client/editor/src/toolbar/PlaylistTools.tsx:45
-#: client/npui/src/behaviors/media-field.ts:316
+#: client/npui/src/behaviors/media-field.ts:324
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:70
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:60
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:100
@@ -14020,7 +14021,7 @@ msgstr ""
 #: client/editor-sdk/src/controls/MediaControl.tsx:105
 #: client/editor-sdk/src/controls/RefControl.tsx:164
 #: client/editor/src/inspector/GroupPositionPanel.tsx:149
-#: client/npui/src/behaviors/media-field.ts:316
+#: client/npui/src/behaviors/media-field.ts:324
 #: client/npui/src/behaviors/media-library.ts:1015
 #: client/npui/src/behaviors/media-picker.ts:423
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:382

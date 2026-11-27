@@ -805,15 +805,16 @@
           <NpPostbox Id="postimagediv" hidden="@IsHidden("postimagediv")" Title="@T["PostSummary.FeaturedImage"].Value">
             <div class="pg-featured" data-np-media-field data-np-media-mime="image/" data-np-media-title="@T["PostSummary.FeaturedImage"].Value" data-np-media-button="@T["Content.SetFeaturedImage"].Value">
               <input type="hidden" name="featuredMediaId" id="np-edit-featured-id" value="@input.FeaturedMediaId" />
-              <div class="pg-featured__url" data-np-media-url-wrap hidden="@(input.FeaturedMediaId is not null)">
-                <div class="pg-featured__url-row">
+              <div class="pg-featured__empty" data-np-media-when="empty" hidden="@hasImage">
+                <div class="pg-featured__inputs">
                   <label class="np-sr" for="np-edit-featured-url">@T["PostSummary.UseImageURL"].Value</label>
                   <input class="np-input" id="np-edit-featured-url" name="featuredImageUrl" type="url" maxlength="@FeaturedImageLimits.MaxUrlLength" placeholder="https://..." value="@input.FeaturedImageUrl" data-np-media-url data-np-media-url-confirm />
-                  <button type="button" class="np-btn" data-np-media-url-apply>@T["Common.Confirm"].Value</button>
+                  <label class="np-sr" for="np-edit-featured-alt">@T["FeaturedImage.ImageDescription"].Value</label>
+                  <input class="np-input" id="np-edit-featured-alt" name="featuredImageAlt" type="text" maxlength="@FeaturedImageLimits.MaxAltLength" placeholder="@T["FeaturedImage.ImageDescription"].Value" value="@input.FeaturedImageAlt" data-np-media-alt />
                 </div>
-                <div class="pg-featured__alt" data-np-media-alt-row hidden="@(!hasExternalUrl)">
-                  <label class="pg-featured__alt-label" for="np-edit-featured-alt">@T["FeaturedImage.ImageDescription"].Value</label>
-                  <input class="np-input" id="np-edit-featured-alt" name="featuredImageAlt" type="text" maxlength="@FeaturedImageLimits.MaxAltLength" value="@input.FeaturedImageAlt" data-np-media-alt />
+                <div class="pg-featured__actions">
+                  <a href="#" data-np-media-pick data-np-media-keep-label>@T["ContentEdit.ChooseFromMediaLibrary"].Value</a>
+                  <button type="button" class="np-btn" data-np-media-url-apply>@T["Common.Confirm"].Value</button>
                 </div>
               </div>
               <div class="pg-featured__thumb" data-np-media-when="set" data-np-media-thumb data-np-media-no-placeholder hidden="@(!hasImage)">
@@ -823,7 +824,6 @@
                 }
               </div>
               <p class="pg-featured__remove" data-np-media-when="set" hidden="@(!hasImage)"><a href="#" data-np-media-clear>@T["ContentEdit.RemoveFeaturedImage"].Value</a></p>
-              <p class="pg-featured__library" data-np-media-when="empty" hidden="@hasImage"><a href="#" data-np-media-pick data-np-media-keep-label>@T["ContentEdit.ChooseFromMediaLibrary"].Value</a></p>
             </div>
           </NpPostbox>
         }

@@ -234,21 +234,19 @@
 .pg-attrs .np-select { width: auto; max-width: 100%; }
 .pg-attrs .pg-attrs__order { width: 6em; }
 
-/* 特色图片框：参照上方「标签」框排版，顶部放 URL 输入框 + 右对齐「确定」按钮，下方放「从媒体库中选择」；已设图片仅通过移除后再添加更新 */
+/* 特色图片框：未设时展示 URL 与图片描述输入框，换行后左「从媒体库中选择」右「确定」；设好后收起输入框仅留预览与红色移除链接 */
 .pg-featured p { margin: 0 0 8px; }
 .pg-featured p:last-child, .pg-featured .pg-featured__remove { margin-bottom: 0; }
-.pg-featured__url[hidden] { display: none; }
-.pg-featured__url-row { display: flex; gap: 8px; }
-.pg-featured__url-row .np-input { flex: 1 1 auto; min-width: 0; }
-.pg-featured__url-row .np-btn { flex: 0 0 auto; }
-.pg-featured .pg-featured__library { margin: 1em 0 0; }
-.pg-featured__alt { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 10px; }
-.pg-featured__alt[hidden] { display: none; }
-.pg-featured__alt-label { color: var(--npa-text-2); font-size: var(--npa-fs-sm); line-height: 1.4; }
-.pg-featured__alt .np-input { width: 100%; height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 8px; font-size: var(--npa-fs-md); }
+.pg-featured__empty[hidden] { display: none; }
+.pg-featured__inputs { display: flex; flex-direction: column; gap: 8px; }
+.pg-featured__inputs .np-input { width: 100%; }
+.pg-featured__actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.pg-featured__actions .np-btn { flex: 0 0 auto; margin-left: auto; }
 .pg-featured__thumb { display: block; margin: 0 0 8px; }
 .pg-featured__thumb[hidden], .pg-featured__thumb:empty { display: none; }
 .pg-featured__thumb img { display: block; max-width: 100%; height: auto; }
+.pg-featured__remove a { color: var(--npa-danger-link); }
+.pg-featured__remove a:hover, .pg-featured__remove a:focus-visible { color: var(--npa-danger-solid-hover); }
 
 /* ── 修订对比（revision.php）：标题里的文章名是链接，下面一行「← 转到编辑器」；对比本身在 @netpress/editor/revisions 的样式里 ── */
 .pg-revs__head { margin-bottom: 0; }
