@@ -97,7 +97,12 @@ export class PostLeafView implements NodeView {
       if (event.button !== 0 || (this.slot.contains(event.target as globalThis.Node) || this.entitySlot.contains(event.target as globalThis.Node))) return;
       event.preventDefault(); this.focus(); this.view.focus();
     });
-    this.unsubscribe = context.plugins?.preview.subscribe?.(this.paint);
+    const canReadBody =
+      definition.name === "core/post-excerpt" || definition.name === "core/post-featured-image";
+    this.unsubscribe = context.plugins?.preview.subscribe?.(
+      this.paint,
+      canReadBody || Object.keys(bindingsOf(node)).length > 0 ? "full" : "meta",
+    );
     view.dom.addEventListener("npe:layout", this.paint);
     context.events.addEventListener(duotonePaletteChanged, this.paintFilter);
     if (definition.name === "core/post-featured-image") context.events.addEventListener("npe:featured-media", this.featuredChanged);
@@ -235,8 +240,10 @@ export class PostLeafView implements NodeView {
     if (first) this.placeholder();
     // 作者归档可由服务端上下文解析；其他叶没有文章上下文时只显示原生名称。
     if (!client || (!query && !(ctx?.contentId && ctx.contentType) && !["core/post-author", "core/post-author-name"].includes(this.definition.name))) { this.placeholder(); return; }
+    const dependency =
+      usesDraftBody || (raw.bindings && Object.keys(raw.bindings).length > 0) ? "full" : "meta";
     const controller = new AbortController(); this.controller = controller;
-    const run = () => { void client.render(block, controller.signal).then(result => {
+    const run = () => { void client.render(block, controller.signal, undefined, undefined, dependency).then(result => {
       const apply = () => {
         if (controller.signal.aborted || this.destroyed || !this.live() || key !== this.key) return;
         // 输入法期间保持原 DOM；回包只在组合输入结束后应用。

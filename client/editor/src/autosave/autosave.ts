@@ -25,20 +25,33 @@ export interface AutosaveOptions {
   readonly delay?: number | undefined;
   readonly fetcher?: typeof fetch | undefined;
   readonly now?: (() => Date) | undefined;
-  /** 标题与摘要从哪取（区块编辑页没有表单，由外壳给）；不给就读表单里的输入框。 */
+  /** 标题、摘要与字段从哪取（区块编辑页没有表单，由外壳给）；不给就读表单里的输入框。 */
   readonly getFields?:
-    (() => { readonly title?: string; readonly excerpt?: string | null; readonly customFields?: Readonly<Record<string, readonly string[]>> }) | undefined;
+    (() => {
+      readonly title?: string;
+      readonly excerpt?: string | null;
+      readonly fields?: Readonly<Record<string, unknown>> | undefined;
+      readonly customFields?: Readonly<Record<string, readonly string[]>>;
+      readonly version?: number | null | undefined;
+    }) | undefined;
   /** 开始发 / 发完（外壳的「正在保存…」）。 */
   readonly onState?: ((saving: boolean, ok: boolean, error?: string) => void) | undefined;
   /** 有尚未提交的编辑草稿时暂缓；不得在后台夺取输入焦点。 */
   readonly beforeSave?: (() => boolean) | undefined;
 }
 
+export interface AutosaveFlushOptions {
+  /** 显式覆盖本次备份使用的已解析声明字段（例如冲突对话框备份）。 */
+  readonly fields?: Readonly<Record<string, unknown>> | undefined;
+  /** 显式覆盖本次备份比较基准版本号（例如冲突对话框已观察到的最新服务端版本）。 */
+  readonly version?: number | undefined;
+}
+
 export interface Autosave {
   /** 有改动了（画布每个改文档的事务、标题 / 摘要每次输入都调）。 */
   markChanged(): void;
   /** 立刻保存尚未发送的改动；返回当前载荷是否已有成功的自动保存。 */
-  flush(): Promise<boolean>;
+  flush(options?: AutosaveFlushOptions): Promise<boolean>;
   /** 有没有还没发的改动。 */
   readonly pending: boolean;
   /** 现在归不归编辑器管（正文是区块模式）。 */
@@ -106,23 +119,27 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     else delete form.dataset[AUTOSAVE_SELECTORS.owner];
   };
 
-  const payload = () => {
+  const payload = (overrides?: AutosaveFlushOptions) => {
     const given = options.getFields?.();
+    const fields = overrides?.fields !== undefined ? overrides.fields : given?.fields;
+    const version = overrides?.version !== undefined ? overrides.version : given?.version;
     return {
       title: given ? given.title : (field(AUTOSAVE_SELECTORS.title)?.value ?? undefined),
       excerpt: given
         ? (given.excerpt ?? undefined)
         : (field(AUTOSAVE_SELECTORS.excerpt)?.value ?? undefined),
       body: options.getTree(),
+      ...(fields === undefined ? {} : { fields }),
       ...(given?.customFields === undefined ? {} : { customFields: given.customFields }),
+      ...(typeof version === "number" && version >= 0 ? { version } : {}),
     };
   };
 
-  const save = (): Promise<boolean> => {
+  const save = (overrides?: AutosaveFlushOptions): Promise<boolean> => {
     if (inflight) return inflight;
     if (!isBlocksMode()) return Promise.resolve(false);
     if (options.beforeSave && !options.beforeSave()) return Promise.resolve(false);
-    const body = payload();
+    const body = payload(overrides);
     const key = JSON.stringify(body);
     dirty = false;
     if (key === lastSaved) {
@@ -226,16 +243,16 @@ export function createAutosave(options: AutosaveOptions): Autosave {
       dirty = true;
       schedule();
     },
-    async flush() {
+    async flush(flushOptions?: AutosaveFlushOptions) {
       while (!destroyed && isBlocksMode()) {
         if (timer !== null) {
           clearTimeout(timer);
           timer = null;
         }
         if (!dirty && !inflight)
-          return lastSaved !== null && lastSaved === JSON.stringify(payload());
+          return lastSaved !== null && lastSaved === JSON.stringify(payload(flushOptions));
         // 请求期间的改动必须随后保存，预览不能使用上一次请求的内容。
-        if (!(await save())) return false;
+        if (!(await save(flushOptions))) return false;
       }
       return false;
     },

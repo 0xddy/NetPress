@@ -426,7 +426,7 @@ export class ImageView implements NodeView {
     try {
       if (file.type && !file.type.startsWith("image/"))
         throw new Error(__("ImageReplace.Unavailable"));
-      const item = await this.context.media.upload(file);
+      const item = await this.context.media.upload(file, undefined, { blockId: expected.id });
       if (!valid()) return;
       if (!item.mimeType.startsWith("image/")) throw new Error(__("ImageReplace.Unavailable"));
       replaceImage(expected.id, { kind: "media", item })(

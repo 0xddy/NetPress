@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using NetPress.Admin;
 using NetPress.Kernel.Plugins;
 
 namespace NetPress.Architecture.Tests;
@@ -48,6 +50,41 @@ public sealed partial class PackagingTests
         }
     }
 
+    [Fact]
+    public void 编辑器SDK外置清单与后台ImportMap一致()
+    {
+        var mapped = AdminImportMap.Entries.Select(static entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+        var viteSource = File.ReadAllText(Path.Combine(Root, "client", "editor-sdk", "src", "vite.ts"));
+        var arrayMatch = SharedSpecifiersBlock().Match(viteSource);
+        Assert.True(arrayMatch.Success, "未找到 SHARED_SPECIFIERS 声明");
+        var shared = QuotedSpecifier().Matches(arrayMatch.Groups[1].Value).Select(static m => m.Groups[1].Value).ToList();
+        Assert.NotEmpty(shared);
+        foreach (var specifier in shared)
+        {
+            Assert.True(mapped.Contains(specifier), $"AdminImportMap 缺少 SDK 外置说明符：{specifier}");
+        }
+
+        using var packageJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "client", "editor-sdk", "package.json")));
+        var exports = packageJson.RootElement.GetProperty("exports");
+        foreach (var entry in exports.EnumerateObject())
+        {
+            if (entry.Name == "./vite")
+            {
+                continue;
+            }
+
+            var specifier = entry.Name == "." ? "@netpress/editor-sdk" : "@netpress/editor-sdk/" + entry.Name[2..];
+            Assert.True(mapped.Contains(specifier), $"AdminImportMap 缺少 @netpress/editor-sdk 公开浏览器入口：{specifier}");
+            Assert.Contains(specifier, shared);
+        }
+    }
+
     [GeneratedRegex("<NetPressSharedAssemblyPrefix Include=\"([^\"]+)\" />")]
     private static partial Regex PrefixPattern();
+
+    [GeneratedRegex(@"SHARED_SPECIFIERS[^=]*=\s*\[(.*?)\];", RegexOptions.Singleline)]
+    private static partial Regex SharedSpecifiersBlock();
+
+    [GeneratedRegex("\"([^\"]+)\"")]
+    private static partial Regex QuotedSpecifier();
 }

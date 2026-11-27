@@ -8,10 +8,11 @@ import type { EditorView, NodeView } from "prosemirror-view";
 import type { BlockDefinition } from "../../schema/definitions";
 import { blockOf, type Codec } from "../../serialize/json";
 import type { ViewContext } from "./types";
+import { previewDependencyFor } from "../../plugins/props";
 import "./breadcrumbs.css";
 
 function Preview({ client, block, title }: { readonly client: PreviewClient; readonly block: Block; readonly title: string }) {
-  const state = useServerPreview(client, block);
+  const state = useServerPreview(client, block, undefined, undefined, previewDependencyFor(block));
   const [showLoader, setShowLoader] = useState(false);
   useLayoutEffect(() => {
     if (!state.loading) { setShowLoader(false); return; }

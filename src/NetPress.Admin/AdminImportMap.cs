@@ -86,6 +86,7 @@ public static class AdminImportMap
         }
 
         entries.Add(new("@netpress/editor-sdk", EditorBase + "editor-sdk.js?v=" + Version));
+        entries.Add(new("@netpress/editor-sdk/errors", EditorBase + "editor-sdk.js?v=" + Version));
         entries.Add(new(EditorSpecifier, EditorBase + "editor.js?v=" + Version));
         entries.Add(new(StyleColorPickerSpecifier, EditorBase + "style-color-picker.js?v=" + Version));
         entries.Add(new(RevisionsSpecifier, EditorBase + "revisions.js?v=" + Version));

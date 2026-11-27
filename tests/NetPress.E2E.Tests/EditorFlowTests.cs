@@ -55,6 +55,23 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await topbarLink.ClickAsync();
         await ExpectVisibleAsync(title);
         await Assertions.Expect(loading).ToHaveCountAsync(0);
+
+        // D6-ARCH-03：目录请求失败时可写编辑器必须 fail-closed 展示报错，不得静默退回内置目录。
+        await page.UnrouteAsync("**/api/v1/blocks");
+        var failOnce = true;
+        await page.RouteAsync("**/api/v1/blocks", async route =>
+        {
+            if (failOnce)
+            {
+                failOnce = false;
+                await route.FulfillAsync(new() { Status = 503, ContentType = "application/json", Body = """{"detail":"catalog unavailable"}""" });
+                return;
+            }
+            await route.ContinueAsync();
+        });
+        await page.GotoAsync(newPost);
+        await ExpectVisibleAsync(page.Locator(".npe-app-error"));
+        await Assertions.Expect(title).ToHaveCountAsync(0);
     }
 
     [Fact]
@@ -344,6 +361,14 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "代码编辑器" }).ClickAsync();
         var code = page.Locator(".npe-code-editor__body");
         await ExpectVisibleAsync(code);
-        Assert.Matches(new Regex("\"type\": \"core/list\""), await code.InputValueAsync());
+        var json = await code.InputValueAsync();
+        Assert.Matches(new Regex("\"type\": \"core/list\""), json);
+
+        // D6-BUG-08：代码模式应用合法 JSON 后退出，历史记录保留且可撤销回改前正文。
+        await code.FillAsync(json.Replace("引用", "代码模式改动", StringComparison.Ordinal));
+        await page.GetByRole(AriaRole.Button, new() { Name = "退出代码编辑器", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-doc > blockquote")).ToContainTextAsync("代码模式改动");
+        await page.GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator(".npe-doc > blockquote")).ToContainTextAsync("引用");
     }
 }

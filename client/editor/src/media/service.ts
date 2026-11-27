@@ -99,7 +99,7 @@ export interface MediaService {
   upload(
     file: File,
     onProgress?: UploadProgress,
-    metadata?: { readonly caption?: string; readonly signal?: AbortSignal },
+    metadata?: { readonly caption?: string; readonly signal?: AbortSignal; readonly blockId?: string | null },
   ): Promise<MediaInfo>;
   /** 解析嵌入；不支持给 null，网络错误抛 Error。按地址和是否请求作者尺寸分别缓存。 */
   resolveEmbed(url: string, includePlayback?: boolean): Promise<EmbedInfo | null>;

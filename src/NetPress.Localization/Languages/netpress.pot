@@ -666,39 +666,39 @@ msgstr ""
 msgid "Accountresetpassword.ResetPassword"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:162
+#: client/editor/src/app/actions.ts:182
 msgid "Actions.DraftSaved"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:119
-#: client/editor/src/app/actions.ts:181
+#: client/editor/src/app/actions.ts:139
+#: client/editor/src/app/actions.ts:201
 msgid "Actions.ItemUpdated"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:210
+#: client/editor/src/app/actions.ts:230
 msgid "Actions.Published"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:209
+#: client/editor/src/app/actions.ts:229
 msgid "Actions.PublishedPrivately"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:26
-#: client/editor/src/app/actions.ts:67
+#: client/editor/src/app/actions.ts:87
 #: client/editor/src/app/canvas/CodeEditor.tsx:41
 #: client/editor/src/app/canvas/ConflictDialog.tsx:24
 #: client/editor/src/app/canvas/ConflictDialog.tsx:29
-#: client/editor/src/app/canvas/ConflictDialog.tsx:82
-#: client/editor/src/app/canvas/ConflictDialog.tsx:109
-#: client/editor/src/app/navigation-overlays.ts:420
-#: client/editor/src/app/navigation-overlays.ts:424
-#: client/editor/src/app/navigation-overlays.ts:473
-#: client/editor/src/app/navigation-overlays.ts:477
-#: client/editor/src/app/navigation-overlays.ts:486
-#: client/editor/src/app/navigation-overlays.ts:491
-#: client/editor/src/app/navigation-overlays.ts:504
-#: client/editor/src/app/navigation-overlays.ts:507
-#: client/editor/src/app/navigation-overlays.ts:551
+#: client/editor/src/app/canvas/ConflictDialog.tsx:110
+#: client/editor/src/app/canvas/ConflictDialog.tsx:138
+#: client/editor/src/app/navigation-overlays.ts:421
+#: client/editor/src/app/navigation-overlays.ts:425
+#: client/editor/src/app/navigation-overlays.ts:474
+#: client/editor/src/app/navigation-overlays.ts:478
+#: client/editor/src/app/navigation-overlays.ts:487
+#: client/editor/src/app/navigation-overlays.ts:492
+#: client/editor/src/app/navigation-overlays.ts:505
+#: client/editor/src/app/navigation-overlays.ts:508
+#: client/editor/src/app/navigation-overlays.ts:552
 #: client/editor/src/app/secondary/ListViewPanel.tsx:53
 #: client/editor/src/app/sidebar/RegionTab.tsx:70
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:78
@@ -724,27 +724,27 @@ msgstr ""
 msgid "Actions.SavingFailed"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:207
+#: client/editor/src/app/actions.ts:227
 msgid "Actions.Scheduled"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:205
+#: client/editor/src/app/actions.ts:225
 msgid "Actions.SubmittedForReview"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:231
+#: client/editor/src/app/actions.ts:251
 msgid "Actions.SwitchedToDraft"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:178
-#: client/editor/src/app/actions.ts:214
+#: client/editor/src/app/actions.ts:198
+#: client/editor/src/app/actions.ts:234
 #: client/editor/src/app/header/Header.tsx:210
 #: client/editor/src/app/sidebar/PublishPanel.tsx:247
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:59
 msgid "Actions.View"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:159
+#: client/editor/src/app/actions.ts:179
 msgid "Actions.ViewPreview"
 msgstr ""
 
@@ -1296,20 +1296,20 @@ msgstr ""
 msgid "Announce.TopMargin"
 msgstr ""
 
-#: client/npui/src/api.ts:114
+#: client/npui/src/api.ts:121
 msgid "Api.RequestFailed"
 msgstr ""
 
-#: client/npui/src/api.ts:111
+#: client/npui/src/api.ts:118
 msgid "Api.TheFileExceedsTheMaximumSize"
 msgstr ""
 
-#: client/npui/src/api.ts:45
+#: client/npui/src/api.ts:52
 #: client/npui/src/behaviors/media-picker.ts:1948
 msgid "Api.ThePageIsMissingAnAntiForgeryTokenPleaseReload"
 msgstr ""
 
-#: client/npui/src/api.ts:107
+#: client/npui/src/api.ts:114
 msgid "Api.YouDoNotHavePermissionOrYourSessionHasExpired"
 msgstr ""
 
@@ -1936,28 +1936,32 @@ msgstr ""
 msgid "AuditWriter.Token"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:84
-#: client/editor/src/autosave/autosave.ts:72
+#: client/editor/src/app/actions.ts:104
+#: client/editor/src/autosave/autosave.ts:85
 msgid "Autosave.AutosaveFailedPleaseTryAgainLater"
 msgstr ""
 
-#: client/editor/src/autosave/autosave.ts:160
-#: client/npui/src/behaviors/editor.ts:165
+#: client/editor/src/autosave/autosave.ts:177
+#: client/npui/src/behaviors/editor.ts:185
 msgid "Autosave.Autosaved"
 msgstr ""
 
-#: client/editor/src/autosave/autosave.ts:171
+#: client/editor/src/autosave/autosave.ts:188
 msgid "Autosave.FailedWithReason"
 msgstr ""
 
 #: client/editor/src/app/App.tsx:283
-#: client/editor/src/app/header/SavedState.tsx:27
+#: client/editor/src/app/header/SavedState.tsx:28
 msgid "Autosave.Retry"
 msgstr ""
 
 #: client/editor/src/app/App.tsx:283
-#: client/editor/src/app/header/SavedState.tsx:27
+#: client/editor/src/app/header/SavedState.tsx:28
 msgid "Autosave.Retrying"
+msgstr ""
+
+#: client/editor/src/app/actions.ts:287
+msgid "Autosave.SaveChangesToPreview"
 msgstr ""
 
 #: src/NetPress.Blocks/Core/AvatarBlock.cs:60
@@ -3586,8 +3590,8 @@ msgstr ""
 
 #: client/editor/src/app/canvas/CodeEditor.tsx:83
 #: client/editor/src/app/canvas/CodeEditor.tsx:84
-#: client/editor/src/app/canvas/PostTitle.tsx:81
-#: client/editor/src/app/canvas/PostTitle.tsx:83
+#: client/editor/src/app/canvas/PostTitle.tsx:78
+#: client/editor/src/app/canvas/PostTitle.tsx:80
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:392
 msgid "CodeEditor.AddTitle"
 msgstr ""
@@ -3608,7 +3612,7 @@ msgstr ""
 msgid "CodeEditor.TheBlockTreeIsNotValidJSON"
 msgstr ""
 
-#: client/editor/src/app/canvas/CodeEditor.tsx:94
+#: client/editor/src/app/canvas/CodeEditor.tsx:92
 msgid "CodeEditor.TypeText"
 msgstr ""
 
@@ -3871,7 +3875,7 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:524
+#: client/editor/src/app/mount.ts:548
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:224
 #: client/editor/src/canvas/views/navigation-menu.ts:202
 #: client/editor/src/canvas/views/navigation-menu.ts:305
@@ -4883,12 +4887,12 @@ msgid "Common.Buttons"
 msgstr ""
 
 #: client/editor/src/app/NavigationPageCreator.tsx:70
-#: client/editor/src/app/canvas/ConflictDialog.tsx:146
+#: client/editor/src/app/canvas/ConflictDialog.tsx:175
 #: client/editor/src/app/canvas/CustomFields.tsx:242
 #: client/editor/src/app/notes/NoteForm.tsx:100
 #: client/editor/src/app/notes/NoteForm.tsx:116
 #: client/editor/src/app/notes/Notes.tsx:258
-#: client/editor/src/app/sidebar/PublishPanel.tsx:302
+#: client/editor/src/app/sidebar/PublishPanel.tsx:303
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:113
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:65
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:113
@@ -4911,7 +4915,7 @@ msgstr ""
 #: client/editor/src/toolbar/LinkPopover.tsx:162
 #: client/editor/src/toolbar/MediaTextControls.tsx:235
 #: client/editor/src/toolbar/WpLinkPopover.tsx:453
-#: client/npui/src/behaviors/media-library.ts:411
+#: client/npui/src/behaviors/media-library.ts:428
 #: client/npui/src/behaviors/site-workspace.ts:269
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:142
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:180
@@ -5175,7 +5179,7 @@ msgstr ""
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:271
 #: client/editor/src/toolbar/WpLinkPopover.tsx:257
 #: client/editor/src/toolbar/segments.tsx:164
-#: client/npui/src/behaviors/media-library.ts:1253
+#: client/npui/src/behaviors/media-library.ts:1270
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:124
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:167
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:67
@@ -5432,10 +5436,10 @@ msgstr ""
 #: client/editor/src/app/App.tsx:325
 #: client/editor/src/app/NavigationOverlayEditor.tsx:55
 #: client/editor/src/app/header/CommandPalette.tsx:40
-#: client/editor/src/app/header/PublishButton.tsx:53
-#: client/editor/src/app/header/PublishButton.tsx:65
-#: client/editor/src/app/header/PublishButton.tsx:82
-#: client/editor/src/app/header/PublishButton.tsx:99
+#: client/editor/src/app/header/PublishButton.tsx:55
+#: client/editor/src/app/header/PublishButton.tsx:68
+#: client/editor/src/app/header/PublishButton.tsx:86
+#: client/editor/src/app/header/PublishButton.tsx:104
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:128
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:67
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:121
@@ -5586,46 +5590,46 @@ msgstr ""
 msgid "Common.Width"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:140
+#: client/editor/src/app/canvas/ConflictDialog.tsx:169
 msgid "ConflictDialog.BackupFailed"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:141
+#: client/editor/src/app/canvas/ConflictDialog.tsx:170
 msgid "ConflictDialog.BackupRetry"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:138
+#: client/editor/src/app/canvas/ConflictDialog.tsx:167
 msgid "ConflictDialog.BackupSaved"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:125
+#: client/editor/src/app/canvas/ConflictDialog.tsx:154
 msgid "ConflictDialog.BackupSaving"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:133
+#: client/editor/src/app/canvas/ConflictDialog.tsx:162
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:91
 msgid "ConflictDialog.CompareTwoVersions"
 msgstr ""
 
 #: client/editor/src/app/canvas/ConflictDialog.tsx:40
-#: client/editor/src/app/canvas/ConflictDialog.tsx:152
+#: client/editor/src/app/canvas/ConflictDialog.tsx:181
 #: client/npui/src/behaviors/site-workspace.ts:288
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:99
 msgid "ConflictDialog.Overwrite"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:149
+#: client/editor/src/app/canvas/ConflictDialog.tsx:178
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:98
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:850
 msgid "ConflictDialog.Reload"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:123
+#: client/editor/src/app/canvas/ConflictDialog.tsx:152
 msgid "ConflictDialog.ReloadingWillDiscardYourChangesOverwritingWillReplaceTheOther"
 msgstr ""
 
 #: client/editor/src/app/canvas/ConflictDialog.tsx:32
-#: client/editor/src/app/canvas/ConflictDialog.tsx:116
+#: client/editor/src/app/canvas/ConflictDialog.tsx:145
 #: client/editor/src/app/workspace-query-fields.ts:66
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:93
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:21
@@ -5635,7 +5639,7 @@ msgid "ConflictDialog.ThisContentWasChangedAfterYouOpenedIt"
 msgstr ""
 
 #. {0} 是「对比两个版本」的链接。
-#: client/editor/src/app/canvas/ConflictDialog.tsx:128
+#: client/editor/src/app/canvas/ConflictDialog.tsx:157
 msgid "ConflictDialog.YourVersionHasBeenAutosavedYouCanBeforeDeciding"
 msgstr ""
 
@@ -5663,10 +5667,10 @@ msgstr ""
 
 #: client/editor/src/app/App.tsx:325
 #: client/editor/src/app/NavigationPageCreator.tsx:65
-#: client/editor/src/app/header/PublishButton.tsx:109
-#: client/editor/src/app/header/PublishButton.tsx:112
-#: client/editor/src/app/sidebar/PublishPanel.tsx:276
-#: client/editor/src/app/sidebar/PublishPanel.tsx:355
+#: client/editor/src/app/header/PublishButton.tsx:116
+#: client/editor/src/app/header/PublishButton.tsx:119
+#: client/editor/src/app/sidebar/PublishPanel.tsx:277
+#: client/editor/src/app/sidebar/PublishPanel.tsx:358
 #: client/editor/src/app/sidebar/post/rows.tsx:235
 #: client/editor/src/app/sidebar/post/rows.tsx:238
 #: client/npui/src/behaviors/classic.ts:418
@@ -5684,9 +5688,9 @@ msgid "Content.RevisionsLabel"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:141
-#: client/editor/src/canvas/views/post-leaf.tsx:356
+#: client/editor/src/canvas/views/post-leaf.tsx:363
 #: client/editor/src/toolbar/PostFeaturedImageControls.tsx:39
-#: client/npui/src/behaviors/media-library.ts:792
+#: client/npui/src/behaviors/media-library.ts:809
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:805
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:817
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:586
@@ -6840,18 +6844,18 @@ msgstr ""
 msgid "Cover.VideoURLPlaceholder"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:339
+#: client/editor/src/canvas/create.ts:346
 msgid "Create.BlockDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:263
+#: client/editor/src/canvas/create.ts:270
 #: client/editor/src/inspector/BlockPanel.tsx:233
 #: client/editor/src/toolbar/BlockToolbar.tsx:202
 #: client/editor/src/toolbar/BlockTools.tsx:583
 msgid "Create.BlocksSelected"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:597
+#: client/editor/src/canvas/create.ts:614
 #: client/editor/src/classic/main.ts:240
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:575
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:452
@@ -6859,24 +6863,24 @@ msgstr ""
 msgid "Create.Content"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:252
+#: client/editor/src/canvas/create.ts:259
 #: client/editor/src/list-view/ListView.tsx:783
 #: client/editor/src/list-view/ListView.tsx:945
 msgid "Create.Dropped"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:335
+#: client/editor/src/canvas/create.ts:342
 #: client/editor/src/toolbar/BlockTools.tsx:413
 msgid "Create.Duplicated"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:252
+#: client/editor/src/canvas/create.ts:259
 #: client/editor/src/canvas/toolbar-drop.ts:142
 msgid "Create.Moved"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:332
-#: client/editor/src/canvas/create.ts:334
+#: client/editor/src/canvas/create.ts:339
+#: client/editor/src/canvas/create.ts:341
 #: client/editor/src/list-view/ListView.tsx:766
 #: client/editor/src/list-view/ListView.tsx:775
 #: client/editor/src/list-view/ListView.tsx:1061
@@ -6886,8 +6890,8 @@ msgstr ""
 msgid "Create.MovedDown"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:331
-#: client/editor/src/canvas/create.ts:333
+#: client/editor/src/canvas/create.ts:338
+#: client/editor/src/canvas/create.ts:340
 #: client/editor/src/list-view/ListView.tsx:766
 #: client/editor/src/list-view/ListView.tsx:775
 #: client/editor/src/list-view/ListView.tsx:1055
@@ -7298,7 +7302,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/DateTimePicker.tsx:122
 #: client/editor/src/app/sidebar/post/DateTimePicker.tsx:181
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:138
-#: client/npui/src/behaviors/media-library.ts:1003
+#: client/npui/src/behaviors/media-library.ts:1020
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:404
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:289
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:762
@@ -7491,7 +7495,7 @@ msgstr ""
 #: client/editor/src/revisions/RevisionsApp.tsx:844
 #: client/editor/src/schema/definitions.ts:323
 #: client/editor/src/schema/post-definitions.ts:25
-#: client/npui/src/behaviors/media-library.ts:1001
+#: client/npui/src/behaviors/media-library.ts:1018
 #: client/npui/src/behaviors/media-picker.ts:594
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:572
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:356
@@ -8564,7 +8568,7 @@ msgstr ""
 msgid "Editor.AlignmentAnnouncement"
 msgstr ""
 
-#: client/npui/src/behaviors/editor.ts:147
+#: client/npui/src/behaviors/editor.ts:166
 msgid "Editor.AnErrorOccurredWhileSaving"
 msgstr ""
 
@@ -8604,11 +8608,11 @@ msgstr ""
 msgid "Editor.HeadingLevel6"
 msgstr ""
 
-#: client/npui/src/behaviors/editor.ts:622
+#: client/npui/src/behaviors/editor.ts:689
 msgid "Editor.PermalinkSaved"
 msgstr ""
 
-#: client/npui/src/behaviors/editor.ts:142
+#: client/npui/src/behaviors/editor.ts:160
 msgid "Editor.SavingDraft"
 msgstr ""
 
@@ -9148,8 +9152,8 @@ msgid "Errors.PreconditionFailed"
 msgstr ""
 
 #: client/editor-sdk/src/helpers.ts:69
-#: client/editor/src/autosave/autosave.ts:158
-#: client/npui/src/api.ts:69
+#: client/editor/src/autosave/autosave.ts:175
+#: client/npui/src/api.ts:76
 #: src/NetPress.Api/RequestErrors.cs:177
 msgid "Errors.Reference"
 msgstr ""
@@ -9160,7 +9164,7 @@ msgstr ""
 msgid "Errors.Rejected"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:67
+#: client/editor/src/app/actions.ts:87
 msgid "Errors.SaveFailedWithReason"
 msgstr ""
 
@@ -9514,6 +9518,14 @@ msgstr ""
 msgid "Files.Uploaded"
 msgstr ""
 
+#: client/editor/src/app/header/PublishButton.tsx:55
+#: client/editor/src/app/header/PublishButton.tsx:68
+#: client/editor/src/app/header/PublishButton.tsx:86
+#: client/editor/src/app/header/PublishButton.tsx:104
+#: client/editor/src/app/header/PublishButton.tsx:114
+#: client/editor/src/app/header/SavedState.tsx:47
+#: client/editor/src/app/header/SavedState.tsx:51
+#: client/editor/src/app/sidebar/PublishPanel.tsx:316
 #: client/editor/src/canvas/files.ts:81
 #: client/editor/src/canvas/files.ts:311
 #: src/NetPress.Admin/Components/Pages/ImportWordPressPage.razor:87
@@ -9524,6 +9536,19 @@ msgstr ""
 #: client/editor/src/canvas/files.ts:274
 #: client/editor/src/canvas/files.ts:312
 msgid "Files.UploadingFiles"
+msgstr ""
+
+#: client/editor/src/app/actions.ts:30
+#: client/editor/src/app/header/PublishButton.tsx:53
+#: client/editor/src/app/header/PublishButton.tsx:63
+#: client/editor/src/app/header/PublishButton.tsx:81
+#: client/editor/src/app/header/PublishButton.tsx:101
+#: client/editor/src/app/header/PublishButton.tsx:128
+#: client/editor/src/app/header/SavedState.tsx:48
+#: client/editor/src/app/mount.ts:268
+#: client/editor/src/app/sidebar/PublishPanel.tsx:313
+#: client/editor/src/app/sidebar/PublishPanel.tsx:322
+msgid "Files.WaitForUploadsBeforeSaving"
 msgstr ""
 
 #: client/editor/src/canvas/files.ts:234
@@ -10670,15 +10695,15 @@ msgid "Header.Redo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:131
-#: client/editor/src/canvas/create.ts:287
-#: client/editor/src/canvas/create.ts:288
+#: client/editor/src/canvas/create.ts:294
+#: client/editor/src/canvas/create.ts:295
 #: client/editor/src/list-view/ListView.tsx:818
 #: client/editor/src/ui/Bar.tsx:69
 msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:115
-#: client/editor/src/app/mount.ts:371
+#: client/editor/src/app/mount.ts:400
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:149
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -10692,7 +10717,7 @@ msgid "Header.Undo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:120
-#: client/editor/src/canvas/create.ts:286
+#: client/editor/src/canvas/create.ts:293
 #: client/editor/src/list-view/ListView.tsx:818
 #: client/editor/src/ui/Bar.tsx:58
 msgid "Header.Undone"
@@ -11756,7 +11781,7 @@ msgstr ""
 #: client/editor/src/canvas/views/bindings.ts:509
 #: client/editor/src/canvas/views/image.ts:410
 #: client/editor/src/canvas/views/image.ts:439
-#: client/editor/src/canvas/views/post-leaf.tsx:361
+#: client/editor/src/canvas/views/post-leaf.tsx:368
 #: client/editor/src/canvas/views/site-logo.ts:45
 #: client/editor/src/canvas/views/site-logo.ts:78
 #: client/editor/src/canvas/views/site-logo.ts:105
@@ -12159,7 +12184,7 @@ msgid "InserterLibrary.ExploreAllPatterns"
 msgstr ""
 
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:89
-#: client/editor/src/canvas/create.ts:336
+#: client/editor/src/canvas/create.ts:343
 #: client/editor/src/inserter/InserterLibrary.tsx:210
 #: client/editor/src/inserter/InserterLibrary.tsx:222
 #: client/editor/src/inserter/InserterLibrary.tsx:298
@@ -12674,8 +12699,8 @@ msgstr ""
 msgid "LatestPosts.Metadata"
 msgstr ""
 
-#: client/editor/src/canvas/views/latest-posts.tsx:28
-#: client/editor/src/canvas/views/latest-posts.tsx:96
+#: client/editor/src/canvas/views/latest-posts.tsx:29
+#: client/editor/src/canvas/views/latest-posts.tsx:97
 #: src/NetPress.Admin/Services/ThemeStyleBook.Content.cs:42
 #: src/NetPress.Admin/Services/ThemeStyleBook.Widgets.cs:25
 msgid "LatestPosts.NoPosts"
@@ -13958,7 +13983,7 @@ msgstr ""
 #: client/editor-sdk/src/controls/RefControl.tsx:164
 #: client/editor/src/inspector/GroupPositionPanel.tsx:149
 #: client/npui/src/behaviors/media-field.ts:127
-#: client/npui/src/behaviors/media-library.ts:998
+#: client/npui/src/behaviors/media-library.ts:1015
 #: client/npui/src/behaviors/media-picker.ts:403
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:382
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:759
@@ -14494,87 +14519,87 @@ msgstr ""
 msgid "MediaUsage.View"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:505
-#: client/npui/src/behaviors/media-library.ts:874
+#: client/npui/src/behaviors/media-library.ts:522
+#: client/npui/src/behaviors/media-library.ts:891
 #: client/npui/src/behaviors/media-picker.ts:1811
 msgid "Medialibrary.AnErrorOccurredWhileDeletingTheAttachment"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:411
+#: client/npui/src/behaviors/media-library.ts:428
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:157
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:470
 msgid "Medialibrary.BulkSelect"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:1256
+#: client/npui/src/behaviors/media-library.ts:1273
 #: client/npui/src/behaviors/media-picker.ts:585
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:629
 msgid "Medialibrary.CopyURLToClipboard"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:1276
+#: client/npui/src/behaviors/media-library.ts:1293
 msgid "Medialibrary.Dismiss"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:1168
+#: client/npui/src/behaviors/media-library.ts:1185
 msgid "Medialibrary.DismissError"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:627
+#: client/npui/src/behaviors/media-library.ts:644
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:446
 msgid "Medialibrary.EditNextMediaItem"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:626
+#: client/npui/src/behaviors/media-library.ts:643
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:445
 msgid "Medialibrary.EditPreviousMediaItem"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:1172
+#: client/npui/src/behaviors/media-library.ts:1189
 msgid "Medialibrary.ErrorDismissed"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:1259
+#: client/npui/src/behaviors/media-library.ts:1276
 #: client/npui/src/behaviors/media-picker.ts:1790
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:237
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:629
 msgid "Medialibrary.FileURLCopiedToClipboard"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:1016
+#: client/npui/src/behaviors/media-library.ts:1033
 #: client/npui/src/behaviors/media-picker.ts:1193
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:769
 msgid "Medialibrary.NoEntriesFound"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:306
+#: client/npui/src/behaviors/media-library.ts:323
 #: client/npui/src/behaviors/media-picker.ts:1124
 msgid "Medialibrary.NoMediaItemsFoundPleaseSearchAgain"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:310
+#: client/npui/src/behaviors/media-library.ts:327
 #: client/npui/src/behaviors/media-picker.ts:1128
 msgid "Medialibrary.NumberOfMediaItemsDisplayedScrollDownForMoreResults"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:315
+#: client/npui/src/behaviors/media-library.ts:332
 #: client/npui/src/behaviors/media-picker.ts:1133
 msgid "Medialibrary.NumberOfMediaItemsFound"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:1208
+#: client/npui/src/behaviors/media-library.ts:1225
 msgid "Medialibrary.Processing"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:1282
+#: client/npui/src/behaviors/media-library.ts:1299
 msgid "Medialibrary.UploadFailedFor"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:1230
+#: client/npui/src/behaviors/media-library.ts:1247
 msgid "Medialibrary.UploadProgressFor"
 msgstr ""
 
-#: client/npui/src/behaviors/media-library.ts:665
+#: client/npui/src/behaviors/media-library.ts:682
 msgid "Medialibrary.ViewingMediaItem"
 msgstr ""
 
@@ -15269,11 +15294,11 @@ msgstr ""
 msgid "MetaBoxes.CouldNotParseFieldsHTTP"
 msgstr ""
 
-#: client/editor/src/app/canvas/MetaBoxes.tsx:332
+#: client/editor/src/app/canvas/MetaBoxes.tsx:336
 msgid "MetaBoxes.DragToResize"
 msgstr ""
 
-#: client/editor/src/app/canvas/MetaBoxes.tsx:293
+#: client/editor/src/app/canvas/MetaBoxes.tsx:297
 msgid "MetaBoxes.Title"
 msgstr ""
 
@@ -15383,9 +15408,10 @@ msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
-#: client/editor/src/app/mount.ts:620
+#: client/editor/src/app/mount.ts:646
 #: client/editor/src/app/secondary/ListViewPanel.tsx:52
 #: client/editor/src/app/template-part-actions.ts:41
+#: client/editor/src/main.ts:253
 msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
@@ -15408,7 +15434,7 @@ msgstr ""
 #: client/editor/src/app/header/Header.tsx:209
 #: client/editor/src/app/header/PreferencesModal.tsx:146
 #: client/editor/src/app/related-editor.tsx:124
-#: client/editor/src/app/related-patterns.ts:118
+#: client/editor/src/app/related-patterns.ts:115
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:20
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:52
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:145
@@ -15644,7 +15670,7 @@ msgstr ""
 msgid "Navigation.OverlayCloseDisplay"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:456
+#: client/editor/src/app/navigation-overlays.ts:457
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:48
 msgid "Navigation.OverlayConflict"
 msgstr ""
@@ -15801,11 +15827,11 @@ msgstr ""
 msgid "Navigation.Submenus"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:117
+#: client/editor/src/app/actions.ts:137
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:33
-#: client/editor/src/app/mount.ts:517
+#: client/editor/src/app/mount.ts:541
 #: client/editor/src/app/navigation-overlays.ts:122
 #: client/editor/src/app/navigation-overlays.ts:321
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:217
@@ -16018,12 +16044,12 @@ msgstr ""
 msgid "Notes.ViewNotes"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:156
+#: client/editor/src/app/actions.ts:176
 msgid "Notices.DraftSaved"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:118
-#: client/editor/src/app/actions.ts:177
+#: client/editor/src/app/actions.ts:138
+#: client/editor/src/app/actions.ts:197
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:318
 #: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:242
 msgid "Notices.ItemUpdated"
@@ -17005,7 +17031,7 @@ msgid "PatternsPanel.ThemesAndPlugins"
 msgstr ""
 
 #: client/editor/src/inserter/PatternsPanel.tsx:436
-#: client/npui/src/behaviors/media-library.ts:1002
+#: client/npui/src/behaviors/media-library.ts:1019
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:761
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:202
 #: src/NetPress.Admin/Services/MediaListService.cs:290
@@ -18596,14 +18622,15 @@ msgstr ""
 msgid "PluginsPanel.Removed"
 msgstr ""
 
-#: client/editor/src/app/post.ts:315
+#: client/editor/src/app/canvas/ConflictDialog.tsx:89
+#: client/editor/src/app/post.ts:326
 msgid "Post.InvalidField"
 msgstr ""
 
 #: client/editor/src/app/canvas/CustomFields.tsx:105
 #: client/editor/src/app/canvas/CustomFields.tsx:124
-#: client/editor/src/app/post.ts:400
-#: client/editor/src/app/post.ts:466
+#: client/editor/src/app/post.ts:418
+#: client/editor/src/app/post.ts:484
 #: client/editor/src/app/region.ts:204
 msgid "Post.SavingFailed"
 msgstr ""
@@ -18971,13 +18998,13 @@ msgid "PostLeafSettings.NewLine"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-leaf.tsx:77
-#: client/editor/src/canvas/views/post-leaf.tsx:298
+#: client/editor/src/canvas/views/post-leaf.tsx:305
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:565
 msgid "PostLeafSettings.NoExcerpt"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-leaf.tsx:75
-#: client/editor/src/canvas/views/post-leaf.tsx:281
+#: client/editor/src/canvas/views/post-leaf.tsx:288
 msgid "PostLeafSettings.NoTitle"
 msgstr ""
 
@@ -19178,7 +19205,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:127
 #: client/editor/src/canvas/featured-media.ts:29
 #: client/editor/src/inspector/BlockPanel.tsx:338
-#: client/npui/src/behaviors/media-library.ts:791
+#: client/npui/src/behaviors/media-library.ts:808
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:804
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:805
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:1002
@@ -19619,11 +19646,11 @@ msgstr ""
 msgid "Preformatted.Title"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:311
+#: client/editor-sdk/src/preview.tsx:418
 msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:248
+#: client/editor-sdk/src/preview.tsx:355
 #: client/editor/src/canvas/views/bindings.ts:725
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:323
@@ -19633,17 +19660,18 @@ msgstr ""
 msgid "Preview.PreviewFailed"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:164
+#: client/editor-sdk/src/preview.tsx:259
 msgid "Preview.PreviewFailedHTTP"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:303
-#: client/editor/src/canvas/views/breadcrumbs.tsx:22
+#: client/editor-sdk/src/preview.tsx:410
+#: client/editor/src/canvas/views/breadcrumbs.tsx:23
 msgid "Preview.RenderingPreview"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:295
+#: client/editor-sdk/src/preview.tsx:402
 #: client/editor/src/app/content-templates.ts:22
+#: client/editor/src/app/mount.ts:655
 #: client/editor/src/canvas/views/bindings.ts:726
 #: client/editor/src/canvas/views/categories.ts:181
 #: client/editor/src/canvas/views/comment-template.ts:122
@@ -19657,6 +19685,7 @@ msgstr ""
 #: client/editor/src/inspector/AvatarPanel.tsx:157
 #: client/editor/src/inspector/CategoriesPanel.tsx:152
 #: client/editor/src/inspector/LatestPostsPanel.tsx:513
+#: client/editor/src/main.ts:259
 #: client/npui/src/behaviors/media-picker.ts:1172
 #: client/npui/src/behaviors/template-wizard.ts:128
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:340
@@ -19664,7 +19693,7 @@ msgstr ""
 msgid "Preview.Retry"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:281
+#: client/editor-sdk/src/preview.tsx:388
 msgid "Preview.ThisBlock"
 msgstr ""
 
@@ -19775,34 +19804,34 @@ msgstr ""
 msgid "PrivacySettingsPage.UseThisPage"
 msgstr ""
 
-#: client/editor/src/app/header/PublishButton.tsx:106
+#: client/editor/src/app/header/PublishButton.tsx:111
 msgid "PublishButton.Publishing"
 msgstr ""
 
-#: client/editor/src/app/header/PublishButton.tsx:53
-#: client/editor/src/app/header/PublishButton.tsx:65
-#: client/editor/src/app/header/PublishButton.tsx:82
-#: client/editor/src/app/header/PublishButton.tsx:99
-#: client/editor/src/app/header/SavedState.tsx:46
-#: client/editor/src/app/header/SavedState.tsx:49
-#: client/editor/src/app/sidebar/PublishPanel.tsx:314
+#: client/editor/src/app/header/PublishButton.tsx:55
+#: client/editor/src/app/header/PublishButton.tsx:68
+#: client/editor/src/app/header/PublishButton.tsx:86
+#: client/editor/src/app/header/PublishButton.tsx:104
+#: client/editor/src/app/header/SavedState.tsx:63
+#: client/editor/src/app/header/SavedState.tsx:66
+#: client/editor/src/app/sidebar/PublishPanel.tsx:316
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:125
 #: client/npui/src/behaviors/site-workspace.ts:314
 #: src/NetPress.UI/NpText.cs:17
 msgid "PublishButton.Saving"
 msgstr ""
 
-#: client/editor/src/app/header/PublishButton.tsx:111
+#: client/editor/src/app/header/PublishButton.tsx:118
 msgid "PublishButton.Schedule"
 msgstr ""
 
-#: client/editor/src/app/header/PublishButton.tsx:109
-#: client/editor/src/app/sidebar/PublishPanel.tsx:273
+#: client/editor/src/app/header/PublishButton.tsx:116
+#: client/editor/src/app/sidebar/PublishPanel.tsx:274
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:148
 msgid "PublishButton.SubmitForReview"
 msgstr ""
 
-#: client/editor/src/app/header/PublishButton.tsx:107
+#: client/editor/src/app/header/PublishButton.tsx:112
 msgid "PublishButton.Submitting"
 msgstr ""
 
@@ -19814,23 +19843,23 @@ msgstr ""
 msgid "PublishPanel.Address"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:404
+#: client/editor/src/app/sidebar/PublishPanel.tsx:407
 msgid "PublishPanel.AlwaysShowPrePublishChecks"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:281
+#: client/editor/src/app/sidebar/PublishPanel.tsx:282
 msgid "PublishPanel.AreYouReadyToPublish"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:280
+#: client/editor/src/app/sidebar/PublishPanel.tsx:281
 msgid "PublishPanel.AreYouReadyToSchedule"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:278
+#: client/editor/src/app/sidebar/PublishPanel.tsx:279
 msgid "PublishPanel.AreYouReadyToSubmitForReview"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:392
+#: client/editor/src/app/sidebar/PublishPanel.tsx:395
 msgid "PublishPanel.CanHelpUsersAndSearchEnginesNavigateYourSiteAnd"
 msgstr ""
 
@@ -19841,7 +19870,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/PublishPanel.tsx:240
 #: client/editor/src/inspector/colors/ColorPicker.tsx:314
 #: client/npui/src/behaviors/account.ts:237
-#: client/npui/src/behaviors/media-library.ts:1260
+#: client/npui/src/behaviors/media-library.ts:1277
 #: client/npui/src/behaviors/media-picker.ts:586
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:93
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:237
@@ -19861,7 +19890,7 @@ msgstr ""
 msgid "PublishPanel.Copy"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:286
+#: client/editor/src/app/sidebar/PublishPanel.tsx:287
 msgid "PublishPanel.DoubleCheckYourSettingsBeforePublishing"
 msgstr ""
 
@@ -19871,7 +19900,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/PublishPanel.tsx:217
 #: client/editor/src/app/sidebar/PublishPanel.tsx:220
-#: client/editor/src/app/sidebar/PublishPanel.tsx:330
+#: client/editor/src/app/sidebar/PublishPanel.tsx:333
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:210
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:97
 #: client/npui/src/behaviors/inline-edit.ts:506
@@ -19892,7 +19921,7 @@ msgstr ""
 msgid "PublishPanel.NoTitle"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:351
+#: client/editor/src/app/sidebar/PublishPanel.tsx:354
 msgid "PublishPanel.Publish"
 msgstr ""
 
@@ -19911,7 +19940,7 @@ msgstr ""
 msgid "PublishPanel.Published"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:275
+#: client/editor/src/app/sidebar/PublishPanel.tsx:276
 msgid "PublishPanel.Schedule"
 msgstr ""
 
@@ -19927,11 +19956,11 @@ msgstr ""
 msgid "PublishPanel.ScheduledItWillGoLiveOn"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:388
+#: client/editor/src/app/sidebar/PublishPanel.tsx:391
 msgid "PublishPanel.SuggestionAdd"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:343
+#: client/editor/src/app/sidebar/PublishPanel.tsx:346
 msgid "PublishPanel.Visibility"
 msgstr ""
 
@@ -19939,11 +19968,11 @@ msgstr ""
 msgid "PublishPanel.WhatSNext"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:283
+#: client/editor/src/app/sidebar/PublishPanel.tsx:284
 msgid "PublishPanel.YourContentWillBeReviewedAndPublishedOnceApproved"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:285
+#: client/editor/src/app/sidebar/PublishPanel.tsx:286
 msgid "PublishPanel.YourWillBePublishedAtTheSpecifiedDateAndTime"
 msgstr ""
 
@@ -20115,7 +20144,7 @@ msgstr ""
 msgid "QueryPanel.Categories"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:616
+#: client/editor/src/canvas/create.ts:633
 #: client/editor/src/inspector/query/QueryPanel.tsx:737
 msgid "QueryPanel.ClientNavigationUnsupported"
 msgstr ""
@@ -21489,7 +21518,7 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:537
+#: client/editor/src/app/mount.ts:561
 #: client/editor/src/app/sidebar/post/rows.tsx:481
 #: client/editor/src/app/sidebar/post/rows.tsx:487
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:514
@@ -21513,7 +21542,7 @@ msgstr ""
 msgid "Rows.NotSpecified"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:365
+#: client/editor/src/app/sidebar/PublishPanel.tsx:368
 #: client/editor/src/app/sidebar/post/rows.tsx:249
 #: client/editor/src/toolbar/PostDateControls.tsx:169
 #: client/npui/src/behaviors/datepicker.ts:587
@@ -21619,7 +21648,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:166
 #: client/editor/src/app/sidebar/post/rows.tsx:175
-#: client/npui/src/behaviors/media-library.ts:1004
+#: client/npui/src/behaviors/media-library.ts:1021
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:576
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:559
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:517
@@ -21714,7 +21743,7 @@ msgstr ""
 msgid "Rows.Visibility"
 msgstr ""
 
-#: client/editor/src/canvas/views/rss.tsx:170
+#: client/editor/src/canvas/views/rss.tsx:171
 #: client/editor/src/canvas/views/social-links.tsx:276
 msgid "Rss.Apply"
 msgstr ""
@@ -21769,7 +21798,7 @@ msgstr ""
 msgid "Rss.OpenInNewTab"
 msgstr ""
 
-#: client/editor/src/canvas/views/rss.tsx:163
+#: client/editor/src/canvas/views/rss.tsx:164
 msgid "Rss.Placeholder"
 msgstr ""
 
@@ -21777,8 +21806,8 @@ msgstr ""
 msgid "Rss.Settings"
 msgstr ""
 
-#: client/editor/src/canvas/views/rss.tsx:136
-#: client/editor/src/canvas/views/rss.tsx:162
+#: client/editor/src/canvas/views/rss.tsx:137
+#: client/editor/src/canvas/views/rss.tsx:163
 msgid "Rss.URL"
 msgstr ""
 
@@ -21787,13 +21816,13 @@ msgstr ""
 msgid "RssBlock.AtomKeyword"
 msgstr ""
 
-#: client/editor/src/canvas/views/rss.tsx:138
+#: client/editor/src/canvas/views/rss.tsx:139
 #: client/editor/src/schema/definitions.ts:1682
 #: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:8
 msgid "RssBlock.Description"
 msgstr ""
 
-#: client/editor/src/canvas/views/rss.tsx:33
+#: client/editor/src/canvas/views/rss.tsx:34
 #: src/NetPress.Blocks/Core/RssBlock.cs:23
 #: src/NetPress.Blocks/Core/RssBlock.cs:43
 msgid "RssBlock.EmptyError"
@@ -21804,7 +21833,7 @@ msgstr ""
 msgid "RssBlock.FeedKeyword"
 msgstr ""
 
-#: client/editor/src/canvas/views/rss.tsx:181
+#: client/editor/src/canvas/views/rss.tsx:182
 #: src/NetPress.Blocks/Core/RssBlock.cs:28
 #: src/NetPress.Blocks/Core/RssBlock.cs:40
 msgid "RssBlock.FetchError"
@@ -21823,13 +21852,13 @@ msgstr ""
 msgid "RssBlock.Title"
 msgstr ""
 
-#: client/editor/src/app/header/SavedState.tsx:71
-#: client/editor/src/app/header/SavedState.tsx:80
+#: client/editor/src/app/header/SavedState.tsx:88
+#: client/editor/src/app/header/SavedState.tsx:97
 msgid "SavedState.SaveAsPending"
 msgstr ""
 
-#: client/editor/src/app/header/SavedState.tsx:71
-#: client/editor/src/app/header/SavedState.tsx:80
+#: client/editor/src/app/header/SavedState.tsx:88
+#: client/editor/src/app/header/SavedState.tsx:97
 #: client/npui/src/behaviors/classic.ts:498
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:143
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:335
@@ -21837,8 +21866,8 @@ msgid "SavedState.SaveDraft"
 msgstr ""
 
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:120
-#: client/editor/src/app/header/SavedState.tsx:59
-#: client/editor/src/app/header/SavedState.tsx:63
+#: client/editor/src/app/header/SavedState.tsx:76
+#: client/editor/src/app/header/SavedState.tsx:80
 #: client/npui/src/behaviors/save-state.ts:36
 #: client/npui/src/behaviors/site-workspace.ts:241
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:63
@@ -22083,7 +22112,7 @@ msgstr ""
 msgid "Segments.DetachedFromSyncAndReplacedWithBlocks"
 msgstr ""
 
-#: client/editor/src/app/related-patterns.ts:107
+#: client/editor/src/app/related-patterns.ts:104
 #: client/editor/src/inspector/PatternRefPanel.tsx:22
 #: client/editor/src/toolbar/segments.tsx:896
 #: client/editor/src/toolbar/segments.tsx:897
@@ -22336,7 +22365,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:368
+#: client/editor/src/app/mount.ts:397
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -22365,9 +22394,9 @@ msgid "Service.CouldNotResolveThisURL"
 msgstr ""
 
 #: client/editor-sdk/src/helpers.ts:66
-#: client/editor/src/autosave/autosave.ts:154
+#: client/editor/src/autosave/autosave.ts:171
 #: client/editor/src/patterns/service.ts:208
-#: client/npui/src/api.ts:55
+#: client/npui/src/api.ts:62
 #: client/npui/src/behaviors/media-picker.ts:1996
 msgid "Service.NetworkUnavailablePleaseTryAgainLater"
 msgstr ""
@@ -22836,7 +22865,7 @@ msgstr ""
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:545
+#: client/editor/src/app/mount.ts:569
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:165
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
@@ -22860,7 +22889,7 @@ msgstr ""
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:546
+#: client/editor/src/app/mount.ts:570
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:172
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""
@@ -24418,8 +24447,8 @@ msgstr ""
 msgid "TagCloud.Description"
 msgstr ""
 
-#: client/editor/src/canvas/views/tag-cloud.tsx:28
-#: client/editor/src/canvas/views/tag-cloud.tsx:96
+#: client/editor/src/canvas/views/tag-cloud.tsx:29
+#: client/editor/src/canvas/views/tag-cloud.tsx:97
 msgid "TagCloud.Empty"
 msgstr ""
 
@@ -24804,7 +24833,7 @@ msgstr ""
 msgid "TemplateWorkbench.LinkedHistoryBlocked"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:418
+#: client/editor/src/app/navigation-overlays.ts:419
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:212
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:220
 #: client/editor/src/app/workspace-template-part.ts:164
@@ -24817,10 +24846,10 @@ msgid "TemplateWorkbench.OpenCanvas"
 msgstr ""
 
 #: client/editor/src/app/canvas/ConflictDialog.tsx:34
-#: client/editor/src/app/navigation-overlays.ts:424
-#: client/editor/src/app/navigation-overlays.ts:456
-#: client/editor/src/app/navigation-overlays.ts:486
-#: client/editor/src/app/navigation-overlays.ts:528
+#: client/editor/src/app/navigation-overlays.ts:425
+#: client/editor/src/app/navigation-overlays.ts:457
+#: client/editor/src/app/navigation-overlays.ts:487
+#: client/editor/src/app/navigation-overlays.ts:529
 #: client/editor/src/app/region.ts:206
 msgid "TemplateWorkbench.PartConflict"
 msgstr ""
@@ -24831,7 +24860,7 @@ msgstr ""
 
 #: client/editor/src/app/navigation-overlays.ts:198
 #: client/editor/src/app/region.ts:207
-#: client/editor/src/plugins/props.ts:71
+#: client/editor/src/plugins/props.ts:116
 msgid "TemplateWorkbench.PartUnavailable"
 msgstr ""
 
@@ -25276,9 +25305,9 @@ msgid "TermsList.LabelText"
 msgstr ""
 
 #: client/editor/src/canvas/views/categories.ts:234
-#: client/editor/src/canvas/views/latest-posts.tsx:49
-#: client/editor/src/canvas/views/rss.tsx:58
-#: client/editor/src/canvas/views/tag-cloud.tsx:49
+#: client/editor/src/canvas/views/latest-posts.tsx:50
+#: client/editor/src/canvas/views/rss.tsx:59
+#: client/editor/src/canvas/views/tag-cloud.tsx:50
 msgid "TermsList.LinksDisabled"
 msgstr ""
 

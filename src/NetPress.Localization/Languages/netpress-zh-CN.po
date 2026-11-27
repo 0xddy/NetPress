@@ -29241,3 +29241,11 @@ msgstr "模板错误"
 #: src/NetPress.Theming/FluidPageRenderer.cs
 msgid "Theming.TemplateErrorMessage"
 msgstr "页面模板无法渲染，已记录日志。"
+
+#: client/editor/src/app/actions.ts
+msgid "Files.WaitForUploadsBeforeSaving"
+msgstr "媒体仍在上传，请等待上传完成后再保存。"
+
+#: client/editor/src/app/actions.ts
+msgid "Autosave.SaveChangesToPreview"
+msgstr "此内容类型不支持自动保存预览，请先保存更改后再预览。"

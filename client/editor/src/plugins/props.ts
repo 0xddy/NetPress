@@ -10,6 +10,7 @@ import {
   useServerPreview,
   type BlockEditProps,
   type PreviewClient,
+  type PreviewDependency,
 } from "@netpress/editor-sdk";
 import type { Block } from "@netpress/editor-sdk";
 import { h } from "preact";
@@ -43,6 +44,49 @@ export interface EditPropsOptions {
   readonly initialHtml?: string | undefined;
 }
 
+const DRAFT_FREE_CORE_BLOCKS = new Set([
+  "core/rss",
+  "core/archives",
+  "core/latest-comments",
+  "core/latest-posts",
+  "core/tag-cloud",
+]);
+
+const META_ONLY_CORE_BLOCKS = new Set([
+  "core/breadcrumbs",
+  "core/calendar",
+  "core/post-title",
+  "core/post-author",
+  "core/post-author-name",
+  "core/post-author-biography",
+  "core/post-date",
+  "core/post-terms",
+  "core/post-navigation-link",
+  "core/avatar",
+  "core/comments-title",
+  "core/post-comments-count",
+  "core/post-comments-link",
+  "core/post-comments-form",
+  "core/loginout",
+  "core/search",
+  "core/site-title",
+  "core/site-tagline",
+  "core/site-logo",
+  "core/page-list",
+  "core/term-count",
+  "core/term-description",
+  "core/term-name",
+]);
+
+/** 按核心区块对当前编辑草稿的实际读取范围决定预览订阅档位；有绑定或未知/第三方区块保持完整语义。 */
+export function previewDependencyFor(block: Block, isQuery = false): PreviewDependency {
+  if (block.bindings && Object.keys(block.bindings).length > 0) return "full";
+  if (isQuery) return "meta";
+  if (DRAFT_FREE_CORE_BLOCKS.has(block.type)) return "none";
+  if (META_ONLY_CORE_BLOCKS.has(block.type)) return "meta";
+  return "full";
+}
+
 /** 绑定了当前属性的预览元素。 */
 function PreviewOf(props: {
   readonly client: PreviewClient;
@@ -59,7 +103,8 @@ function PreviewOf(props: {
   useLayoutEffect(() => partSlug ? partPreviews?.subscribe(partSlug, () => setRevision(revision => revision + 1)) : undefined,
     [partPreviews, partSlug]);
   const part = partSlug ? partPreviews?.get(partSlug) : undefined;
-  const state = useServerPreview(props.client, props.block, undefined, part);
+  const dependency = previewDependencyFor(props.block, Boolean(props.query));
+  const state = useServerPreview(props.client, props.block, undefined, part, dependency);
   const preview = props.query && state.html !== null
     ? {
         ...state,

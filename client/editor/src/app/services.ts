@@ -92,3 +92,10 @@ export function useAutosave(hub: AutosaveHub): AutosaveState {
   useEffect(() => hub.subscribe(() => setTick((t) => t + 1)), [hub]);
   return hub.get();
 }
+
+/** 订阅画布在途媒体上传状态。 */
+export function usePendingUploads(canvas: EditorStore["canvas"]): boolean {
+  const [, setTick] = useState(0);
+  useEffect(() => canvas.subscribeUploads(() => setTick((t) => t + 1)), [canvas]);
+  return canvas.hasPendingUploads();
+}

@@ -18,6 +18,7 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { blockOf, type Codec } from "../../serialize/json";
 import type { ViewContext } from "./types";
 import { RSS_EDIT_EVENT, setRssEditing } from "./rss-state";
+import { previewDependencyFor } from "../../plugins/props";
 import "./rss.css";
 
 function Preview({
@@ -29,7 +30,7 @@ function Preview({
   readonly block: Block;
   readonly title: string;
 }) {
-  const state = useServerPreview(client, block);
+  const state = useServerPreview(client, block, undefined, undefined, previewDependencyFor(block));
   return <ServerPreview state={state} title={title} emptyText={__("RssBlock.EmptyError")} />;
 }
 

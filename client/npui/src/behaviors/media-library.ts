@@ -87,10 +87,11 @@ export function init(): void {
   detailRequest += 1;
   if (!installed) {
     installed = true;
-    document.addEventListener("click", onClick);
+    // 延迟加载可能在 Blazor.start() 之后安装；click / submit 走捕获阶段，先于 Blazor 增强导航拦截。
+    document.addEventListener("click", onClick, true);
     document.addEventListener("change", onChange);
     document.addEventListener("input", onInput);
-    document.addEventListener("submit", onSubmit);
+    document.addEventListener("submit", onSubmit, true);
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("dragover", onDragOver);
     document.addEventListener("dragleave", onDragLeave);
@@ -134,6 +135,22 @@ export function init(): void {
   const modal = document.querySelector<HTMLElement>("[data-np-media-modal]");
   if (modal !== null) {
     enhanceModal(modal, false);
+  }
+
+  // 延迟加载完成前若用户已选好文件（change 已触发），初始化时立即补处理。
+  for (const input of document.querySelectorAll<HTMLInputElement>(
+    "form[data-np-media-upload] input[type='file'], input[type='file'][data-np-media-files]",
+  )) {
+    if (input.files !== null && input.files.length > 0) {
+      const files = [...input.files];
+      const form = uploadFormOf(input);
+      input.value = "";
+      if (form !== null) {
+        void uploadToPage(form, files);
+      } else {
+        void uploadToGrid(files);
+      }
+    }
   }
 }
 

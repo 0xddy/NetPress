@@ -238,7 +238,7 @@ export class PostCommentsFormView implements NodeView {
     this.queryState = undefined;
     this.queryFailed = false;
     this.paint();
-    void preview.render(block, controller.signal).then(
+    void preview.render(block, controller.signal, undefined, undefined, "meta").then(
       (result) => {
         if (controller.signal.aborted) return;
         const item = queryContextItem(result.html, query);

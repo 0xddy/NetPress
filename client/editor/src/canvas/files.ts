@@ -91,7 +91,7 @@ export function preparePastedFiles(view: EditorView, files: readonly File[]) {
           view.dispatch(tr);
           return present;
         };
-        void options.media.upload(file).then(info => {
+        void options.media.upload(file, undefined, { blockId: id }).then(info => {
           if (finish(info)) options.announce?.(sprintf(__("Files.Uploaded"), info.fileName || file.name));
         }).catch((error: unknown) => {
           if (finish(null)) options.announce?.(error instanceof Error ? error.message : __("Files.UploadFailed"));
@@ -187,7 +187,7 @@ function runUpload(
       && !bindingsOf(found.node).media && !bindingsOf(found.node).src && (found.node.type.name !== NODE_OF.file || fileWritable(view, found.node, FILE_REPLACE_KEYS, true)) ? found : null;
   };
   void options.media
-    .upload(file)
+    .upload(file, undefined, { blockId: id })
     .then((info) => {
       const found = locate();
       if (!found) return;
@@ -357,7 +357,7 @@ export function filesPlugin(options: FilesOptions): Plugin {
         if (files.length === 0) return false;
         event.preventDefault();
         const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
-        // 落在一个空的图片 / 视频块上：填进去
+        // 落在一个空的图片 / 视频块上：首张填进当前块，其余按批量插入紧随其后。
         if (coords && coords.inside >= 0) {
           const inside = view.state.doc.nodeAt(coords.inside);
           const first = files[0];
@@ -366,8 +366,16 @@ export function filesPlugin(options: FilesOptions): Plugin {
             first &&
             isEmptyMedia(inside) &&
             uploadInto(view, coords.inside, first, options)
-          )
+          ) {
+            if (files.length > 1) {
+              const filled = view.state.doc.nodeAt(coords.inside);
+              const after = filled
+                ? coords.inside + filled.nodeSize
+                : afterCurrentBlock(view.state.doc, coords.inside);
+              insertUploads(view, files.slice(1), after, options);
+            }
             return true;
+          }
         }
         const at = coords ? afterCurrentBlock(view.state.doc, coords.pos) : undefined;
         return insertUploads(view, files, at, options);
@@ -376,7 +384,7 @@ export function filesPlugin(options: FilesOptions): Plugin {
         const files = filesOf(event.clipboardData);
         if (files.length === 0) return false;
         event.preventDefault();
-        // 光标在一个空的图片 / 视频块上（节点选区）：填进去
+        // 光标在一个空的图片 / 视频块上（节点选区）：首张填进当前块，其余紧随其后。
         const { selection } = view.state;
         const first = files[0];
         if (
@@ -384,8 +392,16 @@ export function filesPlugin(options: FilesOptions): Plugin {
           first &&
           isEmptyMedia(selection.node) &&
           uploadInto(view, selection.from, first, options)
-        )
+        ) {
+          if (files.length > 1) {
+            const filled = view.state.doc.nodeAt(selection.from);
+            const after = filled
+              ? selection.from + filled.nodeSize
+              : afterCurrentBlock(view.state.doc, selection.from);
+            insertUploads(view, files.slice(1), after, options);
+          }
           return true;
+        }
         return insertUploads(view, files, undefined, options);
       },
     },

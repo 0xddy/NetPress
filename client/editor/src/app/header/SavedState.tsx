@@ -8,13 +8,14 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { openWorkspaceReview, pendingWorkspaceChanges, siteWorkspace } from "../../../../site-workspace";
 import { isPublished, retryAutosave, saveDraft, workspaceNeedsReview } from "../actions";
 import { Button } from "../components/Button";
-import { useApp, useAutosave, usePost } from "../services";
+import { useApp, useAutosave, usePendingUploads, usePost } from "../services";
 
 /** 保存状态按钮。 */
 export function SavedState() {
   const app = useApp();
   const post = usePost(app.post);
   const autosave = useAutosave(app.autosave);
+  const uploading = usePendingUploads(app.store.canvas);
   const workspace = siteWorkspace();
   const [, refresh] = useState(0);
   useLayoutEffect(() => {
@@ -35,6 +36,22 @@ export function SavedState() {
   if (isPublished(status) || status === "trashed") return null;
   const dirty = app.post.isDirty();
   const review = post.record.id !== null && workspaceNeedsReview(app, pendingWorkspaceChanges().length);
+  if (uploading) {
+    return (
+      <Button
+        class="npe-saved-state is-saving"
+        size="compact"
+        disabled
+        accessibleWhenDisabled
+        icon="cloud-upload"
+        label={__("Files.Uploading")}
+        title={__("Files.WaitForUploadsBeforeSaving")}
+        aria-live="polite"
+      >
+        <span class="npe-saved-state__text">{__("Files.Uploading")}</span>
+      </Button>
+    );
+  }
   if (post.saving === "draft" || (autosave.saving && post.saving === null)) {
     return (
       <Button

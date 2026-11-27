@@ -11,7 +11,7 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { openWorkspaceReview, pendingWorkspaceChanges, siteWorkspace } from "../../../../site-workspace";
 import { isFuture, isPublished, navigationOverlayNeedsReview, saveNavigationOverlay, update, workspaceNeedsReview } from "../actions";
 import { Button } from "../components/Button";
-import { useApp, usePost } from "../services";
+import { useApp, usePendingUploads, usePost } from "../services";
 import { openPublish } from "../sidebar/publish";
 import { useUi } from "../ui";
 import { useBlockGlobals } from "../components/useBlockGlobals";
@@ -26,6 +26,7 @@ export function PublishButton() {
   const app = useApp();
   const related = useRelatedDiscussions(app.store.canvas.relatedDiscussions);
   const post = usePost(app.post);
+  const uploading = usePendingUploads(app.store.canvas);
   const ui = useUi(app.ui);
   const narrow = useViewportMatch("(max-width: 781px)");
   const globals = useBlockGlobals(app.overlayRoot?.store ?? app.store);
@@ -48,21 +49,23 @@ export function PublishButton() {
   if ((workspace && siteEntity) || (isPublished(status) && workspaceNeedsReview(app, pending.length))) {
     const busy = siteWorkspace().reviewing || menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
     return <Button class="npe-header__publish" variant="primary" size="compact" busy={busy}
-      disabled={busy || pending.length === 0} accessibleWhenDisabled shortcut="Ctrl+S"
+      disabled={busy || uploading || pending.length === 0} accessibleWhenDisabled shortcut="Ctrl+S"
+      title={uploading ? __("Files.WaitForUploadsBeforeSaving") : undefined}
       aria-haspopup="dialog" onClick={openWorkspaceReview}>
-      {busy ? __("PublishButton.Saving") : __("Common.Save")}
+      {busy ? __("PublishButton.Saving") : uploading ? __("Files.Uploading") : __("Common.Save")}
     </Button>;
   }
   if (app.overlayRoot && overlays.active) {
     const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
     const review = navigationOverlayNeedsReview(app);
     return <Button class="npe-header__publish" variant="primary" size="compact" busy={busy}
-      disabled={busy || (!review && !overlays.dirty(overlays.active))} accessibleWhenDisabled shortcut="Ctrl+S"
+      disabled={busy || uploading || (!review && !overlays.dirty(overlays.active))} accessibleWhenDisabled shortcut="Ctrl+S"
+      title={uploading ? __("Files.WaitForUploadsBeforeSaving") : undefined}
       aria-expanded={review ? ui.publishPanel === "save" : undefined} aria-haspopup={review || undefined}
       onClick={() => {
         if (ui.publishPanel === "save") app.ui.set({ publishPanel: null });
         else void saveNavigationOverlay(app);
-      }}>{busy ? __("PublishButton.Saving") : __("Common.Save")}</Button>;
+      }}>{busy ? __("PublishButton.Saving") : uploading ? __("Files.Uploading") : __("Common.Save")}</Button>;
   }
   if (menus.pending.length || identity?.pending.length || overlays.pending.length || overlays.linkedParts.size || globals.pending || related?.pending.length || ui.publishPanel === "save") {
     const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
@@ -72,14 +75,15 @@ export function PublishButton() {
         variant="primary"
         size="compact"
         busy={busy}
-        disabled={busy}
+        disabled={busy || uploading}
         accessibleWhenDisabled
         shortcut="Ctrl+S"
+        title={uploading ? __("Files.WaitForUploadsBeforeSaving") : undefined}
         aria-expanded={ui.publishPanel === "save"}
         aria-haspopup="true"
         onClick={() => app.ui.set({ publishPanel: ui.publishPanel === "save" ? null : "save" })}
       >
-        {busy ? __("PublishButton.Saving") : __("Common.Save")}
+        {busy ? __("PublishButton.Saving") : uploading ? __("Files.Uploading") : __("Common.Save")}
       </Button>
     );
   }
@@ -91,12 +95,13 @@ export function PublishButton() {
         variant="primary"
         size="compact"
         busy={busy}
-        disabled={busy || !app.post.isDirty()}
+        disabled={busy || uploading || !app.post.isDirty()}
         accessibleWhenDisabled
         shortcut="Ctrl+S"
+        title={uploading ? __("Files.WaitForUploadsBeforeSaving") : undefined}
         onClick={() => void update(app)}
       >
-        {busy ? __("PublishButton.Saving") : __("Common.Save")}
+        {busy ? __("PublishButton.Saving") : uploading ? __("Files.Uploading") : __("Common.Save")}
       </Button>
     );
   }
@@ -105,19 +110,22 @@ export function PublishButton() {
     ? app.data.can.publish
       ? __("PublishButton.Publishing")
       : __("PublishButton.Submitting")
-    : !app.data.can.publish
-      ? (narrow ? __("Content.Publish") : __("PublishButton.SubmitForReview"))
-      : isFuture(current.publishedAt)
-        ? __("PublishButton.Schedule")
-        : __("Content.Publish");
+    : uploading
+      ? __("Files.Uploading")
+      : !app.data.can.publish
+        ? (narrow ? __("Content.Publish") : __("PublishButton.SubmitForReview"))
+        : isFuture(current.publishedAt)
+          ? __("PublishButton.Schedule")
+          : __("Content.Publish");
   return (
     <Button
       class="npe-header__publish"
       variant="primary"
       size="compact"
       busy={busy}
-      disabled={post.saving !== null}
+      disabled={post.saving !== null || uploading}
       accessibleWhenDisabled
+      title={uploading ? __("Files.WaitForUploadsBeforeSaving") : undefined}
       aria-expanded={ui.publishPanel === "pre"}
       aria-haspopup="true"
       onClick={() =>

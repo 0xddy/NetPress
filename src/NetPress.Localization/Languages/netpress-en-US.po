@@ -29241,3 +29241,11 @@ msgstr "Template Error"
 #: src/NetPress.Theming/FluidPageRenderer.cs
 msgid "Theming.TemplateErrorMessage"
 msgstr "The page template could not be rendered. Details have been logged."
+
+#: client/editor/src/app/actions.ts
+msgid "Files.WaitForUploadsBeforeSaving"
+msgstr "Media is still uploading. Wait for uploads to finish before saving."
+
+#: client/editor/src/app/actions.ts
+msgid "Autosave.SaveChangesToPreview"
+msgstr "This content type does not support autosave previews. Save your changes first to preview them."

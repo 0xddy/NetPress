@@ -9,7 +9,7 @@ import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { isFuture, publish } from "../actions";
 import { Button } from "../components/Button";
 import { PanelBody } from "../components/PanelBody";
-import { useApp, usePost } from "../services";
+import { useApp, usePendingUploads, usePost } from "../services";
 import { useUi } from "../ui";
 import { CheckboxControl, PopoverHeader, TextControl } from "./controls/controls";
 import { DocumentPanels } from "./DocumentPanels";
@@ -261,6 +261,7 @@ function PostPublish({ onClose }: { readonly onClose: () => void }) {
 function PrePublish({ onClose }: { readonly onClose: () => void }) {
   const app = useApp();
   const post = usePost(app.post);
+  const uploading = usePendingUploads(app.store.canvas);
   const [scheduleReset, setScheduleReset] = useState(0);
   const record = app.post.current();
   const zone = safeZone(app.data.site.timeZone);
@@ -307,16 +308,18 @@ function PrePublish({ onClose }: { readonly onClose: () => void }) {
             variant="primary"
             size="compact"
             busy={busy}
-            disabled={busy}
+            disabled={busy || uploading}
             accessibleWhenDisabled
+            title={uploading ? __("Files.WaitForUploadsBeforeSaving") : undefined}
             onClick={() => void publish(app)}
           >
-            {busy ? __("PublishButton.Saving") : action}
+            {busy ? __("PublishButton.Saving") : uploading ? __("Files.Uploading") : action}
           </Button>
         </div>
       </div>
       <div class="npe-publish-panel__content">
         <div class="npe-publish-panel__prepublish">
+          {uploading && <p role="status">{__("Files.WaitForUploadsBeforeSaving")}</p>}
           <div>
             <strong>{title}</strong>
           </div>

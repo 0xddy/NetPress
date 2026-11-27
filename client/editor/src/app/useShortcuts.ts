@@ -6,7 +6,7 @@ import { canRenameBlock } from "../canvas/names";
 import { visibilityTargets } from "../canvas/visibility";
 import { styleTargets } from "../canvas/styles";
 import { pasteStyles } from "../toolbar/styles";
-import { isPublished, saveDraft, saveNavigationOverlay, switchEditorMode, update, workspaceNeedsReview } from "./actions";
+import { blockedByUploads, isPublished, saveDraft, saveNavigationOverlay, switchEditorMode, update, workspaceNeedsReview } from "./actions";
 import { flushCodeDraft } from "./code-draft";
 import { blockGlobals } from "./block-global";
 import { navigationOverlays } from "./navigation-overlays";
@@ -136,7 +136,7 @@ export function useShortcuts(app: AppServices, active: boolean) {
       }
       if (mod && !event.shiftKey && !event.altKey && key === "s") {
         event.preventDefault();
-        if (!flushCodeDraft(app.ui)) return;
+        if (!flushCodeDraft(app.ui) || blockedByUploads(app)) return;
         if ((app.post.get().record.id !== null || app.overlayRoot) && workspaceNeedsReview(app, pendingWorkspaceChanges().length)) {
           openWorkspaceReview();
           return;

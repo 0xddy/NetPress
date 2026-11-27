@@ -22,13 +22,19 @@ public sealed partial class AdminShellTests
         var settings = new YieldingGeneralSettings();
         await using var site = await AdminSite.CreateAsync([], services =>
             services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(
-                (shell, _) => shell.AddScoped<IGeneralSettings>(_ => settings))), Ct);
+                (shell, _) =>
+                {
+                    shell.AddAntiforgery(options => options.HeaderName = "X-Custom-Csrf");
+                    shell.AddScoped<IGeneralSettings>(_ => settings);
+                })), Ct);
 
         var page = await site.GetAsync(AdminPaths.Login, cancellationToken: Ct);
 
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         Assert.Equal(2, settings.ReadCount);
         Assert.False(settings.ConcurrentRead);
+        Assert.Contains("name=\"np-csrf\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("data-header=\"X-Custom-Csrf\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"np-week-start\" content=\"4\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/register\">注册</a>", page.Body, StringComparison.Ordinal);
     }

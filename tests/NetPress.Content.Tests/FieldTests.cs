@@ -485,6 +485,10 @@ public sealed class FieldStoreTests
         Assert.Equal(metadata.Version + 1, changed.Version);
         Assert.Equal(metadata.Title, changed.Title);
         Assert.Equal(2, (await store.RevisionsAsync(metadata.Id, cancellationToken: Ct)).Count);
+        await Assert.ThrowsAsync<ContentConflictException>(() => store.AutosaveAsync(metadata.ToDraft() with
+        {
+            CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["来源"] = ["过期自动草稿"] },
+        }, Ct));
         var autosave = await store.AutosaveAsync(changed.ToDraft() with
         {
             CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["来源"] = ["自动草稿", ""] },

@@ -3,7 +3,7 @@
  * 启动时从 GET {apiBase}/blocks 取区块定义（取不到就用内置的核心区块镜像），再起外壳（工具条 + 画布 + 浮层）；
  * 宿主把区块树放在 `data-np-body` 指向的 textarea 里，编辑器写回去并触发 input 事件（与第 3 周编辑器的契约相同）。
  */
-import type { BlockTree } from "@netpress/editor-sdk";
+import { __, createPreviewClient, sprintf, type BlockTree } from "@netpress/editor-sdk";
 import { h, render } from "preact";
 import { createCanvas, type Canvas } from "./canvas/create";
 import type { MountContext } from "./context";
@@ -12,7 +12,6 @@ import type { BlockDefinition } from "./schema/definitions";
 import { loadCatalog } from "./schema/load";
 import { createBindingModules } from "./plugins/binding-modules";
 import { loadPalette } from "./inspector/palette";
-import { createPreviewClient } from "@netpress/editor-sdk";
 import { createAutosave, interceptPreview, type Autosave } from "./autosave/autosave";
 import type { PluginSupport } from "./canvas/views";
 import { createMediaService, nullMediaService, type MediaService } from "./media/service";
@@ -237,11 +236,37 @@ export default function mount(element: HTMLElement, context: MountContext): () =
   };
   let editor: Editor | null = null;
   let disposed = false;
-  void loadCatalog(context.apiBase).then((catalog) => {
-    if (disposed) return;
-    const plugins = createPluginSupport(context, content, catalog.bindingEditors);
-    editor = createEditor(element, catalog.items, textarea, context, { inspectorHost, content, plugins });
-  });
+  const load = () => {
+    void loadCatalog(context.apiBase).then(
+      (catalog) => {
+        if (disposed || !element.isConnected) return;
+        const plugins = createPluginSupport(context, content, catalog.bindingEditors);
+        editor = createEditor(element, catalog.items, textarea, context, { inspectorHost, content, plugins });
+      },
+      (error: unknown) => {
+        if (disposed || !element.isConnected) return;
+        console.error("[editor] 打开编辑器失败", error); // i18n: ignore — 开发者诊断。
+        const note = document.createElement("p");
+        note.className = "np-banner np-banner--danger npe-app-error";
+        note.setAttribute("role", "alert");
+        note.textContent = sprintf(
+          __("Mount.CouldNotOpenTheEditor"),
+          error instanceof Error ? error.message : String(error),
+        );
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "np-btn np-btn--sm";
+        retry.textContent = __("Preview.Retry");
+        retry.addEventListener("click", () => {
+          retry.disabled = true;
+          load();
+        });
+        note.append(" ", retry);
+        element.replaceChildren(note);
+      },
+    );
+  };
+  load();
   return () => {
     disposed = true;
     editor?.destroy();

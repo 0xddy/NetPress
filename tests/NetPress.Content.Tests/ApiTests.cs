@@ -237,8 +237,11 @@ public sealed class ContentApiTests
         Assert.Equal("Hello API 2", ApiClient.Json(updated).GetProperty("title").GetString());
         Assert.Equal(2, ApiClient.Json(updated).GetProperty("revisionCount").GetInt32());
         Assert.Equal(authorId, ApiClient.Json(updated).GetProperty("authorId").GetInt64());
+        // 正式保存后迟到的旧版本自动保存不得覆盖复活为新的备份，匹配当前版本号仍可正常自动保存（D6-BUG-07）。
+        Assert.Equal(StatusCodes.Status409Conflict, (await ApiClient.SendAsync(site, "POST", autosavePath, new { title = "迟到的旧草稿", version = 0 }, users.Editor, cancellationToken: Ct)).StatusCode);
         var history = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{postId}/revisions?autosaves=true", users.Editor, cancellationToken: Ct)).GetProperty("items").EnumerateArray().ToArray();
         Assert.Equal(authorAuto.GetProperty("id").GetInt64(), Assert.Single(history, r => r.GetProperty("kind").GetString() == "autosave").GetProperty("id").GetInt64());
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", autosavePath, new { title = "基于最新版本的自动草稿", version = 1 }, users.Author, cancellationToken: Ct)).StatusCode);
         Assert.Equal(users.Editor.GetUserId(), Assert.Single(history, r => r.GetProperty("title").GetString() == "Hello API 2").GetProperty("authorId").GetInt64());
         var summaryPath = $"/api/v1/content/post/{postId}/revisions?summary=1";
         var summaries = await ApiClient.GetAsync(site, summaryPath, users.Editor, cancellationToken: Ct);

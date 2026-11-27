@@ -60,19 +60,47 @@ export function ConflictDialog() {
 }
 
 function PostConflictDialog({ app, post }: { app: AppServices; post: PostState }) {
-  const [backup, setBackup] = useState<"saving" | "saved" | "failed">("saving");
+  const supportsAutosave = app.data.type.supports.includes("revisions");
+  const [backup, setBackup] = useState<"saving" | "saved" | "failed" | "unsupported">(
+    supportsAutosave ? "saving" : "unsupported",
+  );
   const [backupError, setBackupError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const generation = useRef(0);
+  const id = post.record.id;
   const backUp = async () => {
+    if (!supportsAutosave) return;
     const attempt = ++generation.current;
     setBackup("saving");
     setBackupError(null);
     try {
       const saver = app.autosave.current;
-      saver?.markChanged();
-      const ok = (await saver?.flush()) ?? false;
+      if (!saver || id === null) {
+        if (attempt === generation.current) setBackup("failed");
+        return;
+      }
+      let fields: Readonly<Record<string, unknown>> | undefined;
+      if (app.post.parseFields) {
+        const parsed = await app.post.parseFields();
+        if (attempt !== generation.current) return;
+        if (parsed?.errors && Object.keys(parsed.errors).length > 0) {
+          setBackup("failed");
+          setBackupError(Object.values(parsed.errors)[0] ?? __("Post.InvalidField"));
+          return;
+        }
+        if (parsed?.fields) {
+          fields = parsed.fields;
+          app.post.edit({ fields: parsed.fields });
+        }
+      }
+      const latest = await loadPost(app.context, app.data.type.name, id, app.data);
+      if (attempt !== generation.current) return;
+      saver.markChanged();
+      const ok = await saver.flush({
+        ...(fields === undefined ? {} : { fields }),
+        version: latest.version,
+      });
       if (attempt !== generation.current) return;
       setBackup(ok ? "saved" : "failed");
       if (!ok) setBackupError(app.autosave.get().error);
@@ -83,11 +111,12 @@ function PostConflictDialog({ app, post }: { app: AppServices; post: PostState }
     }
   };
   useLayoutEffect(() => {
+    if (!supportsAutosave) return;
     void backUp();
     return () => { generation.current++; };
-  }, [app]);
-  const id = post.record.id;
+  }, [app, supportsAutosave]);
   const backedUp = backup === "saved" && !app.autosave.current?.pending;
+  const canReload = backedUp || backup === "unsupported";
   const busy = loading || post.saving !== null;
   const compare =
     backedUp && id !== null && app.data.urls.revisions
@@ -122,7 +151,7 @@ function PostConflictDialog({ app, post }: { app: AppServices; post: PostState }
       <p>
         {__("ConflictDialog.ReloadingWillDiscardYourChangesOverwritingWillReplaceTheOther")}
       </p>
-      {backup === "saving" ? <p role="status">{__("ConflictDialog.BackupSaving")}</p> : backedUp ? <p role="status">
+      {backup === "unsupported" ? null : backup === "saving" ? <p role="status">{__("ConflictDialog.BackupSaving")}</p> : backedUp ? <p role="status">
         {compare ?
           // translators: {0} 是「对比两个版本」的链接。
           __("ConflictDialog.YourVersionHasBeenAutosavedYouCanBeforeDeciding")
@@ -145,7 +174,7 @@ function PostConflictDialog({ app, post }: { app: AppServices; post: PostState }
         <Button variant="tertiary" disabled={busy} onClick={() => app.post.clearConflict()}>
           {__("Common.Cancel")}
         </Button>
-        <Button variant="secondary" disabled={busy || !backedUp} onClick={() => window.location.reload()}>
+        <Button variant="secondary" disabled={busy || !canReload} onClick={() => window.location.reload()}>
           {__("ConflictDialog.Reload")}
         </Button>
         <Button variant="primary" destructive busy={busy} disabled={busy || backup === "saving"} onClick={() => void overwrite()}>

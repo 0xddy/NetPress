@@ -32,10 +32,12 @@ export const LOCAL_INTERVAL = 15_000;
 let installed = false;
 let timer: number | undefined;
 let nextRun = 0;
-let lastCompare: string | null = null;
-let saving: Promise<void> | null = null;
+let committedCompare: string | null = null;
+let autosavedCompare: string | null = null;
+let saving: Promise<boolean> | null = null;
 let localTimer: number | undefined;
 let localForm: HTMLFormElement | null = null;
+let pendingBackup: LocalBackup | null = null;
 
 /** 装上编辑页行为（幂等；事件委托装一次，换页后重新对齐本地备份与计时）。 */
 export function init(): void {
@@ -63,7 +65,9 @@ function adopt(form: HTMLFormElement | null): void {
   timer = undefined;
   window.clearInterval(localTimer);
   nextRun = Date.now() + AUTOSAVE_INTERVAL;
-  lastCompare = form === null ? null : compareString(form);
+  committedCompare = form === null ? null : compareString(form);
+  autosavedCompare = null;
+  pendingBackup = null;
   if (form !== null) {
     checkLocal(form);
     localTimer = window.setInterval(() => saveLocal(form), LOCAL_INTERVAL);
@@ -104,14 +108,27 @@ function onInput(event: Event): void {
   }
 }
 
-/** 立刻保存一次（Ctrl+S、预览）。 */
-export function triggerSave(form: HTMLFormElement): Promise<void> {
+/** 立刻保存一次（Ctrl+S、预览）；等待在途请求后若内容仍有变化会再存一次。 */
+export async function triggerSave(form: HTMLFormElement): Promise<boolean> {
   window.clearTimeout(timer);
   timer = undefined;
-  return autosave(form, true);
+  while (true) {
+    if (saving !== null) {
+      const prevOk = await saving;
+      if (compareString(form) === (autosavedCompare ?? committedCompare)) {
+        return prevOk;
+      }
+      continue;
+    }
+
+    const ok = await autosave(form, true);
+    if (!ok || compareString(form) === (autosavedCompare ?? committedCompare)) {
+      return ok;
+    }
+  }
 }
 
-async function autosave(form: HTMLFormElement, force = false): Promise<void> {
+async function autosave(form: HTMLFormElement, force = false): Promise<boolean> {
   const url = form.getAttribute("data-np-autosave");
   if (
     url === null ||
@@ -119,7 +136,7 @@ async function autosave(form: HTMLFormElement, force = false): Promise<void> {
     form.dataset["npAutosaveOwner"] === "editor" ||
     form.dataset["npSubmitting"] !== undefined
   ) {
-    return;
+    return false;
   }
 
   if (saving !== null) {
@@ -128,22 +145,24 @@ async function autosave(form: HTMLFormElement, force = false): Promise<void> {
 
   // 没变就不存（定时检查时顺延到下一个 60 秒）
   const compare = compareString(form);
-  if (compare === lastCompare) {
+  const baseline = autosavedCompare ?? committedCompare;
+  if (compare === baseline) {
     if (!force) {
       nextRun = Date.now() + AUTOSAVE_INTERVAL;
     }
 
-    return;
+    return true;
   }
 
   const status = form.querySelector<HTMLElement>("[data-np-autosave-status]");
-  const run = async (): Promise<void> => {
+  const run = async (): Promise<boolean> => {
     if (status !== null) {
       status.textContent = __("Editor.SavingDraft");
       status.hidden = false;
     }
 
     setButtonsDisabled(form, true);
+    let ok = false;
     let message = __("Editor.AnErrorOccurredWhileSaving");
     try {
       const response = await fetch(url, {
@@ -158,7 +177,8 @@ async function autosave(form: HTMLFormElement, force = false): Promise<void> {
         error?: string;
       };
       if (response.ok) {
-        lastCompare = compare;
+        ok = true;
+        autosavedCompare = compare;
         message =
           result.message ??
           (result.savedAt !== undefined
@@ -178,6 +198,7 @@ async function autosave(form: HTMLFormElement, force = false): Promise<void> {
 
     setButtonsDisabled(form, false);
     nextRun = Date.now() + AUTOSAVE_INTERVAL;
+    return ok;
   };
 
   saving = run().finally(() => {
@@ -243,7 +264,13 @@ function readLocal(key: string): LocalBackup | null {
 
 function saveLocal(form: HTMLFormElement): void {
   const key = backupKey(form);
-  if (key === null || !form.isConnected || form.dataset["npAutosaveOwner"] === "editor") {
+  // 待恢复提示仍在展示时不得用当前页面旧正文覆写 sessionStorage 中的备份。
+  if (
+    key === null ||
+    pendingBackup !== null ||
+    !form.isConnected ||
+    form.dataset["npAutosaveOwner"] === "editor"
+  ) {
     return;
   }
 
@@ -295,15 +322,18 @@ function checkLocal(form: HTMLFormElement): void {
     return;
   }
 
+  pendingBackup = stored;
   void slideDown(notice, 200);
 }
 
 function restoreLocal(form: HTMLFormElement, notice: HTMLElement): void {
   const key = backupKey(form);
-  const stored = key === null ? null : readLocal(key);
+  const stored = pendingBackup ?? (key === null ? null : readLocal(key));
   if (stored === null) {
     return;
   }
+
+  pendingBackup = null;
 
   const title = form.querySelector<HTMLInputElement>("[name='title']");
   if (title !== null && title.value !== stored.title) {
@@ -348,6 +378,7 @@ function onSubmit(event: SubmitEvent): void {
 
   window.clearTimeout(timer);
   timer = undefined;
+  pendingBackup = null;
   saveLocal(form);
   form.dataset["npSubmitting"] = "";
   // 照 post.js：按钮全部标成禁用（值照常提交），点的那个旁边转圈
@@ -454,22 +485,58 @@ function onClick(event: MouseEvent): void {
     if (
       form !== null &&
       form.hasAttribute("data-np-autosave") &&
-      compareString(form) !== lastCompare
+      form.dataset["npAutosaveOwner"] !== "editor"
     ) {
-      event.preventDefault();
-      const target = preview.target.length > 0 ? preview.target : "_blank";
-      const win = window.open("about:blank", target);
-      const url = preview.href + (preview.href.includes("?") ? "&" : "?") + "autosave=1";
-      void triggerSave(form).finally(() => {
-        if (win !== null) {
-          win.location.href = url;
-        } else {
+      const current = compareString(form);
+      if (current !== committedCompare) {
+        event.preventDefault();
+        const target = preview.target.length > 0 ? preview.target : "_blank";
+        const url = preview.href + (preview.href.includes("?") ? "&" : "?") + "autosave=1";
+        if (current === autosavedCompare) {
           window.open(url, target);
+          return;
         }
-      });
+
+        const win = window.open("", target);
+        void triggerSave(form).then((ok) => {
+          if (ok && compareString(form) === autosavedCompare) {
+            if (win !== null) {
+              if (!win.closed) {
+                win.location.href = url;
+              }
+            } else {
+              window.open(url, target);
+            }
+            return;
+          }
+
+          win?.close();
+          const status = form.querySelector<HTMLElement>("[data-np-autosave-status]");
+          if (status !== null && status.textContent) {
+            speak(status.textContent, "assertive");
+          }
+        });
+      }
     }
 
     return;
+  }
+
+  const dismissBackup = closestFrom(
+    event.target,
+    "[data-np-local-backup] [data-np-dismiss-button]",
+  );
+  if (dismissBackup !== null) {
+    const form = closestFrom(dismissBackup, FORM) as HTMLFormElement | null;
+    const key = form === null ? null : backupKey(form);
+    pendingBackup = null;
+    if (key !== null) {
+      try {
+        sessionStorage.removeItem(key);
+      } catch {
+        // 忽略
+      }
+    }
   }
 
   const restore = closestFrom(event.target, "[data-np-restore-backup]");

@@ -402,9 +402,10 @@ export class NavigationOverlays {
     const { view, codec } = session.store.canvas;
     if (isTemplatePartContentOnly(view.state) || !flushBlockHtml(view, codec)) return false;
     const doc = treeToDoc(codec, body);
-    const transaction = view.state.tr.replaceWith(0, view.state.doc.content.size, doc.content);
+    const transaction = closeHistory(view.state.tr).replaceWith(0, view.state.doc.content.size, doc.content);
     for (const key of Object.keys(doc.attrs)) transaction.setDocAttribute(key, doc.attrs[key]);
     view.dispatch(transaction);
+    view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
     return true;
   }
   rename(session: OverlaySession, title: string) {

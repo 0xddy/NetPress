@@ -7,10 +7,11 @@ import type { EditorView, NodeView } from "prosemirror-view";
 import type { BlockDefinition } from "../../schema/definitions";
 import { blockOf, type Codec } from "../../serialize/json";
 import type { ViewContext } from "./types";
+import { previewDependencyFor } from "../../plugins/props";
 import "./date-widgets.css";
 
 function Preview({ client, block, title }: { readonly client: PreviewClient; readonly block: Block; readonly title: string }) {
-  const state = useServerPreview(client, block);
+  const state = useServerPreview(client, block, undefined, undefined, previewDependencyFor(block));
   const html = document.createElement("div");
   html.innerHTML = state.html ?? "";
   const empty = html.querySelector(".npe-date-widget-empty");

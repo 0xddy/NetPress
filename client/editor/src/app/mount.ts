@@ -116,6 +116,8 @@ export function startApp(
   let store: EditorStore | null = null;
   let post: AppServices["post"] | null = null;
   let pendingHtml = false;
+  let previewBodyDirty = true;
+  let previewBody = record.body;
   let previewTimer: ReturnType<typeof setTimeout> | null = null;
   const schedulePreview = () => {
     if (previewTimer !== null) clearTimeout(previewTimer);
@@ -125,6 +127,10 @@ export function startApp(
     previewTimer = null;
     if (!post || data.region) return;
     const current = post.current();
+    if (previewBodyDirty) {
+      previewBody = canvas.getTree();
+      previewBodyDirty = false;
+    }
     plugins.preview.setContext?.({
       contentId: current.id,
       contentType: current.type,
@@ -138,7 +144,7 @@ export function startApp(
         featuredMediaId: current.featuredMediaId,
         terms: current.terms,
         fields: current.fields,
-        body: canvas.getTree(),
+        body: previewBody,
       },
     });
   };
@@ -196,9 +202,11 @@ export function startApp(
         autosave.current.markChanged();
       pendingHtml = nextPendingHtml;
       if (isInitialMathProjection(transaction)) {
+        previewBodyDirty = true;
         post?.applyMathProjection?.(canvas.getTree());
       } else if (transaction.docChanged && !transaction.getMeta("workspaceNavigationSync") &&
           !isFieldEditOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
+        previewBodyDirty = true;
         const mediaProjection = transaction.getMeta(coverColorProjection) === true || transaction.getMeta(imageSourceProjection) === true;
         const body = mediaProjection || isHistoryTransaction(transaction) ? canvas.getTree() : undefined;
         if (mediaProjection && body && post?.applyInitialMediaProjection?.(body)) return;
@@ -215,16 +223,27 @@ export function startApp(
     templateScope,
   );
   store = createStore(canvas, context, media, ui);
+  const supportsAutosave = !data.region && !navigationDocument && data.type.supports.includes("revisions");
   const startAutosave = (id: number) => {
     autosave.current?.destroy();
     autosave.current = createAutosave({
       context,
       content: { id, type: data.type.name },
       getTree: () => canvas.getTree(),
-      beforeSave: () => !hasPendingHtml(canvas.view.state) && !hasCodeDraft(ui) && !blockGlobals(store!).pending,
+      beforeSave: () =>
+        !hasPendingHtml(canvas.view.state) &&
+        !hasCodeDraft(ui) &&
+        !blockGlobals(store!).pending &&
+        !canvas.hasPendingUploads(),
       getFields: () => {
         const current = post!.current();
-        return { title: current.title, excerpt: current.excerpt, customFields: current.customFields ?? {} };
+        return {
+          title: current.title,
+          excerpt: current.excerpt,
+          fields: current.fields,
+          customFields: current.customFields ?? {},
+          version: current.version >= 0 ? current.version : undefined,
+        };
       },
       announce: announcer.announce,
       onState: (saving, ok, error) =>
@@ -240,6 +259,13 @@ export function startApp(
         ),
     });
   };
+  const unsubscribeUploads = canvas.subscribeUploads(() => {
+    if (!canvas.hasPendingUploads() && autosave.current?.pending) {
+      autosave.current.markChanged();
+    }
+  });
+  const uploadBlockMessage = () =>
+    canvas.hasPendingUploads() ? __("Files.WaitForUploadsBeforeSaving") : null;
   post = sharedTemplatePart?.post ?? (data.region
     ? createRegionStore({
         context,
@@ -252,17 +278,18 @@ export function startApp(
         data,
         initial: record,
         getBody: () => canvas.getTree(),
+        canSave: uploadBlockMessage,
         replaceUrl: (url) => {
           if (activeElement?.isConnected) window.history.replaceState(window.history.state, "", url);
         },
         onCreated: (created) => {
           content.id = created.id;
-          if (created.id !== null && !navigationDocument) startAutosave(created.id);
+          if (created.id !== null && supportsAutosave) startAutosave(created.id);
         },
       }));
   const sharedNavigation = menus && menu ? connectWorkspaceNavigation(menus, menu, canvas, post) : undefined;
   if (sharedNavigation) post = sharedNavigation.post;
-  // 所有保存入口（包括直接调用文章服务）共享源码提交门禁。
+  // 所有保存入口（包括直接调用文章服务）共享源码提交与在途上传门禁。
   const persistedPost = post;
   const hasPendingSource = () => hasPendingHtml(canvas.view.state) || hasCodeDraft(ui);
   if (!sharedTemplatePart) post = {
@@ -270,6 +297,8 @@ export function startApp(
     isDirty: () => persistedPost.isDirty() || hasPendingSource(),
     async save(kind, status) {
       if (!flushCodeDraft(ui) || !flushBlockHtml(canvas.view, canvas.codec)) return { ok: false };
+      const blocked = uploadBlockMessage();
+      if (blocked) return { ok: false, message: blocked };
       const result = await persistedPost.save(kind, status);
       // 同原生正式保存：成功后结束当前历史组，下一次编辑可撤销至刚保存的状态。
       // 自动保存不经过这里；失败或已卸载的编辑器不改变历史。
@@ -304,7 +333,7 @@ export function startApp(
       };
     },
   };
-  if (record.id !== null && !data.region && !navigationDocument) startAutosave(record.id);
+  if (record.id !== null && supportsAutosave) startAutosave(record.id);
   updatePreview();
   // 管理详情只把定位意图带到独立菜单宿主；创建的临时项目仍由作者明确保存。
   if (navigationDocument && context.user.capabilities.includes("site:themes")) {
@@ -415,6 +444,7 @@ export function startApp(
       if (!workspace) relatedDiscussions.dispose();
       globals.destroy();
       unsubscribePreview();
+      unsubscribeUploads();
       patternUpdates?.close();
       media.changes?.removeEventListener("change", refreshMediaPreview);
       postText?.destroy();
@@ -436,7 +466,6 @@ interface WorkspaceEditor {
   destroy(): void;
 }
 
-const MAX_RETAINED_EDITORS = 4;
 const retainedEditors = new Map<string, WorkspaceEditor>();
 let retainedUnloadBound = false;
 
@@ -447,17 +476,12 @@ function clearRetainedEditors(event: PageTransitionEvent): void {
 }
 
 function retainWorkspaceEditor(key: string, entry: WorkspaceEditor): void {
+  // 仅回收干净或同键旧实例，绝不按数量淘汰仍含未保存改动的根模板画布。
   for (const [existingKey, existing] of retainedEditors) {
     if (existingKey === key || !existing.pending()) {
       retainedEditors.delete(existingKey);
       if (existing !== entry) existing.destroy();
     }
-  }
-  while (retainedEditors.size >= MAX_RETAINED_EDITORS) {
-    const oldest = retainedEditors.entries().next().value;
-    if (!oldest) break;
-    retainedEditors.delete(oldest[0]);
-    oldest[1].destroy();
   }
   retainedEditors.set(key, entry);
   if (!retainedUnloadBound) {
@@ -597,34 +621,49 @@ export function mountApp(
     if (data.region?.partHistory && app.services.sharedTemplatePart?.canRefresh)
       void loadWorkspaceTemplatePart(context, data.region).catch(() => {});
   } else {
-    void (async () => {
-      try {
-        const [catalog, record] = await Promise.all([
-          loadCatalog(context.apiBase),
-          data.region
-            ? (key !== null && data.region.partHistory ? loadWorkspaceTemplatePart : loadRegion)(context, data.region)
-            : data.contentId === null
-              ? Promise.resolve({ ...emptyPost(data.type.name), commentsOpen: data.type.defaultCommentsOpen ?? true })
-              : loadPost(context, data.type.name, data.contentId, data),
-        ]);
-        if (disposed || !element.isConnected) return;
-        app = startApp(element, context, data, catalog.items, record, catalog.bindingEditors, key !== null);
-        if (register) workspace = registerWorkspaceEditor(app, key ?? editorKey(context, data));
-      } catch (error) {
-        if (disposed || !element.isConnected) return;
-        console.error("[editor] 打开编辑器失败", error); // i18n: ignore — 开发者诊断。
-        const note = document.createElement("p");
-        note.className = "np-banner np-banner--danger npe-app-error";
-        note.setAttribute("role", "alert");
-        note.textContent = sprintf(
-          __("Mount.CouldNotOpenTheEditor"),
-          error instanceof Error ? error.message : String(error),
-        );
-        const recovery = element.querySelector<HTMLTemplateElement>(":scope > template[data-np-mount-recovery]");
-        if (recovery) note.append(" ", recovery.content.cloneNode(true));
-        element.replaceChildren(note);
-      }
-    })();
+    const recovery = element.querySelector<HTMLTemplateElement>(":scope > template[data-np-mount-recovery]");
+    const load = () => {
+      void (async () => {
+        try {
+          const [catalog, record] = await Promise.all([
+            loadCatalog(context.apiBase),
+            data.region
+              ? (key !== null && data.region.partHistory ? loadWorkspaceTemplatePart : loadRegion)(context, data.region)
+              : data.contentId === null
+                ? Promise.resolve({ ...emptyPost(data.type.name), commentsOpen: data.type.defaultCommentsOpen ?? true })
+                : loadPost(context, data.type.name, data.contentId, data),
+          ]);
+          if (disposed || !element.isConnected) return;
+          app = startApp(element, context, data, catalog.items, record, catalog.bindingEditors, key !== null);
+          if (register) workspace = registerWorkspaceEditor(app, key ?? editorKey(context, data));
+        } catch (error) {
+          if (disposed || !element.isConnected) return;
+          console.error("[editor] 打开编辑器失败", error); // i18n: ignore — 开发者诊断。
+          const note = document.createElement("p");
+          note.className = "np-banner np-banner--danger npe-app-error";
+          note.setAttribute("role", "alert");
+          note.textContent = sprintf(
+            __("Mount.CouldNotOpenTheEditor"),
+            error instanceof Error ? error.message : String(error),
+          );
+          if (recovery) {
+            note.append(" ", recovery.content.cloneNode(true));
+          } else {
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "np-btn np-btn--sm";
+            retry.textContent = __("Preview.Retry");
+            retry.addEventListener("click", () => {
+              retry.disabled = true;
+              load();
+            });
+            note.append(" ", retry);
+          }
+          element.replaceChildren(note);
+        }
+      })();
+    };
+    load();
   }
   return () => {
     disposed = true;

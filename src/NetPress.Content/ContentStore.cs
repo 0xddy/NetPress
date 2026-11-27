@@ -1333,7 +1333,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             throw new ContentNotFoundException(id);
         }
 
-        if (draft.BodyUpdate != ContentBodyUpdate.Replace)
+        if (draft.BodyUpdate != ContentBodyUpdate.Replace || draft.Version >= 0)
         {
             var stored = await _db.Contents.AsNoTracking().Where(c => c.Id == id).Select(c => new { c.Version, c.Body }).SingleAsync(cancellationToken);
             if (stored.Version != draft.Version)

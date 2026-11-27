@@ -32,15 +32,28 @@ export function PreviewStyles({ styles }: { readonly styles?: readonly string[] 
   return styles?.length ? <style data-np-preview-styles>{styles.join("\n")}</style> : null;
 }
 
+/** 预览对当前编辑文章草稿的依赖级别：
+ * - "none"：不依赖当前编辑中的文章草稿，不发 draft，仅在显式 invalidate()、区块属性或版本变化时刷新；
+ * - "meta"：依赖当前文章元属性（标题、摘要、日期、作者、父级、特色图、分类、字段），省略 draft.body；
+ * - "full"（默认）：依赖完整草稿含正文（兼容未声明依赖的第三方插件）。
+ */
+export type PreviewDependency = "none" | "meta" | "full";
+
 /** 预览客户端：编辑器挂载时按宿主上下文建一个，节点视图与编辑模块共用。 */
 export interface PreviewClient {
-  render(block: Block, signal?: AbortSignal, safeHtml?: boolean, templatePart?: PreviewTemplatePart): Promise<PreviewResult>;
-  /** 外壳更新文章草稿后，清除旧预览并通知正在显示的区块。 */
+  render(
+    block: Block,
+    signal?: AbortSignal,
+    safeHtml?: boolean,
+    templatePart?: PreviewTemplatePart,
+    dependency?: PreviewDependency,
+  ): Promise<PreviewResult>;
+  /** 外壳更新文章草稿后，清除受影响档位的旧预览并通知对应订阅者。 */
   setContext?(context: PreviewContext): void;
   getContext?(): PreviewContext;
   /** 媒体等服务端派生数据改变后，清空结果并刷新当前预览。 */
   invalidate?(): void;
-  subscribe?(listener: () => void): () => void;
+  subscribe?(listener: () => void, dependency?: PreviewDependency): () => void;
 }
 
 /** 部件的画布快照；revision 区分同一引用在草稿、发布和重新加载后的输出。 */
@@ -104,43 +117,128 @@ export const nullPreviewClient: PreviewClient = {
   render: () => Promise.resolve({ html: "", cacheTags: [] }),
 };
 
+function stripDraftBody(draft: PreviewContext["draft"]): PreviewContext["draft"] {
+  if (!draft) return undefined;
+  return {
+    title: draft.title,
+    excerpt: draft.excerpt,
+    fields: draft.fields,
+    publishedAt: draft.publishedAt,
+    authorId: draft.authorId,
+    parentId: draft.parentId,
+    featuredMediaId: draft.featuredMediaId,
+    terms: draft.terms,
+  };
+}
+
+function contextKeys(context: PreviewContext): Readonly<Record<PreviewDependency, string>> {
+  return {
+    none: JSON.stringify({
+      templateSlug: context.templateSlug ?? null,
+      contentVersion: context.contentVersion ?? null,
+    }),
+    meta: JSON.stringify({
+      templateSlug: context.templateSlug ?? null,
+      contentId: context.contentId ?? null,
+      contentType: context.contentType ?? null,
+      contentVersion: context.contentVersion ?? null,
+      draft: stripDraftBody(context.draft),
+    }),
+    full: JSON.stringify(context),
+  };
+}
+
 /** 建预览客户端。 */
 export function createPreviewClient(options: PreviewClientOptions): PreviewClient {
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
-  const cache = new Map<string, { readonly revision: number | undefined; readonly result: PreviewResult }>();
+  const cache = new Map<
+    string,
+    {
+      readonly revision: number | undefined;
+      readonly dependency: PreviewDependency;
+      readonly result: PreviewResult;
+    }
+  >();
   let context: PreviewContext = {
     contentId: options.contentId ?? null,
     contentType: options.contentType ?? null,
   };
-  let contextKey = JSON.stringify(context);
-  let generation = 0;
-  const listeners = new Set<() => void>();
+  let keys = contextKeys(context);
+  const generations: Record<PreviewDependency, number> = { none: 0, meta: 0, full: 0 };
+  const listeners = new Set<{ readonly fn: () => void; readonly dependency: PreviewDependency }>();
   const invalidate = () => {
-    generation++;
+    generations.none++;
+    generations.meta++;
+    generations.full++;
     cache.clear();
-    for (const listener of listeners) listener();
+    for (const listener of listeners) listener.fn();
   };
   return {
     getContext: () => context,
     invalidate,
     setContext(next) {
-      const key = JSON.stringify(next);
-      if (key === contextKey) return;
+      const nextKeys = contextKeys(next);
+      const changed: Record<PreviewDependency, boolean> = {
+        none: nextKeys.none !== keys.none,
+        meta: nextKeys.meta !== keys.meta,
+        full: nextKeys.full !== keys.full,
+      };
+      if (!changed.none && !changed.meta && !changed.full) return;
       context = next;
-      contextKey = key;
-      invalidate();
+      keys = nextKeys;
+      if (changed.none) generations.none++;
+      if (changed.meta) generations.meta++;
+      if (changed.full) generations.full++;
+      for (const [entryKey, entry] of cache) {
+        if (changed[entry.dependency]) cache.delete(entryKey);
+      }
+      for (const listener of listeners) {
+        if (changed[listener.dependency]) listener.fn();
+      }
     },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+    subscribe(listener, dependency: PreviewDependency = "full") {
+      const entry = { fn: listener, dependency };
+      listeners.add(entry);
+      return () => listeners.delete(entry);
     },
-    render(block, signal, safeHtml, templatePart) {
-      const key = (safeHtml ? "safe:" : "") + previewKey(block) + (templatePart ? `:${templatePart.slug}` : "");
+    render(block, signal, safeHtml, templatePart, dependency: PreviewDependency = "full") {
+      const key =
+        `${dependency}:` +
+        (safeHtml ? "safe:" : "") +
+        previewKey(block) +
+        (templatePart ? `:${templatePart.slug}` : "");
       const cached = cache.get(key);
       const revision = templatePart?.revision;
       if (cached && cached.revision === revision) return Promise.resolve(cached.result);
-      const requestedContext = contextKey;
-      const requestedGeneration = generation;
+      const requestedContext = keys[dependency];
+      const requestedGeneration = generations[dependency];
+      const requestContext =
+        dependency === "none"
+          ? {
+              templateSlug: context.templateSlug,
+              ...(templatePart?.body && {
+                templatePartDraft: { slug: templatePart.slug, body: templatePart.body },
+              }),
+            }
+          : dependency === "meta"
+            ? {
+                contentId: context.contentId,
+                contentType: context.contentType,
+                templateSlug: context.templateSlug,
+                draft: stripDraftBody(context.draft),
+                ...(templatePart?.body && {
+                  templatePartDraft: { slug: templatePart.slug, body: templatePart.body },
+                }),
+              }
+            : {
+                contentId: context.contentId,
+                contentType: context.contentType,
+                templateSlug: context.templateSlug,
+                draft: context.draft,
+                ...(templatePart?.body && {
+                  templatePartDraft: { slug: templatePart.slug, body: templatePart.body },
+                }),
+              };
       const pending = (async (): Promise<PreviewResult> => {
         const response = await fetcher(`${options.apiBase}/blocks/render`, {
           method: "POST",
@@ -153,10 +251,7 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           body: JSON.stringify({
             block,
             safeHtml,
-            context: {
-              contentId: context.contentId, contentType: context.contentType, templateSlug: context.templateSlug, draft: context.draft,
-              ...(templatePart?.body && { templatePartDraft: { slug: templatePart.slug, body: templatePart.body } }),
-            },
+            context: requestContext,
           }),
           ...(signal ? { signal } : {}),
         });
@@ -174,8 +269,12 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           ...(body.styles?.length ? { styles: body.styles } : {}),
           ...(body.bindingValues?.length ? { bindingValues: body.bindingValues } : {}),
         };
-        if (requestedContext === contextKey && requestedGeneration === generation && !signal?.aborted)
-          cache.set(key, { revision, result });
+        if (
+          requestedContext === keys[dependency] &&
+          requestedGeneration === generations[dependency] &&
+          !signal?.aborted
+        )
+          cache.set(key, { revision, dependency, result });
         return result;
       })();
       // 只缓存完成的结果：两个相同区块各自拥有取消令牌，卸载一个不会取消另一个。
@@ -205,6 +304,7 @@ export function useServerPreview(
   block: Block,
   debounceMs: number = PREVIEW_DEBOUNCE,
   templatePart?: PreviewTemplatePart,
+  dependency: PreviewDependency = "full",
 ): ServerPreviewState {
   const key = previewKey(block);
   const [state, setState] = useState<{
@@ -215,7 +315,10 @@ export function useServerPreview(
   }>({ html: null, loading: true, error: null });
   const [attempt, setAttempt] = useState(0);
   const [contextVersion, setContextVersion] = useState(0);
-  useLayoutEffect(() => client.subscribe?.(() => setContextVersion((n) => n + 1)), [client]);
+  useLayoutEffect(
+    () => client.subscribe?.(() => setContextVersion((n) => n + 1), dependency),
+    [client, dependency],
+  );
   const first = useRef(true);
   const latest = useRef(block);
   latest.current = block;
@@ -227,9 +330,13 @@ export function useServerPreview(
     const run = () => {
       timer = null;
       setState((s) => ({ ...s, loading: true, error: null }));
-      const response = templatePart
-        ? client.render(latest.current, controller.signal, undefined, templatePart)
-        : client.render(latest.current, controller.signal);
+      const response = client.render(
+        latest.current,
+        controller.signal,
+        undefined,
+        templatePart,
+        dependency,
+      );
       response.then(
         (result) => {
           if (controller.signal.aborted) return;
@@ -261,7 +368,7 @@ export function useServerPreview(
       if (timer !== null) clearTimeout(timer);
       controller.abort();
     };
-  }, [client, key, attempt, contextVersion, debounceMs, templatePart]);
+  }, [client, key, attempt, contextVersion, debounceMs, templatePart, dependency]);
 
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
   return { ...state, refresh };

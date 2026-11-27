@@ -118,6 +118,10 @@ export function supportedInline(node: Node): boolean {
       (element.hasAttribute("dir") && !["ltr", "rtl"].includes(element.getAttribute("dir")!))
     )
       return false;
+  } else if (element.localName === "abbr") {
+    if (!onlyAttributes(element, ["title"])) return false;
+  } else if (element.localName === "time") {
+    if (!onlyAttributes(element, ["datetime"])) return false;
   } else if (
     ![
       "strong",

@@ -25,9 +25,11 @@ export const SHARED_SPECIFIERS: readonly string[] = [
   "prosemirror-dropcursor",
   "prosemirror-gapcursor",
   "@netpress/editor-sdk",
+  "@netpress/editor-sdk/errors",
 ];
 
-/** 给 vite / rollup 的 `external`：上面的说明符加它们的子路径。 */
+/** 给 vite / rollup 的 `external`：仅外置宿主 import map 实际提供的说明符，避免运行时无法解析未映射子路径。 */
 export function netpressExternals(): (id: string) => boolean {
-  return (id) => SHARED_SPECIFIERS.some((name) => id === name || id.startsWith(`${name}/`));
+  const shared = new Set(SHARED_SPECIFIERS);
+  return (id) => shared.has(id);
 }

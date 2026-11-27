@@ -692,6 +692,8 @@ public static class ContentEndpoints
             Body = body.Body ?? (body.Text is { } text ? BlockTree.FromText(text) : draft.Body),
             Fields = body.Fields is { } fields ? JsonFields.ToDictionary(fields) : draft.Fields,
             CustomFields = body.CustomFields is { } customFields ? customFields.ToDictionary(static pair => pair.Key, static pair => (IReadOnlyList<string>)pair.Value, StringComparer.Ordinal) : draft.CustomFields,
+            // 传入编辑基准版本号（含初始版本 0）时在存储层持锁校验，拦截正式保存后迟到的旧自动保存；旧客户端省略时用 -1 沿用原行为。
+            Version = body.Version ?? -1,
         };
     }
 

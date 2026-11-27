@@ -36,9 +36,14 @@ public sealed class AdminModuleContextFactory(IAntiforgery antiforgery, AdminOpt
         var canCreatePatterns = services?.GetService<IContentTypeRegistry>()?.Find(PatternContent.Type) is not null &&
             services.GetService<IContentAuthorizer>() is { } authorizer &&
             await authorizer.CanCreateAsync(admin.Principal, PatternContent.Type, cancellationToken);
+        var csrfTokens = http is null ? null : antiforgery.GetAndStoreTokens(http);
         return AdminModuleJson.Write(new AdminModuleContext
         {
-            Csrf = new AdminModuleCsrf { Token = http is null ? "" : antiforgery.GetAndStoreTokens(http).RequestToken ?? "" },
+            Csrf = new AdminModuleCsrf
+            {
+                Header = csrfTokens?.HeaderName is { Length: > 0 } header ? header : "X-CSRF-Token",
+                Token = csrfTokens?.RequestToken ?? "",
+            },
             User = new AdminModuleUser
             {
                 Id = admin.UserId ?? 0,

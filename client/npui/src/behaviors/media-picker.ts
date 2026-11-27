@@ -17,9 +17,9 @@ import { readString, writeString } from "./util";
 
 import {
   ApiError,
-  CSRF_HEADER,
   apiFetch,
   apiJson,
+  csrfHeader,
   csrfToken,
   problemText,
   readPaging,
@@ -1959,7 +1959,7 @@ export function upload(
     const request = new XMLHttpRequest();
     request.open("POST", "/api/v1/media");
     request.setRequestHeader("Accept", "application/json");
-    request.setRequestHeader(CSRF_HEADER, token);
+    request.setRequestHeader(csrfHeader(), token);
     request.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable && event.total > 0) {
         onProgress(event.loaded / event.total);

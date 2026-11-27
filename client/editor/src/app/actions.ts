@@ -6,12 +6,32 @@
 import { __, isAbortError, sprintf } from "@netpress/editor-sdk";
 import { flushBlockHtml } from "../canvas/inline-html";
 import { isTemplatePartContentOnly } from "../canvas/editing-mode";
+import { editPostText } from "../canvas/post-text";
 import type { AppServices } from "./services";
 import { navigationOverlays } from "./navigation-overlays";
 import { navigationMenus } from "../navigation-menus";
 import { canReviewWorkspace, openWorkspaceReview } from "../../../site-workspace";
 import { flushCodeDraft } from "./code-draft";
 import { blockGlobals } from "./block-global";
+
+/** 可视化标题与代码编辑器共用的标题编辑入口：同步文章状态与自动保存脏标记。 */
+export function editPostTitle(app: AppServices, raw: string): void {
+  const title = raw.replace(/[\r\n]+/g, " ");
+  const canvas = app.store.canvas;
+  if (canvas.postText) editPostText(canvas.view, canvas.postText, "title", title);
+  else app.post.edit({ title });
+  app.autosave.current?.markChanged();
+}
+
+/** 任一画布仍有在途媒体上传时，阻止保存并提示作者等待。 */
+export function blockedByUploads(app: AppServices, key = "editor-save"): boolean {
+  const root = app.overlayRoot ?? app;
+  if (!app.store.canvas.hasPendingUploads() && !root.store.canvas.hasPendingUploads()) return false;
+  const message = __("Files.WaitForUploadsBeforeSaving");
+  app.notices.notify(message, undefined, key, { persistent: true });
+  app.announce(message);
+  return true;
+}
 
 /** 切换整页编辑模式前提交区块源码，验证失败时保留当前界面。 */
 export function switchEditorMode(app: AppServices, mode: "visual" | "code"): void {
@@ -104,7 +124,7 @@ export async function saveNavigationOverlay(app: AppServices): Promise<boolean> 
   const session = overlays.active;
   const root = overlays.root;
   if (!app.overlayRoot || !session || session.app !== app || overlays.busy ||
-    root.post.get().saving !== null || navigationMenus(root.context).busy || blockGlobals(root.store).busy || !flushCodeDraft(app.ui)) return false;
+    root.post.get().saving !== null || navigationMenus(root.context).busy || blockGlobals(root.store).busy || !flushCodeDraft(app.ui) || blockedByUploads(app)) return false;
   if (navigationOverlayNeedsReview(app)) {
     app.ui.set({ publishPanel: "save" });
     return false;
@@ -145,7 +165,7 @@ function reviewRelatedDiscussions(app: AppServices): boolean {
 
 /** 保存草稿（未发布的内容；待审的保持待审）。 */
 export async function saveDraft(app: AppServices): Promise<boolean> {
-  if (!flushCodeDraft(app.ui) || reviewRelatedDiscussions(app)) return false;
+  if (!flushCodeDraft(app.ui) || blockedByUploads(app) || reviewRelatedDiscussions(app)) return false;
   const outcome = await app.post.save("draft");
   if (!outcome.ok) {
     if (outcome.message) failed(app, outcome.message);
@@ -165,7 +185,7 @@ export async function saveDraft(app: AppServices): Promise<boolean> {
 
 /** 已发布内容的「保存」。 */
 export async function update(app: AppServices): Promise<boolean> {
-  if (!flushCodeDraft(app.ui) || reviewRelatedDiscussions(app)) return false;
+  if (!flushCodeDraft(app.ui) || blockedByUploads(app) || reviewRelatedDiscussions(app)) return false;
   const outcome = await app.post.save("save");
   if (!outcome.ok) {
     if (outcome.message) failed(app, outcome.message);
@@ -184,7 +204,7 @@ export async function update(app: AppServices): Promise<boolean> {
 
 /** 发布（不能发布的提交审核；发布时间在将来的计划）。成功后打开「发布之后」面板。 */
 export async function publish(app: AppServices): Promise<boolean> {
-  if (!flushCodeDraft(app.ui) || reviewRelatedDiscussions(app)) return false;
+  if (!flushCodeDraft(app.ui) || blockedByUploads(app) || reviewRelatedDiscussions(app)) return false;
   const current = app.post.current();
   const target = !app.data.can.publish
     ? STATUS.pending
@@ -261,13 +281,21 @@ export function openPreview(app: AppServices): void {
     window.open(previewUrl(currentId), "np-preview");
     return;
   }
+  if (blockedByUploads(app, "editor-preview")) return;
+  const supportsRevisions = app.data.type.supports.includes("revisions");
+  if (currentId !== null && !supportsRevisions && isPublished(app.post.get().record.status)) {
+    const message = __("Autosave.SaveChangesToPreview");
+    app.notices.notify(message, undefined, "editor-preview", { persistent: true });
+    app.announce(message);
+    return;
+  }
   // 空地址只取得窗口；已有预览窗也不会先被重新导航到 about:blank。
   const popup = window.open("", "np-preview");
   void (async () => {
     try {
       let id = currentId;
       let autosaved = false;
-      if (id === null) {
+      if (id === null || (!supportsRevisions && !isPublished(app.post.get().record.status))) {
         if (!(await saveDraft(app))) {
           popup?.close();
           return;

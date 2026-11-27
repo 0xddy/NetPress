@@ -31,6 +31,13 @@ export function csrfToken(): string | null {
   return token.length > 0 ? token : null;
 }
 
+/** 读页面配置的防伪请求头名；缺省为 <see cref="CSRF_HEADER"/>。 */
+export function csrfHeader(): string {
+  const meta = document.querySelector<HTMLMetaElement>(CSRF_META);
+  const name = meta?.dataset["header"]?.trim() ?? "";
+  return name.length > 0 ? name : CSRF_HEADER;
+}
+
 /** 调 API：同源 cookie、Accept: application/json，非安全方法自动带防伪头。 */
 export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? "GET").toUpperCase();
@@ -45,7 +52,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
       throw new ApiError(0, __("Api.ThePageIsMissingAnAntiForgeryTokenPleaseReload"));
     }
 
-    headers.set(CSRF_HEADER, token);
+    headers.set(csrfHeader(), token);
   }
 
   try {

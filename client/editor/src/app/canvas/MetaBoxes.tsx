@@ -182,6 +182,7 @@ export function MetaBoxes() {
           (!result.errors || Object.keys(result.errors).length === 0)
         ) {
           app.post.edit({ fields: result.fields });
+          app.autosave.current?.markChanged();
         }
       } catch {
         // 输入时的网络或解析失败保持当前预览，保存时再报告错误。
@@ -203,7 +204,10 @@ export function MetaBoxes() {
       const dirty = app.post.markFieldsChanged(values);
       if (lastValues && sameFieldFormValues(values, lastValues)) return;
       lastValues = values;
-      if (dirty) schedulePreview();
+      if (dirty) {
+        app.autosave.current?.markChanged();
+        schedulePreview();
+      }
       else cancelPreview();
     };
     const submit = (event: Event) => event.preventDefault();

@@ -91,33 +91,42 @@ export default function mount(element: HTMLElement, context: MountContext): () =
   const compare = new URLSearchParams(window.location.search).get("compare");
   const revisionSource = themeRevisionSource(element, context, payload);
   const revisionEntity = revisionSource ? element.dataset.npContentId : undefined;
-  element.querySelector<HTMLElement>(".pg-revisions__nojs")?.setAttribute("hidden", "");
+  const fallback = element.querySelector<HTMLElement>(".pg-revisions__nojs");
+  fallback?.setAttribute("hidden", "");
   const host = document.createElement("div");
   host.className = "npe-rev-host";
   element.appendChild(host);
   // 播报区放在 Preact 接管的容器旁边（不然重画时会被拿掉）
   const announcer = createAnnouncer(element);
   let disposed = false;
-  void loadDefinitions(context.apiBase).then((definitions) => {
-    if (disposed) return;
-    render(
-      h(RevisionsApp, {
-        context,
-        contentType,
-        contentId,
-        editUrl,
-        payload,
-        definitions,
-        compare,
-        search: window.location.search,
-        restoredMessage: element.dataset.npRestored,
-        revisionSource,
-        replaceUrl: (query: string) => replaceRevisionUrl(query, revisionEntity),
-        announce: announcer.announce,
-      }),
-      host,
-    );
-  });
+  void loadDefinitions(context.apiBase).then(
+    (definitions) => {
+      if (disposed) return;
+      render(
+        h(RevisionsApp, {
+          context,
+          contentType,
+          contentId,
+          editUrl,
+          payload,
+          definitions,
+          compare,
+          search: window.location.search,
+          restoredMessage: element.dataset.npRestored,
+          revisionSource,
+          replaceUrl: (query: string) => replaceRevisionUrl(query, revisionEntity),
+          announce: announcer.announce,
+        }),
+        host,
+      );
+    },
+    (error: unknown) => {
+      if (disposed) return;
+      console.warn("[revisions] 取不到区块定义，回退到服务端页面", error); // i18n: ignore — 开发者诊断。
+      host.remove();
+      fallback?.removeAttribute("hidden");
+    },
+  );
   return () => {
     disposed = true;
     render(null, host);

@@ -26,6 +26,7 @@ export type {
   PreviewClient,
   PreviewClientOptions,
   PreviewContext,
+  PreviewDependency,
   PreviewResult,
   PreviewTemplatePart,
   ServerPreviewProps,

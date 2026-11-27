@@ -21,16 +21,12 @@ import * as dismiss from "./behaviors/dismiss";
 import * as editor from "./behaviors/editor";
 import * as health from "./behaviors/health";
 import * as hint from "./behaviors/hint";
-import * as imageEdit from "./behaviors/image-edit";
-import * as fileEditor from "./behaviors/file-editor";
 import * as inlineEdit from "./behaviors/inline-edit";
 import * as leave from "./behaviors/leave";
 import * as lists from "./behaviors/lists";
 import * as liveSearch from "./behaviors/live-search";
 import * as longOps from "./behaviors/long";
 import * as mediaField from "./behaviors/media-field";
-import * as mediaLibrary from "./behaviors/media-library";
-import * as mediaPicker from "./behaviors/media-picker";
 import * as menus from "./behaviors/menus";
 import * as modulePage from "./behaviors/module";
 import * as permalinks from "./behaviors/permalinks";
@@ -52,7 +48,6 @@ import * as siteWorkspace from "./behaviors/site-workspace";
 import * as slide from "./behaviors/slide";
 import * as templateWizard from "./behaviors/template-wizard";
 import * as themes from "./behaviors/themes";
-import * as themeDesign from "./behaviors/theme-design";
 import * as tagSuggest from "./behaviors/tag-suggest";
 import * as toast from "./behaviors/toast";
 import * as toggle from "./behaviors/toggle";
@@ -89,6 +84,77 @@ declare global {
 
 let scheduled = false;
 
+/** 重模块按页面标记延迟导入并复用 Promise，兼容 Blazor 增强导航且不阻塞普通后台页。 */
+function lazyBehavior(selector: string, load: () => Promise<{ init(): void }>): () => void {
+  let pending: Promise<{ init(): void }> | null = null;
+  let loaded: { init(): void } | null = null;
+  return () => {
+    if (loaded !== null) {
+      loaded.init();
+      return;
+    }
+
+    if (document.querySelector(selector) === null) {
+      return;
+    }
+
+    pending ??= load().then(
+      (mod) => {
+        loaded = mod;
+        return mod;
+      },
+      (error: unknown) => {
+        pending = null;
+        throw error;
+      },
+    );
+    void pending.then((mod) => mod.init());
+  };
+}
+
+interface MediaPickerModule {
+  init(): void;
+  pickMedia(options?: PickOptions): Promise<MediaChoice[] | null>;
+}
+
+let mediaPickerPending: Promise<MediaPickerModule> | null = null;
+let mediaPickerLoaded: MediaPickerModule | null = null;
+
+function loadMediaPicker(): Promise<MediaPickerModule> {
+  if (mediaPickerLoaded !== null) {
+    return Promise.resolve(mediaPickerLoaded);
+  }
+
+  mediaPickerPending ??= import("./behaviors/media-picker").then(
+    (mod) => {
+      mediaPickerLoaded = mod;
+      return mod;
+    },
+    (error: unknown) => {
+      mediaPickerPending = null;
+      throw error;
+    },
+  );
+  return mediaPickerPending;
+}
+
+const initThemeDesign = lazyBehavior(
+  "form[data-np-theme-design]",
+  () => import("./behaviors/theme-design"),
+);
+const initFileEditor = lazyBehavior(
+  "[data-np-file-warning], form[data-np-file-editor]",
+  () => import("./behaviors/file-editor"),
+);
+const initImageEdit = lazyBehavior(
+  "[data-np-image-edit]",
+  () => import("./behaviors/image-edit"),
+);
+const initMediaLibrary = lazyBehavior(
+  "[data-np-media-grid], form[data-np-media-upload], [data-np-media-find], [data-np-media-attach], [data-np-media-modal], [data-np-media-add], [data-np-media-bulk]",
+  () => import("./behaviors/media-library"),
+);
+
 function init(): void {
   // 有脚本的标记：菜单的悬停弹出交给 hoverIntent（没有脚本时 CSS 按 :hover 弹出）
   document.documentElement.classList.add("np-js");
@@ -115,17 +181,17 @@ function init(): void {
   pluginInstall.init();
   pluginModal.init();
   themes.init();
-  themeDesign.init();
+  initThemeDesign();
   templateWizard.init();
   tree.init();
-  fileEditor.init();
+  initFileEditor();
   saveState.init();
   longOps.init();
   editor.init();
   copy.init();
-  mediaPicker.init();
-  mediaLibrary.init();
-  imageEdit.init();
+  mediaPickerLoaded?.init();
+  initMediaLibrary();
+  initImageEdit();
   mediaField.init();
   menus.init();
   modulePage.init();
@@ -162,7 +228,10 @@ function schedule(): void {
   }, 0);
 }
 
-window.npui = { toast: toast.toast, pickMedia: mediaPicker.pickMedia };
+window.npui = {
+  toast: toast.toast,
+  pickMedia: async (options?: PickOptions) => (await loadMediaPicker()).pickMedia(options),
+};
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", init, { once: true });

@@ -351,7 +351,7 @@ export class GalleryView implements NodeView {
     this.pending = [...this.pending, entry];
     this.render();
     void this.context.media
-      .upload(file, undefined, { signal: entry.controller.signal })
+      .upload(file, undefined, { signal: entry.controller.signal, blockId: String(this.node.attrs.id) })
       .then((info) => {
         this.pending = this.pending.filter((item) => item !== entry);
         if (this.destroyed) return;

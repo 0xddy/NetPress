@@ -138,6 +138,8 @@ export interface PostStore {
   trash(): Promise<SaveOutcome>;
   /** 元框字段的来源（插件字段）。 */
   setFieldsProvider(provider: (() => Promise<FieldsResult>) | null, readForm?: () => FieldFormValues): void;
+  /** 解析当前元框中的声明字段（冲突备份与正式保存共用同一规则）；无元框时返回 null。 */
+  parseFields?(): Promise<FieldsResult | null>;
   /** 把冲突状态清掉（用户选了「取消」之后）。 */
   clearConflict(): void;
   /** 覆盖别人的改动：换成服务端现在的版本号，下次保存就盖过去。 */
@@ -238,6 +240,8 @@ export interface PostStoreOptions {
   readonly initial: PostRecord;
   /** 画布当前的区块树。 */
   readonly getBody: () => BlockTree;
+  /** 保存前阻塞校验（例如画布仍有媒体在上传）；返回提示语即阻止本次保存。 */
+  readonly canSave?: (() => string | null) | undefined;
   /** 新建的内容存好之后（改地址栏、开自动保存）。 */
   readonly onCreated?: ((record: PostRecord) => void) | undefined;
   readonly fetcher?: typeof fetch | undefined;
@@ -301,6 +305,13 @@ export function createPostStore(options: PostStoreOptions): PostStore {
   ): Promise<SaveOutcome> {
     if (state.saving || (kind === "trash" && (state.record.id === null || !data.can.delete)))
       return { ok: false };
+    if (kind !== "trash") {
+      const blocked = options.canSave?.();
+      if (blocked) {
+        set({ error: blocked });
+        return { ok: false, message: blocked };
+      }
+    }
     set({ saving: kind, error: null });
     try {
       // 元框发出解析请求时已经截取表单值；等待期间的画布字段输入属于下一次保存。
@@ -319,6 +330,13 @@ export function createPostStore(options: PostStoreOptions): PostStore {
         if (parsed.fields) fields = parsed.fields;
         refreshPreview = parsed.refreshPreview;
         acceptSavedFields = parsed.acceptSavedFields;
+      }
+      if (kind !== "trash") {
+        const blocked = options.canSave?.();
+        if (blocked) {
+          set({ saving: null, error: blocked });
+          return { ok: false, message: blocked };
+        }
       }
       const post = current();
       const sentEdits = state.edits;
@@ -473,6 +491,9 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       fieldsProvider = provider;
       readFormValues = readForm;
       if (!savedFormValues) savedFormValues = readForm?.();
+    },
+    async parseFields() {
+      return fieldsProvider ? await fieldsProvider() : null;
     },
     clearConflict() {
       if (state.conflict) set({ conflict: false });

@@ -4,11 +4,12 @@
  * 聚焦时设置栏切回「文章」标签。
  */
 import { __ } from "@netpress/editor-sdk";
-import { editPostText, closePostTextHistory, postTextHistoryKey } from "../../canvas/post-text";
+import { closePostTextHistory, postTextHistoryKey } from "../../canvas/post-text";
 import { TextSelection } from "prosemirror-state";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { isEmptyParagraph } from "../../canvas/blocks";
 import { nodeName } from "../../schema/schema";
+import { editPostTitle } from "../actions";
 import { useApp, usePost } from "../services";
 
 function clean(text: string): string {
@@ -37,11 +38,7 @@ export function PostTitle({ templateLevel }: { readonly templateLevel?: number }
   const onInput = () => {
     const el = element.current;
     if (!el || composing.current) return;
-    const text = clean(el.textContent ?? "");
-    const canvas = app.store.canvas;
-    if (canvas.postText) editPostText(canvas.view, canvas.postText, "title", text);
-    else app.post.edit({ title: text });
-    app.autosave.current?.markChanged();
+    editPostTitle(app, el.textContent ?? "");
   };
 
   const toFirstBlock = () => {

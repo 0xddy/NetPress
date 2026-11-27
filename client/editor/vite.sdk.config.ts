@@ -20,7 +20,7 @@ export default defineConfig({
     sourcemap: true,
     minify: "esbuild",
     rollupOptions: {
-      external: SHARED_SPECIFIERS.filter((name) => name !== "@netpress/editor-sdk"),
+      external: SHARED_SPECIFIERS.filter((name) => name !== "@netpress/editor-sdk" && name !== "@netpress/editor-sdk/errors"),
     },
   },
 });

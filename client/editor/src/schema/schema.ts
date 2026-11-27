@@ -1139,6 +1139,26 @@ const MARKS: Record<string, MarkSpec> = {
   kbd: { parseDOM: [{ tag: "kbd" }], toDOM: () => ["kbd", 0] },
   sub: { parseDOM: [{ tag: "sub" }], toDOM: () => ["sub", 0] },
   sup: { parseDOM: [{ tag: "sup" }], toDOM: () => ["sup", 0] },
+  abbr: {
+    attrs: { title: { default: null } },
+    parseDOM: [
+      {
+        tag: "abbr",
+        getAttrs: (element) => ({ title: element.getAttribute("title") }),
+      },
+    ],
+    toDOM: (mark) => ["abbr", mark.attrs.title ? { title: mark.attrs.title } : {}, 0],
+  },
+  time: {
+    attrs: { datetime: { default: null } },
+    parseDOM: [
+      {
+        tag: "time",
+        getAttrs: (element) => ({ datetime: element.getAttribute("datetime") }),
+      },
+    ],
+    toDOM: (mark) => ["time", mark.attrs.datetime ? { datetime: mark.attrs.datetime } : {}, 0],
+  },
 };
 
 /** 由区块定义生成 schema。 */
@@ -1180,8 +1200,17 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
     ...definitions.filter(definition => definition.name === "core/paragraph"),
     ...definitions.filter(definition => definition.name !== "core/paragraph"),
   ];
+  const seenBlocks = new Map<string, string>();
   for (const definition of orderedDefinitions) {
     const name = nodeName(definition.name);
+    const existing = seenBlocks.get(name);
+    if (existing && existing !== definition.name) {
+      throw new Error(`Block node name collision: "${existing}" and "${definition.name}" both map to "${name}".`);
+    }
+    if (!existing && name in nodes) {
+      throw new Error(`Block node name collision: "${definition.name}" conflicts with reserved node "${name}".`);
+    }
+    seenBlocks.set(name, definition.name);
     const model = canvasModel(definition);
     const spec: NodeSpec = { attrs: nodeAttrs(definition), toDOM: toDOM(definition) };
     spec.multiple = definition.supports?.multiple !== false;

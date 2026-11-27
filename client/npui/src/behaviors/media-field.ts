@@ -11,7 +11,6 @@
 import { __ } from "@netpress/i18n";
 
 import { closestFrom } from "./util";
-import { pickMedia } from "./media-picker";
 import { chooseSiteIcon } from "./site-icon";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -75,6 +74,7 @@ async function choose(field: HTMLElement, mime: string): Promise<void> {
   // 窗口标题与主按钮可由字段给（WordPress 特色图片：「特色图片」「设置特色图片」）
   const title = field.dataset["npMediaTitle"];
   const button = field.dataset["npMediaButton"];
+  const { pickMedia } = await import("./media-picker");
   const chosen = await pickMedia({
     multiple: false,
     ...(mime.length > 0 ? { mime } : {}),

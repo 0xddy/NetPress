@@ -58,6 +58,7 @@ import { joinListItemTextBackward } from "./lists";
 import { clearFormats, removeLink } from "./marks";
 import { blockMarksPlugin, decorationsPlugin } from "./decorations";
 import { blockHtmlPlugin } from "./inline-html";
+import { createUploadTracker } from "./uploads";
 import { imageCaptionPlugin, leaveHiddenImageCaption } from "./image-caption";
 import { imageDimensionHistoryPlugin, prepareImageDimensionHistory } from "./image-dimensions";
 import { quoteCitationPlugin } from "./quote-citation";
@@ -192,6 +193,12 @@ export interface Canvas {
   getTree(): BlockTree;
   /** 换一棵树（撤销历史清空）。 */
   setTree(tree: BlockTree | null): void;
+  /** 用可撤销的独立历史事务替换整棵文档树（代码模式应用源码时保留编辑历史）。 */
+  replaceTree(tree: BlockTree | null): void;
+  /** 当前画布（含未删除区块的在途上传）是否仍有未完成的媒体上传。 */
+  hasPendingUploads(): boolean;
+  /** 订阅在途上传状态变化。 */
+  subscribeUploads(listener: () => void): () => void;
   /** 在模板正文槽内显示同一份文档，调用方负责核对实体归属与递归边界。 */
   createMirror(element: HTMLElement): CanvasMirror;
   destroy(): void;
@@ -496,7 +503,18 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     search: (query) => searchCatalog(catalog.filter((item) => !canvasPreferences(activeView?.state).hiddenBlockTypes.includes(item.definition.name)), query),
     onInsert: (key) => void pushRecent(key, undefined, canvasPreferences(activeView?.state).scope),
   };
-  const media = options.media ?? nullMediaService;
+  let activeView: EditorView | undefined;
+  const uploads = createUploadTracker(() => activeView?.state.doc);
+  const rawMedia = options.media ?? nullMediaService;
+  const media: MediaService = {
+    ...rawMedia,
+    get canPick() {
+      return rawMedia.canPick;
+    },
+    upload(file, onProgress, metadata) {
+      return uploads.track(rawMedia.upload(file, onProgress, metadata), metadata?.blockId ?? null);
+    },
+  };
   fileMediaScopes.set(codec, media);
   shortcodeMedia.set(codec, media);
   const patterns = options.patterns ?? nullPatternService;
@@ -519,7 +537,6 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     const views = makeNodeViews(viewEvents);
     return options.projectViews?.(views) ?? views;
   };
-  let activeView: EditorView | undefined;
   const plugins = (partContentOnly = options.partContentOnly) => [
     nativeSelectionPlugin(),
     editingModePlugin(options.isIsolatedEditor, options.patternInstance?.fields, options.inlinePatternSections, partContentOnly),
@@ -617,6 +634,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       for (const mirror of mirrors) mirror.view.updateState(view.state);
       if (before) animateMove(view, before);
       if (next === previous) return;
+      if (next.doc !== previous.doc) uploads.syncDoc(next.doc);
       if (options.bindingForm)
         writeFieldEdits(
           options.bindingForm,
@@ -679,8 +697,23 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
           view.editable,
         ),
       );
+      uploads.syncDoc(view.state.doc);
       for (const mirror of mirrors) mirror.view.updateState(view.state);
     },
+    replaceTree(tree) {
+      if (view.isDestroyed) return;
+      const doc = treeToDoc(codec, tree);
+      const attrsChanged = Object.keys(doc.attrs).some((key) => doc.attrs[key] !== view.state.doc.attrs[key]);
+      if (!attrsChanged && doc.content.eq(view.state.doc.content)) return;
+      const tr = closeHistory(view.state.tr).replaceWith(0, view.state.doc.content.size, doc.content);
+      for (const key of Object.keys(doc.attrs)) {
+        if (doc.attrs[key] !== view.state.doc.attrs[key]) tr.setDocAttribute(key, doc.attrs[key]);
+      }
+      view.dispatch(tr);
+      view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
+    },
+    hasPendingUploads: () => uploads.hasPending(view.state.doc),
+    subscribeUploads: (listener) => uploads.subscribe(listener),
     createMirror(host) {
       if (view.isDestroyed) throw new Error("Cannot mirror a destroyed canvas");
       const mirrorEvents = new EventTarget();

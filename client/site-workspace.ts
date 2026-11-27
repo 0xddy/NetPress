@@ -34,10 +34,18 @@ declare global {
   }
 }
 
+const RELATED_PATTERN_PATH = /^\/admin\/(?:patterns|content\/pattern)\/[1-9][0-9]*$/;
+
+/** Normalizes canonical and legacy related pattern editor routes. */
+export function relatedPatternPath(url: URL): string | null {
+  const path = url.pathname.replace(/\/$/, "");
+  return RELATED_PATTERN_PATH.test(path) ? path : null;
+}
+
 /** A related pattern is a full, same-origin admin editor hosted by this workspace. */
 export function relatedPatternOwner(): Window | null {
   return window.frameElement?.parentElement?.hasAttribute("data-np-related-pattern") === true &&
-    /^\/admin\/content\/pattern\/[1-9][0-9]*\/?$/.test(location.pathname) &&
+    relatedPatternPath(new URL(location.href)) !== null &&
     new URLSearchParams(location.search).get("np-related-editor") === "1" ? window.parent : null;
 }
 
@@ -104,7 +112,7 @@ export function isWorkspaceUrl(url: URL): boolean {
   if (SITE_EDITOR.test(url.pathname)) return true;
   if (url.searchParams.get("editor") !== "block") return false;
   if (/^\/admin\/content\/navigation\/\d+\/?$/.test(url.pathname)) return true;
-  if (!/^\/admin\/content\/(?:page|pattern)\/(?:new|\d+)\/?$/.test(url.pathname)) return false;
+  if (!/^\/admin\/(?:pages|patterns|content\/(?:page|pattern))\/(?:new|\d+)\/?$/.test(url.pathname)) return false;
   const back = url.searchParams.get("siteEditorBack");
   return back !== null && SITE_EDITOR.test(back.split(/[?#]/, 1)[0] ?? "");
 }

@@ -1,6 +1,8 @@
 import { __ } from "@netpress/editor-sdk";
 import { useCallback, useLayoutEffect, useState } from "preact/hooks";
-import { notifyWorkspace, relatedPatternOwner, siteWorkspace } from "../../../site-workspace";
+import { notifyWorkspace, relatedPatternOwner, relatedPatternPath, siteWorkspace } from "../../../site-workspace";
+
+export { relatedPatternPath };
 
 interface PatternFrame {
   readonly section: HTMLElement;
@@ -20,13 +22,6 @@ declare global {
   interface Window {
     netpressRelatedPatterns?: PatternEditors;
   }
-}
-
-const patternPath = /^\/admin\/(?:patterns|content\/pattern)\/[1-9][0-9]*$/;
-
-export function relatedPatternPath(url: URL): string | null {
-  const path = url.pathname.replace(/\/$/, "");
-  return patternPath.test(path) ? path : null;
 }
 
 const owner = () => relatedPatternOwner() ?? window;
@@ -100,7 +95,9 @@ export function openRelatedPattern(path: string, trigger: HTMLElement): void {
   const host = owner();
   const document = host.document;
   const slot = document.getElementById("np-related-pattern-editors");
-  if (!slot || !patternPath.test(path) || isRelatedPatternOpen(path)) return;
+  const normalized = relatedPatternPath(new URL(path, location.origin));
+  if (!slot || !normalized || isRelatedPatternOpen(normalized)) return;
+  path = normalized;
   const session = editors();
   let editor = session.frames.get(path);
   if (!editor) {

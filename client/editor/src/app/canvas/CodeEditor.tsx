@@ -7,7 +7,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from "preact/ho
 import { Button } from "../components/Button";
 import { useApp, usePost } from "../services";
 import { navigationOverlays } from "../navigation-overlays";
-import { switchEditorMode } from "../actions";
+import { editPostTitle, switchEditorMode } from "../actions";
 import { registerCodeDraft } from "../code-draft";
 import { hasBlockTreeBlocks } from "../../serialize/json";
 
@@ -40,7 +40,7 @@ export function CodeEditor() {
         if (!overlays.active || !overlays.replaceBody(overlays.active, tree))
           throw new Error(__("Actions.SavingFailed"));
       } else {
-        canvas.setTree(tree);
+        canvas.replaceTree(tree);
       }
     } catch (error) {
       setError(
@@ -84,9 +84,7 @@ export function CodeEditor() {
           aria-label={__("CodeEditor.AddTitle")}
           value={app.post.current().title}
           onInput={(event) =>
-            app.post.edit({
-              title: (event.target as HTMLTextAreaElement).value.replace(/[\r\n]+/g, " "),
-            })
+            editPostTitle(app, (event.target as HTMLTextAreaElement).value)
           }
         />
       )}

@@ -13,8 +13,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    @* 后台脚本用登录 cookie 调 REST API 时带的防伪令牌（头名 X-CSRF-Token，见 ApiOptions.CsrfHeaderName） *@
-    <meta name="np-csrf" content="@_csrf" data-header="X-CSRF-Token" />
+    @* 后台脚本用登录 cookie 调 REST API 时带的防伪令牌（头名取自防伪配置，缺省 X-CSRF-Token） *@
+    <meta name="np-csrf" content="@_csrf" data-header="@_csrfHeader" />
     @* 站点时区现在的 UTC 偏移（分钟）：日期选择器的「现在」「今天」按站点时区算 *@
     <meta name="np-utc-offset" content="@Clock.OffsetMinutes" />
     @* 一周从哪天开始（0 = 周日，常规选项）：日期选择器的星期表头按它排 *@
@@ -43,6 +43,7 @@
 
 @code {
     private string _csrf = "";
+    private string _csrfHeader = "X-CSRF-Token";
     private string _nonce = "";
     private string _iconUrl = "/favicon.ico";
     private bool _ready;
@@ -53,7 +54,15 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _csrf = HttpContext is { } http ? Antiforgery.GetAndStoreTokens(http).RequestToken ?? "" : "";
+        if (HttpContext is { } http)
+        {
+            var tokens = Antiforgery.GetAndStoreTokens(http);
+            _csrf = tokens.RequestToken ?? "";
+            if (!string.IsNullOrWhiteSpace(tokens.HeaderName))
+            {
+                _csrfHeader = tokens.HeaderName;
+            }
+        }
         _nonce = HttpContext is { } current ? AdminNonce.For(current) : Nonce.Value;
         // 静态 SSR 可在根组件第一次 await 时渲染子组件。先加载日期和时间格式，再让路由组件查询同一请求作用域的数据。
         var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
