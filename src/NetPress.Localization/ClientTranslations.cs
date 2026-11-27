@@ -14,17 +14,18 @@ internal sealed class ClientTranslations(TranslationCatalogs catalogs, IStringLo
     public string ToJson()
     {
         var locale = (localizer as PoStringLocalizer)?.Locale ?? RequestLocale.Current ?? options.SourceLocale;
+        var version = catalogs.Version;
+        if (_cache.TryGetValue(locale, out var cached) && cached.Version == version)
+        {
+            return cached.Json;
+        }
+
         var domains = catalogs.Domains.Order(StringComparer.Ordinal).ToDictionary(
             static domain => domain,
             domain => string.Equals(locale, options.SourceLocale, StringComparison.OrdinalIgnoreCase)
                 ? catalogs.Get(domain, locale)
                 : (IReadOnlyList<PoCatalog>)[.. catalogs.Get(domain, locale), .. catalogs.Get(domain, options.SourceLocale)],
             StringComparer.Ordinal);
-        var version = catalogs.Version;
-        if (_cache.TryGetValue(locale, out var cached) && cached.Version == version)
-        {
-            return cached.Json;
-        }
 
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -44,7 +45,11 @@ internal sealed class ClientTranslations(TranslationCatalogs catalogs, IStringLo
         }
 
         var json = Encoding.UTF8.GetString(buffer.ToArray());
-        _cache[locale] = (version, json);
+        if (catalogs.Version == version)
+        {
+            _cache[locale] = (version, json);
+        }
+
         return json;
     }
 

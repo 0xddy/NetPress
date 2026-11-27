@@ -272,6 +272,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
         var now = _time.GetUtcNow();
         var publishedAt = draft.PublishedAt ?? (draft.Status == ContentStatus.Published ? before?.PublishedAt ?? now : null);
+        if (draft.Status == ContentStatus.Scheduled && publishedAt is null)
+        {
+            return ContentSaveResult.Rejected(["定时发布必须指定发布时间"]);
+        }
 
         if (row is null)
         {
@@ -428,12 +432,22 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 }
             }
 
-            if (changeTerms || before?.IsPublished != (row.Status == ContentStatus.Published))
+            var wasPublished = before?.IsPublished == true;
+            var isPublished = row.Status == ContentStatus.Published;
+            if (wasPublished || isPublished)
             {
-                var affected = draft.Terms.Values.SelectMany(static ids => ids);
-                if (before is not null)
-                    affected = affected.Concat(before.Terms.Values.SelectMany(static ids => ids));
-                await RecountTermsAsync(affected.ToHashSet(), cancellationToken);
+                var beforeTerms = wasPublished
+                    ? before!.Terms.Values.SelectMany(static ids => ids).ToHashSet()
+                    : [];
+                var afterTerms = isPublished
+                    ? draft.Terms.Values.SelectMany(static ids => ids).ToHashSet()
+                    : [];
+                var added = afterTerms.Where(id => !beforeTerms.Contains(id)).ToList();
+                var removed = beforeTerms.Where(id => !afterTerms.Contains(id)).ToList();
+                if (added.Count > 0 || removed.Count > 0)
+                {
+                    await AdjustTermCountsAsync(added, removed, cancellationToken);
+                }
             }
             change = new ContentSaved(Map(row, draft.Terms), before, before is null);
             foreach (var participant in _commitParticipants)
@@ -1114,44 +1128,63 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
     private async Task<bool> DeleteAsync(long id, int? expectedVersion, CancellationToken cancellationToken)
     {
-        var row = await _db.Contents.SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
-        if (row is null)
-        {
-            return false;
-        }
-
-        if (expectedVersion is { } version && row.Version != version)
-            throw new ContentConflictException(id, version);
-        var termIds = await _db.ContentTerms.AsNoTracking().Where(l => l.ContentId == id).Select(static l => l.TermId).ToListAsync(cancellationToken);
         try
         {
-            await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
-            _db.Contents.Remove(row);
-            await _db.SaveChangesAsync(cancellationToken);
-            await RecountTermsAsync(termIds, cancellationToken);
-            foreach (var participant in _commitParticipants)
-                await participant.PrepareDeleteAsync(new ContentRef(row.Id, row.Type), cancellationToken);
-            if (transaction is not null)
-                await transaction.CommitAsync(cancellationToken);
+            return await _db.SaveBatchAsync(async ct =>
+            {
+                var row = await _db.Contents.SingleOrDefaultAsync(c => c.Id == id, ct);
+                if (row is null)
+                {
+                    return (false, false);
+                }
+
+                if (expectedVersion is { } version && row.Version != version)
+                {
+                    throw new ContentConflictException(id, version);
+                }
+
+                var wasPublished = row.Status == ContentStatus.Published;
+                var termIds = wasPublished
+                    ? await _db.ContentTerms.AsNoTracking().Where(l => l.ContentId == id).Select(static l => l.TermId).ToListAsync(ct)
+                    : [];
+                var deletedRef = new ContentRef(row.Id, row.Type);
+
+                // 先通知提交参与者（例如媒体清理需在级联删除 media_files 前读取物理文件路径并清理特色图引用）。
+                foreach (var participant in _commitParticipants)
+                {
+                    await participant.PrepareDeleteAsync(deletedRef, ct);
+                }
+
+                _db.Contents.Remove(row);
+                await _db.SaveChangesAsync(ct);
+                if (termIds.Count > 0)
+                {
+                    await AdjustTermCountsAsync([], termIds, ct);
+                }
+
+                await _db.AfterSaveAsync(async token =>
+                {
+                    if (deletedRef.Type == "media")
+                    {
+                        _siteSnapshots?.Refresh();
+                    }
+
+                    InvalidateQueries(deletedRef.Type);
+                    await _hooks.DoAsync(ContentHooks.Deleted.For(deletedRef.Type), deletedRef, token);
+                }, ct);
+                return (true, true);
+            }, cancellationToken);
         }
         catch (DbUpdateConcurrencyException) when (expectedVersion.HasValue)
         {
             _db.ChangeTracker.Clear();
             throw new ContentConflictException(id, expectedVersion.Value);
         }
-        catch
+        catch (DbUpdateConcurrencyException)
         {
             _db.ChangeTracker.Clear();
-            throw;
+            return false;
         }
-        await _db.AfterSaveAsync(async token =>
-        {
-            if (row.Type == "media")
-                _siteSnapshots?.Refresh();
-            InvalidateQueries(row.Type);
-            await _hooks.DoAsync(ContentHooks.Deleted.For(row.Type), new ContentRef(row.Id, row.Type), token);
-        }, cancellationToken);
-        return true;
     }
 
     /// <inheritdoc />
@@ -1614,24 +1647,19 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         return result ?? terms;
     }
 
-    /// <summary>重算这些术语挂着的已发布内容数。</summary>
-    private async Task RecountTermsAsync(IReadOnlyCollection<long> termIds, CancellationToken cancellationToken)
+    /// <summary>按增减差量原子更新术语的已发布内容数，避免并发保存时以绝对计数覆盖彼此增量。</summary>
+    private async Task AdjustTermCountsAsync(List<long> increment, List<long> decrement, CancellationToken cancellationToken)
     {
-        if (termIds.Count == 0)
+        if (increment.Count > 0)
         {
-            return;
+            await _db.Terms.Where(t => increment.Contains(t.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, static t => t.Count + 1), cancellationToken);
         }
 
-        var published = ContentStatus.Published;
-        var counts = await _db.ContentTerms.AsNoTracking()
-            .Where(l => termIds.Contains(l.TermId) && _db.Contents.Any(c => c.Id == l.ContentId && c.Status == published))
-            .GroupBy(static l => l.TermId)
-            .Select(static g => new { TermId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(static x => x.TermId, static x => x.Count, cancellationToken);
-        foreach (var termId in termIds)
+        if (decrement.Count > 0)
         {
-            var count = counts.GetValueOrDefault(termId);
-            await _db.Terms.Where(t => t.Id == termId && t.Count != count).ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, count), cancellationToken);
+            await _db.Terms.Where(t => decrement.Contains(t.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, static t => t.Count > 0 ? t.Count - 1 : 0), cancellationToken);
         }
     }
 
@@ -1646,7 +1674,12 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         async ValueTask<IReadOnlyList<long>> ReadAsync(CancellationToken ct)
         {
             var taxonomyName = taxonomy.Name;
-            var ids = new HashSet<long>(filter.Ids);
+            var ids = new HashSet<long>();
+            if (filter.Ids.Count > 0)
+            {
+                var requestedIds = filter.Ids;
+                ids.UnionWith(await source.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomyName && requestedIds.Contains(t.Id)).Select(static t => t.Id).ToListAsync(ct));
+            }
             if (filter.Slugs.Count > 0)
             {
                 var slugs = filter.Slugs;

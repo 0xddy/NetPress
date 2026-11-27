@@ -50,13 +50,25 @@ public sealed class PluginCircuitBreakerTests
         var breaker = await BreakerAsync(site);
         Assert.Contains(site.Shell.Plugins, p => p.Context.Id == dependent);
 
+        // —— 步骤：旧 Shell 的故障上报器在 Shell 切换后不会污染或熔断新 Shell ——
+        var retiredReporter = site.Shell.Services.GetRequiredService<IPluginFaultReporter>();
+        var reloaded = await site.ShellHost.ReloadAsync(site.Shell.Descriptor with { Version = site.Shell.Descriptor.Version + 1 }, site.Store, Ct);
+        Assert.True(reloaded.Succeeded, reloaded.Error?.Message);
+        for (var i = 0; i < 3; i++)
+        {
+            retiredReporter.Report(faulty, new InvalidOperationException("已退役 Shell 任务失败"));
+        }
+        Assert.False(site.ShellHost.Current.Hooks.Faults.IsFaulted(faulty));
+        Assert.Equal(0, breaker.Trips);
+        Assert.Contains(site.ShellHost.Current.Plugins, p => p.Context.Id == faulty);
+
         Fault(site, 3);
 
         // —— 步骤：出错的插件与依赖它的插件都从描述里拿掉，Shell 重建 ——
         await WaitForLogAsync(sink, "已被熔断停用");
         Assert.Equal([TestPlugin.IdOf<AlphaPlugin>()], site.ShellHost.Current.Plugins.Select(static p => p.Context.Id));
-        Assert.Equal(2, site.ShellHost.Current.Descriptor.Version);
-        Assert.Equal(2, site.Store.Current!.Version);
+        Assert.Equal(3, site.ShellHost.Current.Descriptor.Version);
+        Assert.Equal(3, site.Store.Current!.Version);
         Assert.DoesNotContain(site.Store.Current.Plugins, p => p.Id == faulty);
         Assert.Equal(1, breaker.Trips);
 

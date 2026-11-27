@@ -27,10 +27,21 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
 
     private List<Func<CancellationToken, Task>>? _afterBatch;
 
-    /// <summary>同一作用域内提交一组保存，并在事务提交后刷新运行时和发出通知。</summary>
+    /// <summary>同一作用域内提交一组保存，并在最外层事务提交后刷新运行时和发出通知；嵌套调用复用外层事务。</summary>
     public async Task<T> SaveBatchAsync<T>(Func<CancellationToken, Task<(bool Commit, T Result)>> save, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (Database.CurrentTransaction is not null)
+        {
+            var beforeCount = _afterBatch?.Count ?? 0;
+            var nested = await save(cancellationToken);
+            if (!nested.Commit && _afterBatch is not null && _afterBatch.Count > beforeCount)
+            {
+                _afterBatch.RemoveRange(beforeCount, _afterBatch.Count - beforeCount);
+            }
+            return nested.Result;
+        }
+
         var afterCommit = new List<Func<CancellationToken, Task>>();
         T result;
         await using (var transaction = await Database.BeginTransactionAsync(cancellationToken))

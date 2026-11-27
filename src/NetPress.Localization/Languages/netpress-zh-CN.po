@@ -12353,6 +12353,11 @@ msgstr "使用自定义固定链接时需要一个结构标签。"
 msgid "PermalinkSettings.TheStructureMustContainPostnameOrPostId"
 msgstr "结构里要有 %postname% 或 %post_id%。"
 
+#. 固定链接不能只使用 /%post_id%/（会与年份归档冲突），请加上前缀，例如 /archives/%post_id%。
+#: src/NetPress.Admin/Services/PermalinkSettingsService.cs:117
+msgid "PermalinkSettings.BarePostIdConflictsWithDateArchives"
+msgstr "固定链接不能只使用 /%post_id%/（会与年份归档冲突），请加上前缀，例如 /archives/%post_id%。"
+
 #. 秒数，形如 33。
 #: src/NetPress.Admin/Components/Pages/PermalinkSettingsPage.razor:122
 msgid "PermalinkSettingsPage.ANumberOfSecondsSuchAs"

@@ -6,7 +6,7 @@ using NetPress.Data.Entities;
 
 namespace NetPress.Contents;
 
-/// <summary><see cref="IContentIndexer"/> 的实现：按 ID 分批（每批 200 条）整体重写一个内容类型的字段索引行，每批一个事务；做完让该类型的查询缓存失效。</summary>
+/// <summary><see cref="IContentIndexer"/> 的实现：按 ID 分批读取（每批 200 条）并在事务外计算索引值，再逐条短事务行锁核对版本后重写索引行；做完让该类型的查询缓存失效。</summary>
 public sealed class ContentIndexer : IContentIndexer
 {
     private const int BatchSize = 200;
@@ -47,32 +47,51 @@ public sealed class ContentIndexer : IContentIndexer
                 .Where(c => c.Type == typeName && c.Id > lastId)
                 .OrderBy(static c => c.Id)
                 .Take(BatchSize)
-                .Select(static c => new { c.Id, c.Fields })
+                .Select(static c => new { c.Id, c.Version, c.Fields })
                 .ToListAsync(cancellationToken);
             if (batch.Count == 0)
             {
                 break;
             }
 
-            var ids = batch.Select(static b => b.Id).ToList();
-            await using (var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null)
+            var prepared = batch.Select(item => (
+                item.Id,
+                item.Version,
+                Rows: _fields.IndexValues(definition, ContentStore.DeserializeFields(item.Fields)).ToList()
+            )).ToList();
+
+            foreach (var item in prepared)
             {
-                await _db.ContentFieldIndex.Where(i => ids.Contains(i.ContentId)).ExecuteDeleteAsync(cancellationToken);
-                foreach (var item in batch)
+                cancellationToken.ThrowIfCancellationRequested();
+                await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+                if (!await _db.LockContentForAutosaveAsync(item.Id, typeName, cancellationToken))
                 {
-                    foreach (var (field, value) in _fields.IndexValues(definition, ContentStore.DeserializeFields(item.Fields)))
+                    continue;
+                }
+
+                var currentVersion = await _db.Contents.AsNoTracking()
+                    .Where(c => c.Id == item.Id && c.Type == typeName)
+                    .Select(static c => (int?)c.Version)
+                    .SingleOrDefaultAsync(cancellationToken);
+                if (currentVersion != item.Version)
+                {
+                    // 快照后内容已被并发保存，保存方已写入新索引；跳过避免旧快照覆盖新索引。
+                    continue;
+                }
+
+                await _db.ContentFieldIndex.Where(i => i.ContentId == item.Id).ExecuteDeleteAsync(cancellationToken);
+                foreach (var (field, value) in item.Rows)
+                {
+                    _db.ContentFieldIndex.Add(new ContentFieldIndexRecord
                     {
-                        _db.ContentFieldIndex.Add(new ContentFieldIndexRecord
-                        {
-                            ContentId = item.Id,
-                            Type = typeName,
-                            Field = field,
-                            ValueText = value.Text,
-                            ValueNumber = value.Number,
-                            ValueTime = value.Time?.UtcDateTime,
-                            ValueRef = value.Reference,
-                        });
-                    }
+                        ContentId = item.Id,
+                        Type = typeName,
+                        Field = field,
+                        ValueText = value.Text,
+                        ValueNumber = value.Number,
+                        ValueTime = value.Time?.UtcDateTime,
+                        ValueRef = value.Reference,
+                    });
                 }
 
                 await _db.SaveChangesAsync(cancellationToken);
@@ -80,11 +99,16 @@ public sealed class ContentIndexer : IContentIndexer
                 {
                     await transaction.CommitAsync(cancellationToken);
                 }
+
+                foreach (var entry in _db.ChangeTracker.Entries<ContentFieldIndexRecord>().ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
+
+                processed++;
             }
 
-            _db.ChangeTracker.Clear();
-            processed += batch.Count;
-            lastId = ids[^1];
+            lastId = batch[^1].Id;
         }
 
         _cache.RemoveByTag(CacheTags.Type(typeName));

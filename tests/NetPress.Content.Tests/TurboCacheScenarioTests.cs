@@ -1145,8 +1145,16 @@ public sealed class TurboCacheScenarioTests
 
     private sealed class AuthSqlCounter : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
     {
+        private static readonly AsyncLocal<AuthSqlCounter?> Active = new();
+        private readonly AuthSqlCounter? _previous;
         private readonly List<IDisposable> _subscriptions = [];
         private int _count;
+
+        private AuthSqlCounter()
+        {
+            _previous = Active.Value;
+            Active.Value = this;
+        }
 
         public int Count => Volatile.Read(ref _count);
 
@@ -1169,7 +1177,8 @@ public sealed class TurboCacheScenarioTests
 
         public void OnNext(KeyValuePair<string, object?> value)
         {
-            if (string.Equals(value.Key, RelationalEventId.CommandExecuting.Name, StringComparison.Ordinal)
+            if (ReferenceEquals(Active.Value, this)
+                && string.Equals(value.Key, RelationalEventId.CommandExecuting.Name, StringComparison.Ordinal)
                 && value.Value is CommandEventData data
                 && data.Command.CommandText.Contains("users", StringComparison.OrdinalIgnoreCase))
             {
@@ -1183,6 +1192,7 @@ public sealed class TurboCacheScenarioTests
 
         public void Dispose()
         {
+            Active.Value = _previous;
             foreach (var sub in _subscriptions)
                 sub.Dispose();
         }

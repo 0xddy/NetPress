@@ -84,6 +84,8 @@ public sealed class TransferTests
             var reply = (await comments.SaveAsync(new CommentDraft(post.Id) { UserId = authorId, Body = "谢谢", Status = CommentStatus.Approved, ParentId = first.Id }, Ct)).Comment!;
             replyAt = new DateTimeOffset(2025, 10, 27, 8, 30, 0, TimeSpan.Zero);
             Assert.False((await comments.SaveAsync(reply.ToDraft() with { CreatedAt = replyAt }, Ct)).Vetoed);
+            // 仅发表评论、未发文章的注册用户（editor）也应导出到 wp:author
+            Assert.False((await comments.SaveAsync(new CommentDraft(post.Id) { UserId = sourceUsers.Editor.GetUserId(), Body = "编辑补充", Status = CommentStatus.Approved }, Ct)).Vetoed);
             Assert.False((await comments.SaveAsync(new CommentDraft(post.Id) { AuthorName = "访客乙", AuthorEmail = "b@example.com", Body = "待审", Status = CommentStatus.Pending }, Ct)).Vetoed);
             var coverReply = (await comments.SaveAsync(new CommentDraft(cover.Id) { Imported = true, AuthorName = "读者乙", AuthorEmail = "reply@example.com", Body = "封面回复", Status = CommentStatus.Pending }, Ct)).Comment!;
             var coverRoot = (await comments.SaveAsync(new CommentDraft(cover.Id) { Imported = true, AuthorName = "读者甲", AuthorEmail = "reader@example.com", Body = "封面留言", Status = CommentStatus.Approved }, Ct)).Comment!;
@@ -113,7 +115,8 @@ public sealed class TransferTests
         Assert.Contains("<wp:post_password><![CDATA[open-sesame]]></wp:post_password>", wxr, StringComparison.Ordinal);
         Assert.Contains("<wp:is_sticky>1</wp:is_sticky>", wxr, StringComparison.Ordinal);
         Assert.Contains("<wp:comment_author_IP><![CDATA[203.0.113.9]]></wp:comment_author_IP>", wxr, StringComparison.Ordinal);
-        Assert.Equal(5, CountOf(wxr, "<wp:comment>"));
+        Assert.Contains("<wp:author_login><![CDATA[editor]]></wp:author_login>", wxr, StringComparison.Ordinal);
+        Assert.Equal(6, CountOf(wxr, "<wp:comment>"));
         XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
         XNamespace excerptNamespace = "http://wordpress.org/export/1.2/excerpt/";
         var exportedCover = XDocument.Parse(wxr).Descendants("item").Single(static item => item.Element("title")?.Value == "封面");
@@ -143,14 +146,14 @@ public sealed class TransferTests
         {
             var importer = scope.ServiceProvider.GetRequiredService<IWxrImporter>();
             var inspection = await importer.InspectAsync(new MemoryStream(Encoding.UTF8.GetBytes(wxr)), Ct);
-            Assert.Equal(["author"], inspection.Authors.Select(static a => a.Login));
-            Assert.Equal((1, 2, 1, 5, 4), (inspection.Posts, inspection.Pages, inspection.Attachments, inspection.Comments, inspection.Terms));
+            Assert.Equal(["editor", "author"], inspection.Authors.Select(static a => a.Login));
+            Assert.Equal((1, 2, 1, 6, 4), (inspection.Posts, inspection.Pages, inspection.Attachments, inspection.Comments, inspection.Terms));
 
             report = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(wxr)), new WxrImportOptions { FetchAttachments = true, FallbackAuthorId = targetUsers.Admin.GetUserId() }, Ct);
         }
 
         Assert.Empty(report.Problems);
-        Assert.Equal((3, 1, 5, 3, 0, 0), (report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped));
+        Assert.Equal((3, 1, 6, 3, 0, 0), (report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped));
         Assert.Equal([mediaUrl], fetcher.Requested);
 
         await using (var scope = target.CreateScope())
@@ -191,12 +194,13 @@ public sealed class TransferTests
             Assert.Equal(ContentStatus.Draft, team.Status);
 
             var comments = await scope.ServiceProvider.GetRequiredService<ICommentStore>().QueryAsync(new CommentQuery { ContentId = post.Id, PageSize = 10 }, Ct);
-            Assert.Equal(3, comments.Total);
+            Assert.Equal(4, comments.Total);
             var first = comments.Items.Single(static c => c.AuthorName == "访客甲");
             var reply = comments.Items.Single(static c => c.ParentId is not null);
             Assert.Equal((CommentStatus.Approved, "https://a.example.com", "203.0.113.9", first.Id), (first.Status, first.AuthorUrl, first.AuthorIp, reply.ParentId));
             Assert.Equal(replyAt, reply.CreatedAt);
             Assert.Equal(targetUsers.Author.GetUserId(), reply.UserId);
+            Assert.Equal(targetUsers.Editor.GetUserId(), comments.Items.Single(static c => c.Body == "编辑补充").UserId);
             Assert.Equal(CommentStatus.Pending, comments.Items.Single(static c => c.AuthorName == "访客乙").Status);
         }
 
@@ -304,6 +308,147 @@ public sealed class TransferTests
         Assert.Contains("href=\"/block-post\"", archive.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("href=\"/hello-world\"", archive.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("href=\"/about\"", archive.Body, StringComparison.Ordinal);
+
+        // —— 步骤：深层编码分类树（>8层 + 百分号中文父别名）、重复 wp:post_id 评论隔离、以及中断重试补全评论 ——
+        const string edgeWxr = """
+            <?xml version="1.0" encoding="UTF-8" ?>
+            <rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wp="http://wordpress.org/export/1.2/">
+            <channel>
+              <title>边界测试</title>
+              <link>https://edge.example.com</link>
+              <wp:wxr_version>1.2</wp:wxr_version>
+              <wp:base_site_url>https://edge.example.com</wp:base_site_url>
+              <wp:category><wp:term_id>110</wp:term_id><wp:category_nicename><![CDATA[deep-10]]></wp:category_nicename><wp:category_parent><![CDATA[deep-9]]></wp:category_parent><wp:cat_name><![CDATA[层10]]></wp:cat_name></wp:category>
+              <wp:category><wp:term_id>109</wp:term_id><wp:category_nicename><![CDATA[deep-9]]></wp:category_nicename><wp:category_parent><![CDATA[deep-8]]></wp:category_parent><wp:cat_name><![CDATA[层9]]></wp:cat_name></wp:category>
+              <wp:category><wp:term_id>108</wp:term_id><wp:category_nicename><![CDATA[deep-8]]></wp:category_nicename><wp:category_parent><![CDATA[deep-7]]></wp:category_parent><wp:cat_name><![CDATA[层8]]></wp:cat_name></wp:category>
+              <wp:category><wp:term_id>107</wp:term_id><wp:category_nicename><![CDATA[deep-7]]></wp:category_nicename><wp:category_parent><![CDATA[deep-6]]></wp:category_parent><wp:cat_name><![CDATA[层7]]></wp:cat_name></wp:category>
+              <wp:category><wp:term_id>106</wp:term_id><wp:category_nicename><![CDATA[deep-6]]></wp:category_nicename><wp:category_parent><![CDATA[deep-5]]></wp:category_parent><wp:cat_name><![CDATA[层6]]></wp:cat_name></wp:category>
+              <wp:category><wp:term_id>105</wp:term_id><wp:category_nicename><![CDATA[deep-5]]></wp:category_nicename><wp:category_parent><![CDATA[deep-4]]></wp:category_parent><wp:cat_name><![CDATA[层5]]></wp:cat_name></wp:category>
+              <wp:category><wp:term_id>104</wp:term_id><wp:category_nicename><![CDATA[deep-4]]></wp:category_nicename><wp:category_parent><![CDATA[deep-3]]></wp:category_parent><wp:cat_name><![CDATA[层4]]></wp:cat_name></wp:category>
+              <wp:category><wp:term_id>103</wp:term_id><wp:category_nicename><![CDATA[deep-3]]></wp:category_nicename><wp:category_parent><![CDATA[deep-2]]></wp:category_parent><wp:cat_name><![CDATA[层3]]></wp:cat_name></wp:category>
+              <wp:category><wp:term_id>102</wp:term_id><wp:category_nicename><![CDATA[deep-2]]></wp:category_nicename><wp:category_parent><![CDATA[%e4%b8%ad%e6%96%87%e6%a0%b9]]></wp:category_parent><wp:cat_name><![CDATA[层2]]></wp:cat_name></wp:category>
+              <wp:category><wp:term_id>101</wp:term_id><wp:category_nicename><![CDATA[%e4%b8%ad%e6%96%87%e6%a0%b9]]></wp:category_nicename><wp:category_parent><![CDATA[]]></wp:category_parent><wp:cat_name><![CDATA[中文根]]></wp:cat_name></wp:category>
+              <item>
+                <title>同号甲</title>
+                <content:encoded><![CDATA[<p>甲正文</p>]]></content:encoded>
+                <wp:post_id>500</wp:post_id>
+                <wp:post_date_gmt><![CDATA[2024-02-01 00:00:00]]></wp:post_date_gmt>
+                <wp:post_name><![CDATA[dup-alpha]]></wp:post_name>
+                <wp:status><![CDATA[publish]]></wp:status>
+                <wp:post_type><![CDATA[post]]></wp:post_type>
+                <wp:comment>
+                  <wp:comment_id>5001</wp:comment_id>
+                  <wp:comment_author><![CDATA[甲读者]]></wp:comment_author>
+                  <wp:comment_date_gmt><![CDATA[2024-02-01 01:00:00]]></wp:comment_date_gmt>
+                  <wp:comment_content><![CDATA[只属于甲]]></wp:comment_content>
+                  <wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+                  <wp:comment_type><![CDATA[comment]]></wp:comment_type>
+                  <wp:comment_parent>0</wp:comment_parent>
+                </wp:comment>
+              </item>
+              <item>
+                <title>同号乙</title>
+                <content:encoded><![CDATA[<p>乙正文</p>]]></content:encoded>
+                <wp:post_id>500</wp:post_id>
+                <wp:post_date_gmt><![CDATA[2024-02-02 00:00:00]]></wp:post_date_gmt>
+                <wp:post_name><![CDATA[dup-beta]]></wp:post_name>
+                <wp:status><![CDATA[publish]]></wp:status>
+                <wp:post_type><![CDATA[post]]></wp:post_type>
+                <wp:comment>
+                  <wp:comment_id>5002</wp:comment_id>
+                  <wp:comment_author><![CDATA[乙读者]]></wp:comment_author>
+                  <wp:comment_date_gmt><![CDATA[2024-02-02 01:00:00]]></wp:comment_date_gmt>
+                  <wp:comment_content><![CDATA[只属于乙]]></wp:comment_content>
+                  <wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+                  <wp:comment_type><![CDATA[comment]]></wp:comment_type>
+                  <wp:comment_parent>0</wp:comment_parent>
+                </wp:comment>
+              </item>
+            </channel>
+            </rss>
+            """;
+
+        const string resumeWxr = """
+            <?xml version="1.0" encoding="UTF-8" ?>
+            <rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wp="http://wordpress.org/export/1.2/">
+            <channel>
+              <title>续传测试</title>
+              <link>https://resume.example.com</link>
+              <wp:wxr_version>1.2</wp:wxr_version>
+              <wp:base_site_url>https://resume.example.com</wp:base_site_url>
+              <item>
+                <title>中断文章</title>
+                <content:encoded><![CDATA[<p>正文</p>]]></content:encoded>
+                <wp:post_id>700</wp:post_id>
+                <wp:post_date_gmt><![CDATA[2024-03-01 00:00:00]]></wp:post_date_gmt>
+                <wp:post_name><![CDATA[interrupted-post]]></wp:post_name>
+                <wp:status><![CDATA[publish]]></wp:status>
+                <wp:post_type><![CDATA[post]]></wp:post_type>
+                <wp:comment>
+                  <wp:comment_id>7001</wp:comment_id>
+                  <wp:comment_author><![CDATA[续传读者]]></wp:comment_author>
+                  <wp:comment_date_gmt><![CDATA[2024-03-01 02:00:00]]></wp:comment_date_gmt>
+                  <wp:comment_content><![CDATA[中断后补录的评论]]></wp:comment_content>
+                  <wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+                  <wp:comment_type><![CDATA[comment]]></wp:comment_type>
+                  <wp:comment_parent>0</wp:comment_parent>
+                </wp:comment>
+              </item>
+            </channel>
+            </rss>
+            """;
+
+        await using (var scope = target.CreateScope())
+        {
+            var importer = scope.ServiceProvider.GetRequiredService<IWxrImporter>();
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+
+            var edgeReport = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(edgeWxr)), new WxrImportOptions(), Ct);
+            Assert.Equal(2, edgeReport.Contents);
+            Assert.Equal(2, edgeReport.Comments);
+            var leaf = await terms.FindAsync("category", "deep-10", Ct);
+            Assert.NotNull(leaf);
+            var depth = 1;
+            var cursor = leaf;
+            while (cursor.ParentId is { } pid)
+            {
+                cursor = (await terms.GetAsync(pid, Ct))!;
+                depth++;
+            }
+            Assert.Equal(10, depth);
+            Assert.Equal("中文根", cursor.Slug);
+
+            var dupAlpha = (await contents.FindAsync("post", "dup-alpha", Ct))!;
+            var dupBeta = (await contents.FindAsync("post", "dup-beta", Ct))!;
+            Assert.Equal(["只属于甲"], (await comments.QueryAsync(new CommentQuery { ContentId = dupAlpha.Id }, Ct)).Items.Select(static c => c.Body));
+            Assert.Equal(["只属于乙"], (await comments.QueryAsync(new CommentQuery { ContentId = dupBeta.Id }, Ct)).Items.Select(static c => c.Body));
+
+            // 模拟正文已提交但后处理中断（文档表残留待补标记）：重试跳过已建正文但补全评论，再次重试不产生重复评论
+            var resumeKey = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes("NetPress.WXR/1\nhttps://resume.example.com\npost\n700")));
+            var preCreated = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                ImportKey = resumeKey,
+                Title = "中断文章",
+                Slug = "interrupted-post",
+                Status = ContentStatus.Published,
+                Body = BlockTree.FromText("正文"),
+                PublishedAt = new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero),
+            }, Ct)).Content!;
+            var pendingDocs = scope.ServiceProvider.GetRequiredService<NetPress.Documents.IDocumentStoreFactory>()
+                .Create("netpress.transfer", NetPress.Transfer.Wxr.WxrPendingJsonContext.Default.WxrPendingMarker, new NetPress.Documents.DocumentIndexes<NetPress.Transfer.Wxr.WxrPendingMarker>());
+            await pendingDocs.SaveAsync("wxr-pending", resumeKey, new NetPress.Transfer.Wxr.WxrPendingMarker { PendingComments = true }, Ct);
+
+            var resumed = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(resumeWxr)), new WxrImportOptions(), Ct);
+            Assert.Equal((0, 1, 1), (resumed.Contents, resumed.Comments, resumed.Skipped));
+            Assert.Equal(["中断后补录的评论"], (await comments.QueryAsync(new CommentQuery { ContentId = preCreated.Id }, Ct)).Items.Select(static c => c.Body));
+            Assert.Null(await pendingDocs.GetAsync("wxr-pending", resumeKey, Ct));
+
+            var third = await importer.ImportAsync(new MemoryStream(Encoding.UTF8.GetBytes(resumeWxr)), new WxrImportOptions(), Ct);
+            Assert.Equal((0, 0, 1), (third.Contents, third.Comments, third.Skipped));
+            Assert.Single((await comments.QueryAsync(new CommentQuery { ContentId = preCreated.Id }, Ct)).Items);
+        }
     }
 
     private static int CountOf(string text, string needle)

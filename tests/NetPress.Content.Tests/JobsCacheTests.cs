@@ -142,15 +142,23 @@ public sealed class JobQueueTests
             Assert.Equal(scheduled.PublishedAt, published.PublishedAt);
         }
 
-        // 回收站：30 天内不清；31 天后清掉旧的，新进回收站的留下
+        // 回收站：30 天内不清；31 天后清掉旧的，新进回收站的和清理中途刚被恢复的留下
         factory.Recorder.Clear();
         await RunCoreAsync(CoreJobs.CleanupTrash);
         Assert.Empty(factory.Recorder.Events);
+        Content restoredMidCleanup;
+        await using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            restoredMidCleanup = (await contents.SaveAsync(new ContentDraft("post") { Title = "将恢复", Status = ContentStatus.Trashed }, Ct)).Content!;
+        }
         clock.Advance(TimeSpan.FromDays(31));
         long fresh;
         await using (var scope = site.CreateScope())
         {
             fresh = (await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("post") { Title = "新丢", Status = ContentStatus.Trashed }, Ct)).Content!.Id;
+            // 把「将恢复」先改为草稿后，即便在查询前恢复也保留；再单独造一条回收站文章用于验证版本并发保护（DeleteVersionAsync）
+            Assert.False((await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(restoredMidCleanup.ToDraft() with { Status = ContentStatus.Draft }, Ct)).Vetoed);
         }
 
         factory.Recorder.Clear();
@@ -161,6 +169,7 @@ public sealed class JobQueueTests
             var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
             Assert.Null(await contents.GetAsync(trashed.Id, Ct));
             Assert.NotNull(await contents.GetAsync(fresh, Ct));
+            Assert.Equal(ContentStatus.Draft, (await contents.GetAsync(restoredMidCleanup.Id, Ct))!.Status);
         }
 
         // 字段索引回填：把索引行删光，按字段查不到；回填后查得到
@@ -265,6 +274,63 @@ public sealed class JobQueueTests
         clock.Advance(TimeSpan.FromHours(1));
         Assert.Equal(2, await runner.RunPendingAsync(cancellationToken: Ct));
         Assert.Equal(["ping:坏:1", "ping:晚:1"], factory.Recorder.Events.TakeLast(2));
+
+        // —— 步骤：RetryAsync 不覆盖 Running 任务，PruneJobsJob 仅清理过期的终态任务 ——
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var queue = scope.ServiceProvider.GetRequiredService<IJobQueue>();
+            var leaseId = Guid.CreateVersion7();
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            var runningRow = new JobRecord
+            {
+                PluginId = registry.Find("acme.ping")!.PluginId,
+                Type = "acme.ping",
+                Payload = """{"message":"运行中"}""",
+                RunAt = nowUtc,
+                Attempts = 1,
+                MaxAttempts = 2,
+                Status = JobStatus.Running,
+                LeaseId = leaseId,
+                LeaseUntil = nowUtc.AddMinutes(5),
+                CreatedAt = nowUtc,
+            };
+            var expiredSucceeded = new JobRecord
+            {
+                PluginId = registry.Find("acme.ping")!.PluginId,
+                Type = "acme.ping",
+                Payload = """{"message":"已过期"}""",
+                RunAt = nowUtc.AddDays(-10),
+                CompletedAt = nowUtc.AddDays(-8),
+                Attempts = 1,
+                MaxAttempts = 2,
+                Status = JobStatus.Succeeded,
+                CreatedAt = nowUtc.AddDays(-10),
+            };
+            var pendingOld = new JobRecord
+            {
+                PluginId = registry.Find("acme.ping")!.PluginId,
+                Type = "acme.ping",
+                Payload = """{"message":"待重跑"}""",
+                RunAt = nowUtc.AddHours(1),
+                Attempts = 0,
+                MaxAttempts = 2,
+                Status = JobStatus.Pending,
+                CreatedAt = nowUtc.AddDays(-10),
+            };
+            db.Jobs.AddRange(runningRow, expiredSucceeded, pendingOld);
+            await db.SaveChangesAsync(Ct);
+
+            var untouched = (await queue.RetryAsync(runningRow.Id, Ct))!;
+            Assert.Equal(JobStatus.Running, untouched.Status);
+            Assert.Equal(1, untouched.Attempts);
+            Assert.Equal(leaseId, (await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == runningRow.Id, Ct)).LeaseId);
+
+            await RunCoreAsync(CoreJobs.Prune);
+            Assert.Null(await queue.GetAsync(expiredSucceeded.Id, Ct));
+            Assert.NotNull(await queue.GetAsync(runningRow.Id, Ct));
+            Assert.NotNull(await queue.GetAsync(pendingOld.Id, Ct));
+        }
     }
 
     [Fact]

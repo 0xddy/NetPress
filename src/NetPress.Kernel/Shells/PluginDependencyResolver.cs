@@ -176,9 +176,9 @@ public static class PluginDependencyResolver
         }
 
         var distinctVersions = candidates.Select(static c => c.Version).Distinct().Count();
-        if (distinctVersions == 1)
+        if (distinctVersions == 1 && candidates[0].Origin != PluginOrigin.Installed)
         {
-            // 内置模块与开发目录只有一个版本：描述里的版本号过时也照常加载（内核升级后描述还记着旧版本号）
+            // 内置模块、随部署插件与开发目录只有一个版本：描述里的版本号过时也照常加载（内核升级后描述还记着旧版本号）
             var only = candidates[0];
             warnings.Add($"站点描述里的插件 {reference} 实际加载的是 {only.Version}（{only.Origin}）");
             return only;

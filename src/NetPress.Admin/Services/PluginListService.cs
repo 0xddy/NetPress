@@ -108,7 +108,6 @@ public sealed class PluginListService(
     IAdminPageRegistry modulePages,
     AdminContext admin,
     IOptions<PluginOptions> options,
-    ShellBuildContext context,
     ShellChanges changes,
     AdminClock clock,
     IStringLocalizer translator)
@@ -146,7 +145,7 @@ public sealed class PluginListService(
     {
         ArgumentNullException.ThrowIfNull(query);
         await catalog.RefreshAsync(cancellationToken);
-        var descriptor = context.Descriptor;
+        var descriptor = await changes.EffectiveDescriptorAsync(cancellationToken);
         var enabledVersions = descriptor.Plugins.ToDictionary(static p => p.Id, static p => p.Version, StringComparer.Ordinal);
         var all = await states.LoadAsync(cancellationToken);
         var updates = updater.Available.ToDictionary(static u => u.Id, StringComparer.Ordinal);
@@ -184,7 +183,7 @@ public sealed class PluginListService(
                 State = state,
                 UpdateAvailable = enabled && updates.TryGetValue(id, out var update) ? update.Latest.ToNormalizedString() : null,
                 Observation = observation,
-                Dependents = enabled ? changes.DependentsOf(id) : [],
+                Dependents = enabled ? PluginDependents.Of(catalog, descriptor, id) : [],
                 RollbackTarget = enabled && previous is not null && previous != plugin.Version && candidates.Any(p => p.Version == previous) ? previous.ToNormalizedString() : null,
                 SettingsUrl = enabled ? settingsByPlugin.GetValueOrDefault(id) : null,
             });

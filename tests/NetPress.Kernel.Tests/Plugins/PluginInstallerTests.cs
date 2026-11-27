@@ -414,6 +414,48 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             var failure = Assert.Single(sink.Entries, static e => e.Message.Contains("卸载回调失败", StringComparison.Ordinal));
             Assert.Contains(UninstallCallbackPlugin.Id, failure.Message, StringComparison.Ordinal);
             Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Warning, failure.Level);
+
+            // —— 步骤：多版本并存时卸载旧版本拒绝删数据，不删数据时只删该版本包且不触发卸载回调或数据擦除 ——
+            UninstallCallbackPlugin.ClearMarkers();
+            var v1Dir = _uninstallable.InstallInto(InstallRoot(root), "1.0.0");
+            var v2Dir = _uninstallable.InstallInto(InstallRoot(root), "2.0.0");
+            await site.Catalog.RefreshAsync(Ct);
+            Assert.Equal(2, site.Catalog.Find(UninstallCallbackPlugin.Id).Count);
+
+            var refusedDeleteData = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, NuGet.Versioning.SemanticVersion.Parse("1.0.0"), deleteData: true, Ct);
+            Assert.False(refusedDeleteData.Succeeded);
+            Assert.Equal("other-versions-installed", refusedDeleteData.Code);
+            Assert.True(Directory.Exists(v1Dir));
+            Assert.True(Directory.Exists(v2Dir));
+            Assert.Null(UninstallCallbackPlugin.Marker);
+            Assert.Equal([UninstallCallbackPlugin.Id], eraser.Erased);
+
+            var removedOldOnly = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, NuGet.Versioning.SemanticVersion.Parse("1.0.0"), deleteData: false, Ct);
+            Assert.True(removedOldOnly.Succeeded, removedOldOnly.Message);
+            Assert.False(Directory.Exists(v1Dir));
+            Assert.True(Directory.Exists(v2Dir));
+            Assert.Null(UninstallCallbackPlugin.Marker);
+            Assert.Equal([UninstallCallbackPlugin.Id], eraser.Erased);
+
+            // —— 步骤：共享包存储删除失败时中止卸载并保留本地目录，仅存于共享存储的残留包也能被彻底清除 ——
+            var store = new StubPackageStore();
+            await using var sharedSite = await CreateSiteAsync(
+                fixture,
+                Path.Combine(root, "shared"),
+                hostServices: services => services.AddSingleton<IPluginPackageStore>(store));
+            var sharedDir = _uninstallable.InstallInto(InstallRoot(Path.Combine(root, "shared")), "1.0.0");
+            store.Add(UninstallCallbackPlugin.Id, "1.0.0");
+            store.FailRemove = true;
+            var storeFailed = await Installer(sharedSite).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
+            Assert.False(storeFailed.Succeeded);
+            Assert.Equal("package-store", storeFailed.Code);
+            Assert.True(Directory.Exists(sharedDir), "共享存储删除失败时不应先删本地目录导致重启拉回幽灵包");
+
+            store.FailRemove = false;
+            Directory.Delete(sharedDir, recursive: true);
+            var remoteOnly = await Installer(sharedSite).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
+            Assert.True(remoteOnly.Succeeded, remoteOnly.Message);
+            Assert.Empty(await store.ListAsync(Ct));
         }
         finally
         {
@@ -544,6 +586,36 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             return Task.CompletedTask;
         }
     }
+
+    private sealed class StubPackageStore : IPluginPackageStore
+    {
+        private readonly List<StoredPackageInfo> _items = [];
+
+        public bool FailRemove { get; set; }
+
+        public void Add(string id, string version) =>
+            _items.Add(new StoredPackageInfo(id, version, new string('a', 64), "test", null, null, DateTimeOffset.UnixEpoch, 1));
+
+        public Task<IReadOnlyList<StoredPackageInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<StoredPackageInfo>>([.. _items]);
+
+        public Task<Stream?> OpenAsync(string pluginId, string version, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Stream?>(null);
+
+        public Task SaveAsync(StoredPackageInfo info, Stream content, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task<bool> RemoveAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default)
+        {
+            if (FailRemove)
+            {
+                throw new IOException("共享存储不可用");
+            }
+
+            var removed = _items.RemoveAll(p => p.Id == pluginId && (version is null || string.Equals(p.Version, version, StringComparison.OrdinalIgnoreCase)));
+            return Task.FromResult(removed > 0);
+        }
+    }
 }
 
 /// <summary>
@@ -603,10 +675,11 @@ public sealed class UninstallCallbackPlugin
 
     /// <summary>把它按已安装包的样子摆进安装目录。</summary>
     /// <param name="installRoot">安装目录。</param>
+    /// <param name="version">版本。</param>
     /// <returns>版本目录。</returns>
-    public string InstallInto(string installRoot)
+    public string InstallInto(string installRoot, string version = Version)
     {
-        var directory = Path.Combine(installRoot, Id, Version);
+        var directory = Path.Combine(installRoot, Id, version);
         Directory.CreateDirectory(directory);
         File.WriteAllText(
             Path.Combine(directory, "plugin.json"),
@@ -614,7 +687,7 @@ public sealed class UninstallCallbackPlugin
             {
               "id": "{{Id}}",
               "name": "卸载回调",
-              "version": "{{Version}}",
+              "version": "{{version}}",
               "assembly": "{{AssemblyFile}}"
             }
             """);

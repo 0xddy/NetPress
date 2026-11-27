@@ -613,15 +613,58 @@ public sealed class MediaLibraryTests
         var html = (await site.SendAsync("/with-image", Ct)).Body;
         Assert.Contains("<img src=\"/media/2026/01/cover-photo.png\" alt=\"新替代\" width=\"1\" height=\"1\" loading=\"lazy\">", html, StringComparison.Ordinal);
 
-        // 删除：文件没了、特色图清空、钩子
+        // 删除：文件没了、特色图清空、引用文章版本递增且查询缓存失效、钩子触发
+        var cachedBeforeDelete = await contents.QueryAsync(ContentQuery.For("post"), Ct);
+        Assert.Equal(cover.Id, Assert.Single(cachedBeforeDelete.Items).FeaturedMediaId);
+        var versionBeforeDelete = post.Version;
         factory.Recorder.Clear();
         Assert.True(await library.DeleteAsync(cover.Id, Ct));
         Assert.False(await library.DeleteAsync(cover.Id, Ct));
         Assert.False(File.Exists(Path.Combine(factory.Uploads, "2026", "01", "cover-photo.png")));
         Assert.Null(await contents.GetAsync(cover.Id, Ct));
-        Assert.Null((await contents.GetAsync(post.Id, Ct))!.FeaturedMediaId);
+        var postAfterDelete = (await contents.GetAsync(post.Id, Ct))!;
+        Assert.Null(postAfterDelete.FeaturedMediaId);
+        Assert.Equal(versionBeforeDelete + 1, postAfterDelete.Version);
+        Assert.Null(Assert.Single((await contents.QueryAsync(ContentQuery.For("post"), Ct)).Items).FeaturedMediaId);
         Assert.Contains("media-deleted:2026/01/cover-photo.png", factory.Recorder.Events);
         Assert.DoesNotContain("<img", (await site.SendAsync("/with-image", Ct)).Body, StringComparison.Ordinal);
+
+        // 直接经内容存储删 media（同 DELETE /api/v1/content/media/{id}）：版本冲突时回滚且不动文件，正常删除后文件与特色图一并清理
+        var viaContent = (await library.UploadAsync(new MediaUpload { FileName = "via-content.png", Content = new MemoryStream(png) }, Ct)).Item!;
+        var viaContentDisk = Path.Combine(factory.Uploads, viaContent.Path.Replace('/', Path.DirectorySeparatorChar));
+        post = (await contents.SaveAsync(postAfterDelete.ToDraft() with { FeaturedMediaId = viaContent.Id }, Ct)).Content!;
+        var mediaContent = (await contents.GetAsync(viaContent.Id, Ct))!;
+        factory.Recorder.Clear();
+        await Assert.ThrowsAsync<ContentConflictException>(() =>
+            Assert.IsAssignableFrom<IVersionedContentDeletion>(contents).DeleteVersionAsync(viaContent.Id, mediaContent.Version + 99, Ct));
+        Assert.True(File.Exists(viaContentDisk));
+        Assert.Equal(viaContent.Id, (await contents.GetAsync(post.Id, Ct))!.FeaturedMediaId);
+        Assert.DoesNotContain($"media-deleted:{viaContent.Path}", factory.Recorder.Events);
+
+        Assert.True(await Assert.IsAssignableFrom<IVersionedContentDeletion>(contents).DeleteVersionAsync(viaContent.Id, mediaContent.Version, Ct));
+        Assert.False(File.Exists(viaContentDisk));
+        var afterContentDelete = (await contents.GetAsync(post.Id, Ct))!;
+        Assert.Null(afterContentDelete.FeaturedMediaId);
+        Assert.Equal(post.Version + 1, afterContentDelete.Version);
+        Assert.Contains($"media-deleted:{viaContent.Path}", factory.Recorder.Events);
+
+        // 重生成遇到损坏原图时抛错并保留既有派生文件与清单（不静默清空旧尺寸）
+        var intact = (await library.UploadAsync(new MediaUpload { FileName = "regen-guard.png", Content = new MemoryStream(png) }, Ct)).Item!;
+        var intactDisk = Path.Combine(factory.Uploads, intact.Path.Replace('/', Path.DirectorySeparatorChar));
+        var fakeVariantRel = "2026/01/regen-guard-150x150.png";
+        var fakeVariantDisk = Path.Combine(factory.Uploads, fakeVariantRel.Replace('/', Path.DirectorySeparatorChar));
+        await File.WriteAllBytesAsync(fakeVariantDisk, png, Ct);
+        await using (var dbScope = site.CreateScope())
+        {
+            var db = dbScope.ServiceProvider.GetRequiredService<NetPress.Data.NetPressDbContext>();
+            var mediaRow = await db.MediaFiles.SingleAsync(f => f.ContentId == intact.Id, Ct);
+            mediaRow.Variants = $$$"""{"thumbnail":{"path":"{{{fakeVariantRel}}}","width":150,"height":150,"mimeType":"image/png"}}""";
+            await db.SaveChangesAsync(Ct);
+        }
+        await File.WriteAllBytesAsync(intactDisk, "corrupt-image-bytes"u8.ToArray(), Ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => library.RegenerateAsync(intact.Id, Ct));
+        Assert.True(File.Exists(fakeVariantDisk), "重生成失败不得删除原有派生文件");
+        Assert.True((await library.GetAsync(intact.Id, Ct))!.Variants.ContainsKey("thumbnail"));
 
         // 同站显式开启 SVG：常用图形、渐变、样式和本地引用仍可用，落盘内容与元数据只代表清洗后的字节。
         site.Shell.Services.GetRequiredService<MediaOptions>().AllowSvg = true;

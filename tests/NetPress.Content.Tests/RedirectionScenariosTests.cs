@@ -768,8 +768,18 @@ public sealed partial class RedirectionScenariosTests
         // 令牌轮换也更新配置版本；后续编辑从真实读取结果取得新版本。
         settings = await GetAsync<RedirectionSettings>(site, users.Admin, "/settings");
         settings.Site.ForceHttps = true;
+        settings.Site.Aliases = ["alias.test"];
         settings = await WriteAsync<RedirectionSettings>(site, users.Admin, "PUT", "/settings", settings);
         await AssertRedirectAsync(site, "/secure-scene?x=1", "https://example.test/secure-scene?x=1", headers: ApiClient.Headers(("Host", "example.test")));
+        // 别名域跳转到 HTTPS 主域名时不拼出 :80 / :443 默认端口
+        var aliasRedirect = await ApiClient.GetAsync(site, "/alias-scene?k=1", headers: ApiClient.Headers(("Host", "alias.test")), cancellationToken: Ct);
+        Assert.Equal(301, aliasRedirect.StatusCode);
+        var aliasLocation = aliasRedirect.Headers.Location.ToString();
+        Assert.StartsWith("https://", aliasLocation, StringComparison.Ordinal);
+        Assert.DoesNotContain(":80/", aliasLocation, StringComparison.Ordinal);
+        Assert.DoesNotContain(":443/", aliasLocation, StringComparison.Ordinal);
+        Assert.EndsWith("/alias-scene?k=1", aliasLocation, StringComparison.Ordinal);
+        settings.Site.Aliases = [];
         // 管理和 API 由宿主负责；站点规则不能使后台配置入口形成 HTTPS/迁站循环。
         var adminPage = await site.SendAsync("/admin/redirection", users.Admin, Ct);
         Assert.Equal(200, adminPage.StatusCode);

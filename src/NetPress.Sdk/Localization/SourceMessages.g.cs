@@ -3301,6 +3301,7 @@ internal static class SourceMessages
         ["PatternsPanel.Type"] = ["\u7C7B\u578B"],
         ["PatternsPanel.User"] = ["\u7528\u6237"],
         ["PermalinkSettings.AStructureTagIsRequiredWhenUsingACustomPermalink"] = ["\u4F7F\u7528\u81EA\u5B9A\u4E49\u56FA\u5B9A\u94FE\u63A5\u65F6\u9700\u8981\u4E00\u4E2A\u7ED3\u6784\u6807\u7B7E\u3002"],
+        ["PermalinkSettings.BarePostIdConflictsWithDateArchives"] = ["\u56FA\u5B9A\u94FE\u63A5\u4E0D\u80FD\u53EA\u4F7F\u7528 /%post_id%/\uFF08\u4F1A\u4E0E\u5E74\u4EFD\u5F52\u6863\u51B2\u7A81\uFF09\uFF0C\u8BF7\u52A0\u4E0A\u524D\u7F00\uFF0C\u4F8B\u5982 /archives/%post_id%\u3002"],
         ["PermalinkSettings.TheStructureMustContainPostnameOrPostId"] = ["\u7ED3\u6784\u91CC\u8981\u6709 %postname% \u6216 %post_id%\u3002"],
         ["PermalinkSettingsPage.ANumberOfSecondsSuchAs"] = ["\u79D2\u6570\uFF0C\u5F62\u5982 33\u3002"],
         ["PermalinkSettingsPage.AddedToThePermalinkStructure"] = ["{0} \u5DF2\u52A0\u5165\u56FA\u5B9A\u94FE\u63A5\u7ED3\u6784"],

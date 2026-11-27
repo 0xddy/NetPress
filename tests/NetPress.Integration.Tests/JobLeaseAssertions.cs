@@ -43,6 +43,29 @@ internal static class JobLeaseAssertions
             var original = await ReadAsync();
             fixture.Clock.Advance(TimeSpan.FromMinutes(6));
             Assert.True(signals.FirstToken.IsCancellationRequested);
+            if (maxAttempts <= 1)
+            {
+                // 租约过期时 Attempts (1) >= MaxAttempts (1)：直接转死信，不再执行第 2 次；旧执行者随后结束也不得覆盖 Dead。
+                Assert.Equal(0, await runner.RunPendingAsync(1, Ct));
+                Assert.False(signals.SecondEntered.Task.IsCompleted);
+                var dead = await ReadAsync();
+                Assert.Equal(JobStatus.Dead, dead.Status);
+                Assert.Equal(1, dead.Attempts);
+                Assert.Null(dead.LeaseId);
+                Assert.Null(dead.LeaseUntil);
+                Assert.Null(dead.ActiveKey);
+                Assert.NotNull(dead.CompletedAt);
+
+                signals.FirstRelease.SetResult();
+                Assert.Equal(1, await first);
+                var afterOld = await ReadAsync();
+                Assert.Equal(JobStatus.Dead, afterOld.Status);
+                Assert.Equal(1, afterOld.Attempts);
+                Assert.Equal(dead.CompletedAt, afterOld.CompletedAt);
+                Assert.Equal(dead.LastError, afterOld.LastError);
+                return;
+            }
+
             second = runner.RunPendingAsync(1, Ct);
             await signals.SecondEntered.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
             var replacement = await ReadAsync();

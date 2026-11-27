@@ -94,6 +94,29 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
         var site = _site.Current;
         var zone = TimeZones.Resolve(site.TimeZone);
         var items = await LoadAsync(options, zone, cancellationToken);
+        var commentsByContent = new Dictionary<long, List<Comment>>();
+        if (_comments is not null)
+        {
+            foreach (var content in items)
+            {
+                for (var page = 1; ; page++)
+                {
+                    var comments = await _comments.QueryAsync(new CommentQuery { ContentId = content.Id, Page = page, PageSize = CommentQuery.MaxPageSize, Order = CommentOrder.OldestFirst }, cancellationToken);
+                    if (comments.Items.Count > 0)
+                    {
+                        if (!commentsByContent.TryGetValue(content.Id, out var entries))
+                        {
+                            commentsByContent[content.Id] = entries = [];
+                        }
+                        entries.AddRange(comments.Items);
+                    }
+                    if (comments.Items.Count < CommentQuery.MaxPageSize)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
         var editorNotes = new Dictionary<long, List<Comment>>();
         if (_editorNotes is not null)
         {
@@ -121,6 +144,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
             .Select(AvatarTransfer.UserId).Where(static id => id is > 0).Select(static id => id!.Value);
         var queries = items.SelectMany(static content => content.Body.Flatten()).Where(static block => block.Type == "core/query").ToArray();
         var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Concat(avatarUsers).Concat(queries.SelectMany(QueryTransfer.ReferencedAuthors))
+            .Concat(commentsByContent.Values.SelectMany(static comments => comments).Where(static comment => comment.UserId.HasValue).Select(static comment => comment.UserId!.Value))
             .Concat(editorNotes.Values.SelectMany(static notes => notes).Where(static note => note.UserId.HasValue).Select(static note => note.UserId!.Value))
             .Concat(editorNotes.Values.SelectMany(static notes => notes).SelectMany(static note => EditorNoteTransfer.MentionedUsers(note.Body))).Distinct().ToList();
         var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await _users.ForIdsAsync(authorIds, cancellationToken);
@@ -222,7 +246,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
             foreach (var content in items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await WriteItemAsync(writer, content, authors, termsByContent.GetValueOrDefault(content.Id), media.GetValueOrDefault(content.Id), site, zone, editorNotes.GetValueOrDefault(content.Id) ?? [], cancellationToken);
+                await WriteItemAsync(writer, content, authors, termsByContent.GetValueOrDefault(content.Id), media.GetValueOrDefault(content.Id), site, zone, commentsByContent.GetValueOrDefault(content.Id) ?? [], editorNotes.GetValueOrDefault(content.Id) ?? [], cancellationToken);
             }
 
             await writer.WriteEndElementAsync();   // channel
@@ -340,7 +364,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
         return [.. terms.Values.OrderBy(static t => t.ParentId is null ? 0 : 1).ThenBy(static t => t.Taxonomy, StringComparer.Ordinal).ThenBy(static t => t.Id)];
     }
 
-    private async Task WriteItemAsync(XmlWriter writer, Content content, IReadOnlyDictionary<long, User> authors, IReadOnlyDictionary<string, IReadOnlyList<Term>>? terms, MediaItem? media, SiteInfo site, TimeZoneInfo zone, IReadOnlyList<Comment> editorNotes, CancellationToken cancellationToken)
+    private async Task WriteItemAsync(XmlWriter writer, Content content, IReadOnlyDictionary<long, User> authors, IReadOnlyDictionary<string, IReadOnlyList<Term>>? terms, MediaItem? media, SiteInfo site, TimeZoneInfo zone, IReadOnlyList<Comment> comments, IReadOnlyList<Comment> editorNotes, CancellationToken cancellationToken)
     {
         var isMedia = content.Type == MediaContentType.Name;
         var published = content.PublishedAt ?? content.CreatedAt;
@@ -478,21 +502,9 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
                 await MetaAsync(writer, key, WxrMetaValues.WriteString(value));
         }
 
-        if (_comments is not null)
+        foreach (var comment in comments)
         {
-            for (var page = 1; ; page++)
-            {
-                var comments = await _comments.QueryAsync(new CommentQuery { ContentId = content.Id, Page = page, PageSize = CommentQuery.MaxPageSize, Order = CommentOrder.OldestFirst }, cancellationToken);
-                foreach (var comment in comments.Items)
-                {
-                    await WriteCommentAsync(writer, comment, zone, false);
-                }
-
-                if (comments.Items.Count < CommentQuery.MaxPageSize)
-                {
-                    break;
-                }
-            }
+            await WriteCommentAsync(writer, comment, zone, false);
         }
 
         foreach (var note in editorNotes)

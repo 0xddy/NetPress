@@ -172,29 +172,60 @@ public sealed class ShellHostTests
 
         // —— 步骤：启动时构建失败退回安全模式（只剩内置模块） ——
         await using var site = await fixture.CreateSiteAsync(
-            plugins: [typeof(BetaPlugin), typeof(AlphaPlugin), TestPlugin.Of<ThrowingConfigurePlugin>(origin: PluginOrigin.Development)],
+            plugins:
+            [
+                typeof(AlphaPlugin),
+                TestPlugin.Of<BetaPlugin>(origin: PluginOrigin.Development),
+                TestPlugin.Of<ThrowingConfigurePlugin>(origin: PluginOrigin.Development),
+            ],
             cancellationToken: Ct);
 
         Assert.True(site.Shell.IsSafeMode);
         Assert.NotNull(site.ShellHost.SafeMode);
         Assert.Equal(ShellBuildStep.Configure, site.ShellHost.SafeMode.Error.Step);
         Assert.Equal(TestPlugin.IdOf<ThrowingConfigurePlugin>(), site.ShellHost.SafeMode.Error.PluginId);
-        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>(), TestPlugin.IdOf<BetaPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
+        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
         Assert.Equal(1, site.Shell.Descriptor.Version);
         Assert.True(site.ShellHost.Diagnostics().IsSafeMode);
+
+        // —— 步骤：安全模式下 ShellChanges 基于持久化目标描述停用故障插件，保留健康第三方插件与主题 ——
+        await site.Store.SaveAsync(site.ShellHost.SafeMode.Requested with { Theme = "custom-theme" }, Ct);
+        await using (var safeScope = site.CreateScope())
+        {
+            var changes = new ShellChanges(site.ShellHost, site.Store, site.Catalog, new FakeThemes().Add("custom-theme"));
+            var effective = await changes.EffectiveDescriptorAsync(Ct);
+            Assert.Equal("custom-theme", effective.Theme);
+            Assert.Contains(effective.Plugins, p => p.Id == TestPlugin.IdOf<BetaPlugin>());
+            Assert.Contains(effective.Plugins, p => p.Id == TestPlugin.IdOf<ThrowingConfigurePlugin>());
+
+            var recovered = await changes.DisablePluginAsync(TestPlugin.IdOf<ThrowingConfigurePlugin>(), withDependents: false, Ct);
+            Assert.Equal(ShellChangeKind.Applied, recovered.Kind);
+            Assert.False(site.Shell.IsSafeMode);
+            Assert.Null(site.ShellHost.SafeMode);
+            Assert.Equal("custom-theme", site.Shell.Descriptor.Theme);
+            Assert.Equal([TestPlugin.IdOf<AlphaPlugin>(), TestPlugin.IdOf<BetaPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
+        }
 
         // —— 步骤：默认描述是全部内置模块（按 ID 排序）加默认主题，不含开发目录里的插件 ——
         var descriptor = await site.ShellHost.CreateDefaultDescriptorAsync(7, Ct);
 
         Assert.Equal(7, descriptor.Version);
         Assert.Equal("twentytwentyfive", descriptor.Theme);
-        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>(), TestPlugin.IdOf<BetaPlugin>()], descriptor.Plugins.Select(static p => p.Id));
+        Assert.Equal([TestPlugin.IdOf<AlphaPlugin>()], descriptor.Plugins.Select(static p => p.Id));
 
-        // —— 步骤：管理员停用问题插件后恢复正常 ——
-        var fixedUp = await site.ReloadAsync([typeof(AlphaPlugin), typeof(BetaPlugin)], Ct);
-        Assert.True(fixedUp.Succeeded);
-        Assert.False(site.Shell.IsSafeMode);
-        Assert.Null(site.ShellHost.SafeMode);
+        // —— 步骤：已安装插件单版本也不静默越过描述符版本锁 ——
+        await using var pinnedSite = await fixture.CreateSiteAsync(
+            plugins: [TestPlugin.Of<AlphaPlugin>(static m => m.Version = "2.0.0", PluginOrigin.Installed)],
+            cancellationToken: Ct);
+        var mismatched = pinnedSite.Shell.Descriptor with
+        {
+            Version = pinnedSite.Shell.Descriptor.Version + 1,
+            Plugins = [new NetPress.Shells.PluginRef(TestPlugin.IdOf<AlphaPlugin>(), NuGet.Versioning.SemanticVersion.Parse("1.0.0"))],
+        };
+        var pinResult = await pinnedSite.ShellHost.ReloadAsync(mismatched, Ct);
+        Assert.False(pinResult.Succeeded);
+        Assert.Equal(ShellBuildStep.Resolve, pinResult.Error!.Step);
+        Assert.Equal(TestPlugin.IdOf<AlphaPlugin>(), pinResult.Error.PluginId);
 
         // —— 步骤：安全模式也失败时启动抛出 ——
         var ex = await Assert.ThrowsAsync<ShellNotReadyException>(() => fixture.CreateSiteAsync(plugins: [typeof(ThrowingConfigurePlugin)], cancellationToken: Ct));

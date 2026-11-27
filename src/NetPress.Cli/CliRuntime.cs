@@ -180,8 +180,12 @@ internal sealed class CliRuntime : IAsyncDisposable
                 identity.KeysDirectory = Path.Combine(dataDirectory, "keys");
                 identity.AllowInsecureOAuth = configuration.GetValue<bool>("Identity:AllowInsecureOAuth");
             })
-            // 命令行进程不跑工作者：job run 手动跑一轮
-            .AddNetPressJobs(jobs => jobs.Worker = false)
+            // 命令行进程不跑工作者：job run 手动跑一轮，但复用宿主相同的 Jobs 配置（租约、重试与保留期）
+            .AddNetPressJobs(jobs =>
+            {
+                configuration.GetSection(JobsOptions.SectionName).Bind(jobs);
+                jobs.Worker = false;
+            })
             // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
             .AddNetPressMedia(configuration, dataDirectory)
             .AddNetPressMail(mail =>

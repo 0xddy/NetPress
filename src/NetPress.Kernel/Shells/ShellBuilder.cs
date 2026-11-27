@@ -59,7 +59,6 @@ public sealed class ShellBuilder : IShellContextBuilder
         typeof(IHostApplicationLifetime),
         // 插件的事务外协调也使用宿主同一把跨实例锁，不在每个 Shell 重建锁服务。
         typeof(NetPress.Plugins.IDistributedLock),
-        typeof(Plugins.IPluginFaultReporter),
     ];
 
     private readonly IServiceProvider _host;
@@ -304,6 +303,12 @@ public sealed class ShellBuilder : IShellContextBuilder
             warnings.AddRange(hooks.Warnings);
             registries.Freeze();
             services.AddSingleton(hooks);
+            if (_host.GetService<Plugins.IPluginFaultReporter>() is { } hostFaultReporter)
+            {
+                services.AddSingleton<Plugins.IPluginFaultReporter>(hostFaultReporter is Plugins.PluginCircuitBreaker breaker
+                    ? new ShellPluginFaultReporter(hooks.Faults, breaker)
+                    : hostFaultReporter);
+            }
             services.AddSingleton(registries);
             foreach (var entry in registries.Entries)
             {
@@ -503,5 +508,10 @@ public sealed class ShellBuilder : IShellContextBuilder
         {
             _loader.Release(plugin);
         }
+    }
+
+    private sealed class ShellPluginFaultReporter(Hooks.PluginFaultTracker faults, Plugins.PluginCircuitBreaker breaker) : Plugins.IPluginFaultReporter
+    {
+        public void Report(string pluginId, Exception exception) => breaker.Report(faults, pluginId, exception);
     }
 }

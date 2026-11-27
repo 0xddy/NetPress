@@ -67,6 +67,17 @@ public sealed record ShellChangeResult(ShellChangeKind Kind, long Version, strin
 /// <param name="themePackages">主题包同步器（宿主里的主题安装器）；切主题时找不到就先同步一次再找（主题在别的节点装的）。</param>
 public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, IPluginCatalog catalog, IThemeCatalog themes, IPackageSynchronizer? themePackages = null)
 {
+    /// <summary>当前生效的站点描述；安全模式下优先读取持久化的目标描述，避免基于降级副本覆盖原插件与主题列表。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>目标站点描述。</returns>
+    public async Task<ShellDescriptor> EffectiveDescriptorAsync(CancellationToken cancellationToken = default) =>
+        shells.Current.IsSafeMode
+            ? await store.LoadAsync(cancellationToken) ?? shells.SafeMode?.Requested ?? shells.Current.Descriptor
+            : shells.Current.Descriptor;
+
+    private ShellDescriptor EffectiveDescriptor =>
+        shells.Current.IsSafeMode ? shells.SafeMode?.Requested ?? shells.Current.Descriptor : shells.Current.Descriptor;
+
     /// <summary>启用插件（装了多个版本时取目录里的第一个）。</summary>
     /// <param name="id">插件 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -75,7 +86,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         await catalog.RefreshAsync(cancellationToken);
-        var descriptor = shells.Current.Descriptor;
+        var descriptor = await EffectiveDescriptorAsync(cancellationToken);
         if (descriptor.Plugins.Any(p => p.Id == id))
         {
             return new ShellChangeResult(ShellChangeKind.Unchanged, descriptor.Version) { Descriptor = descriptor };
@@ -104,7 +115,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         await catalog.RefreshAsync(cancellationToken);
-        var descriptor = shells.Current.Descriptor;
+        var descriptor = await EffectiveDescriptorAsync(cancellationToken);
         if (!descriptor.Plugins.Any(p => p.Id == id))
         {
             return new ShellChangeResult(ShellChangeKind.Unchanged, descriptor.Version) { Descriptor = descriptor };
@@ -112,7 +123,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
 
         var dependents = PluginDependents.Of(catalog, descriptor, id);
         var removing = withDependents ? [id, .. dependents] : new List<string> { id };
-        if (BlockedByTheme(removing) is { } blocked)
+        if (BlockedByTheme(descriptor, removing) is { } blocked)
         {
             return blocked;
         }
@@ -132,7 +143,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
     public IReadOnlyList<string> DependentsOf(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        return PluginDependents.Of(catalog, shells.Current.Descriptor, id);
+        return PluginDependents.Of(catalog, EffectiveDescriptor, id);
     }
 
     /// <summary>
@@ -141,10 +152,17 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
     /// </summary>
     /// <param name="removing">要停用的插件 ID。</param>
     /// <returns>挡住的结果，或 <see langword="null"/>。</returns>
-    public ShellChangeResult? BlockedByTheme(IEnumerable<string> removing)
+    public ShellChangeResult? BlockedByTheme(IEnumerable<string> removing) =>
+        BlockedByTheme(EffectiveDescriptor, removing);
+
+    /// <summary>按指定站点描述检查待停用插件是否被其主题链要求。</summary>
+    /// <param name="descriptor">站点描述。</param>
+    /// <param name="removing">要停用的插件 ID。</param>
+    /// <returns>挡住的结果，或 <see langword="null"/>。</returns>
+    public ShellChangeResult? BlockedByTheme(ShellDescriptor descriptor, IEnumerable<string> removing)
     {
+        ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(removing);
-        var descriptor = shells.Current.Descriptor;
         if (descriptor.Theme is not { Length: > 0 } activeTheme)
         {
             return null;
@@ -181,7 +199,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
     public async Task<ShellChangeResult> ActivateThemeAsync(string id, bool enablePlugins, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        var descriptor = shells.Current.Descriptor;
+        var descriptor = await EffectiveDescriptorAsync(cancellationToken);
         var manifest = themes.Find(id);
         if (manifest is null && themePackages is not null)
         {

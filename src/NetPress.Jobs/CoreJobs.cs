@@ -109,15 +109,27 @@ public sealed class CleanupTrashJob : IJob
                 break;
             }
 
+            var progressed = false;
             foreach (var content in stale.Items)
             {
-                if (await _contents.DeleteAsync(content.Id, context.CancellationToken))
+                try
                 {
-                    deleted++;
+                    var removed = _contents is IVersionedContentDeletion versioned
+                        ? await versioned.DeleteVersionAsync(content.Id, content.Version, context.CancellationToken)
+                        : await _contents.DeleteAsync(content.Id, context.CancellationToken);
+                    if (removed)
+                    {
+                        deleted++;
+                        progressed = true;
+                    }
+                }
+                catch (ContentConflictException)
+                {
+                    // 查询后文章已被恢复或编辑，版本不再匹配；跳过以免误删。
                 }
             }
 
-            if (stale.Items.Count < 100)
+            if (stale.Items.Count < 100 || !progressed)
             {
                 break;
             }
@@ -205,7 +217,11 @@ public sealed class PruneJobsJob : IJob
                 break;
             }
 
-            deleted += await _db.Jobs.Where(j => ids.Contains(j.Id)).ExecuteDeleteAsync(context.CancellationToken);
+            deleted += await _db.Jobs
+                .Where(j => ids.Contains(j.Id) && (
+                    (j.Status == JobStatus.Succeeded && (j.CompletedAt ?? j.RunAt) < succeededCutoff) ||
+                    (j.Status == JobStatus.Dead && (j.CompletedAt ?? j.RunAt) < deadCutoff)))
+                .ExecuteDeleteAsync(context.CancellationToken);
             if (ids.Count < BatchSize)
             {
                 break;

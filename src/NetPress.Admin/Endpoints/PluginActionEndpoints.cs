@@ -47,7 +47,6 @@ public static class PluginActionEndpoints
         IPluginUpdater updater,
         IPluginInstaller installer,
         PluginCircuitBreaker breaker,
-        ShellBuildContext context,
         IPluginCatalog catalog,
         PluginInstallService install,
         AdminClock clock,
@@ -79,7 +78,7 @@ public static class PluginActionEndpoints
         if (colon < 0 && action.StartsWith(BulkPrefix, StringComparison.Ordinal))
         {
             var ids = form["ids"].Where(static v => NetPress.Plugins.PluginId.IsValid(v?.Trim())).Select(static v => v!.Trim()).Distinct(StringComparer.Ordinal).ToArray();
-            await BulkAsync(http, action[BulkPrefix.Length..], ids, changes, context, catalog, updater, installer, translator);
+            await BulkAsync(http, action[BulkPrefix.Length..], ids, changes, catalog, updater, installer, translator);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -341,7 +340,7 @@ public static class PluginActionEndpoints
     /// 勾选的插件 ID 在 <c>ids</c> 里。启用 / 停用合成一份新描述只重建一次 Shell（逐个调 <see cref="ShellChanges"/> 会拿着旧 Shell 的描述互相覆盖）；
     /// 停用时还有没勾上的已启用插件依赖它们就整批挡住。更新与删除是没有脚本时的退路：有脚本时页面照 WordPress 把勾选的逐个排进 Ajax 队列。
     /// </summary>
-    private static async Task BulkAsync(HttpContext http, string bulk, string[] ids, ShellChanges changes, ShellBuildContext context, IPluginCatalog catalog, IPluginUpdater updater, IPluginInstaller installer, IStringLocalizer translator)
+    private static async Task BulkAsync(HttpContext http, string bulk, string[] ids, ShellChanges changes, IPluginCatalog catalog, IPluginUpdater updater, IPluginInstaller installer, IStringLocalizer translator)
     {
         if (ids.Length == 0)
         {
@@ -355,7 +354,7 @@ public static class PluginActionEndpoints
             case "disable":
             {
                 await catalog.RefreshAsync(CancellationToken.None);
-                var descriptor = context.Descriptor;
+                var descriptor = await changes.EffectiveDescriptorAsync(CancellationToken.None);
                 var plugins = descriptor.Plugins.ToList();
                 if (bulk == "enable")
                 {
@@ -370,13 +369,13 @@ public static class PluginActionEndpoints
                 else
                 {
                     // 当前主题链要的插件不能停用（同单个停用的 ShellChanges.DisablePluginAsync）：先换主题
-                    if (changes.BlockedByTheme(ids) is { } required)
+                    if (changes.BlockedByTheme(descriptor, ids) is { } required)
                     {
                         AdminFlash.Error(http.Response, translator["PluginAction.NotDeactivated", (required.Message) ?? string.Empty].Value);
                         return;
                     }
 
-                    var blocked = ids.SelectMany(changes.DependentsOf).Where(d => !ids.Contains(d, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
+                    var blocked = ids.SelectMany(pluginId => PluginDependents.Of(catalog, descriptor, pluginId)).Where(d => !ids.Contains(d, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
                     if (blocked.Count > 0)
                     {
                         AdminFlash.Error(http.Response, translator["PluginAction.NotDeactivatedDependsOnTheSelectedPluginsSelectThemToo", string.Join(translator["InserterLibrary.Label"].Value, blocked)].Value);

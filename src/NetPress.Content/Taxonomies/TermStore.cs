@@ -102,6 +102,10 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         {
             errors.Add("术语名称不能为空");
         }
+        else if (name.Length > 200)
+        {
+            errors.Add("术语名称不能超过 200 个字符");
+        }
 
         var slug = draft.Slug?.Trim();
         if (string.IsNullOrEmpty(slug))
@@ -221,14 +225,15 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         }
         catch (DbUpdateConcurrencyException ex)
         {
+            _db.Entry(row).State = EntityState.Detached;
             throw new ContentConflictException($"术语 {row.Id} 已被别人修改，请重新读取后再改", ex);
         }
         catch (DbUpdateException ex)
         {
+            _db.Entry(row).State = EntityState.Detached;
             // 两个作者同时第一次选择同一形式，共用数据库唯一约束决定的那一条术语。
             if (format && before is null)
             {
-                _db.Entry(row).State = EntityState.Detached;
                 if (await FindAsync(taxonomy.Name, slug, cancellationToken) is { } winner)
                     return TermSaveResult.Saved(winner);
             }
@@ -488,12 +493,13 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
             child.State = EntityState.Detached;
         }
 
-        var reassigned = fallback is { } defaultId ? await ReassignToDefaultAsync(row.Taxonomy, id, defaultId, cancellationToken) : 0;
+        var reassignedPublished = fallback is { } defaultId ? await ReassignToDefaultAsync(row.Taxonomy, id, defaultId, cancellationToken) : 0;
         _db.Terms.Remove(row);
         await _db.SaveChangesAsync(cancellationToken);
-        if (reassigned > 0)
+        if (reassignedPublished > 0)
         {
-            await RecountAsync(fallback!.Value, cancellationToken);
+            await _db.Terms.Where(t => t.Id == fallback!.Value)
+                .ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, t => t.Count + reassignedPublished), cancellationToken);
         }
 
         if (transaction is not null)
@@ -651,7 +657,7 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         await _settings.SaveAsync(DefaultTermsKey, document.RootElement.Clone(), cancellationToken: cancellationToken);
     }
 
-    /// <summary>删一个术语前：同一分类法里只挂着它的内容改挂默认术语。返回改了几条。</summary>
+    /// <summary>删一个术语前：同一分类法里只挂着它的内容改挂默认术语。返回改挂内容中已发布的数量。</summary>
     private async Task<int> ReassignToDefaultAsync(string taxonomy, long termId, long defaultId, CancellationToken cancellationToken)
     {
         var linked = await _db.ContentTerms.AsNoTracking().Where(l => l.TermId == termId).Select(static l => l.ContentId).ToListAsync(cancellationToken);
@@ -666,20 +672,18 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
             .Distinct()
             .ToListAsync(cancellationToken);
         var orphans = linked.Except(stillTagged).ToList();
+        if (orphans.Count == 0)
+        {
+            return 0;
+        }
+
         foreach (var contentId in orphans)
         {
             _db.ContentTerms.Add(new ContentTermRecord { ContentId = contentId, TermId = defaultId, SortOrder = 0 });
         }
 
-        return orphans.Count;
-    }
-
-    /// <summary>重算一个术语挂着的已发布内容数（同内容存储的算法）。</summary>
-    private async Task RecountAsync(long termId, CancellationToken cancellationToken)
-    {
         var published = ContentStatus.Published;
-        var count = await _db.ContentTerms.AsNoTracking().CountAsync(l => l.TermId == termId && _db.Contents.Any(c => c.Id == l.ContentId && c.Status == published), cancellationToken);
-        await _db.Terms.Where(t => t.Id == termId && t.Count != count).ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, count), cancellationToken);
+        return await _db.Contents.AsNoTracking().CountAsync(c => orphans.Contains(c.Id) && c.Status == published, cancellationToken);
     }
 
     /// <summary>术语变动：解析缓存与按它过滤的查询失效；新建、改 slug、换父级或删除会改变别的术语解析到的集合，连内容查询一起失效。</summary>

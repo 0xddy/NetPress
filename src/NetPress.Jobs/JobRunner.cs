@@ -122,16 +122,16 @@ public sealed class JobRunner : IJobRunner
             var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
             var now = _time.GetUtcNow().UtcDateTime;
             var deadLettered = await db.Jobs
-                .Where(j => j.Status == JobStatus.Running && j.LeaseUntil != null && j.LeaseUntil < now && j.Attempts > j.MaxAttempts)
+                .Where(j => j.Status == JobStatus.Running && j.LeaseUntil != null && j.LeaseUntil < now && j.Attempts >= j.MaxAttempts)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(static j => j.Status, JobStatus.Dead)
                     .SetProperty(static j => j.ActiveKey, (string?)null)
                     .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
                     .SetProperty(static j => j.LeaseId, (Guid?)null)
                     .SetProperty(static j => j.CompletedAt, now)
-                    .SetProperty(static j => j.LastError, "Timeout: 租约多次过期，已超过最大尝试次数"), cancellationToken);
+                    .SetProperty(static j => j.LastError, "Timeout: 租约多次过期，已达到最大尝试次数"), cancellationToken);
             var reclaimed = await db.Jobs
-                .Where(j => j.Status == JobStatus.Running && j.LeaseUntil != null && j.LeaseUntil < now && j.Attempts <= j.MaxAttempts)
+                .Where(j => j.Status == JobStatus.Running && j.LeaseUntil != null && j.LeaseUntil < now && j.Attempts < j.MaxAttempts)
                 .ExecuteUpdateAsync(s => s.SetProperty(static j => j.Status, JobStatus.Pending)
                     .SetProperty(static j => j.LeaseUntil, (DateTime?)null).SetProperty(static j => j.LeaseId, (Guid?)null), cancellationToken);
             if (reclaimed + deadLettered > 0)

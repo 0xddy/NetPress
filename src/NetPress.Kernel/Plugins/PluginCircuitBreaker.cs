@@ -72,19 +72,38 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
             return;
         }
 
-        var shell = shells.Current;
+        Report(shells.Current.Hooks.Faults, pluginId, exception);
+    }
+
+    /// <summary>向指定 Shell 的故障窗口记一次错误；若该 Shell 已退役则只记录日志，不污染当前 Shell 或触发熔断。</summary>
+    internal void Report(Hooks.PluginFaultTracker faults, string pluginId, Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(faults);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        ArgumentNullException.ThrowIfNull(exception);
         PluginLog.PluginFaultReported(logger, pluginId, exception);
-        var tripped = shell.Hooks.Faults.Record(pluginId);
+        var tripped = faults.Record(pluginId);
+        if (!tripped || !shells.IsReady)
+        {
+            return;
+        }
+
+        var shell = shells.Current;
+        if (!ReferenceEquals(shell.Hooks.Faults, faults))
+        {
+            return;
+        }
+
         bool attached;
         lock (_lock)
         {
             attached = ReferenceEquals(_attached, shell);
         }
 
-        if (tripped && !attached)
+        if (!attached)
         {
             // 没挂上这个 Shell 的事件（熔断器还没启动）才自己兜底触发；挂上了的话 Record 已经发过事件
-            OnFaulted(shell.Hooks.Faults, new Hooks.PluginFaultedEventArgs(pluginId, 0));
+            OnFaulted(faults, new Hooks.PluginFaultedEventArgs(pluginId, 0));
         }
     }
 

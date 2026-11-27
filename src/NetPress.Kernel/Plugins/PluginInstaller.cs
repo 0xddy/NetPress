@@ -77,7 +77,7 @@ public sealed record PluginInstallResult(bool Succeeded, string? Id, SemanticVer
 /// <summary>卸载结果。</summary>
 /// <param name="Succeeded">是否删除了包。</param>
 /// <param name="Message">失败原因；成功为 <see langword="null"/>。</param>
-/// <param name="Code">机器可读的失败码：<c>immutable</c>、<c>install-directory</c>、<c>not-installed</c>、<c>enabled</c>。</param>
+/// <param name="Code">机器可读的失败码：<c>immutable</c>、<c>install-directory</c>、<c>not-installed</c>、<c>enabled</c>、<c>other-versions-installed</c>、<c>package-store</c>。</param>
 public sealed record PluginUninstallResult(bool Succeeded, string? Message, string? Code = null);
 
 /// <summary>插件源里的一个包。</summary>
@@ -276,14 +276,33 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             return new PluginUninstallResult(false, $"非法的卸载目录：{pluginId}", "invalid-id");
         }
 
-        if (!Directory.Exists(target))
-        {
-            return new PluginUninstallResult(false, version is null ? $"没有安装 {pluginId}" : $"没有安装 {pluginId} {version}", "not-installed");
-        }
-
-        if ((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
+        var hasLocal = Directory.Exists(target);
+        if (hasLocal && (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
         {
             return new PluginUninstallResult(false, $"拒绝删除符号链接目录：{target}", "invalid-id");
+        }
+
+        var normalizedVersion = version?.ToNormalizedString();
+        IReadOnlyList<StoredPackageInfo> stored = [];
+        if (packages is not null)
+        {
+            try
+            {
+                stored = [.. (await packages.ListAsync(cancellationToken)).Where(p => p.Id == pluginId)];
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PluginLog.PackageStoreFailed(logger, pluginId, ex.Message);
+                return new PluginUninstallResult(false, $"无法读取共享插件包存储：{ex.Message}", "package-store");
+            }
+        }
+
+        var hasStored = normalizedVersion is null
+            ? stored.Count > 0
+            : stored.Any(p => string.Equals(p.Version, normalizedVersion, StringComparison.OrdinalIgnoreCase));
+        if (!hasLocal && !hasStored)
+        {
+            return new PluginUninstallResult(false, version is null ? $"没有安装 {pluginId}" : $"没有安装 {pluginId} {version}", "not-installed");
         }
 
         // PluginRef 是结构体：FirstOrDefault 找不到会给 default，所以这里按字段判断而不是 is { }
@@ -296,52 +315,80 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             }
         }
 
-        // 卸载回调：临时加载入口类（不进 Shell、不配置），给它当前 Shell 的作用域，让插件自己收拾（删表、清缓存）
-        await catalog.RefreshAsync(cancellationToken);
-        var descriptor = catalog.Find(pluginId).FirstOrDefault(d => d.Origin == PluginOrigin.Installed && (version is null || d.Version == version));
-        if (descriptor is not null && shells.IsReady)
+        var hasOtherVersions = false;
+        if (version is not null)
         {
-            LoadedPlugin? loaded = null;
-            try
+            if (Directory.Exists(pluginDirectory))
             {
-                loaded = loader.Acquire(descriptor, []);
-                var instance = loaded.CreateInstance();
-                await using var scope = shells.Current.CreateScope();
-                var context = new PluginLifecycleContext { Plugin = new PluginContext(descriptor.Id, descriptor.Version, descriptor.Directory, IsBuiltIn: false), Services = scope.ServiceProvider, DeleteData = deleteData, CancellationToken = cancellationToken };
-                await instance.OnUninstallingAsync(context, deleteData);
+                hasOtherVersions = Directory.EnumerateDirectories(pluginDirectory)
+                    .Any(dir => !string.Equals(Path.GetFullPath(dir), target, pathComparison));
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+
+            if (!hasOtherVersions)
             {
-                PluginLog.UninstallCallbackFailed(logger, pluginId, ex);
-            }
-            finally
-            {
-                if (loaded is not null)
-                {
-                    loader.Release(loaded);
-                }
+                hasOtherVersions = stored.Any(p => !string.Equals(p.Version, normalizedVersion, StringComparison.OrdinalIgnoreCase));
             }
         }
 
-        Directory.Delete(target, recursive: true);
-        if (version is not null && Directory.Exists(pluginDirectory) && !Directory.EnumerateFileSystemEntries(pluginDirectory).Any())
+        if (hasOtherVersions && deleteData)
         {
-            Directory.Delete(pluginDirectory);
+            return new PluginUninstallResult(false, $"插件 {pluginId} 仍安装有其他版本，仅清理单个版本时不能删除插件数据", "other-versions-installed");
         }
 
-        if (packages is not null)
+        // 多实例共享存储先删，避免本地删完但共享存储失败导致重启或新节点重新拉回旧包。
+        if (packages is not null && hasStored)
         {
             try
             {
-                await packages.RemoveAsync(pluginId, version?.ToNormalizedString(), cancellationToken);
+                await packages.RemoveAsync(pluginId, normalizedVersion, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 PluginLog.PackageStoreFailed(logger, pluginId, ex.Message);
+                return new PluginUninstallResult(false, $"无法从共享插件包存储移除 {pluginId}：{ex.Message}", "package-store");
             }
         }
 
-        if (deleteData)
+        // 卸载回调：仅在移除该插件的最后一个（或全部）版本时运行；删历史版本只删包，不动插件数据。
+        await catalog.RefreshAsync(cancellationToken);
+        if (!hasOtherVersions)
+        {
+            var descriptor = catalog.Find(pluginId).FirstOrDefault(d => d.Origin == PluginOrigin.Installed && (version is null || d.Version == version));
+            if (descriptor is not null && shells.IsReady)
+            {
+                LoadedPlugin? loaded = null;
+                try
+                {
+                    loaded = loader.Acquire(descriptor, []);
+                    var instance = loaded.CreateInstance();
+                    await using var scope = shells.Current.CreateScope();
+                    var context = new PluginLifecycleContext { Plugin = new PluginContext(descriptor.Id, descriptor.Version, descriptor.Directory, IsBuiltIn: false), Services = scope.ServiceProvider, DeleteData = deleteData, CancellationToken = cancellationToken };
+                    await instance.OnUninstallingAsync(context, deleteData);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    PluginLog.UninstallCallbackFailed(logger, pluginId, ex);
+                }
+                finally
+                {
+                    if (loaded is not null)
+                    {
+                        loader.Release(loaded);
+                    }
+                }
+            }
+        }
+
+        if (hasLocal)
+        {
+            Directory.Delete(target, recursive: true);
+            if (version is not null && Directory.Exists(pluginDirectory) && !Directory.EnumerateFileSystemEntries(pluginDirectory).Any())
+            {
+                Directory.Delete(pluginDirectory);
+            }
+        }
+
+        if (deleteData && !hasOtherVersions)
         {
             foreach (var eraser in erasers)
             {

@@ -106,10 +106,16 @@ public sealed class TermStoreAndRevisionTests
         Assert.Equal([$"父术语 {efcore.Id} 是本术语的后代，会成环"], cycle.Messages);
         var empty = await store.SaveAsync(new TermDraft("tag") { Name = "  " }, Ct);
         Assert.Equal(["术语名称不能为空"], empty.Messages);
+        var tooLongName = await store.SaveAsync(new TermDraft("tag") { Name = new string('名', 201) }, Ct);
+        Assert.Equal(["术语名称不能超过 200 个字符"], tooLongName.Messages);
         await Assert.ThrowsAsync<ContentException>(() => store.SaveAsync(new TermDraft("nope") { Name = "x" }, Ct));
         await Assert.ThrowsAsync<ContentException>(() => store.SaveAsync(new TermDraft("tag") { Name = "x", Slug = "a/b" }, Ct));
         await Assert.ThrowsAsync<ContentConflictException>(() => store.SaveAsync(tech.ToDraft() with { Version = 5, Name = "改" }, Ct));
         await Assert.ThrowsAsync<ContentNotFoundException>(() => store.SaveAsync(new TermDraft("category") { Id = 9999, Name = "x" }, Ct));
+        // 冲突或保存失败后不能污染当前作用域 ChangeTracker：同一作用域后续保存仍可正常成功
+        var afterConflict = await store.SaveAsync(new TermDraft("tag") { Name = "recovery-ok" }, Ct);
+        Assert.False(afterConflict.Vetoed);
+        Assert.True(await store.DeleteAsync(afterConflict.Term!.Id, Ct));
 
         // 字段：主题分类法的颜色与权重
         var topic = await store.SaveAsync(new TermDraft("topic") { Name = "红", Fields = FieldTypeTests.Fields(("color", "\"#FF0000\""), ("weight", "-1")) }, Ct);
@@ -245,6 +251,9 @@ public sealed class TermStoreAndRevisionTests
         Assert.Equal([p2], await Ids(query.InTerm("category", "dotnet")));
         Assert.Equal([p2, p3], await Ids(query.InTerms("category", "dotnet", "life")));
         Assert.Equal([p2, p4], await Ids(query.InTermIds("tag", x.Id)));
+        // 跨分类法的术语 ID 不得命中当前分类法筛选
+        Assert.Empty(await Ids(query.InTermIds("category", x.Id)));
+        Assert.Empty(await Ids(query.InTermIds("tag", root.Id)));
         Assert.Equal([p2], await Ids(query.InTerm("category", "tech").InTerms("tag", "x")));
         Assert.Empty(await Ids(query.InTerm("category", "nope")));
         Assert.Empty(await Ids(query.InTerm("category", "life").InTerms("tag", "x")));

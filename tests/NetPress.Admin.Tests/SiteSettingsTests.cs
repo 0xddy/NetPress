@@ -292,6 +292,18 @@ public sealed partial class SiteSettingsTests
             Assert.Contains("users:promote", deniedRoleChange.Body, StringComparison.Ordinal);
             Assert.Equal("author", (await GeneralAsync(site)).DefaultRole);
         }
+
+        // —— 步骤：固定链接设置拒绝裸 /%post_id%/（与年份归档冲突），接受带前缀的数字型 ——
+        await using (var permalinkScope = site.Site.CreateScope())
+        {
+            var permalinks = permalinkScope.ServiceProvider.GetRequiredService<PermalinkSettingsService>();
+            var bareErrors = await permalinks.SaveAsync(new PermalinkSettingsInput(PermalinkSettingsService.Custom, "/%post_id%/", "", ""), Ct);
+            Assert.True(bareErrors.ContainsKey("permalink_structure"));
+            var bareNoSlash = await permalinks.SaveAsync(new PermalinkSettingsInput(PermalinkSettingsService.Custom, "/%post_id%", "", ""), Ct);
+            Assert.True(bareNoSlash.ContainsKey("permalink_structure"));
+            var validNumeric = await permalinks.SaveAsync(new PermalinkSettingsInput(PermalinkSettingsService.Custom, "/archives/%post_id%", "", ""), Ct);
+            Assert.Empty(validNumeric);
+        }
     }
 
     /// <summary>设置表 netpress.general 里存着的常规设置（通知模块、后台时钟读的就是它）。</summary>

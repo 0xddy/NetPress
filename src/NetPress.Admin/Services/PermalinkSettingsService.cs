@@ -112,6 +112,10 @@ public sealed class PermalinkSettingsService(ISettingStore store, PermalinkSetti
         {
             errors["permalink_structure"] = translator["PermalinkSettings.TheStructureMustContainPostnameOrPostId"].Value;
         }
+        else if (string.Equals(structure.TrimEnd('/'), "/%post_id%", StringComparison.Ordinal))
+        {
+            errors["permalink_structure"] = translator["PermalinkSettings.BarePostIdConflictsWithDateArchives"].Value;
+        }
 
         if (errors.Count > 0)
         {

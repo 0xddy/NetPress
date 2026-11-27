@@ -6,6 +6,8 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
+using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
@@ -37,6 +39,8 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
     private readonly IImageResizer? _resizer;
     private readonly IImageSizeRegistry? _sizes;
     private readonly ILogger<MediaLibrary> _logger;
+    private readonly IObjectCache? _cache;
+    private readonly bool _hasDeleteParticipant;
 
     /// <summary>创建媒体库。</summary>
     /// <param name="db">核心数据库上下文。</param>
@@ -80,10 +84,14 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         IImageResizer? resizer,
         IImageSizeRegistry? sizes,
         ISiteInfo? site,
-        IStringLocalizer? translator)
+        IStringLocalizer? translator,
+        IObjectCache? cache = null,
+        bool hasDeleteParticipant = false)
     {
         _site = site;
         _translator = translator ?? I18n.Source;
+        _cache = cache;
+        _hasDeleteParticipant = hasDeleteParticipant;
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(contents);
@@ -394,48 +402,50 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
     {
         ArgumentNullException.ThrowIfNull(metadata);
         var (title, alt, caption, description) = metadata;
-        await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
-        var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
-        if ((metadata.Artist is not null || metadata.Album is not null) && !item.MimeType.StartsWith("audio/", StringComparison.Ordinal))
-            throw new ContentException("Media.OnlyAudioTags");
-        if ((!string.IsNullOrWhiteSpace(title) && title.Trim() != item.Title) || (description is not null && description != (item.Description ?? ""))
-            || metadata.Artist is not null || metadata.Album is not null || (metadata.CommentsOpen is { } commentsOpen && commentsOpen != item.CommentsOpen))
+        var item = await _db.SaveBatchAsync(async ct =>
         {
-            var content = (await _contents.GetAsync(id, cancellationToken))!;
-            var draft = content.ToDraft() with
+            var current = await GetAsync(id, ct) ?? throw new ContentNotFoundException(id);
+            if ((metadata.Artist is not null || metadata.Album is not null) && !current.MimeType.StartsWith("audio/", StringComparison.Ordinal))
+                throw new ContentException("Media.OnlyAudioTags");
+            if ((!string.IsNullOrWhiteSpace(title) && title.Trim() != current.Title) || (description is not null && description != (current.Description ?? ""))
+                || metadata.Artist is not null || metadata.Album is not null || (metadata.CommentsOpen is { } commentsOpen && commentsOpen != current.CommentsOpen))
             {
-                Title = string.IsNullOrWhiteSpace(title) ? item.Title : title.Trim(),
-                CommentsOpen = metadata.CommentsOpen ?? content.CommentsOpen,
-            };
-            if (description is not null)
-                draft = MediaContentType.WithDescription(draft, description);
-            draft = WithAudioTags(draft, metadata.Artist, metadata.Album);
-            var result = await _contents.SaveAsync(draft, cancellationToken);
-            if (result.Vetoed)
-            {
-                throw new ContentException("改标题被否决：" + string.Join("；", result.Messages));
-            }
-        }
-
-        if (alt is not null || caption is not null)
-        {
-            var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
-            if (alt is not null)
-            {
-                row.Alt = alt.Trim();
+                var content = (await _contents.GetAsync(id, ct))!;
+                var draft = content.ToDraft() with
+                {
+                    Title = string.IsNullOrWhiteSpace(title) ? current.Title : title.Trim(),
+                    CommentsOpen = metadata.CommentsOpen ?? content.CommentsOpen,
+                };
+                if (description is not null)
+                    draft = MediaContentType.WithDescription(draft, description);
+                draft = WithAudioTags(draft, metadata.Artist, metadata.Album);
+                var result = await _contents.SaveAsync(draft, ct);
+                if (result.Vetoed)
+                {
+                    throw new ContentException("改标题被否决：" + string.Join("；", result.Messages));
+                }
             }
 
-            if (caption is not null)
+            if (alt is not null || caption is not null)
             {
-                row.Caption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim();
+                var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, ct);
+                if (alt is not null)
+                {
+                    row.Alt = alt.Trim();
+                }
+
+                if (caption is not null)
+                {
+                    row.Caption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim();
+                }
+
+                await _db.SaveChangesAsync(ct);
+                _db.Entry(row).State = EntityState.Detached;
             }
 
-            await _db.SaveChangesAsync(cancellationToken);
-            _db.Entry(row).State = EntityState.Detached;
-        }
+            return (true, current);
+        }, cancellationToken);
 
-        if (transaction is not null)
-            await transaction.CommitAsync(cancellationToken);
         var updated = (await GetAsync(id, CancellationToken.None))!;
         await NotifyUpdatedAsync(item, updated);
         return updated;
@@ -444,49 +454,22 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
     /// <inheritdoc />
     public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
-        var item = await GetAsync(id, cancellationToken);
-        if (item is null)
+        if (!await _db.MediaFiles.AsNoTracking().AnyAsync(f => f.ContentId == id, cancellationToken))
         {
             return false;
         }
 
-        var store = _files.GetRequired(item.Storage);
-        var variants = await _db.MediaFiles.Where(f => f.ContentId == id).Select(static f => f.Variants).SingleOrDefaultAsync(cancellationToken);
-        if (variants is null)
+        if (_hasDeleteParticipant)
         {
-            return false;
+            return await _contents.DeleteAsync(id, cancellationToken);
         }
 
-        var paths = DeserializeVariants(variants).Values.Select(static v => v.Path).Append(item.Path).Append(item.OriginalPath).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        await using (var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null)
+        return await _db.SaveBatchAsync(async ct =>
         {
-            await _db.Contents.Where(c => c.FeaturedMediaId == id).ExecuteUpdateAsync(s => s.SetProperty(static c => c.FeaturedMediaId, (long?)null), cancellationToken);
-            await _contents.DeleteAsync(id, cancellationToken);
-            if (tx is not null)
-            {
-                await tx.CommitAsync(cancellationToken);
-            }
-        }
-
-        foreach (var path in paths)
-        {
-            try
-            {
-                await store.DeleteAsync(path, cancellationToken);
-            }
-            catch (IOException ex)
-            {
-                MediaLog.DeleteFileFailed(_logger, ex, path);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                MediaLog.DeleteFileFailed(_logger, ex, path);
-            }
-        }
-
-        MediaLog.Deleted(_logger, id, item.Path);
-        await _hooks.DoAsync(MediaHooks.Deleted, item, cancellationToken);
-        return true;
+            await MediaDeleteParticipant.PrepareCoreAsync(id, _db, _files, _hooks, _time, _logger, _cache, ct);
+            var deleted = await _contents.DeleteAsync(id, ct);
+            return (deleted, deleted);
+        }, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -524,7 +507,44 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             await source.CopyToAsync(buffer, cancellationToken);
         }
 
-        var derived = await DeriveAsync(store, buffer.GetBuffer().AsMemory(0, (int)buffer.Length), item.MimeType, item.Path, cancellationToken, item.Variants);
+        var created = new List<string>();
+        DerivedFiles derived;
+        try
+        {
+            derived = await DeriveAsync(store, buffer.GetBuffer().AsMemory(0, (int)buffer.Length), item.MimeType, item.Path, cancellationToken, item.Variants, created, throwOnError: true);
+            var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
+            KeepAnimation(row.Variants, derived.Variants);
+            row.Variants = SerializeVariants(derived.Variants);
+            if (derived.SourceWidth > 0 && derived.SourceHeight > 0)
+            {
+                (row.Width, row.Height) = (derived.SourceWidth, derived.SourceHeight);
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+            _db.Entry(row).State = EntityState.Detached;
+        }
+        catch
+        {
+            foreach (var file in created)
+            {
+                try
+                {
+                    await store.DeleteAsync(file, CancellationToken.None);
+                }
+                catch (IOException ex)
+                {
+                    MediaLog.DeleteFileFailed(_logger, ex, file);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    MediaLog.DeleteFileFailed(_logger, ex, file);
+                }
+            }
+
+            throw;
+        }
+
+        // 新清单提交成功后再清理已被替代的旧尺寸文件，避免缩放或保存失败时破坏原有派生图。
         var kept = derived.Variants.Values.Select(static v => v.Path).ToHashSet(StringComparer.Ordinal);
         foreach (var stale in item.Variants.Values.Select(static v => v.Path).Distinct(StringComparer.Ordinal).Where(p => !kept.Contains(p)))
         {
@@ -542,43 +562,67 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             }
         }
 
-        var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
-        KeepAnimation(row.Variants, derived.Variants);
-        row.Variants = SerializeVariants(derived.Variants);
-        if (derived.SourceWidth > 0 && derived.SourceHeight > 0)
-        {
-            (row.Width, row.Height) = (derived.SourceWidth, derived.SourceHeight);
-        }
-
-        await _db.SaveChangesAsync(cancellationToken);
-        _db.Entry(row).State = EntityState.Detached;
         var regenerated = await GetAsync(id, cancellationToken);
         if (regenerated is not null)
             await NotifyUpdatedAsync(item, regenerated);
         return regenerated;
     }
 
-    private MediaItem Map(Content content, MediaFileRecord file)
+    internal static List<string> CollectFilePaths(MediaFileRecord file) =>
+        [.. DeserializeVariants(file.Variants).Values.Select(static v => v.Path).Append(file.Path).Append(file.OriginalPath).OfType<string>().Distinct(StringComparer.Ordinal)];
+
+    internal static MediaItem MapRecord(ContentRecord content, MediaFileRecord file, IFileStoreResolver files)
+    {
+        var fields = string.IsNullOrWhiteSpace(content.Fields) || content.Fields == "{}"
+            ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+            : JsonSerializer.Deserialize(content.Fields, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        return MapCore(
+            content.Id,
+            content.Uid,
+            content.Title,
+            content.Slug,
+            fields,
+            content.AuthorId,
+            content.CommentsOpen,
+            new DateTimeOffset(DateTime.SpecifyKind(content.CreatedAt, DateTimeKind.Utc)),
+            file,
+            files);
+    }
+
+    private MediaItem Map(Content content, MediaFileRecord file) =>
+        MapCore(content.Id, content.Uid, content.Title, content.Slug, content.Fields, content.AuthorId, content.CommentsOpen, content.CreatedAt, file, _files);
+
+    private static MediaItem MapCore(
+        long id,
+        Guid uid,
+        string title,
+        string slug,
+        IReadOnlyDictionary<string, JsonElement> fields,
+        long? authorId,
+        bool commentsOpen,
+        DateTimeOffset createdAt,
+        MediaFileRecord file,
+        IFileStoreResolver files)
     {
         var variants = DeserializeVariants(file.Variants);
-        var store = _files.GetRequired(file.Storage);
+        var store = files.GetRequired(file.Storage);
         variants.Remove(AnimatedVideo, out var video);
         variants.Remove(AnimatedPoster, out var poster);
         return new MediaItem
         {
-            Id = content.Id,
-            Uid = content.Uid,
-            Title = content.Title,
-            Slug = content.Slug,
+            Id = id,
+            Uid = uid,
+            Title = title,
+            Slug = slug,
             Alt = file.Alt,
             Caption = file.Caption,
-            Description = content.Fields.GetText(MediaContentType.DescriptionField),
-            Artist = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.ArtistField) : null,
-            Album = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.AlbumField) : null,
-            Year = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetInteger(MediaContentType.YearField) is > 0 and <= 9999 and var year ? (int)year : null,
-            TrackNumber = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.TrackNumberField) : null,
-            Genre = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.GenreField) : null,
-            DurationSeconds = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetNumber(MediaContentType.DurationField) is { } duration && duration > 0 ? (double)duration : null,
+            Description = fields.GetText(MediaContentType.DescriptionField),
+            Artist = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? fields.GetText(MediaContentType.ArtistField) : null,
+            Album = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? fields.GetText(MediaContentType.AlbumField) : null,
+            Year = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && fields.GetInteger(MediaContentType.YearField) is > 0 and <= 9999 and var year ? (int)year : null,
+            TrackNumber = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? fields.GetText(MediaContentType.TrackNumberField) : null,
+            Genre = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? fields.GetText(MediaContentType.GenreField) : null,
+            DurationSeconds = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && fields.GetNumber(MediaContentType.DurationField) is { } duration && duration > 0 ? (double)duration : null,
             FileName = file.FileName,
             Storage = file.Storage,
             Path = file.Path,
@@ -591,12 +635,12 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             Variants = variants,
             AnimatedVideoUrl = video is null ? null : store.PublicUrl(video.Path),
             AnimatedVideoPosterUrl = poster is null ? null : store.PublicUrl(poster.Path),
-            AuthorId = content.AuthorId,
+            AuthorId = authorId,
             AttachedTo = file.AttachedTo,
-            CommentsOpen = content.CommentsOpen,
+            CommentsOpen = commentsOpen,
             OriginalPath = file.OriginalPath,
             Url = store.PublicUrl(file.Path),
-            CreatedAt = content.CreatedAt,
+            CreatedAt = createdAt,
         };
     }
 
@@ -983,7 +1027,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
     /// 解不开、缩不出、写不进都只记日志——上传与重做都照常完成，只是少几档。
     /// </summary>
     private async Task<DerivedFiles> DeriveAsync(IFileStore store, ReadOnlyMemory<byte> content, string mimeType, string path, CancellationToken cancellationToken,
-        IReadOnlyDictionary<string, MediaVariant>? previous = null, List<string>? created = null)
+        IReadOnlyDictionary<string, MediaVariant>? previous = null, List<string>? created = null, bool throwOnError = false)
     {
         var variants = new Dictionary<string, MediaVariant>(StringComparer.Ordinal);
         if (_resizer is null || _sizes is null || !_resizer.Supports(mimeType))
@@ -1000,6 +1044,11 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             }
 
             var set = await _resizer.ResizeAsync(content, mimeType, sizes, cancellationToken);
+            if (throwOnError && (set.SourceWidth <= 0 || set.SourceHeight <= 0))
+            {
+                throw new InvalidOperationException($"无法解码图片：{path}");
+            }
+
             foreach (var (name, image) in set.Sizes)
             {
                 var variantPath = VariantPath(path, image.Width, image.Height, image.MimeType);
@@ -1027,6 +1076,10 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             MediaLog.DeriveFailed(_logger, ex, path);
+            if (throwOnError)
+            {
+                throw;
+            }
             return new DerivedFiles(0, 0, variants);
         }
     }

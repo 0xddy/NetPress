@@ -129,7 +129,7 @@ public sealed class JobQueue : IJobQueue
     /// <inheritdoc />
     public async Task<Job?> RetryAsync(long id, CancellationToken cancellationToken = default)
     {
-        var row = await _db.Jobs.SingleOrDefaultAsync(j => j.Id == id, cancellationToken);
+        var row = await _db.Jobs.AsNoTracking().SingleOrDefaultAsync(j => j.Id == id, cancellationToken);
         if (row is null)
         {
             return null;
@@ -145,23 +145,30 @@ public sealed class JobQueue : IJobQueue
                     .OrderBy(static j => j.Id).FirstOrDefaultAsync(cancellationToken);
                 if (existing is not null)
                 {
-                    _db.Entry(row).State = EntityState.Detached;
                     return Map(existing);
                 }
             }
 
-            row.Status = JobStatus.Pending;
-            row.ActiveKey = activeKey;
-            row.Attempts = 0;
-            row.RunAt = _time.GetUtcNow().UtcDateTime;
-            row.LeaseUntil = null;
-            row.LeaseId = null;
-            row.CompletedAt = null;
+            var now = _time.GetUtcNow().UtcDateTime;
             try
             {
-                await _db.SaveChangesAsync(cancellationToken);
+                var updated = await _db.Jobs
+                    .Where(j => j.Id == id && (j.Status == JobStatus.Failed || j.Status == JobStatus.Dead || j.Status == JobStatus.Succeeded))
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(static j => j.Status, JobStatus.Pending)
+                        .SetProperty(static j => j.ActiveKey, activeKey)
+                        .SetProperty(static j => j.Attempts, 0)
+                        .SetProperty(static j => j.RunAt, now)
+                        .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
+                        .SetProperty(static j => j.LeaseId, (Guid?)null)
+                        .SetProperty(static j => j.CompletedAt, (DateTime?)null), cancellationToken);
+                if (updated > 0)
+                {
+                    var retried = await _db.Jobs.AsNoTracking().SingleOrDefaultAsync(j => j.Id == id, cancellationToken);
+                    return retried is null ? null : Map(retried);
+                }
             }
-            catch (DbUpdateException ex) when (activeKey is not null && _provider.IsUniqueViolation(ex))
+            catch (System.Data.Common.DbException ex) when (activeKey is not null && _provider.IsUniqueViolation(new DbUpdateException(string.Empty, ex)))
             {
                 var existing = await _db.Jobs.AsNoTracking().Where(j => j.Id != id && j.UniqueKey == activeKey)
                     .OrderByDescending(static j => j.Id).FirstOrDefaultAsync(cancellationToken);
@@ -171,13 +178,11 @@ public sealed class JobQueue : IJobQueue
                 }
                 return Map(existing);
             }
-            finally
-            {
-                _db.Entry(row).State = EntityState.Detached;
-            }
+
+            var latest = await _db.Jobs.AsNoTracking().SingleOrDefaultAsync(j => j.Id == id, cancellationToken);
+            return latest is null ? null : Map(latest);
         }
 
-        _db.Entry(row).State = EntityState.Detached;
         return Map(row);
     }
 

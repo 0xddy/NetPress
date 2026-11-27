@@ -68,12 +68,17 @@ public static class ServiceCollectionExtensions
             // 插件要换图像库，就在自己的 Configure 里再注册一个 IImageResizer（后注册的赢）
             shell.AddSingleton<IImageResizer, SkiaImageResizer>();
             shell.AddSingleton<PublicImageCodec>();
+            shell.AddScoped<IContentCommitParticipant>(static provider => new MediaDeleteParticipant(
+                provider.GetRequiredService<NetPressDbContext>(), provider.GetRequiredService<IFileStoreResolver>(),
+                provider.GetRequiredService<IHooks>(), provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<MediaLibrary>>(), provider.GetService<IObjectCache>()));
             shell.AddScoped<IMediaLibrary>(static provider => new MediaLibrary(
                 provider.GetRequiredService<NetPressDbContext>(), provider.GetRequiredService<IFileStoreResolver>(),
                 provider.GetRequiredService<IContentStore>(), provider.GetRequiredService<IHooks>(), provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<MediaOptions>(), provider.GetRequiredService<ILogger<MediaLibrary>>(),
                 provider.GetService<ISiteOptions>(), provider.GetService<IImageResizer>(), provider.GetService<IImageSizeRegistry>(),
-                provider.GetService<ISiteInfo>(), provider.GetService<IStringLocalizer>()));
+                provider.GetService<ISiteInfo>(), provider.GetService<IStringLocalizer>(),
+                provider.GetService<IObjectCache>(), hasDeleteParticipant: true));
             shell.AddScoped<IMediaUsageQuery, MediaUsageQuery>();
         }));
         services.AddSingleton<IShellPipelineContributor, UploadsPipeline>();

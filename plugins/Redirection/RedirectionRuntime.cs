@@ -355,8 +355,10 @@ internal sealed partial class RedirectionRuntime(
         var scheme = rules.ForceHttps ? "https" : request.Scheme;
         if (rules.Aliases.Any(alias => alias.Equals(host.Host, StringComparison.OrdinalIgnoreCase)) && Uri.TryCreate(site.Current.Url, UriKind.Absolute, out var primary))
         {
-            host = new HostString(primary.Host, primary.IsDefaultPort ? (scheme == "https" ? 443 : 80) : primary.Port);
             scheme = rules.ForceHttps ? "https" : primary.Scheme;
+            host = primary.IsDefaultPort || (scheme == "https" ? primary.Port == 443 : primary.Port == 80)
+                ? new HostString(primary.Host)
+                : new HostString(primary.Host, primary.Port);
         }
         if (rules.PreferredDomain == "remove" && host.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
             host = host.Port is { } port ? new HostString(host.Host[4..], port) : new HostString(host.Host[4..]);

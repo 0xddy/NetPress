@@ -13,7 +13,7 @@ COPY src/NetPress.Blocks/Core/ src/NetPress.Blocks/Core/
 RUN cd client && pnpm install --frozen-lockfile && pnpm build
 
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build
-ARG VERSION=0.1.0-local
+ARG VERSION=1.0.0
 WORKDIR /src
 COPY . .
 COPY --from=client /src/src/NetPress.UI/wwwroot/ src/NetPress.UI/wwwroot/

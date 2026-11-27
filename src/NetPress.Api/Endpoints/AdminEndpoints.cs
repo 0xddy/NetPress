@@ -91,11 +91,12 @@ public static class AdminEndpoints
         jobs.MapDelete("/{id:long}", DeleteJobAsync).RequireCapability(Capabilities.SiteJobs).WithName("DeleteJob");
     }
 
-    private static async Task<IResult> ListPluginsAsync(IPluginCatalog catalog, IPluginStateStore states, IPluginUpdater updater, ShellBuildContext context, CancellationToken cancellationToken)
+    private static async Task<IResult> ListPluginsAsync(IPluginCatalog catalog, IPluginStateStore states, IPluginUpdater updater, ShellChanges changes, CancellationToken cancellationToken)
     {
         await catalog.RefreshAsync(cancellationToken);
+        var descriptor = await changes.EffectiveDescriptorAsync(cancellationToken);
         var enabledEntries = new HashSet<PluginDescriptor>();
-        foreach (var plugin in context.Descriptor.Plugins)
+        foreach (var plugin in descriptor.Plugins)
         {
             var candidates = catalog.Find(plugin.Id);
             if (candidates.Count > 0)
@@ -118,14 +119,14 @@ public static class AdminEndpoints
                     p.Manifest.Description,
                     p.Origin.ToString().ToLowerInvariant(),
                     isEnabled,
-                    isEnabled ? [.. PluginDependents.Of(catalog, context.Descriptor, p.Id)] : [],
+                    isEnabled ? [.. PluginDependents.Of(catalog, descriptor, p.Id)] : [],
                     state?.IsSuspended ?? false,
                     state?.SuspendedReason,
                     state?.AutoUpdate ?? false,
                     updates.GetValueOrDefault(p.Id));
             })
             .ToList();
-        return Results.Ok(new PluginsResponse(context.Descriptor.Version, list, [.. catalog.Problems.Select(static p => new PluginProblemResponse(p.Path, p.Message))]));
+        return Results.Ok(new PluginsResponse(descriptor.Version, list, [.. catalog.Problems.Select(static p => new PluginProblemResponse(p.Path, p.Message))]));
     }
 
     private static IResult ListUpdates(IPluginUpdater updater) => Results.Ok(Describe(updater));

@@ -3,6 +3,7 @@ using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,7 @@ using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Documents;
 using NetPress.Hooks;
 using NetPress.Media;
 using NetPress.Routing;
@@ -38,9 +40,13 @@ public sealed partial class WxrImporter : IWxrImporter
     private readonly IGeneralSettings? _general;
     private readonly IContentGroupCreator? _groups;
     private readonly IEditorNoteStore? _editorNotes;
+    private const string PendingPluginId = "netpress.transfer";
+    private const string PendingCollection = "wxr-pending";
+
     private readonly IBlockRegistry? _blockRegistry;
     private readonly IPermalinkRouter? _router;
     private readonly IHooks? _hooks;
+    private readonly IDocumentStore<WxrPendingMarker>? _pendingStore;
 
     /// <summary>创建导入器。</summary>
     /// <param name="contents">内容存储。</param>
@@ -95,14 +101,15 @@ public sealed partial class WxrImporter : IWxrImporter
         _groups = groups;
     }
 
-    /// <summary>使用站点钩子转换新内容的来源私有元数据。</summary>
+    /// <summary>使用站点钩子转换新内容的来源私有元数据，并在文档存储可用时记录未完成的后处理状态以支持中断重试。</summary>
     public WxrImporter(IHooks hooks, IContentGroupCreator groups, IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types,
         ITaxonomyRegistry taxonomies, ISiteInfo site, HtmlBlockConverter converter, IAttachmentFetcher fetcher, ILogger<WxrImporter> logger,
-        ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null, IEditorNoteStore? editorNotes = null, IBlockRegistry? blockRegistry = null, IPermalinkRouter? router = null)
+        ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null, IEditorNoteStore? editorNotes = null, IBlockRegistry? blockRegistry = null, IPermalinkRouter? router = null, IDocumentStoreFactory? documents = null)
         : this(groups, contents, terms, users, types, taxonomies, site, converter, fetcher, logger, comments, media, general, editorNotes, blockRegistry, router)
     {
         ArgumentNullException.ThrowIfNull(hooks);
         _hooks = hooks;
+        _pendingStore = documents?.Create(PendingPluginId, WxrPendingJsonContext.Default.WxrPendingMarker, new DocumentIndexes<WxrPendingMarker>());
     }
 
     /// <summary>WordPress 自己的内部类型：不是内容，跳过不报。</summary>
@@ -257,11 +264,15 @@ public sealed partial class WxrImporter : IWxrImporter
 
     private async Task ImportTermsAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
     {
-        // 父术语可能排在子术语后面：多跑几轮，直到一轮里没有新建成的
+        // 父术语可能排在子术语后面（含任意深度层级及百分号编码的中文别名）：逐轮推进，直到一轮里没有新建成的
         var pending = document.Terms.Where(static t => t.Taxonomy is not ("wp_theme" or "wp_template_part_area") && (t.Slug.Length > 0 || t.Name.Length > 0)).ToList();
-        for (var round = 0; pending.Count > 0 && round < 8; round++)
+        while (pending.Count > 0)
         {
+            var pendingKeys = pending
+                .Select(t => (TaxonomyFor(t.Taxonomy), NormalizeTermKey(t.Slug, t.Name)))
+                .ToHashSet();
             var next = new List<WxrTermRecord>();
+            var progressed = false;
             foreach (var term in pending)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -269,18 +280,26 @@ public sealed partial class WxrImporter : IWxrImporter
                 if (_taxonomies.Find(taxonomy) is not { } definition)
                 {
                     state.SkipTaxonomy(term.Taxonomy);
+                    progressed = true;
                     continue;
                 }
 
                 long? parentId = null;
-                if (definition.Hierarchical && term.ParentSlug is { Length: > 0 } parentSlug)
+                if (definition.Hierarchical && term.ParentSlug is { Length: > 0 } rawParentSlug)
                 {
-                    if (!state.TermIds.TryGetValue((taxonomy, parentSlug), out var parent))
+                    var parentKey = NormalizeTermKey(rawParentSlug, rawParentSlug);
+                    if (!state.TermIds.TryGetValue((taxonomy, parentKey), out var parent))
                     {
-                        if (round < 7 && pending.Any(p => p.Slug == parentSlug && TaxonomyFor(p.Taxonomy) == taxonomy))
+                        if (pendingKeys.Contains((taxonomy, parentKey)))
                         {
                             next.Add(term);
                             continue;
+                        }
+
+                        if (parentKey.Length > 0 && await _terms.FindAsync(taxonomy, parentKey, cancellationToken) is { } existingParent)
+                        {
+                            state.TermIds[(taxonomy, parentKey)] = existingParent.Id;
+                            parentId = existingParent.Id;
                         }
                     }
                     else
@@ -292,6 +311,21 @@ public sealed partial class WxrImporter : IWxrImporter
                 var mapped = await EnsureTermAsync(taxonomy, term.Slug, term.Name, parentId, term.Description, state, cancellationToken);
                 if (term.SourceId > 0 && mapped.HasValue)
                     state.NavigationTerms[(term.Taxonomy, term.SourceId)] = mapped.Value;
+                progressed = true;
+            }
+
+            if (!progressed)
+            {
+                // 剩余术语构成循环依赖或父级无法解析：按无父级落库，避免死循环
+                foreach (var term in next)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var taxonomy = TaxonomyFor(term.Taxonomy);
+                    var mapped = await EnsureTermAsync(taxonomy, term.Slug, term.Name, null, term.Description, state, cancellationToken);
+                    if (term.SourceId > 0 && mapped.HasValue)
+                        state.NavigationTerms[(term.Taxonomy, term.SourceId)] = mapped.Value;
+                }
+                break;
             }
 
             pending = next;
@@ -314,6 +348,12 @@ public sealed partial class WxrImporter : IWxrImporter
                 await EnsureTermAsync(taxonomy, term.Slug, term.Name, null, null, state, cancellationToken);
             }
         }
+    }
+
+    private static string NormalizeTermKey(string slug, string fallbackName)
+    {
+        var decoded = Uri.UnescapeDataString(slug).Trim();
+        return decoded.Length > 0 ? decoded : fallbackName.Trim();
     }
 
     private async Task<long?> EnsureTermAsync(string taxonomy, string slug, string name, long? parentId, string? description, ImportState state, CancellationToken cancellationToken)
@@ -611,7 +651,7 @@ public sealed partial class WxrImporter : IWxrImporter
             var importKey = state.ImportKey(item);
             if (await FindExistingAsync(importKey, type.Name, slug, overlay.HasValue ? null : item.Title, cancellationToken) is { } existing)
             {
-                RegisterExisting(item, origin, existing);
+                await RegisterExistingAsync(item, importKey, origin, existing);
                 continue;
             }
 
@@ -667,7 +707,7 @@ public sealed partial class WxrImporter : IWxrImporter
         }
         state.FlushSkippedTypes();
 
-        void RegisterExisting(WxrItem source, string origin, Content existing)
+        async Task RegisterExistingAsync(WxrItem source, string? importKey, string origin, Content existing)
         {
             state.Skipped++;
             state.MapContent(source.Id, existing.Id, existing.Type);
@@ -681,6 +721,30 @@ public sealed partial class WxrImporter : IWxrImporter
             {
                 state.PendingQueries.Add((existing.Id, origin));
             }
+
+            if (_pendingStore is not null && importKey is not null &&
+                await _pendingStore.GetAsync(PendingCollection, importKey, cancellationToken) is { } pendingMarker)
+            {
+                if (pendingMarker.PendingParent && source.Parent > 0 && existing.ParentId is null)
+                    state.PendingParents.Add((existing.Id, source.Parent));
+                else
+                    pendingMarker.PendingParent = false;
+
+                if (pendingMarker.PendingEmbeds && EmbedBlocks(existing.Body).Any())
+                    state.EmbedHolders.Add(existing);
+                else
+                    pendingMarker.PendingEmbeds = false;
+
+                if (pendingMarker.PendingComments)
+                    state.ResumedCommentContents.Add((source, existing.Id));
+                if (pendingMarker.PendingNotes)
+                    state.ResumedNoteContents.Add((source, existing.Id));
+
+                if (pendingMarker.HasPending)
+                    state.PendingMarkers[existing.Id] = (importKey, pendingMarker, Resumed: true);
+                else
+                    await _pendingStore.DeleteAsync(PendingCollection, importKey, cancellationToken);
+            }
         }
 
         async Task<bool> AlreadyCreatedAsync(PendingCreation member)
@@ -690,7 +754,7 @@ public sealed partial class WxrImporter : IWxrImporter
             {
                 return false;
             }
-            RegisterExisting(member.Item, member.Origin, existing);
+            await RegisterExistingAsync(member.Item, key, member.Origin, existing);
             return true;
         }
 
@@ -698,10 +762,23 @@ public sealed partial class WxrImporter : IWxrImporter
         {
             while (members.Count > 0)
             {
+                var writtenMarkers = new List<(PendingCreation Member, string Key, WxrPendingMarker Marker)>();
                 try
                 {
                     if (_groups is null)
                         throw new ContentException("当前存储不支持互为必填的内容整组创建。");
+                    if (_pendingStore is not null)
+                    {
+                        foreach (var member in members)
+                        {
+                            if (member.Draft.ImportKey is { } key && BuildPendingMarker(member.Item, member.Draft.Body) is { } marker)
+                            {
+                                await _pendingStore.SaveAsync(PendingCollection, key, marker, cancellationToken);
+                                writtenMarkers.Add((member, key, marker));
+                            }
+                        }
+                    }
+
                     var created = await _groups.CreateGroupAsync(members.Count, ids =>
                     {
                         var reserved = new Dictionary<long, ContentLink>();
@@ -714,8 +791,13 @@ public sealed partial class WxrImporter : IWxrImporter
                         }
                         return members.Select(member => member.Resolve(state, reserved, out var error) ?? throw new ContentException(error!)).ToArray();
                     }, cancellationToken);
+                    var markerByMember = writtenMarkers.ToDictionary(static entry => entry.Member, static entry => (entry.Key, entry.Marker));
                     for (var n = 0; n < members.Count; n++)
+                    {
                         members[n].Register(state, created[n]);
+                        if (markerByMember.TryGetValue(members[n], out var entry))
+                            state.PendingMarkers[created[n].Id] = (entry.Key, entry.Marker, Resumed: false);
+                    }
                     return;
                 }
                 catch (ContentException ex)
@@ -729,6 +811,11 @@ public sealed partial class WxrImporter : IWxrImporter
                     }
                     if (remaining.Count == members.Count)
                     {
+                        if (_pendingStore is not null)
+                        {
+                            foreach (var (_, key, _) in writtenMarkers)
+                                await _pendingStore.DeleteAsync(PendingCollection, key, CancellationToken.None);
+                        }
                         state.Problem($"「{members[0].Item.Title}」等 {members.Count} 条内容没能整组保存：{ex.Message}");
                         return;
                     }
@@ -739,18 +826,33 @@ public sealed partial class WxrImporter : IWxrImporter
 
         async Task SaveOneAsync(PendingCreation member, ContentDraft draft)
         {
+            var marker = _pendingStore is not null && draft.ImportKey is not null ? BuildPendingMarker(member.Item, draft.Body) : null;
+            if (marker is not null)
+                await _pendingStore!.SaveAsync(PendingCollection, draft.ImportKey!, marker, cancellationToken);
             try
             {
                 var result = await _contents.SaveAsync(draft, cancellationToken);
                 if (result.Content is { } created)
+                {
                     member.Register(state, created);
+                    if (marker is not null)
+                        state.PendingMarkers[created.Id] = (draft.ImportKey!, marker, Resumed: false);
+                }
                 else
+                {
+                    if (marker is not null)
+                        await _pendingStore!.DeleteAsync(PendingCollection, draft.ImportKey!, CancellationToken.None);
                     state.Problem($"「{member.Item.Title}」没能保存：{string.Join("；", result.Messages)}");
+                }
             }
             catch (ContentException ex)
             {
                 if (!await AlreadyCreatedAsync(member))
+                {
+                    if (marker is not null)
+                        await _pendingStore!.DeleteAsync(PendingCollection, draft.ImportKey!, CancellationToken.None);
                     state.Problem($"「{member.Item.Title}」没能保存：{ex.Message}");
+                }
             }
         }
     }
@@ -796,6 +898,7 @@ public sealed partial class WxrImporter : IWxrImporter
         {
             state.Contents++;
             state.CreatedContentIds.Add(created.Id);
+            state.CreatedContents.Add((Item, created.Id));
             state.MapContent(Item.Id, created.Id, created.Type);
             if (_pending.Count > 0)
                 state.PendingFields.Add((created, _pending));
@@ -1458,6 +1561,7 @@ public sealed partial class WxrImporter : IWxrImporter
             cancellationToken.ThrowIfCancellationRequested();
             if (!state.ContentIds.TryGetValue(oldParent, out var parentId) || parentId == contentId || await _contents.GetAsync(contentId, cancellationToken) is not { } content)
             {
+                await CompletePendingAsync(state, contentId, static m => m.PendingParent = false, cancellationToken);
                 continue;
             }
 
@@ -1467,6 +1571,10 @@ public sealed partial class WxrImporter : IWxrImporter
                 if (result.Vetoed)
                 {
                     state.Problem($"「{content.Title}」的父内容没能设置：{string.Join("；", result.Messages)}");
+                }
+                else
+                {
+                    await CompletePendingAsync(state, contentId, static m => m.PendingParent = false, cancellationToken);
                 }
             }
             catch (ContentException ex)
@@ -1508,6 +1616,8 @@ public sealed partial class WxrImporter : IWxrImporter
             !Uri.TryCreate((document.Link ?? document.BaseSiteUrl)?.TrimEnd('/') + "/", UriKind.Absolute, out var source) ||
             source.Scheme is not ("http" or "https"))
         {
+            foreach (var holder in state.EmbedHolders)
+                await CompletePendingAsync(state, holder.Id, static m => m.PendingEmbeds = false, cancellationToken);
             return;
         }
 
@@ -1516,12 +1626,16 @@ public sealed partial class WxrImporter : IWxrImporter
         foreach (var imported in state.EmbedHolders)
         {
             if (await _contents.GetAsync(imported.Id, cancellationToken) is not { } current)
+            {
+                await CompletePendingAsync(state, imported.Id, static m => m.PendingEmbeds = false, cancellationToken);
                 continue;
+            }
             var before = EmbedBlocks(imported.Body).ToArray();
             var embeds = EmbedBlocks(current.Body).ToArray();
             if (before.Length != embeds.Length || before.Zip(embeds).Any(pair =>
                 !JsonElement.DeepEquals(pair.First.Attrs!.Value, pair.Second.Attrs!.Value)))
             {
+                await CompletePendingAsync(state, imported.Id, static m => m.PendingEmbeds = false, cancellationToken);
                 continue;
             }
 
@@ -1553,12 +1667,17 @@ public sealed partial class WxrImporter : IWxrImporter
             }
 
             if (!changed)
+            {
+                await CompletePendingAsync(state, imported.Id, static m => m.PendingEmbeds = false, cancellationToken);
                 continue;
+            }
             try
             {
                 var saved = await _contents.SaveAsync(current.ToDraft() with { AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml, AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
                 if (saved.Vetoed)
                     state.Problem($"「{current.Title}」嵌入链接回填失败：{string.Join("；", saved.Messages)}");
+                else
+                    await CompletePendingAsync(state, imported.Id, static m => m.PendingEmbeds = false, cancellationToken);
             }
             catch (ContentException ex)
             {
@@ -1593,14 +1712,18 @@ public sealed partial class WxrImporter : IWxrImporter
         }
 
         var pingbacks = 0;
-        // 只给本次新建的对象追加评论；附件直接使用上传结果，避免重复或缺失的来源 ID 串到其他附件。
-        var created = document.Items.Where(item => item.Type != "attachment" && item.Comments.Count > 0 &&
-                state.ContentIds.TryGetValue(item.Id, out var id) && state.CreatedContentIds.Contains(id) && !state.MediaIds.ContainsKey(item.Id))
-            .Select(item => (Item: item, Id: state.ContentIds[item.Id]))
+        // 直接按本次新建（及上次中断未完结）的 (WxrItem, Id) 实例列表追加评论，避免重复或缺失的 wp:post_id 串挂评论。
+        var targets = state.CreatedContents
+            .Concat(state.ResumedCommentContents)
+            .Where(static entry => entry.Item.Comments.Count > 0)
             .Concat(state.CreatedAttachments.Where(static entry => entry.Item.Comments.Count > 0));
-        foreach (var (item, contentId) in created)
+        foreach (var (item, contentId) in targets)
         {
             var ids = new Dictionary<long, long>();
+            var resumed = state.PendingMarkers.TryGetValue(contentId, out var pendingEntry) && pendingEntry.Resumed;
+            var existingComments = resumed && _comments is not null
+                ? await LoadExistingCommentsAsync(contentId, cancellationToken)
+                : null;
             foreach (var comment in ParentsFirst(item.Comments))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1624,12 +1747,20 @@ public sealed partial class WxrImporter : IWxrImporter
                     continue;
                 }
 
+                var authorName = comment.Author.Length > 0 ? comment.Author : "匿名";
+                if (existingComments is not null &&
+                    existingComments.FirstOrDefault(c => c.CreatedAt == comment.Date && c.AuthorName == authorName && c.Body == comment.Content) is { } already)
+                {
+                    ids[comment.Id] = already.Id;
+                    continue;
+                }
+
                 var draft = new CommentDraft(contentId)
                 {
                     Imported = true,
                     Status = comment.Approved switch { "1" => CommentStatus.Approved, "spam" => CommentStatus.Spam, "trash" => CommentStatus.Trashed, _ => CommentStatus.Pending },
                     CreatedAt = comment.Date,
-                    AuthorName = comment.Author.Length > 0 ? comment.Author : "匿名",
+                    AuthorName = authorName,
                     AuthorEmail = comment.Email is { Length: > 0 } email && MailAddress.TryCreate(email, out _) ? email : null,
                     AuthorUrl = comment.Url is { Length: > 0 } url && Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) ? url : null,
                     Body = comment.Content,
@@ -1655,18 +1786,21 @@ public sealed partial class WxrImporter : IWxrImporter
                     state.Problem($"「{item.Title}」下 {comment.Author} 的评论没能保存：{ex.Message}");
                 }
             }
+
+            await CompletePendingAsync(state, contentId, static m => m.PendingComments = false, cancellationToken);
         }
 
-        // 批注的锚点属于新正文；重复导入不得把原文件的旧锚点写回已被作者编辑的文章。
-        foreach (var item in document.Items.Where(static item => item.Type != "attachment"))
+        // 批注的锚点属于新正文（或上次中断未完结的导入）；重复导入不得把原文件的旧锚点写回已被作者编辑的文章。
+        foreach (var (item, contentId) in state.CreatedContents.Concat(state.ResumedNoteContents))
         {
-            if (!state.ContentIds.TryGetValue(item.Id, out var contentId) || !state.CreatedContentIds.Contains(contentId)
-                || await _contents.GetAsync(contentId, cancellationToken) is not { } content)
+            if (await _contents.GetAsync(contentId, cancellationToken) is not { } content)
             {
+                await CompletePendingAsync(state, contentId, static m => m.PendingNotes = false, cancellationToken);
                 continue;
             }
 
-            var mapped = await ImportNotesAsync(item, contentId, state, cancellationToken);
+            var resumed = state.PendingMarkers.TryGetValue(contentId, out var pendingEntry) && pendingEntry.Resumed;
+            var mapped = await ImportNotesAsync(item, contentId, state, resumed, cancellationToken);
             var body = BlockTree.Parse(content.Body.ToJson());
             if (EditorNoteTransfer.Remap(body, mapped, _blockRegistry))
             {
@@ -1688,6 +1822,8 @@ public sealed partial class WxrImporter : IWxrImporter
                     state.Problem($"「{item.Title}」在导入批注期间已被编辑，未覆盖其正文；批注引用需要重新核对。");
                 }
             }
+
+            await CompletePendingAsync(state, contentId, static m => m.PendingNotes = false, cancellationToken);
         }
 
         if (pingbacks > 0)
@@ -1717,7 +1853,7 @@ public sealed partial class WxrImporter : IWxrImporter
         }
     }
 
-    private async Task<Dictionary<long, long>> ImportNotesAsync(WxrItem item, long contentId, ImportState state, CancellationToken cancellationToken)
+    private async Task<Dictionary<long, long>> ImportNotesAsync(WxrItem item, long contentId, ImportState state, bool resumed, CancellationToken cancellationToken)
     {
         var roots = new Dictionary<long, long>();
         var all = new Dictionary<long, long>();
@@ -1731,6 +1867,7 @@ public sealed partial class WxrImporter : IWxrImporter
             return roots;
         }
 
+        var existingNotes = resumed ? await LoadExistingNotesAsync(contentId, cancellationToken) : null;
         var ambiguous = notes.GroupBy(static note => note.Id).Where(static group => group.Key <= 0 || group.Skip(1).Any())
             .Select(static group => group.Key).ToHashSet();
         var pending = notes.Where(note => !ambiguous.Contains(note.Id)).OrderBy(static note => note.Id).ToList();
@@ -1752,6 +1889,19 @@ public sealed partial class WxrImporter : IWxrImporter
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 pending.Remove(note);
+                var bodyText = EditorNoteTransfer.RemapMentions(note.Content, state.UsersByWordPressId);
+                var authorName = string.IsNullOrWhiteSpace(note.Author) ? "匿名" : note.Author;
+                if (existingNotes is not null &&
+                    existingNotes.FirstOrDefault(n => n.CreatedAt == note.Date && n.AuthorName == authorName && n.Body == bodyText) is { } already)
+                {
+                    all[note.Id] = already.Id;
+                    if (note.Parent == 0)
+                    {
+                        roots[note.Id] = already.Id;
+                    }
+                    continue;
+                }
+
                 var action = note.Meta.FirstOrDefault(static meta => meta.Key == "_wp_note_status")?.Value;
                 var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
                 if (action is "resolved" or "reopen")
@@ -1765,10 +1915,10 @@ public sealed partial class WxrImporter : IWxrImporter
                     {
                         Imported = true,
                         CreatedAt = note.Date,
-                        Body = EditorNoteTransfer.RemapMentions(note.Content, state.UsersByWordPressId),
+                        Body = bodyText,
                         ParentId = note.Parent > 0 ? all.GetValueOrDefault(note.Parent) : null,
                         UserId = note.UserId > 0 && state.UsersByWordPressId.TryGetValue(note.UserId, out var author) ? author : null,
-                        AuthorName = string.IsNullOrWhiteSpace(note.Author) ? "匿名" : note.Author,
+                        AuthorName = authorName,
                         Status = note.Approved == "1" ? CommentStatus.Approved : CommentStatus.Pending,
                         Fields = fields,
                     }, cancellationToken);
@@ -1787,6 +1937,84 @@ public sealed partial class WxrImporter : IWxrImporter
         }
 
         return roots;
+    }
+
+    private static WxrPendingMarker? BuildPendingMarker(WxrItem item, BlockTree body)
+    {
+        var pendingParent = item.Parent > 0;
+        var pendingEmbeds = EmbedBlocks(body).Any();
+        var pendingComments = item.Comments.Any(static c => c.Type != "note" && c.Type is not ("pingback" or "trackback") && !string.IsNullOrWhiteSpace(c.Content));
+        var pendingNotes = item.Comments.Any(static c => c.Type == "note");
+        return pendingParent || pendingEmbeds || pendingComments || pendingNotes
+            ? new WxrPendingMarker
+            {
+                PendingParent = pendingParent,
+                PendingEmbeds = pendingEmbeds,
+                PendingComments = pendingComments,
+                PendingNotes = pendingNotes,
+            }
+            : null;
+    }
+
+    private async Task CompletePendingAsync(ImportState state, long contentId, Action<WxrPendingMarker> clear, CancellationToken cancellationToken)
+    {
+        if (_pendingStore is null || !state.PendingMarkers.TryGetValue(contentId, out var entry))
+        {
+            return;
+        }
+
+        clear(entry.Marker);
+        if (entry.Marker.HasPending)
+        {
+            await _pendingStore.SaveAsync(PendingCollection, entry.Key, entry.Marker, cancellationToken);
+        }
+        else
+        {
+            await _pendingStore.DeleteAsync(PendingCollection, entry.Key, cancellationToken);
+            state.PendingMarkers.Remove(contentId);
+        }
+    }
+
+    private async Task<List<Comment>> LoadExistingCommentsAsync(long contentId, CancellationToken cancellationToken)
+    {
+        var result = new List<Comment>();
+        if (_comments is null)
+        {
+            return result;
+        }
+
+        for (var page = 1; ; page++)
+        {
+            var batch = await _comments.QueryAsync(new CommentQuery { ContentId = contentId, Page = page, PageSize = CommentQuery.MaxPageSize, Order = CommentOrder.OldestFirst }, cancellationToken);
+            result.AddRange(batch.Items);
+            if (batch.Items.Count < CommentQuery.MaxPageSize)
+            {
+                break;
+            }
+        }
+
+        return result;
+    }
+
+    private async Task<List<Comment>> LoadExistingNotesAsync(long contentId, CancellationToken cancellationToken)
+    {
+        var result = new List<Comment>();
+        if (_editorNotes is null)
+        {
+            return result;
+        }
+
+        for (var page = 1; ; page++)
+        {
+            var batch = await _editorNotes.QueryAsync(contentId, page, CommentQuery.MaxPageSize, cancellationToken);
+            result.AddRange(batch.Items);
+            if (batch.Items.Count < batch.PageSize)
+            {
+                break;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>一次导入过程中的映射与计数。</summary>
@@ -1848,6 +2076,10 @@ public sealed partial class WxrImporter : IWxrImporter
 
         public Dictionary<long, long> MediaIds { get; } = [];
         public List<(WxrItem Item, long Id)> CreatedAttachments { get; } = [];
+        public List<(WxrItem Item, long Id)> CreatedContents { get; } = [];
+        public List<(WxrItem Item, long Id)> ResumedCommentContents { get; } = [];
+        public List<(WxrItem Item, long Id)> ResumedNoteContents { get; } = [];
+        public Dictionary<long, (string Key, WxrPendingMarker Marker, bool Resumed)> PendingMarkers { get; } = [];
         public HashSet<long> CreatedContentIds { get; } = [];
 
         public List<(long ContentId, long OldParent)> PendingParents { get; } = [];
@@ -2016,3 +2248,22 @@ public sealed partial class WxrImporter : IWxrImporter
     [GeneratedRegex(@"^(?<stem>.+?)-\d{1,5}x\d{1,5}(?<ext>\.[A-Za-z0-9]{2,5})$", RegexOptions.CultureInvariant)]
     private static partial Regex SizedVariantPattern();
 }
+
+/// <summary>记录已创建内容尚未完成的 WXR 后处理阶段，用于中断后重跑时接续补完而不重复写已完成项。</summary>
+internal sealed class WxrPendingMarker
+{
+    public bool PendingParent { get; set; }
+
+    public bool PendingEmbeds { get; set; }
+
+    public bool PendingComments { get; set; }
+
+    public bool PendingNotes { get; set; }
+
+    [JsonIgnore]
+    public bool HasPending => PendingParent || PendingEmbeds || PendingComments || PendingNotes;
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(WxrPendingMarker))]
+internal sealed partial class WxrPendingJsonContext : JsonSerializerContext;

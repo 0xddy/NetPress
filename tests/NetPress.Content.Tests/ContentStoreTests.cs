@@ -255,5 +255,9 @@ public sealed class ContentStoreTests
         await Assert.ThrowsAsync<ContentException>(() => store.SaveAsync(new ContentDraft("missing") { Title = "x" }, Ct));
         await Assert.ThrowsAsync<ContentException>(() => store.SaveAsync(new ContentDraft("post") { Title = "x", Status = "weird" }, Ct));
         await Assert.ThrowsAsync<ContentException>(() => store.SaveAsync(new ContentDraft("post") { Title = "x", Slug = "a b" }, Ct));
+
+        var missingScheduleTime = await store.SaveAsync(new ContentDraft("post") { Title = "无时间定时", Status = ContentStatus.Scheduled }, Ct);
+        Assert.True(missingScheduleTime.Vetoed);
+        Assert.Contains("定时发布必须指定发布时间", missingScheduleTime.Messages);
     }
 }
