@@ -441,6 +441,21 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
             await ExpectVisibleAsync(picker);
             await picker.Locator(".np-picker__close").ClickAsync();
             await Assertions.Expect(picker).ToBeHiddenAsync();
+
+            // 经典编辑器外链特色图折叠区默认收起、展开聚焦 URL、填入外链后才显示替代文本，移除时自动清空并收起。
+            var urlBox = page.Locator("details[data-np-media-url-box]").First;
+            var urlInput = urlBox.Locator("[data-np-media-url]");
+            var altRow = urlBox.Locator("[data-np-media-alt-row]");
+            await Assertions.Expect(urlBox).Not.ToHaveAttributeAsync("open", "");
+            await urlBox.Locator("summary").ClickAsync();
+            await Assertions.Expect(urlBox).ToHaveAttributeAsync("open", "");
+            await Assertions.Expect(urlInput).ToBeFocusedAsync();
+            await Assertions.Expect(altRow).ToBeHiddenAsync();
+            await urlInput.FillAsync("https://example.test/featured.png");
+            await Assertions.Expect(altRow).ToBeVisibleAsync();
+            await page.Locator("[data-np-media-field] [data-np-media-clear]").First.ClickAsync();
+            await Assertions.Expect(urlBox).Not.ToHaveAttributeAsync("open", "");
+            await Assertions.Expect(altRow).ToBeHiddenAsync();
             Assert.Empty(pageErrors);
         }
         finally

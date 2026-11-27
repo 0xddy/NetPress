@@ -32,6 +32,7 @@ export function init(): void {
   installed = true;
   document.addEventListener("click", onClick);
   document.addEventListener("input", onUrlInput);
+  document.addEventListener("toggle", onUrlBoxToggle, true);
   // 编辑器恢复共享草稿时，只更新字段显示，不触发录入事件。
   document.addEventListener("np:media-field-hydrate", (event) => {
     const field = event.target;
@@ -110,9 +111,37 @@ function isSafeImageUrl(value: string): boolean {
   }
 }
 
+function onUrlBoxToggle(event: Event): void {
+  const box = event.target;
+  if (!(box instanceof HTMLDetailsElement) || !box.hasAttribute("data-np-media-url-box") || !box.open) {
+    return;
+  }
+
+  const input = box.querySelector<HTMLInputElement>("[data-np-media-url]");
+  if (input !== null && input.value.trim().length === 0) {
+    input.focus({ preventScroll: true });
+  }
+}
+
 function onUrlInput(event: Event): void {
   const target = event.target;
-  if (!(target instanceof HTMLInputElement) || !target.matches("[data-np-media-url]")) {
+  if (!(target instanceof HTMLInputElement)) {
+    return;
+  }
+
+  if (target.matches("[data-np-media-alt]")) {
+    const field = target.closest<HTMLElement>("[data-np-media-field]");
+    if (field !== null) {
+      const alt = target.value.trim();
+      for (const img of field.querySelectorAll<HTMLImageElement>("[data-np-media-thumb] > img")) {
+        img.alt = alt;
+      }
+    }
+
+    return;
+  }
+
+  if (!target.matches("[data-np-media-url]")) {
     return;
   }
 
@@ -123,6 +152,7 @@ function onUrlInput(event: Event): void {
 
   const hidden = field.querySelector<HTMLInputElement>("input[type='hidden']");
   const altInput = field.querySelector<HTMLInputElement>("[data-np-media-alt]");
+  const altRow = field.querySelector<HTMLElement>("[data-np-media-alt-row]");
   const url = target.value.trim();
   if (url.length > 0 && hidden !== null && hidden.value !== "" && hidden.value !== "0") {
     hidden.value = field.hasAttribute("data-np-site-icon") || hidden.dataset["npClearZero"] === "true" ? "0" : "";
@@ -139,6 +169,10 @@ function onUrlInput(event: Event): void {
   const clear = field.querySelector<HTMLElement>("[data-np-media-clear]");
   if (clear !== null) {
     clear.hidden = !hasAny;
+  }
+
+  if (altRow !== null) {
+    altRow.hidden = !hasExternal;
   }
 
   if (!hasExternal && !hasMedia && altInput !== null && altInput.value.length > 0) {
@@ -165,6 +199,8 @@ function write(field: HTMLElement, value: MediaFieldValue, notify = true): void 
   const hidden = field.querySelector<HTMLInputElement>("input[type='hidden']");
   const urlInput = field.querySelector<HTMLInputElement>("[data-np-media-url]");
   const altInput = field.querySelector<HTMLInputElement>("[data-np-media-alt]");
+  const altRow = field.querySelector<HTMLElement>("[data-np-media-alt-row]");
+  const urlBox = field.querySelector<HTMLDetailsElement>("details[data-np-media-url-box]");
   const name = field.querySelector<HTMLElement>("[data-np-media-name]");
   const pick = field.querySelector<HTMLElement>("[data-np-media-pick]");
   const clear = field.querySelector<HTMLElement>("[data-np-media-clear]");
@@ -177,6 +213,14 @@ function write(field: HTMLElement, value: MediaFieldValue, notify = true): void 
   if (altInput !== null && altInput.value.length > 0) {
     altInput.value = "";
     if (notify) altInput.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  if (altRow !== null) {
+    altRow.hidden = true;
+  }
+
+  if (urlBox !== null) {
+    urlBox.open = false;
   }
 
   for (const part of field.querySelectorAll<HTMLElement>("[data-np-media-when]")) {

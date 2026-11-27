@@ -619,6 +619,10 @@ export default function mount(root) {
       part.hidden = (part.dataset.npMediaWhen === 'set') !== hasImage;
     }
     field.querySelector('[data-np-media-clear]').hidden = !hasImage;
+    const urlBox = field.querySelector('details[data-np-media-url-box]');
+    if (urlBox) urlBox.open = externalUrl.length > 0;
+    const altRow = field.querySelector('[data-np-media-alt-row]');
+    if (altRow) altRow.hidden = externalUrl.length === 0;
   }
 
   async function request(path, method, body, version, requestSignal = signal) {
