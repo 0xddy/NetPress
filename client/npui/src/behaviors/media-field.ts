@@ -200,6 +200,7 @@ function write(field: HTMLElement, value: MediaFieldValue, notify = true): void 
   const urlInput = field.querySelector<HTMLInputElement>("[data-np-media-url]");
   const altInput = field.querySelector<HTMLInputElement>("[data-np-media-alt]");
   const altRow = field.querySelector<HTMLElement>("[data-np-media-alt-row]");
+  const urlWrap = field.querySelector<HTMLElement>("[data-np-media-url-wrap]");
   const urlBox = field.querySelector<HTMLDetailsElement>("details[data-np-media-url-box]");
   const name = field.querySelector<HTMLElement>("[data-np-media-name]");
   const pick = field.querySelector<HTMLElement>("[data-np-media-pick]");
@@ -217,6 +218,10 @@ function write(field: HTMLElement, value: MediaFieldValue, notify = true): void 
 
   if (altRow !== null) {
     altRow.hidden = true;
+  }
+
+  if (urlWrap !== null) {
+    urlWrap.hidden = value !== null;
   }
 
   if (urlBox !== null) {

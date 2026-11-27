@@ -29265,3 +29265,7 @@ msgstr "使用图片 URL"
 #: client/editor/src/app/sidebar/post/PostSummary.tsx
 msgid "PostSummary.ImagePreviewFailed"
 msgstr "无法加载外部图片预览，保存后仍会使用该地址。"
+
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor
+msgid "ContentEdit.ChooseFromMediaLibrary"
+msgstr "从媒体库中选择"

@@ -29265,3 +29265,7 @@ msgstr "Use image URL"
 #: client/editor/src/app/sidebar/post/PostSummary.tsx
 msgid "PostSummary.ImagePreviewFailed"
 msgstr "Unable to load external image preview; the URL will still be saved."
+
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor
+msgid "ContentEdit.ChooseFromMediaLibrary"
+msgstr "Choose from the media library"

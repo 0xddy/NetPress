@@ -1049,6 +1049,7 @@ internal static class SourceMessages
         ["ContentEdit.Attributes"] = ["{0}\u5C5E\u6027"],
         ["ContentEdit.Autosave"] = ["[\u81EA\u52A8\u4FDD\u5B58]"],
         ["ContentEdit.Browse"] = ["\u6D4F\u89C8"],
+        ["ContentEdit.ChooseFromMediaLibrary"] = ["\u4ECE\u5A92\u4F53\u5E93\u4E2D\u9009\u62E9"],
         ["ContentEdit.ChooseFromTheMostUsed"] = ["\u4ECE\u5E38\u7528{0}\u4E2D\u9009\u62E9"],
         ["ContentEdit.ClickTheImageToEditOrUpdate"] = ["\u70B9\u51FB\u56FE\u7247\u6765\u4FEE\u6539\u6216\u66F4\u65B0"],
         ["ContentEdit.Column"] = ["1 \u680F"],

@@ -442,20 +442,21 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
             await picker.Locator(".np-picker__close").ClickAsync();
             await Assertions.Expect(picker).ToBeHiddenAsync();
 
-            // 经典编辑器外链特色图折叠区默认收起、展开聚焦 URL、填入外链后才显示替代文本，移除时自动清空并收起。
-            var urlBox = page.Locator("details[data-np-media-url-box]").First;
-            var urlInput = urlBox.Locator("[data-np-media-url]");
-            var altRow = urlBox.Locator("[data-np-media-alt-row]");
-            await Assertions.Expect(urlBox).Not.ToHaveAttributeAsync("open", "");
-            await urlBox.Locator("summary").ClickAsync();
-            await Assertions.Expect(urlBox).ToHaveAttributeAsync("open", "");
-            await Assertions.Expect(urlInput).ToBeFocusedAsync();
+            // 经典编辑器特色图片框顶部直接展示图片 URL 输入框，底部为「从媒体库中选择」；填入外链后才显示替代文本，移除时清空并恢复空态。
+            var urlWrap = page.Locator("[data-np-media-url-wrap]").First;
+            var urlInput = urlWrap.Locator("[data-np-media-url]");
+            var altRow = urlWrap.Locator("[data-np-media-alt-row]");
+            await Assertions.Expect(pick).ToHaveTextAsync("从媒体库中选择");
+            await Assertions.Expect(urlWrap).ToBeVisibleAsync();
+            await Assertions.Expect(urlInput).ToBeVisibleAsync();
             await Assertions.Expect(altRow).ToBeHiddenAsync();
             await urlInput.FillAsync("https://example.test/featured.png");
             await Assertions.Expect(altRow).ToBeVisibleAsync();
+            await Assertions.Expect(pick).ToBeHiddenAsync();
             await page.Locator("[data-np-media-field] [data-np-media-clear]").First.ClickAsync();
-            await Assertions.Expect(urlBox).Not.ToHaveAttributeAsync("open", "");
+            await Assertions.Expect(urlInput).ToHaveValueAsync("");
             await Assertions.Expect(altRow).ToBeHiddenAsync();
+            await Assertions.Expect(pick).ToBeVisibleAsync();
             Assert.Empty(pageErrors);
         }
         finally

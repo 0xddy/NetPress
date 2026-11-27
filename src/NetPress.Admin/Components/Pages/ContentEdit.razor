@@ -805,7 +805,16 @@
           <NpPostbox Id="postimagediv" hidden="@IsHidden("postimagediv")" Title="@T["PostSummary.FeaturedImage"].Value">
             <div class="pg-featured" data-np-media-field data-np-media-mime="image/" data-np-media-title="@T["PostSummary.FeaturedImage"].Value" data-np-media-button="@T["Content.SetFeaturedImage"].Value">
               <input type="hidden" name="featuredMediaId" id="np-edit-featured-id" value="@input.FeaturedMediaId" />
-              <p data-np-media-when="set" hidden="@(!hasImage)">
+              <div class="pg-featured__url" data-np-media-url-wrap hidden="@(input.FeaturedMediaId is not null)">
+                <label class="np-sr" for="np-edit-featured-url">@T["PostSummary.UseImageURL"].Value</label>
+                <input class="np-input" id="np-edit-featured-url" name="featuredImageUrl" type="url" maxlength="@FeaturedImageLimits.MaxUrlLength" placeholder="https://..." value="@input.FeaturedImageUrl" aria-describedby="np-edit-featured-url-desc" data-np-media-url />
+                <p class="np-help pg-featured__howto" id="np-edit-featured-url-desc" data-np-media-when="empty" hidden="@hasImage">@T["PostSummary.UseImageURL"].Value</p>
+                <div class="pg-featured__alt" data-np-media-alt-row hidden="@(!hasExternalUrl)">
+                  <label class="pg-featured__alt-label" for="np-edit-featured-alt">@T["Common.AlternativeText"].Value</label>
+                  <input class="np-input" id="np-edit-featured-alt" name="featuredImageAlt" type="text" maxlength="@FeaturedImageLimits.MaxAltLength" value="@input.FeaturedImageAlt" data-np-media-alt />
+                </div>
+              </div>
+              <p class="pg-featured__thumb-wrap" data-np-media-when="set" hidden="@(!hasImage)">
                 <a href="#" class="pg-featured__thumb" data-np-media-pick data-np-media-keep-label data-np-media-thumb data-np-media-no-placeholder aria-label="@T["ContentEdit.EditOrUpdateTheFeaturedImage"].Value">
                   @if (hasImage && m.Featured?.Url is { } url)
                   {
@@ -814,21 +823,8 @@
                 </a>
               </p>
               <p class="np-help" data-np-media-when="set" hidden="@(!hasImage)">@T["ContentEdit.ClickTheImageToEditOrUpdate"].Value</p>
-              <p data-np-media-when="set" hidden="@(!hasImage)"><a href="#" data-np-media-clear>@T["ContentEdit.RemoveFeaturedImage"].Value</a></p>
-              <p data-np-media-when="empty" hidden="@hasImage"><a href="#" data-np-media-pick data-np-media-keep-label>@T["Content.SetFeaturedImage"].Value</a></p>
-              <details class="pg-featured__url-box" data-np-media-url-box open="@hasExternalUrl">
-                <summary class="pg-featured__url-toggle">@T["PostSummary.UseImageURL"].Value</summary>
-                <div class="pg-featured__url">
-                  <div class="pg-featured__url-field">
-                    <label class="np-sr" for="np-edit-featured-url">@T["PostSummary.UseImageURL"].Value</label>
-                    <input class="np-input" id="np-edit-featured-url" name="featuredImageUrl" type="url" maxlength="@FeaturedImageLimits.MaxUrlLength" placeholder="https://..." value="@input.FeaturedImageUrl" data-np-media-url />
-                  </div>
-                  <div class="pg-featured__url-field" data-np-media-alt-row hidden="@(!hasExternalUrl)">
-                    <label class="pg-featured__url-label" for="np-edit-featured-alt">@T["Common.AlternativeText"].Value</label>
-                    <input class="np-input" id="np-edit-featured-alt" name="featuredImageAlt" type="text" maxlength="@FeaturedImageLimits.MaxAltLength" value="@input.FeaturedImageAlt" data-np-media-alt />
-                  </div>
-                </div>
-              </details>
+              <p class="pg-featured__remove" data-np-media-when="set" hidden="@(!hasImage)"><a href="#" data-np-media-clear>@T["ContentEdit.RemoveFeaturedImage"].Value</a></p>
+              <p class="pg-featured__library" data-np-media-when="empty" hidden="@hasImage"><a href="#" data-np-media-pick data-np-media-keep-label>@T["ContentEdit.ChooseFromMediaLibrary"].Value</a></p>
             </div>
           </NpPostbox>
         }
