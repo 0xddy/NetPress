@@ -136,6 +136,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await page.WaitForLoadStateAsync();
         using (var afterUpdate = JsonDocument.Parse(await FetchContentAsync(page, postId)))
             Assert.Equal("standard", afterUpdate.RootElement.GetProperty("format").GetString());
+        await CheckClassicMediaPickerAfterEnhancedNavAsync(page, postId);
         await page.GotoAsync($"/admin/posts/{postId}?editor=block");
         await Assertions.Expect(formatButton).ToBeVisibleAsync();
 
@@ -370,5 +371,75 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc > blockquote")).ToContainTextAsync("代码模式改动");
         await page.GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > blockquote")).ToContainTextAsync("引用");
+    }
+
+    private static async Task CheckClassicMediaPickerAfterEnhancedNavAsync(IPage page, long postId)
+    {
+        var pageErrors = new List<string>();
+        void OnPageError(object? _, string error) => pageErrors.Add(error);
+        page.PageError += OnPageError;
+        try
+        {
+            var pick = page.Locator("[data-np-media-field] [data-np-media-when=\"empty\"] [data-np-media-pick]").First;
+            var picker = page.Locator("dialog.np-picker");
+            await pick.ScrollIntoViewIfNeededAsync();
+            await pick.ClickAsync();
+            await ExpectVisibleAsync(picker);
+            Assert.Equal("none", await picker.EvaluateAsync<string>("el => getComputedStyle(el).boxShadow"));
+
+            var uploadTab = picker.Locator("#np-picker-tab-upload");
+            var libraryTab = picker.Locator("#np-picker-tab-library");
+            await uploadTab.ClickAsync();
+            await Assertions.Expect(uploadTab).ToHaveAttributeAsync("aria-selected", "true");
+            await Assertions.Expect(picker.Locator("#np-picker-panel-upload")).Not.ToHaveClassAsync(new Regex(@"\bis-hidden\b"));
+            await libraryTab.ClickAsync();
+            await Assertions.Expect(libraryTab).ToHaveAttributeAsync("aria-selected", "true");
+            await picker.Locator(".np-picker__close").ClickAsync();
+            await Assertions.Expect(picker).ToBeHiddenAsync();
+
+            // 经 Blazor 增强导航离开并回到经典编辑页后，脱离文档的旧 dialog 必须自动重建，再次打开不报 InvalidStateError。
+            async Task EnhancedNavigateAsync(string url) => await page.EvaluateAsync(
+                """
+                url => new Promise((resolve, reject) => {
+                  const blazor = window.Blazor;
+                  if (!blazor?.navigateTo || !blazor?.addEventListener) {
+                    reject(new Error('Blazor enhanced navigation unavailable'));
+                    return;
+                  }
+                  const timer = setTimeout(() => {
+                    blazor.removeEventListener?.('enhancedload', done);
+                    reject(new Error('enhancedload timeout: ' + url));
+                  }, 10000);
+                  function done() {
+                    clearTimeout(timer);
+                    blazor.removeEventListener?.('enhancedload', done);
+                    resolve(true);
+                  }
+                  blazor.addEventListener('enhancedload', done);
+                  blazor.navigateTo(url);
+                })
+                """,
+                url);
+
+            await page.EvaluateAsync("() => { window.__npPickerEnhancedMarker = 1; }");
+            await EnhancedNavigateAsync("/admin/posts");
+            await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/posts$"));
+            await Assertions.Expect(picker).ToHaveCountAsync(0);
+            await EnhancedNavigateAsync($"/admin/posts/{postId}?editor=classic");
+            await Assertions.Expect(page).ToHaveURLAsync(new Regex($@"/admin/posts/{postId}\?editor=classic$"));
+            await pick.WaitForAsync();
+            Assert.Equal(1, await page.EvaluateAsync<int>("() => window.__npPickerEnhancedMarker ?? 0"));
+
+            await pick.ScrollIntoViewIfNeededAsync();
+            await pick.ClickAsync();
+            await ExpectVisibleAsync(picker);
+            await picker.Locator(".np-picker__close").ClickAsync();
+            await Assertions.Expect(picker).ToBeHiddenAsync();
+            Assert.Empty(pageErrors);
+        }
+        finally
+        {
+            page.PageError -= OnPageError;
+        }
     }
 }

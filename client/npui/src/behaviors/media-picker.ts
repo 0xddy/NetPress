@@ -48,6 +48,8 @@ export const COPIED_MS = 3000;
 export const DROP_FADE_MS = 250;
 
 const SKELETON_COUNT = 12;
+/** 首次加载快于此阈值时不渲染骨架屏，避免本地秒回时多跑一轮 shimmer 动画重绘。 */
+const SKELETON_DELAY = 120;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** 这个文件要画的图标（与 NpIconPaths.g.cs 同源，改图标时一起改）。 */
@@ -351,8 +353,10 @@ let lastQuery = "";
 const selected = new Map<number, Item>();
 let activeId: number | null = null;
 let searchTimer = 0;
+let loadingTimer = 0;
 let scrollTimer = 0;
 let savedTimer = 0;
+let lifecycleInstalled = false;
 const metadataVersions = new WeakMap<Item, Map<string, number>>();
 const metadataValues = new WeakMap<Item, Map<string, string>>();
 const metadataQueues = new Map<string, Promise<void>>();
@@ -370,8 +374,23 @@ let defaultsLocale: string | null = null;
 /** 「附件显示设置」当前的选择，插入时按它算；缺省取 localStorage，没记过用站点缺省。 */
 let display = { align: "none", link: "none", linkUrl: "", size: FULL };
 
+/** 模块自注册增强导航清理监听，避免直接导入 media-picker 的调用方绕过入口懒加载后遗漏清理。 */
+function ensureLifecycle(): void {
+  if (lifecycleInstalled || typeof document === "undefined") {
+    return;
+  }
+
+  lifecycleInstalled = true;
+  const sync = (): void => {
+    init();
+  };
+  document.addEventListener("blazor:enhancedload", sync);
+  window.Blazor?.addEventListener?.("enhancedload", sync);
+}
+
 /** 装上选择器（幂等）。增强导航换掉 body 时弹窗会跟着没了，这里丢掉缓存并结束等待中的调用。 */
 export function init(): void {
+  ensureLifecycle();
   if (parts !== null && !parts.dialog.isConnected) {
     disposeMediaPreviews(parts.dialog);
     parts = null;
@@ -381,6 +400,7 @@ export function init(): void {
 
 /** 打开选择器；取消或 Esc 给 null，主按钮给选中项（单选时一项）。 */
 export function pickMedia(options: PickOptions = {}): Promise<MediaChoice[] | null> {
+  init();
   finish(null);
   const ui = parts ?? (parts = build());
   multiple = options.multiple === true;
@@ -1070,7 +1090,15 @@ async function load(more: boolean): Promise<void> {
   if (!more) {
     lastQuery = filters;
     page = 0;
-    renderLoading(ui);
+    window.clearTimeout(loadingTimer);
+    ui.grid.textContent = "";
+    ui.grid.setAttribute("aria-busy", "true");
+    loadingTimer = window.setTimeout(() => {
+      loadingTimer = 0;
+      if (seq === loadSeq && parts === ui && ui.dialog.open) {
+        renderLoading(ui);
+      }
+    }, SKELETON_DELAY);
   } else {
     ui.spinner.hidden = false;
   }
@@ -1090,6 +1118,8 @@ async function load(more: boolean): Promise<void> {
       return;
     }
 
+    window.clearTimeout(loadingTimer);
+    loadingTimer = 0;
     const fresh = readItems(payload).filter((item) => allowsMime(item.mimeType));
     items = more
       ? [...items, ...fresh.filter((item) => !items.some((known) => known.id === item.id))]
@@ -1107,10 +1137,14 @@ async function load(more: boolean): Promise<void> {
     }
   } catch (error) {
     if (seq === loadSeq && !more) {
+      window.clearTimeout(loadingTimer);
+      loadingTimer = 0;
       renderFailed(ui, message(error));
     }
   } finally {
     if (seq === loadSeq) {
+      window.clearTimeout(loadingTimer);
+      loadingTimer = 0;
       loading = false;
       ui.spinner.hidden = true;
       checkScroll();
@@ -2050,6 +2084,8 @@ function finish(value: MediaChoice[] | null): void {
   const resolve = resolver;
   resolver = null;
   window.clearTimeout(searchTimer);
+  window.clearTimeout(loadingTimer);
+  loadingTimer = 0;
   if (parts !== null) {
     disposeMediaPreviews(parts.dialog);
     delete parts.thumb.dataset["previewKey"];

@@ -2,7 +2,8 @@
    窗口四边各留 30、黑 70% 遮罩；标题栏 50（22 号粗体）+ 右上角 50 的关闭；下面「上传文件 / 媒体库」两个标签（当前那个白底、细边、没有下边）；
    媒体库：左边工具条包含类型、日期筛选和搜索，下方网格 + 分页，右边 300 宽的浅灰「附件详情」；
    底部 60 高的工具条，左边已选数量，右边主按钮。上传：居中的「拖文件至此可上传 / 或 / 选择文件」。 */
-dialog.np-picker { position: fixed; inset: 30px; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: var(--npa-surface); box-shadow: var(--npa-shadow-4); color: var(--npa-text-body); font-size: var(--npa-fs-sm); line-height: 1.4; }
+/* 窗口位于 70% 黑遮罩之上：显式置 box-shadow: none 覆盖 datetime.css 同名 .np-picker 阴影，并避免高分屏重光栅化阻塞标签切换与关闭。 */
+dialog.np-picker { position: fixed; inset: 30px; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: var(--npa-surface); box-shadow: none; color: var(--npa-text-body); font-size: var(--npa-fs-sm); line-height: 1.4; }
 dialog.np-picker[open] { display: flex; flex-direction: column; }
 /* 日期选择器（datetime.css）也叫 .np-picker，它的 display: inline-flex 会压过浏览器的 dialog:not([open]) { display: none }，关上后弹窗还留在页面上 */
 dialog.np-picker:not([open]) { display: none; }
