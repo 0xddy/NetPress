@@ -48,29 +48,41 @@ public sealed class CommentsPlugin : Plugin
             return draft with { Status = await moderation.StatusForAsync(draft, args.Content, context.CancellationToken) };
         }, id: "moderation");
 
-        // 嵌套层数（「讨论」设置的 ThreadDepth）：超了就不收。只管新评论——设置改小之后后台还能编辑旧的深回复
-        shell.Hooks.On(CommentHooks.Saving, static async (saving, context) =>
+        // 前置准入（节流与嵌套深度）：在 Normalize 与外部反垃圾调用之前拦截超频与超深回复。
+        shell.Hooks.On(CommentHooks.Submitting, static async (submitting, context) =>
         {
-            if (saving.Before is not null)
-            {
-                return;
-            }
-
-            if (!saving.Draft.Imported
-                && (saving.Draft.UserId is not null || !string.IsNullOrWhiteSpace(saving.Draft.IpAddress))
+            if (!submitting.Draft.Imported
+                && (submitting.Draft.UserId is not null || !string.IsNullOrWhiteSpace(submitting.Draft.IpAddress))
                 && !await context.Services.GetRequiredService<ICapabilityChecker>().HasAsync(
                     context.Services.GetRequiredService<ICurrentUser>().Principal, Capabilities.CommentsModerate, context.CancellationToken))
             {
                 var throttle = context.Services.GetRequiredService<CommentThrottle>();
-                if (!throttle.TryAcquire(saving.Draft.UserId, saving.Draft.IpAddress))
+                if (!throttle.TryAcquire(submitting.Draft.UserId, submitting.Draft.IpAddress))
                 {
                     var translator = context.Services.GetRequiredService<IStringLocalizer>();
-                    saving.Veto(translator[I18n.Mark("CommentsPlugin.TooManyComments")].Value);
+                    submitting.Veto(translator[I18n.Mark("CommentsPlugin.TooManyComments")].Value);
                     return;
                 }
             }
 
-            if (saving.Draft.ParentId is null)
+            if (submitting.Draft.ParentId is null)
+            {
+                return;
+            }
+
+            var moderation = context.Services.GetRequiredService<CommentModeration>();
+            var depth = CommentRules.ThreadDepth(await moderation.SettingsAsync(context.CancellationToken));
+            if (await moderation.DepthOfAsync(submitting.Draft.ParentId, context.CancellationToken) > depth)
+            {
+                var translator = context.Services.GetRequiredService<IStringLocalizer>();
+                submitting.Veto(translator["CommentsPlugin.ReplyNestedTooDeep"].Value);
+            }
+        }, id: "admission");
+
+        // 兜底嵌套层数：若 Normalize 阶段有插件修改了 ParentId，保存前仍复验深度。
+        shell.Hooks.On(CommentHooks.Saving, static async (saving, context) =>
+        {
+            if (saving.Before is not null || saving.IsVetoed || saving.Draft.ParentId is null)
             {
                 return;
             }

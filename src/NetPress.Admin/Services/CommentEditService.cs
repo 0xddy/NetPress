@@ -447,6 +447,7 @@ public sealed partial class CommentEditService(
             Status = input.Status,
             ParentId = parentId,
             CreatedAt = createdAt,
+            Origin = CommentChangeOrigin.Manual,
         };
         if (comment.UserId is null)
         {

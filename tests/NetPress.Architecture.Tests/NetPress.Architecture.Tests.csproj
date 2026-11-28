@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../plugins/AntiSpam/NetPress.Plugins.AntiSpam.csproj" />
     <ProjectReference Include="../../plugins/QueryMonitor/NetPress.Plugins.QueryMonitor.csproj" />
     <ProjectReference Include="../../plugins/Redirection/NetPress.Plugins.Redirection.csproj" />
     <ProjectReference Include="../../plugins/RedisCache/NetPress.Plugins.RedisCache.csproj" />

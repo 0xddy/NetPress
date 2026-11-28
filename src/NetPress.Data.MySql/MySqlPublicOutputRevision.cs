@@ -111,7 +111,9 @@ internal static partial class MySqlPublicOutputRevision
                     }
                     var condition = database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Documents
                         ? PublicOutputRevisionTables.DocumentChangeCondition(action, (row, column, value) => $"CAST({row}.{sql.DelimitIdentifier(column)} AS BINARY) = '{value}'")
-                        : action == "UPDATE" ? publicColumnsChanged : null;
+                        : database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Comments
+                            ? PublicOutputRevisionTables.CommentChangeCondition(action, (row, column, value) => $"CAST({row}.{sql.DelimitIdentifier(column)} AS BINARY) = '{value}'")
+                            : action == "UPDATE" ? publicColumnsChanged : null;
                     var bump = action == "UPDATE" && editable is not null ? $"IF {editable} THEN {editorial} ELSE {strict} END IF;"
                         : condition is not null ? $"IF {condition} THEN {strict} END IF;"
                         : database is NetPressDbContext && table.Name == "content_revisions" ? editorial : strict;

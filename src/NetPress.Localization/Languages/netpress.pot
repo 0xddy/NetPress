@@ -3990,20 +3990,20 @@ msgstr ""
 msgid "Commands.Preformatted"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:219
+#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:234
 msgid "Comment.CommentDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:139
+#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:145
 msgid "Comment.ContentIdIsMissing"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:133
+#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:139
 #: src/NetPress.Api/ServiceCollectionExtensions.cs:266
 msgid "Comment.MissingOrInvalidAntiForgeryToken"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:211
+#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:226
 msgid "Comment.StatusDoesNotExistAvailable"
 msgstr ""
 
@@ -4022,7 +4022,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:165
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:413
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:425
-#: src/NetPress.Admin/Services/CommentEditService.cs:461
+#: src/NetPress.Admin/Services/CommentEditService.cs:462
 msgid "CommentAction.NothingWasUpdated"
 msgstr ""
 
@@ -4048,7 +4048,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:340
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:394
 #: src/NetPress.Admin/Endpoints/DashboardEndpoints.cs:103
-#: src/NetPress.Admin/Services/CommentEditService.cs:472
+#: src/NetPress.Admin/Services/CommentEditService.cs:473
 msgid "CommentAction.ThisCommentNoLongerExists"
 msgstr ""
 
@@ -4063,15 +4063,15 @@ msgstr ""
 msgid "CommentAction.YouCannotReplyToACommentOnADraftPost"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentEditService.cs:617
+#: src/NetPress.Admin/Services/CommentEditService.cs:618
 msgid "CommentEdit.ACommentCannotBeAReplyToItself"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentEditService.cs:635
+#: src/NetPress.Admin/Services/CommentEditService.cs:636
 msgid "CommentEdit.ACommentCannotBeAReplyToOneOfIts"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentEditService.cs:690
+#: src/NetPress.Admin/Services/CommentEditService.cs:691
 msgid "CommentEdit.Anonymous"
 msgstr ""
 
@@ -4128,7 +4128,7 @@ msgstr ""
 msgid "CommentEdit.InResponseTo"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentEditService.cs:624
+#: src/NetPress.Admin/Services/CommentEditService.cs:625
 msgid "CommentEdit.InvalidParentComment"
 msgstr ""
 
@@ -4144,7 +4144,7 @@ msgid "CommentEdit.MoveToTrash"
 msgstr ""
 
 #: src/NetPress.Admin/Services/CommentEditService.cs:316
-#: src/NetPress.Admin/Services/CommentEditService.cs:536
+#: src/NetPress.Admin/Services/CommentEditService.cs:537
 #: src/NetPress.Admin/Services/CommentListService.cs:369
 #: src/NetPress.Admin/Services/CommentListService.cs:626
 msgid "CommentEdit.NoTitle"
@@ -4212,7 +4212,7 @@ msgstr ""
 msgid "CommentEdit.ThisCommentIsCurrentlyMarkedAsSpam"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentEditService.cs:468
+#: src/NetPress.Admin/Services/CommentEditService.cs:469
 msgid "CommentEdit.ThisCommentWasJustChangedBySomeoneElseReopenIt"
 msgstr ""
 
@@ -4765,11 +4765,12 @@ msgstr ""
 msgid "CommentsBlock.Title"
 msgstr ""
 
-#: modules/NetPress.Modules.Comments/CommentsPlugin.cs:83
+#: modules/NetPress.Modules.Comments/CommentsPlugin.cs:78
+#: modules/NetPress.Modules.Comments/CommentsPlugin.cs:95
 msgid "CommentsPlugin.ReplyNestedTooDeep"
 msgstr ""
 
-#: modules/NetPress.Modules.Comments/CommentsPlugin.cs:68
+#: modules/NetPress.Modules.Comments/CommentsPlugin.cs:63
 msgid "CommentsPlugin.TooManyComments"
 msgstr ""
 
@@ -5923,7 +5924,7 @@ msgid "ContentEdit.LastEditedOn"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:1100
-#: src/NetPress.Admin/Services/CommentEditService.cs:497
+#: src/NetPress.Admin/Services/CommentEditService.cs:498
 msgid "ContentEdit.MMMDYyyyHHMm"
 msgstr ""
 
@@ -21539,7 +21540,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:491
 #: client/editor/src/canvas/views/post-comments-form.ts:189
-#: modules/NetPress.Modules.Comments/CommentsPlugin.cs:88
+#: modules/NetPress.Modules.Comments/CommentsPlugin.cs:100
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:87
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:12
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:15

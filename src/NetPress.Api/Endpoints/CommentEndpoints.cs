@@ -113,6 +113,12 @@ public static class CommentEndpoints
     private static async Task<IResult> CreateAsync(HttpContext http, CommentWriteRequest body, ICommentStore comments, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var result = await comments.SaveAsync(Draft(http, body.ContentId, body.ParentId, body.AuthorName, body.AuthorEmail, body.AuthorUrl, body.Body), cancellationToken);
+        if (result.Discarded)
+        {
+            NoStore(http);
+            return Results.Accepted();
+        }
+
         if (result.Vetoed)
         {
             return Problems.Rejected(result.Messages);
@@ -141,6 +147,15 @@ public static class CommentEndpoints
 
         long? parentId = long.TryParse(form["parentId"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedParent) ? parsedParent : null;
         var result = await comments.SaveAsync(Draft(http, contentId, parentId, form["authorName"].ToString(), form["authorEmail"].ToString(), form["authorUrl"].ToString(), form["body"].ToString()), cancellationToken);
+        if (result.Discarded)
+        {
+            NoStore(http);
+            var owner = await contents.GetAsync(contentId, cancellationToken);
+            if (owner is null || router.PermalinkFor(owner) is not { } ownerPermalink)
+                return Results.Redirect("/");
+            return Results.Redirect(CommentReturnUrl(ownerPermalink, form["returnUrl"].ToString()) + "#comments");
+        }
+
         if (result.Vetoed)
         {
             return Problems.Rejected(result.Messages);
@@ -211,8 +226,8 @@ public static class CommentEndpoints
             return Problems.BadRequest("Comment.StatusDoesNotExistAvailable", body.Status, string.Join(" / ", CommentStatus.All));
         }
 
-        // 走存储的 SetStatusAsync：移进垃圾 / 回收站同样记下原状态，后台的「恢复」「不是垃圾评论」回得去
-        return Results.Ok(Mappers.ToResponse(await comments.SetStatusAsync(id, body.Status, cancellationToken), includePrivate: true));
+        // 走存储的 SetStatusWithOriginAsync：移进垃圾 / 回收站同样记下原状态，后台的「恢复」「不是垃圾评论」回得去
+        return Results.Ok(Mappers.ToResponse(await comments.SetStatusWithOriginAsync(id, body.Status, CommentChangeOrigin.Manual, cancellationToken), includePrivate: true));
     }
 
     private static async Task<IResult> DeleteAsync(long id, ICommentStore comments, IStringLocalizer translator, CancellationToken cancellationToken) =>

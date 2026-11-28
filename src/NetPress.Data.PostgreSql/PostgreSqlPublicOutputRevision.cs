@@ -169,6 +169,30 @@ internal static partial class PostgreSqlPublicOutputRevision
                     return $"CREATE TRIGGER {identifier} AFTER {action} ON {name} FOR EACH ROW WHEN ({condition}) EXECUTE FUNCTION {strictFunction}();";
                 }
             }
+            else if (database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Comments)
+            {
+                if (hasMain && mainTrigger.Function == strictName
+                    && !HasInsertEvent(mainTrigger.Definition) && !HasUpdateEvent(mainTrigger.Definition)
+                    && hasInsert && existingInsert.Function == strictName
+                    && hasUpdate && existingUpdate.Function == strictName
+                    && !hasDelete)
+                {
+                    continue;
+                }
+                changes.Add($"""
+                    {DropAll()}
+                    CREATE TRIGGER {trigger} AFTER DELETE OR TRUNCATE ON {name} FOR EACH STATEMENT EXECUTE FUNCTION {strictFunction}();
+                    {CommentTrigger(insertTrigger, "INSERT")}
+                    {CommentTrigger(updateTrigger, "UPDATE")}
+                    """);
+
+                string CommentTrigger(string identifier, string action)
+                {
+                    var condition = PublicOutputRevisionTables.CommentChangeCondition(action,
+                        (row, column, value) => $"{row}.{sql.DelimitIdentifier(column)} COLLATE \"C\" = '{value}'")!;
+                    return $"CREATE TRIGGER {identifier} AFTER {action} ON {name} FOR EACH ROW WHEN ({condition}) EXECUTE FUNCTION {strictFunction}();";
+                }
+            }
             else if (operationalColumns.Count > 0)
             {
                 var tableColumns = await ColumnsAsync(tableSchema, table.Name);
@@ -268,6 +292,15 @@ internal static partial class PostgreSqlPublicOutputRevision
                 """.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "''", StringComparison.Ordinal);
             return ExecuteAsync($"CREATE OR REPLACE FUNCTION {function}() RETURNS pg_catalog.trigger LANGUAGE plpgsql SET search_path = pg_catalog AS E'{body}'");
         }
+    }
+
+    private static bool HasInsertEvent(string definition)
+    {
+        var afterIndex = definition.IndexOf(" AFTER ", StringComparison.OrdinalIgnoreCase);
+        var onIndex = afterIndex >= 0 ? definition.IndexOf(" ON ", afterIndex, StringComparison.OrdinalIgnoreCase) : -1;
+        if (afterIndex < 0 || onIndex < 0)
+            return false;
+        return definition[afterIndex..onIndex].Contains("INSERT", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool HasUpdateEvent(string definition)

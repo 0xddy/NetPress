@@ -107,7 +107,9 @@ internal static partial class SqlitePublicOutputRevision
                 }
                 var condition = database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Documents
                     ? PublicOutputRevisionTables.DocumentChangeCondition(action, (row, column, value) => $"{row}.{sql.DelimitIdentifier(column)} COLLATE BINARY = '{value}'")
-                    : action == "UPDATE" ? publicColumnsChanged : null;
+                    : database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Comments
+                        ? PublicOutputRevisionTables.CommentChangeCondition(action, (row, column, value) => $"{row}.{sql.DelimitIdentifier(column)} COLLATE BINARY = '{value}'")
+                        : action == "UPDATE" ? publicColumnsChanged : null;
                 var guard = condition is null ? "" : $" AND ({condition})";
                 var update = $"SET {assignments} WHERE id = 1 AND observing = 1{guard};";
                 var expectedBody = $"BEGIN UPDATE {revision} {update} END";

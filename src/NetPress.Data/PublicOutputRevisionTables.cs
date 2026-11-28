@@ -13,6 +13,9 @@ public static class PublicOutputRevisionTables
     /// <summary>同时存放公开数据与后台状态的文档表。</summary>
     public const string Documents = "plugin_documents";
 
+    /// <summary>同时存放公开已批准与后台待审/垃圾/回收站记录的评论表。</summary>
+    public const string Comments = "comments";
+
     /// <summary>核心混合用途表内只供凭据和认证使用的列。其他列的变更继续跟踪。</summary>
     public static IReadOnlyList<string> OperationalColumns(string table) => table switch
     {
@@ -58,6 +61,21 @@ public static class PublicOutputRevisionTables
             "INSERT" => $"NOT {Operational("NEW")}",
             "UPDATE" => $"NOT ({Operational("OLD")} AND {Operational("NEW")})",
             "DELETE" => $"NOT {Operational("OLD")}",
+            _ => throw new ArgumentOutOfRangeException(nameof(action)),
+        };
+    }
+
+    /// <summary>
+    /// 评论表公开输出变更条件：仅已批准评论的新增、修改或状态进出已批准时推进公开版本；
+    /// 待审/垃圾/回收站之间的新增和改态不影响前台页面。删除返回 <see langword="null"/> 以保守覆盖外键级联删除。
+    /// </summary>
+    public static string? CommentChangeCondition(string action, Func<string, string, string, string> equals)
+    {
+        return action switch
+        {
+            "INSERT" => equals("NEW", "status", "approved"),
+            "UPDATE" => $"({equals("OLD", "status", "approved")} OR {equals("NEW", "status", "approved")})",
+            "DELETE" => null,
             _ => throw new ArgumentOutOfRangeException(nameof(action)),
         };
     }

@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Api;
 using NetPress.Blocks;
 using NetPress.Caching;
+using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
@@ -19,7 +20,11 @@ using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
 using NetPress.Localization;
 using NetPress.Media;
+using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
+using NetPress.Plugins.AntiSpam;
+using NetPress.Plugins.AntiSpam.Data;
+using NetPress.Plugins.AntiSpam.Engine;
 using NetPress.Routing;
 using NetPress.Samples.Events;
 using NetPress.Samples.Events.Contracts;
@@ -269,7 +274,7 @@ internal static class DatabaseAssertions
         // Events 示例共用一套中立迁移，由 Shell 构建步骤执行。
         await using var fixture = new ShellFixture();
         await using var site = await fixture.CreateSiteAsync(
-            plugins: [typeof(EventsPlugin)],
+            plugins: [typeof(EventsPlugin), typeof(PostsPlugin), typeof(CommentsPlugin), typeof(AntiSpamPlugin)],
             hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressLocalization().AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressJobs().AddNetPressMedia().AddNetPressApi(),
             cancellationToken: cancellationToken);
 
@@ -358,6 +363,94 @@ internal static class DatabaseAssertions
         Assert.Equal([1, 2], integerIds);
 
         await 插件模型公开修订声明与双向升级(provider, connectionString, db, publicRevision, secondReader, cancellationToken);
+        await 反垃圾三库迁移并发信誉与叶节点安全删除(site, publicRevision, cancellationToken);
+    }
+
+    private static async Task 反垃圾三库迁移并发信誉与叶节点安全删除(
+        TestSite site,
+        DatabaseCacheRevision publicRevision,
+        CancellationToken cancellationToken)
+    {
+        await using (var scope = site.CreateScope())
+        {
+            var antiSpamDb = scope.ServiceProvider.GetRequiredService<AntiSpamDbContext>();
+            Assert.Equal("netpress_antispam_", antiSpamDb.TablePrefix);
+            Assert.Contains(await antiSpamDb.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
+            Assert.Empty(await antiSpamDb.Database.GetPendingMigrationsAsync(cancellationToken));
+
+            var revBefore = await publicRevision.ReadAsync(cancellationToken);
+            var keyHash = AntiSpamLexicon.Sha256Hex($"concurrent-rep-{Guid.NewGuid():N}");
+
+            // 三库并发首次写入同一信誉键：唯一索引冲突应自愈合并，且绝对不推进公开输出版本。
+            var tasks = Enumerable.Range(0, 3).Select(async _ =>
+            {
+                await using var concurrentScope = site.CreateScope();
+                var rep = concurrentScope.ServiceProvider.GetRequiredService<AntiSpamReputationStore>();
+                await rep.ApplyHumanFeedbackAsync(
+                    [(AntiSpamIds.ReputationKinds.UrlDomain, keyHash, "concurrent-spam.example")],
+                    markAsSpam: true,
+                    0,
+                    null,
+                    cancellationToken);
+            });
+            await Task.WhenAll(tasks);
+
+            var repRow = await antiSpamDb.Reputations.AsNoTracking()
+                .SingleAsync(r => r.Kind == AntiSpamIds.ReputationKinds.UrlDomain && r.KeyHash == keyHash, cancellationToken);
+            Assert.Equal(3, repRow.SpamEvents);
+            Assert.Equal(revBefore, await publicRevision.ReadAsync(cancellationToken));
+        }
+
+        // 三库验证 IVersionedCommentStore：带子回复父垃圾跳过不删、叶节点原子删、版本过期抛冲突。
+        await using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+            var versioned = scope.ServiceProvider.GetRequiredService<IVersionedCommentStore>();
+
+            var post = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "三库评论叶节点验证",
+                Slug = $"leaf-{Guid.NewGuid():N}",
+                Status = ContentStatus.Published,
+                CommentsOpen = true,
+            }, cancellationToken)).Content!;
+
+            var parent = (await comments.SaveAsync(new CommentDraft(post.Id)
+            {
+                AuthorName = "Parent",
+                AuthorEmail = "p@example.test",
+                Body = "父评论",
+                Status = CommentStatus.Approved,
+            }, cancellationToken)).Comment!;
+
+            var child = (await comments.SaveAsync(new CommentDraft(post.Id)
+            {
+                ParentId = parent.Id,
+                AuthorName = "Child",
+                AuthorEmail = "c@example.test",
+                Body = "子回复",
+                Status = CommentStatus.Approved,
+            }, cancellationToken)).Comment!;
+
+            var spammedParent = await versioned.SetStatusVersionAsync(
+                parent.Id, parent.Version, CommentStatus.Spam, CommentStatus.Approved, CommentChangeOrigin.Manual, cancellationToken);
+            Assert.Equal(CommentStatus.Spam, spammedParent.Status);
+
+            // 旧版本号冲突检查
+            await Assert.ThrowsAsync<ContentConflictException>(() =>
+                versioned.SetStatusVersionAsync(parent.Id, parent.Version, CommentStatus.Pending, CommentStatus.Spam, CommentChangeOrigin.Automation, cancellationToken));
+
+            // 有子回复的父垃圾传 leafOnly=true 必须跳过返回 false，保留子回复
+            Assert.False(await versioned.DeleteVersionAsync(spammedParent.Id, spammedParent.Version, CommentStatus.Spam, leafOnly: true, cancellationToken));
+            Assert.NotNull(await comments.GetAsync(child.Id, cancellationToken));
+
+            // 先把子回复改垃圾再按叶节点删除，随后父节点成为叶节点也可安全删除
+            var spammedChild = await versioned.SetStatusVersionAsync(
+                child.Id, child.Version, CommentStatus.Spam, CommentStatus.Approved, CommentChangeOrigin.Automation, cancellationToken);
+            Assert.True(await versioned.DeleteVersionAsync(spammedChild.Id, spammedChild.Version, CommentStatus.Spam, leafOnly: true, cancellationToken));
+            Assert.True(await versioned.DeleteVersionAsync(spammedParent.Id, spammedParent.Version, CommentStatus.Spam, leafOnly: true, cancellationToken));
+        }
     }
 
     private static async Task 插件模型公开修订声明与双向升级(
@@ -598,6 +691,44 @@ internal static class DatabaseAssertions
         var committed = await revision.ReadAsync(cancellationToken);
         Assert.True(committed > inserted);
         Assert.Equal(committed, await secondReader.ReadAsync(cancellationToken));
+
+        // 评论表公开输出条件：插入 pending/spam 与非公开状态间更新均不推进公开版本；仅进出 approved 才推进。
+        var owner = new ContentRecord
+        {
+            Uid = Guid.NewGuid(),
+            Type = "post",
+            Status = ContentStatus.Published,
+            Locale = "zh-CN",
+            Slug = $"comment-rev-{Guid.NewGuid():N}",
+            Title = "评论版本探针",
+            Body = """{"v":1,"blocks":[]}""",
+            Fields = "{}",
+        };
+        core.Contents.Add(owner);
+        await core.SaveChangesAsync(cancellationToken);
+        var beforeComments = await revision.ReadAsync(cancellationToken);
+
+        var spamComment = new CommentRecord
+        {
+            ContentId = owner.Id,
+            AuthorName = "SpamProbe",
+            AuthorEmail = "spam@example.test",
+            Body = "spam body",
+            Status = CommentStatus.Pending,
+            Fields = "{}",
+        };
+        core.Comments.Add(spamComment);
+        await core.SaveChangesAsync(cancellationToken);
+        Assert.Equal(beforeComments, await revision.ReadAsync(cancellationToken));
+
+        spamComment.Status = CommentStatus.Spam;
+        await core.SaveChangesAsync(cancellationToken);
+        Assert.Equal(beforeComments, await revision.ReadAsync(cancellationToken));
+
+        spamComment.Status = CommentStatus.Approved;
+        await core.SaveChangesAsync(cancellationToken);
+        var afterApprove = await revision.ReadAsync(cancellationToken);
+        Assert.True(afterApprove > beforeComments);
     }
 
     public static async Task 站点描述存储往返(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)

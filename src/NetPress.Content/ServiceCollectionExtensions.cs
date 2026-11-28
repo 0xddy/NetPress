@@ -41,7 +41,9 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<IFeaturedImageResolver, FeaturedImageResolver>();
             shell.AddScoped<IContentIndexer, ContentIndexer>();
             shell.AddScoped<ITermStore, TermStore>();
-            shell.AddScoped<ICommentStore, CommentStore>();
+            shell.AddScoped<CommentStore>();
+            shell.AddScoped<ICommentStore>(static sp => sp.GetRequiredService<CommentStore>());
+            shell.AddScoped<IVersionedCommentStore>(static sp => sp.GetRequiredService<CommentStore>());
             shell.AddScoped<IEditorNoteStore, EditorNoteStore>();
             shell.AddScoped<IMenuStore, MenuStore>();
         }));

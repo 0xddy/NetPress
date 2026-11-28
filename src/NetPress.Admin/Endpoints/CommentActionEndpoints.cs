@@ -205,7 +205,7 @@ public static class CommentActionEndpoints
 
                 if (target is not null)
                 {
-                    await comments.SetStatusAsync(id, Restore(action, before, form) ?? target, cancellationToken);
+                    await comments.SetStatusWithOriginAsync(id, Restore(action, before, form) ?? target, CommentChangeOrigin.Manual, cancellationToken);
                 }
 
                 done.Add((id, before.Status));
@@ -310,7 +310,7 @@ public static class CommentActionEndpoints
             else
             {
                 // 「恢复」「不是垃圾评论」与撤销：回到原来的状态（撤销时脚本把原状态放在 from.{id} 里，否则用评论记着的）；别的动作不看 from
-                status = (await comments.SetStatusAsync(id, Restore(action, before, form) ?? target, cancellationToken)).Status;
+                status = (await comments.SetStatusWithOriginAsync(id, Restore(action, before, form) ?? target, CommentChangeOrigin.Manual, cancellationToken)).Status;
             }
         }
         catch (ContentConflictException) when (action == CommentListService.Actions.Delete)
@@ -350,7 +350,7 @@ public static class CommentActionEndpoints
         {
             if (parent.Status == CommentStatus.Pending)
             {
-                await comments.SetStatusAsync(parent.Id, CommentStatus.Approved, cancellationToken);
+                await comments.SetStatusWithOriginAsync(parent.Id, CommentStatus.Approved, CommentChangeOrigin.Manual, cancellationToken);
                 approvedParent = parent.Id;
             }
 

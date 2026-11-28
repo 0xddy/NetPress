@@ -140,13 +140,17 @@ public sealed class TurboCachePlugin : Plugin
         }, id: "content-deleted");
 
         shell.Hooks.On(CommentHooks.Saved, static (saved, context) =>
-            context.Services.GetRequiredService<TurboEdgeEngine>()
-                .InvalidateByTagAsync(CacheTags.Content(saved.Comment.ContentId), context.CancellationToken),
+            saved.Comment.IsApproved || saved.Before?.IsApproved == true
+                ? context.Services.GetRequiredService<TurboEdgeEngine>()
+                    .InvalidateByTagAsync(CacheTags.Content(saved.Comment.ContentId), context.CancellationToken)
+                : ValueTask.CompletedTask,
             id: "comment-saved");
 
         shell.Hooks.On(CommentHooks.StatusChanged, static (changed, context) =>
-            context.Services.GetRequiredService<TurboEdgeEngine>()
-                .InvalidateByTagAsync(CacheTags.Content(changed.Comment.ContentId), context.CancellationToken),
+            changed.From == CommentStatus.Approved || changed.To == CommentStatus.Approved
+                ? context.Services.GetRequiredService<TurboEdgeEngine>()
+                    .InvalidateByTagAsync(CacheTags.Content(changed.Comment.ContentId), context.CancellationToken)
+                : ValueTask.CompletedTask,
             id: "comment-status");
 
         shell.Hooks.On(CommentHooks.Deleted, static (deleted, context) =>

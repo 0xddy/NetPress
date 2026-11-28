@@ -4335,3 +4335,51 @@ static NetPress.Contents.FeaturedImage.operator ==(NetPress.Contents.FeaturedIma
 static NetPress.Contents.FeaturedImageResolveOptions.operator !=(NetPress.Contents.FeaturedImageResolveOptions? left, NetPress.Contents.FeaturedImageResolveOptions? right) -> bool
 static NetPress.Contents.FeaturedImageResolveOptions.operator ==(NetPress.Contents.FeaturedImageResolveOptions? left, NetPress.Contents.FeaturedImageResolveOptions? right) -> bool
 static readonly NetPress.Contents.ContentHooks.FeaturedImage -> NetPress.Hooks.KeyedAsyncFilterHook<NetPress.Contents.FeaturedImage?, NetPress.Contents.FeaturedImageContext!>!
+
+NetPress.Comments.CommentChangeOrigin
+NetPress.Comments.CommentChangeOrigin.Automation = 2 -> NetPress.Comments.CommentChangeOrigin
+NetPress.Comments.CommentChangeOrigin.Manual = 1 -> NetPress.Comments.CommentChangeOrigin
+NetPress.Comments.CommentChangeOrigin.System = 3 -> NetPress.Comments.CommentChangeOrigin
+NetPress.Comments.CommentChangeOrigin.Unknown = 0 -> NetPress.Comments.CommentChangeOrigin
+NetPress.Comments.CommentDraft.Origin.get -> NetPress.Comments.CommentChangeOrigin
+NetPress.Comments.CommentDraft.Origin.init -> void
+NetPress.Comments.CommentNormalizing.HasExplicitStatus.get -> bool
+NetPress.Comments.CommentNormalizing.HasExplicitStatus.init -> void
+NetPress.Comments.CommentNormalizing.OperationId.get -> System.Guid
+NetPress.Comments.CommentNormalizing.OperationId.init -> void
+NetPress.Comments.CommentQuery.AfterId.get -> long?
+NetPress.Comments.CommentQuery.AfterId.init -> void
+NetPress.Comments.CommentQuery.IncludeTotal.get -> bool
+NetPress.Comments.CommentQuery.IncludeTotal.init -> void
+NetPress.Comments.CommentSaveResult.Discarded.get -> bool
+NetPress.Comments.CommentSaved.OperationId.get -> System.Guid
+NetPress.Comments.CommentSaved.OperationId.init -> void
+NetPress.Comments.CommentSaving.Discard() -> void
+NetPress.Comments.CommentSaving.IsDiscarded.get -> bool
+NetPress.Comments.CommentSaving.OperationId.get -> System.Guid
+NetPress.Comments.CommentSaving.OperationId.init -> void
+NetPress.Comments.CommentStatusChanged.Origin.get -> NetPress.Comments.CommentChangeOrigin
+NetPress.Comments.CommentStatusChanged.Origin.init -> void
+NetPress.Comments.CommentSubmitting
+NetPress.Comments.CommentSubmitting.CommentSubmitting(NetPress.Comments.CommentDraft! Draft, NetPress.Contents.Content! Content) -> void
+NetPress.Comments.CommentSubmitting.Content.get -> NetPress.Contents.Content!
+NetPress.Comments.CommentSubmitting.Content.init -> void
+NetPress.Comments.CommentSubmitting.Deconstruct(out NetPress.Comments.CommentDraft! Draft, out NetPress.Contents.Content! Content) -> void
+NetPress.Comments.CommentSubmitting.Draft.get -> NetPress.Comments.CommentDraft!
+NetPress.Comments.CommentSubmitting.Draft.init -> void
+NetPress.Comments.CommentSubmitting.Equals(NetPress.Comments.CommentSubmitting? other) -> bool
+NetPress.Comments.CommentSubmitting.OperationId.get -> System.Guid
+NetPress.Comments.CommentSubmitting.OperationId.init -> void
+NetPress.Comments.ICommentStore.SetStatusWithOriginAsync(long id, string! status, NetPress.Comments.CommentChangeOrigin origin, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Comments.Comment!>!
+NetPress.Comments.IVersionedCommentStore
+NetPress.Comments.IVersionedCommentStore.DeleteVersionAsync(long id, int expectedVersion, string? expectedStatus = null, bool leafOnly = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Comments.IVersionedCommentStore.SetStatusVersionAsync(long id, int expectedVersion, string! status, string? expectedStatus = null, NetPress.Comments.CommentChangeOrigin origin = NetPress.Comments.CommentChangeOrigin.Unknown, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Comments.Comment!>!
+override NetPress.Comments.CommentSubmitting.<Clone>$() -> NetPress.Comments.CommentSubmitting!
+override NetPress.Comments.CommentSubmitting.Equals(object? obj) -> bool
+override NetPress.Comments.CommentSubmitting.GetHashCode() -> int
+override NetPress.Comments.CommentSubmitting.ToString() -> string!
+override sealed NetPress.Comments.CommentSubmitting.Equals(NetPress.Hooks.VetoableArgs? other) -> bool
+static NetPress.Comments.CommentSaveResult.Discard() -> NetPress.Comments.CommentSaveResult!
+static NetPress.Comments.CommentSubmitting.operator !=(NetPress.Comments.CommentSubmitting? left, NetPress.Comments.CommentSubmitting? right) -> bool
+static NetPress.Comments.CommentSubmitting.operator ==(NetPress.Comments.CommentSubmitting? left, NetPress.Comments.CommentSubmitting? right) -> bool
+static readonly NetPress.Comments.CommentHooks.Submitting -> NetPress.Hooks.KeyedActionHook<NetPress.Comments.CommentSubmitting!>!

@@ -22,7 +22,7 @@ namespace NetPress.Comments;
 /// <c>Comment.Normalize</c>（可改写草稿）→ 状态（调用方给的，否则 <c>Comment.InitialStatus</c>）→ 正文清洗 → <c>Comment.Saving</c>（可否决）→
 /// 并发检查并写库 → <c>Comment.Saved</c> / <c>StatusChanged</c>。
 /// </summary>
-public sealed partial class CommentStore : ICommentThreadStore, ICommentLocationStore
+public sealed partial class CommentStore : ICommentThreadStore, ICommentLocationStore, IVersionedCommentStore
 {
     private const int MaxBodyLength = 20000;
 
@@ -287,21 +287,35 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
             return CommentSaveResult.Rejected(errors);
         }
 
+        var operationId = Guid.CreateVersion7();
+        var explicitStatus = draft.Status;
+        draft = draft with
+        {
+            AuthorName = authorName,
+            AuthorEmail = authorEmail,
+            AuthorUrl = authorUrl,
+            Body = body,
+            IpAddress = before is null ? Clip(ClientAddresses.Normalize(draft.IpAddress), MaxIpLength) : null,
+            UserAgent = before is null ? Clip(draft.UserAgent?.Trim(), MaxUserAgentLength) : null,
+        };
+
+        // Comment.Submitting：新评论前置准入校验（限流、嵌套深度、封禁等），排在 Normalize 与反垃圾云调用之前。
+        if (before is null)
+        {
+            var submittingArgs = new CommentSubmitting(draft, content) { OperationId = operationId };
+            await _hooks.DoAsync(CommentHooks.Submitting.For(type.Name), submittingArgs, cancellationToken);
+            if (submittingArgs.IsVetoed)
+            {
+                return CommentSaveResult.Rejected(submittingArgs.VetoReasons);
+            }
+        }
+
         // Comment.Normalize：插件可改写草稿；新评论的 Status 还是调用方给的（null = 由规则定），「讨论」设置的分类规则在这里填上。
         // IP 与浏览器用户代理只在新建时记，先照 WordPress wp_new_comment 归一（IP 滤字符、UA 截到 254），关键词也按归一后的匹配
-        var explicitStatus = draft.Status;
         draft = await _hooks.ApplyAsync(
             CommentHooks.Normalize.For(type.Name),
-            draft with
-            {
-                AuthorName = authorName,
-                AuthorEmail = authorEmail,
-                AuthorUrl = authorUrl,
-                Body = body,
-                IpAddress = before is null ? Clip(ClientAddresses.Normalize(draft.IpAddress), MaxIpLength) : null,
-                UserAgent = before is null ? Clip(draft.UserAgent?.Trim(), MaxUserAgentLength) : null,
-            },
-            new CommentNormalizing(before, content),
+            draft,
+            new CommentNormalizing(before, content) { HasExplicitStatus = explicitStatus is not null, OperationId = operationId },
             cancellationToken);
 
         string status;
@@ -330,11 +344,16 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
             return CommentSaveResult.Rejected(["评论不能为空"]);
         }
 
-        var saving = new CommentSaving(draft, before, content);
+        var saving = new CommentSaving(draft, before, content) { OperationId = operationId };
         await _hooks.DoAsync(CommentHooks.Saving.For(type.Name), saving, cancellationToken);
         if (saving.IsVetoed)
         {
             return CommentSaveResult.Rejected(saving.VetoReasons);
+        }
+
+        if (saving.IsDiscarded)
+        {
+            return CommentSaveResult.Discard();
         }
 
         draft = saving.Draft;
@@ -391,16 +410,20 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         }
         catch (DbUpdateConcurrencyException ex)
         {
+            _db.Entry(row).State = EntityState.Detached;
             throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再改", ex);
         }
 
-        InvalidateReadCaches(row.ContentId);
         var comment = Map(row);
+        InvalidateReadCaches(row.ContentId, affectPublic: comment.IsApproved || before?.IsApproved == true);
         ContentLog.CommentSaved(_logger, comment.Id, comment.ContentId, comment.Status);
-        await _hooks.DoAsync(CommentHooks.Saved.For(type.Name), new CommentSaved(comment, before, before is null), cancellationToken);
+        await _hooks.DoAsync(CommentHooks.Saved.For(type.Name), new CommentSaved(comment, before, before is null) { OperationId = operationId }, cancellationToken);
         if (before is null || before.Status != comment.Status)
         {
-            await _hooks.DoAsync(CommentHooks.StatusChanged.For(type.Name), new CommentStatusChanged(comment, before?.Status, comment.Status), cancellationToken);
+            await _hooks.DoAsync(
+                CommentHooks.StatusChanged.For(type.Name),
+                new CommentStatusChanged(comment, before?.Status, comment.Status) { Origin = draft.Origin },
+                cancellationToken);
         }
 
         return CommentSaveResult.Saved(comment);
@@ -485,9 +508,17 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
                 || EF.Functions.Like(ContentSearchFunctions.Fold(c.Body)!, pattern, DatabaseDialect.LikeEscape));
         }
 
-        var total = await source.CountAsync(cancellationToken);
+        if (query.AfterId is { } afterId)
+        {
+            source = source.Where(c => c.Id > afterId);
+            var totalCount = query.IncludeTotal ? await source.CountAsync(cancellationToken) : -1;
+            var cursorRows = await source.OrderBy(static c => c.Id).Take(size).ToListAsync(cancellationToken);
+            return new CommentPage([.. cursorRows.Select(Map)], 1, size, totalCount);
+        }
+
+        var total = query.IncludeTotal ? await source.CountAsync(cancellationToken) : -1;
         var offset = (long)(page - 1) * size;
-        if (offset >= total)
+        if (query.IncludeTotal && offset >= total)
             return new CommentPage([], page, size, total);
         source = query.Order == CommentOrder.NewestFirst
             ? source.OrderByDescending(static c => c.CreatedAt).ThenByDescending(static c => c.Id)
@@ -519,7 +550,11 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
     }
 
     /// <inheritdoc />
-    public async Task<Comment> SetStatusAsync(long id, string status, CancellationToken cancellationToken = default)
+    public Task<Comment> SetStatusAsync(long id, string status, CancellationToken cancellationToken = default) =>
+        SetStatusWithOriginAsync(id, status, CommentChangeOrigin.Unknown, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Comment> SetStatusWithOriginAsync(long id, string status, CommentChangeOrigin origin, CancellationToken cancellationToken = default)
     {
         if (!CommentStatus.IsKnown(status))
         {
@@ -527,10 +562,39 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         }
 
         var row = await _db.Comments.SingleOrDefaultAsync(c => c.Id == id, cancellationToken) ?? throw new ContentNotFoundException($"评论 {id} 不存在");
-        return await SetStatusAsync(row, status, cancellationToken);
+        return await SetStatusAsync(row, status, origin, cancellationToken);
     }
 
-    private async Task<Comment> SetStatusAsync(CommentRecord row, string status, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<Comment> SetStatusVersionAsync(
+        long id,
+        int expectedVersion,
+        string status,
+        string? expectedStatus = null,
+        CommentChangeOrigin origin = CommentChangeOrigin.Unknown,
+        CancellationToken cancellationToken = default)
+    {
+        if (!CommentStatus.IsKnown(status))
+        {
+            throw new ContentException($"评论状态「{status}」未知");
+        }
+
+        if (expectedStatus is not null && !CommentStatus.IsKnown(expectedStatus))
+        {
+            throw new ContentException($"评论状态「{expectedStatus}」未知");
+        }
+
+        var row = await _db.Comments.SingleOrDefaultAsync(c => c.Id == id, cancellationToken) ?? throw new ContentNotFoundException($"评论 {id} 不存在");
+        if (row.Version != expectedVersion || (expectedStatus is not null && !string.Equals(row.Status, expectedStatus, StringComparison.Ordinal)))
+        {
+            _db.Entry(row).State = EntityState.Detached;
+            throw new ContentConflictException($"评论 {id} 已被别人修改，请重新读取后再操作");
+        }
+
+        return await SetStatusAsync(row, status, origin, cancellationToken);
+    }
+
+    private async Task<Comment> SetStatusAsync(CommentRecord row, string status, CommentChangeOrigin origin, CancellationToken cancellationToken)
     {
         var before = Map(row);
         if (before.Status == status)
@@ -541,10 +605,10 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         row.StatusBefore = StatusBeforeFor(before, status);
         row.Status = status;
         await SaveModerationAsync(row, cancellationToken);
-        InvalidateReadCaches(row.ContentId);
+        InvalidateReadCaches(row.ContentId, affectPublic: before.Status == CommentStatus.Approved || status == CommentStatus.Approved);
         var comment = Map(row);
         var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == row.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
-        await _hooks.DoAsync(CommentHooks.StatusChanged.For(type), new CommentStatusChanged(comment, before.Status, status), cancellationToken);
+        await _hooks.DoAsync(CommentHooks.StatusChanged.For(type), new CommentStatusChanged(comment, before.Status, status) { Origin = origin }, cancellationToken);
         return comment;
     }
 
@@ -558,6 +622,126 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         }
 
         await DeleteRowAsync(row, cancellationToken);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> DeleteVersionAsync(
+        long id,
+        int expectedVersion,
+        string? expectedStatus = null,
+        bool leafOnly = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (expectedStatus is not null && !CommentStatus.IsKnown(expectedStatus))
+        {
+            throw new ContentException($"评论状态「{expectedStatus}」未知");
+        }
+
+        var isSqlite = _db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true;
+        if (isSqlite)
+        {
+            var snapshot = await _db.Comments.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+            if (snapshot is null)
+            {
+                return false;
+            }
+
+            if (snapshot.Version != expectedVersion || (expectedStatus is not null && !string.Equals(snapshot.Status, expectedStatus, StringComparison.Ordinal)))
+            {
+                throw new ContentConflictException($"评论 {id} 已被别人修改，请重新读取后再操作");
+            }
+
+            var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == snapshot.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
+            var deleted = leafOnly
+                ? await _db.Comments
+                    .Where(c => c.Id == id && c.Version == expectedVersion && (expectedStatus == null || c.Status == expectedStatus) && !_db.Comments.Any(child => child.ParentId == c.Id))
+                    .ExecuteDeleteAsync(cancellationToken)
+                : await _db.Comments
+                    .Where(c => c.Id == id && c.Version == expectedVersion && (expectedStatus == null || c.Status == expectedStatus))
+                    .ExecuteDeleteAsync(cancellationToken);
+
+            if (deleted == 0)
+            {
+                var current = await _db.Comments.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+                if (current is null)
+                {
+                    return false;
+                }
+
+                if (current.Version != expectedVersion || (expectedStatus is not null && !string.Equals(current.Status, expectedStatus, StringComparison.Ordinal)))
+                {
+                    throw new ContentConflictException($"评论 {id} 已被别人修改，请重新读取后再操作");
+                }
+
+                if (leafOnly && await _db.Comments.AsNoTracking().AnyAsync(child => child.ParentId == id, cancellationToken))
+                {
+                    return false;
+                }
+
+                return false;
+            }
+
+            InvalidateReadCaches(snapshot.ContentId, affectPublic: true);
+            await _hooks.DoAsync(CommentHooks.Deleted.For(type), new CommentRef(snapshot.Id, snapshot.ContentId), cancellationToken);
+            return true;
+        }
+
+        var ownsTransaction = _db.Database.CurrentTransaction is null;
+        await using var transaction = ownsTransaction ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+        var lockedIds = await _db.Database.SqlQuery<long>($"SELECT id FROM comments WHERE id = {id} FOR UPDATE").ToListAsync(cancellationToken);
+        if (lockedIds.Count == 0)
+        {
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return false;
+        }
+
+        var lockedRow = await _db.Comments.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (lockedRow is null)
+        {
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return false;
+        }
+
+        if (lockedRow.Version != expectedVersion || (expectedStatus is not null && !string.Equals(lockedRow.Status, expectedStatus, StringComparison.Ordinal)))
+        {
+            throw new ContentConflictException($"评论 {id} 已被别人修改，请重新读取后再操作");
+        }
+
+        if (leafOnly && await _db.Comments.AsNoTracking().AnyAsync(child => child.ParentId == id, cancellationToken))
+        {
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return false;
+        }
+
+        var contentType = (await _db.Contents.AsNoTracking().Where(c => c.Id == lockedRow.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
+        var removed = await _db.Comments
+            .Where(c => c.Id == id && c.Version == expectedVersion && (expectedStatus == null || c.Status == expectedStatus))
+            .ExecuteDeleteAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        if (removed == 0)
+        {
+            throw new ContentConflictException($"评论 {id} 已被别人修改，请重新读取后再操作");
+        }
+
+        InvalidateReadCaches(lockedRow.ContentId, affectPublic: true);
+        await _hooks.DoAsync(CommentHooks.Deleted.For(contentType), new CommentRef(lockedRow.Id, lockedRow.ContentId), cancellationToken);
         return true;
     }
 
@@ -577,7 +761,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         }
         else
         {
-            await SetStatusAsync(row, CommentStatus.Trashed, cancellationToken);
+            await SetStatusAsync(row, CommentStatus.Trashed, CommentChangeOrigin.Manual, cancellationToken);
         }
 
         return before;
@@ -595,7 +779,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
             throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再操作");
         }
 
-        InvalidateReadCaches(row.ContentId);
+        InvalidateReadCaches(row.ContentId, affectPublic: true);
         await _hooks.DoAsync(CommentHooks.Deleted.For(type), new CommentRef(row.Id, row.ContentId), cancellationToken);
     }
 
@@ -671,12 +855,15 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         _salt ??= (await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Uid).FirstOrDefaultAsync(cancellationToken)).ToString("N");
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(_salt + "|" + ip.Trim())));
     }
-    private void InvalidateReadCaches(long contentId)
+    private void InvalidateReadCaches(long contentId, bool affectPublic)
     {
         _threadReads.Clear();
         _locationReads.Clear();
-        _cache?.RemoveByTag(CacheTags.Content(contentId));
-        _cache?.RemoveByTag(CacheTags.Comments);
+        if (affectPublic)
+        {
+            _cache?.RemoveByTag(CacheTags.Content(contentId));
+            _cache?.RemoveByTag(CacheTags.Comments);
+        }
     }
 
 }

@@ -95,7 +95,7 @@ public static class DashboardEndpoints
 
         try
         {
-            var comment = await comments.SetStatusAsync(id, status, cancellationToken);
+            var comment = await comments.SetStatusWithOriginAsync(id, status, CommentChangeOrigin.Manual, cancellationToken);
             await WriteAsync(http, StatusCodes.Status200OK, new DashboardCommentResponse { Status = comment.Status, Counts = await CountsAsync(comments, cancellationToken) }, cancellationToken);
         }
         catch (ContentException)

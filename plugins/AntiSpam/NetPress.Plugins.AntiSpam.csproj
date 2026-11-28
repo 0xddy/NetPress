@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Plugins.AntiSpam</RootNamespace>
+    <Description>NetPress 反垃圾评论插件：五维封顶本地评分引擎、人工学习信誉衰减与可选 Akismet v1.1 云端服务。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/NetPress.Sdk.Data/NetPress.Sdk.Data.csproj" Private="false" />
+    <Content Include="wwwroot/**" Exclude="wwwroot/**/._*" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
+    <Content Include="languages/**" Exclude="languages/**/._*" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="languages/" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetPress.Content.Tests" />
+    <InternalsVisibleTo Include="NetPress.Integration.Tests" />
+  </ItemGroup>
+</Project>

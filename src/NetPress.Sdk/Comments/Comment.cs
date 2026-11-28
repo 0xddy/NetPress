@@ -31,6 +31,22 @@ public static class CommentStatus
     public static bool CanPermanentlyDelete(string? status) => status is Spam or Trashed;
 }
 
+/// <summary>评论状态或内容变更的来源分类，供反垃圾、审计与自动化插件区分人工审核与机器操作。</summary>
+public enum CommentChangeOrigin
+{
+    /// <summary>未显式声明来源。</summary>
+    Unknown = 0,
+
+    /// <summary>由审核员或用户在后台或管理接口手动触发。</summary>
+    Manual = 1,
+
+    /// <summary>由插件批量扫描、定时任务等自动化流程触发。</summary>
+    Automation = 2,
+
+    /// <summary>由宿主系统内部机制触发。</summary>
+    System = 3,
+}
+
 /// <summary>对某条评论的轻量引用。</summary>
 /// <param name="Id">评论 ID。</param>
 /// <param name="ContentId">所属内容。</param>
@@ -175,6 +191,9 @@ public sealed record CommentDraft(long ContentId)
     /// <summary>字段值。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
+    /// <summary>本次保存的变更来源（编辑改状态时可显式传入 <see cref="CommentChangeOrigin.Manual"/> 等）。</summary>
+    public CommentChangeOrigin Origin { get; init; }
+
     /// <summary>是否新评论。</summary>
     public bool IsNew => Id is null;
 }
@@ -243,6 +262,18 @@ public sealed record CommentQuery
     /// <summary>排序。</summary>
     public CommentOrder Order { get; init; } = CommentOrder.OldestFirst;
 
+    /// <summary>
+    /// 游标起点（仅取 <c>Id &gt; AfterId</c> 的评论并严格按 <c>Id</c> 升序返回，忽略 <see cref="Page"/> 偏移）。
+    /// 适用于后台批处理与存量扫描，避免边扫边改状态造成分页漏行或深分页退化。
+    /// </summary>
+    public long? AfterId { get; init; }
+
+    /// <summary>
+    /// 是否计算符合条件的总条数；后台游标扫描等无需总数的场景设为 <see langword="false"/> 可跳过 <c>COUNT(*)</c> 查询，
+    /// 此时 <see cref="CommentPage.Total"/> 返回 <c>-1</c>。
+    /// </summary>
+    public bool IncludeTotal { get; init; } = true;
+
     /// <summary>某条内容的评论。</summary>
     /// <param name="contentId">内容 ID。</param>
     /// <returns>查询。</returns>
@@ -292,13 +323,16 @@ public sealed record CommentSaveResult
     {
     }
 
-    /// <summary>是否没存成（校验不通过或被否决）。</summary>
+    /// <summary>是否没存成（校验不通过、被否决或被静默丢弃）。保持 <c>!Vetoed =&gt; Comment is not null</c> 契约。</summary>
     public bool Vetoed => Comment is null;
+
+    /// <summary>是否被反垃圾等插件静默丢弃（未落库，但前台表单按通用成功跳转且不回写错误明细）。</summary>
+    public bool Discarded { get; private init; }
 
     /// <summary>保存后的评论；没存成为 <see langword="null"/>。</summary>
     public Comment? Comment { get; private init; }
 
-    /// <summary>原因；成功时为空。</summary>
+    /// <summary>原因；成功或静默丢弃时为空。</summary>
     public IReadOnlyList<string> Messages { get; private init; } = [];
 
     /// <summary>成功。</summary>
@@ -318,34 +352,78 @@ public sealed record CommentSaveResult
         ArgumentNullException.ThrowIfNull(messages);
         return new CommentSaveResult { Messages = messages };
     }
+
+    /// <summary>静默丢弃（未入库，无错误提示明细）。</summary>
+    /// <returns>结果。</returns>
+    public static CommentSaveResult Discard() => new() { Discarded = true };
 }
 
-/// <summary>保存评论前，可否决（反垃圾插件在这里拦）。</summary>
+/// <summary>新评论提交前置准入校验，可否决（限流、嵌套深度、IP 封禁等在反垃圾云调用前拦截）。</summary>
+/// <param name="Draft">规范化后的新评论草稿（正文尚未清洗）。</param>
+/// <param name="Content">所属内容。</param>
+public sealed record CommentSubmitting(CommentDraft Draft, Content Content) : VetoableArgs
+{
+    /// <summary>贯穿本次 <see cref="ICommentStore.SaveAsync"/> 调用链的唯一操作标识。</summary>
+    public Guid OperationId { get; init; }
+}
+
+/// <summary>保存评论前，可否决或静默丢弃（反垃圾插件可在此阻断或丢弃）。</summary>
 /// <param name="Draft">即将保存的草稿（正文已清洗，状态已定）。</param>
 /// <param name="Before">修改前的评论；新建为 <see langword="null"/>。</param>
 /// <param name="Content">所属内容。</param>
-public sealed record CommentSaving(CommentDraft Draft, Comment? Before, Content Content) : VetoableArgs;
+public sealed record CommentSaving(CommentDraft Draft, Comment? Before, Content Content) : VetoableArgs
+{
+    /// <summary>贯穿本次 <see cref="ICommentStore.SaveAsync"/> 调用链的唯一操作标识。</summary>
+    public Guid OperationId { get; init; }
+
+    /// <summary>是否已标记为静默丢弃；若同时被 <see cref="VetoableArgs.Veto"/> 否决，则普通否决优先。</summary>
+    public bool IsDiscarded { get; private set; }
+
+    /// <summary>标记本次提交静默丢弃（不入库，前台表单不展示拒绝原因）。</summary>
+    public void Discard() => IsDiscarded = true;
+}
 
 /// <summary><c>Comment.Normalize</c> 的上下文。</summary>
 /// <param name="Before">修改前的评论；新建为 <see langword="null"/>。</param>
 /// <param name="Content">所属内容。</param>
-public sealed record CommentNormalizing(Comment? Before, Content Content);
+public sealed record CommentNormalizing(Comment? Before, Content Content)
+{
+    /// <summary>调用方在进入 <c>Comment.Normalize</c> 前是否已显式指定了 <see cref="CommentDraft.Status"/>。</summary>
+    public bool HasExplicitStatus { get; init; }
+
+    /// <summary>贯穿本次 <see cref="ICommentStore.SaveAsync"/> 调用链的唯一操作标识。</summary>
+    public Guid OperationId { get; init; }
+}
 
 /// <summary>评论保存后。</summary>
 /// <param name="Comment">保存后的评论。</param>
 /// <param name="Before">修改前的评论；新建为 <see langword="null"/>。</param>
 /// <param name="IsNew">是否新建。</param>
-public sealed record CommentSaved(Comment Comment, Comment? Before, bool IsNew);
+public sealed record CommentSaved(Comment Comment, Comment? Before, bool IsNew)
+{
+    /// <summary>贯穿本次 <see cref="ICommentStore.SaveAsync"/> 调用链的唯一操作标识。</summary>
+    public Guid OperationId { get; init; }
+}
 
 /// <summary>评论状态迁移。</summary>
 /// <param name="Comment">迁移后的评论。</param>
 /// <param name="From">原状态；新建为 <see langword="null"/>。</param>
 /// <param name="To">新状态。</param>
-public sealed record CommentStatusChanged(Comment Comment, string? From, string To);
+public sealed record CommentStatusChanged(Comment Comment, string? From, string To)
+{
+    /// <summary>本次状态迁移的来源分类。</summary>
+    public CommentChangeOrigin Origin { get; init; }
+}
 
 /// <summary>评论钩子。带键的钩子以所属内容的类型为键：<c>CommentHooks.Saved.For("post")</c>。</summary>
 public static class CommentHooks
 {
+    /// <summary>
+    /// 新评论提交前置准入（静态格式校验通过后、<c>Normalize</c> 之前），可否决。
+    /// 限流、嵌套深度、IP 封禁等低成本准入检查挂这里，避免被拒请求继续消耗反垃圾云端调用。
+    /// </summary>
+    public static readonly KeyedActionHook<CommentSubmitting> Submitting = new("comment.submitting");
+
     /// <summary>
     /// 校验通过之后、定状态之前：可改写草稿（名字、邮箱、网址、正文已规范化，正文尚未清洗）。新评论的 <c>Status</c> 为
     /// <see langword="null"/> 表示调用方没指定、要由规则决定——「讨论」设置的分类规则（评论模块）就在这里把它填上；
@@ -357,7 +435,7 @@ public static class CommentHooks
     /// <summary>新评论的初始状态（同步、不取服务）：调用方没指定状态时，以 <c>Normalize</c> 给的状态（没给则「能审核评论的人直接通过，其他人待审核」）为输入，可改成 spam。相当于 WordPress 的 <c>pre_comment_approved</c>。</summary>
     public static readonly KeyedFilterHook<string, CommentDraft> InitialStatus = new("comment.initial-status");
 
-    /// <summary>保存前，可否决。</summary>
+    /// <summary>保存前，可否决或静默丢弃。</summary>
     public static readonly KeyedActionHook<CommentSaving> Saving = new("comment.saving");
 
     /// <summary>保存后。相当于 WordPress 的 <c>comment_post</c> / <c>edit_comment</c>。</summary>
@@ -368,6 +446,46 @@ public static class CommentHooks
 
     /// <summary>彻底删除后。相当于 WordPress 的 <c>deleted_comment</c>。</summary>
     public static readonly KeyedActionHook<CommentRef> Deleted = new("comment.deleted");
+}
+
+/// <summary>支持按乐观并发版本与状态前置条件原子更新状态和删除评论的扩展存储接口。</summary>
+public interface IVersionedCommentStore
+{
+    /// <summary>按预期版本号与可选原状态原子修改评论状态，维护版本、修改时间与 <see cref="Comment.StatusBefore"/>，并在提交后触发 <c>Comment.StatusChanged</c>。</summary>
+    /// <param name="id">评论 ID。</param>
+    /// <param name="expectedVersion">调用方读到的并发版本号。</param>
+    /// <param name="status">目标状态。</param>
+    /// <param name="expectedStatus">可选的预期当前状态；不为空且与库中状态不一致时抛出 <see cref="ContentConflictException"/>。</param>
+    /// <param name="origin">本次变更的来源分类。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>更新后的评论快照。</returns>
+    /// <exception cref="ContentNotFoundException">评论不存在。</exception>
+    /// <exception cref="ContentConflictException">版本号或预期状态已变化。</exception>
+    /// <exception cref="ContentException">目标状态未知。</exception>
+    Task<Comment> SetStatusVersionAsync(
+        long id,
+        int expectedVersion,
+        string status,
+        string? expectedStatus = null,
+        CommentChangeOrigin origin = CommentChangeOrigin.Unknown,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 按预期版本号与可选状态原子删除评论；<paramref name="leafOnly"/> 为 <see langword="true"/> 时在同一事务内锁父行并确认无子回复后再删除。
+    /// </summary>
+    /// <param name="id">评论 ID。</param>
+    /// <param name="expectedVersion">调用方读到的并发版本号。</param>
+    /// <param name="expectedStatus">可选的预期当前状态。</param>
+    /// <param name="leafOnly">为 <see langword="true"/> 时若存在子回复则不删除并返回 <see langword="false"/>。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>已删除返回 <see langword="true"/>；评论不存在或因 <paramref name="leafOnly"/> 跳过返回 <see langword="false"/>。</returns>
+    /// <exception cref="ContentConflictException">版本号或预期状态已变化。</exception>
+    Task<bool> DeleteVersionAsync(
+        long id,
+        int expectedVersion,
+        string? expectedStatus = null,
+        bool leafOnly = false,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>评论的读写入口。请求作用域服务。</summary>
@@ -413,6 +531,17 @@ public interface ICommentStore
     /// <exception cref="ContentNotFoundException">评论不存在。</exception>
     /// <exception cref="ContentException">状态未知。</exception>
     Task<Comment> SetStatusAsync(long id, string status, CancellationToken cancellationToken = default);
+
+    /// <summary>改状态并附带变更来源分类，触发 <c>Comment.StatusChanged</c>。</summary>
+    /// <param name="id">评论 ID。</param>
+    /// <param name="status">新状态。</param>
+    /// <param name="origin">本次变更的来源分类。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>改后的评论。</returns>
+    /// <exception cref="ContentNotFoundException">评论不存在。</exception>
+    /// <exception cref="ContentException">状态未知。</exception>
+    Task<Comment> SetStatusWithOriginAsync(long id, string status, CommentChangeOrigin origin, CancellationToken cancellationToken = default) =>
+        SetStatusAsync(id, status, cancellationToken);
 
     /// <summary>彻底删除（回复一并删除），触发 <c>Comment.Deleted</c>。</summary>
     /// <param name="id">评论 ID。</param>
