@@ -29,7 +29,7 @@
 .np-input:focus, .np-select:focus, .np-textarea:focus, .np-input.is-focus, .np-select.is-focus, .np-textarea.is-focus { outline: 2px solid transparent; border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
 .np-input[aria-invalid="true"], .np-select[aria-invalid="true"], .np-textarea[aria-invalid="true"] { border-color: var(--npa-danger-line); }
 .np-input[aria-invalid="true"]:focus, .np-textarea[aria-invalid="true"]:focus, .np-select[aria-invalid="true"]:focus { box-shadow: var(--npa-danger-focus-shadow); }
-.np-input[disabled], .np-select[disabled], .np-textarea[disabled] { background-color: var(--npa-surface-muted); border-color: var(--npa-border-input-disabled); color: var(--npa-text-disabled); cursor: not-allowed; }
+.np-input[disabled], .np-select[disabled], .np-textarea[disabled] { background-color: var(--npa-surface-muted); border-color: var(--npa-border-input-disabled); color: var(--npa-text-disabled); cursor: default; }
 .np-input[readonly], .np-textarea[readonly] { background-color: var(--npa-surface-muted); }
 .np-input--sm, .np-select--sm { height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 8px; }
 .np-select--sm { padding-right: 24px; }
@@ -114,20 +114,22 @@
 .np-check > input:disabled, table input[type="checkbox"]:disabled { opacity: 0.7; cursor: default; }
 .np-check__text { display: flex; flex-direction: column; min-width: 0; }
 .np-check__help { font-size: var(--npa-fs-md); line-height: 1.5; color: var(--npa-text-3); }
-.np-check.is-disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
+.np-check.is-disabled { color: var(--npa-text-disabled); cursor: default; }
 .np-choice-list { display: flex; flex-direction: column; gap: 8px; }
 .np-choice-list--inline { flex-direction: row; flex-wrap: wrap; gap: 8px 20px; }
 
 /* 开关（Gutenberg ToggleControl）：32×16 胶囊，关闭空心深边、打开主题色实心 */
 .np-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; position: relative; line-height: 1.4; color: var(--npa-text-body); }
 .np-switch > input { position: absolute; opacity: 0; width: 32px; height: 16px; margin: 0; cursor: pointer; }
+.np-switch > input:disabled { cursor: default; }
+.np-switch:has(> input:disabled) { cursor: default; }
 .np-switch__track { flex: none; position: relative; width: 32px; height: 16px; border: 1px solid var(--npa-control-off); border-radius: var(--npa-r-full); background: var(--npa-surface); transition: background-color var(--npa-dur-1) var(--npa-ease), border-color var(--npa-dur-1) var(--npa-ease); }
 .np-switch__track::after { content: ""; position: absolute; top: 1px; left: 2px; width: 12px; height: 12px; border-radius: var(--npa-r-full); background: var(--npa-control-off); transition: transform var(--npa-dur-1) var(--npa-ease), background-color var(--npa-dur-1) var(--npa-ease); }
 .np-switch > input:checked + .np-switch__track { background: var(--npa-control-checked); border-color: var(--npa-control-checked); }
 .np-switch > input:checked + .np-switch__track::after { background: var(--npa-surface); transform: translateX(14px); }
 .np-switch > input:focus-visible + .np-switch__track { box-shadow: var(--npa-focus-shadow-check); }
 .np-switch > input:disabled + .np-switch__track { opacity: 0.3; }
-.np-switch.is-disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
+.np-switch.is-disabled { color: var(--npa-text-disabled); cursor: default; }
 
 /* 分段（Gutenberg ToggleGroupControl）：描边容器，选中项深底白字 */
 .np-seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--npa-border-input); border-radius: var(--npa-r-sm); background: var(--npa-surface); }

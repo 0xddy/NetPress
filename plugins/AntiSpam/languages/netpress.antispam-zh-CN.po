@@ -36,8 +36,24 @@ msgid "Akismet Cloud Only"
 msgstr "仅 Akismet 云端服务"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet classified as ham"
+msgstr "Akismet 云端判定为正常评论"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet classified as spam"
+msgstr "Akismet 云端判定为垃圾评论"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet delayed recheck flagged as spam"
+msgstr "Akismet 延时复查判定为垃圾评论"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet test mode (is_test=1)"
 msgstr "Akismet 测试模式（is_test=1）"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet unavailable; fell back to safe policy"
+msgstr "Akismet 暂不可用，已按降级策略处理"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet v1.1 Cloud & Maintenance"
@@ -72,6 +88,14 @@ msgid "Allowlisted IPs / CIDRs"
 msgstr "IP / CIDR 白名单"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Almost pure external link content"
+msgstr "正文几乎全为外部链接"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Anchor text URL differs from actual link target"
+msgstr "锚文本显示域名与实际跳转目标不一致"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Anonymous"
 msgstr "匿名"
 
@@ -90,6 +114,10 @@ msgstr "批准"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Approved"
 msgstr "已批准"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Authenticated site user"
+msgstr "已登录站点认证用户"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Authenticated user"
@@ -116,12 +144,24 @@ msgid "Author name"
 msgstr "输入作者名"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Author name or website contains promotional link"
+msgstr "作者名或主页含推广型外链"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Auto-delete leaf spam after (days)"
 msgstr "自动清理过期叶节点垃圾评论（天）"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Automated HTTP client User-Agent"
+msgstr "自动化脚本客户端 User-Agent"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Avoids sending private or password-protected post comments to external cloud."
 msgstr "避免将私密或受密码保护内容的评论正文外发至第三方云端。"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "BBCode link markup outside code block"
+msgstr "正文外出现 BBCode 链接标记"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Balanced"
@@ -192,6 +232,10 @@ msgid "Clear stored API key"
 msgstr "清除已保存的 API 密钥"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Clearing…"
+msgstr "清空中…"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Client IP"
 msgstr "访客 IP"
 
@@ -218,6 +262,14 @@ msgstr "已配置（留空保持不变）"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Connection error"
 msgstr "连接异常"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Contact handle in very short comment"
+msgstr "极短评论中夹带联系方式"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Contains URL shortener"
+msgstr "包含短链接域名"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Cross-Post Duplicates & Reputation (cap 45)"
@@ -260,6 +312,10 @@ msgid "Discarded"
 msgstr "静默丢弃"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Disposable email domain: {0}"
+msgstr "一次性临时邮箱域名：{0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Dry-run any sample comment against the local engine. Does not write logs, alter reputation, or call Akismet."
 msgstr "输入模拟评论实时演练本地五维评分拆解；不落库、不改信誉、不发外部请求。"
 
@@ -300,6 +356,10 @@ msgid "Events"
 msgstr "反馈次数"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Excessive repetition or all-caps shouting"
+msgstr "异常重复词刷屏或全大写喊叫"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Extra Disposable Email Domains"
 msgstr "追加一次性邮箱域名"
 
@@ -312,8 +372,8 @@ msgid "Failed to load detection logs."
 msgstr "加载拦截日志失败。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Failed to load lists and reputation."
-msgstr "加载黑白名单与信誉失败。"
+msgid "Failed to load lists."
+msgstr "加载黑白名单失败。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Failed to load overview."
@@ -322,6 +382,10 @@ msgstr "加载概览数据失败。"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Failed to load settings."
 msgstr "加载设置失败。"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to load source reputation."
+msgstr "加载来源信誉失败。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Failed to remove reputation entry."
@@ -376,6 +440,10 @@ msgid "Filter by verdict"
 msgstr "按判定筛选"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Filtering…"
+msgstr "筛选中…"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Ham"
 msgstr "正常"
 
@@ -386,6 +454,14 @@ msgstr "此前有已批准评论"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Held as Suspect (30d)"
 msgstr "近 30 天转待审"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Hidden CSS style or dangerous HTML tag"
+msgstr "包含隐藏 CSS 样式或高危 HTML 标签"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "High-risk TLD or raw IP URL"
+msgstr "高危后缀或裸 IP 外部链接"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Hold for moderation (Pending)"
@@ -406,6 +482,10 @@ msgstr "混合模式仅对本地疑似评论调用 Akismet"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "IP Address"
 msgstr "IP 地址"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Identical comment repeated across multiple posts"
+msgstr "相同正文短时间内跨多篇文章群发"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Identity Metadata (cap 22)"
@@ -448,8 +528,8 @@ msgid "Links & External Structure (cap 30)"
 msgstr "A. 链接与外链结构（上限 30）"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Lists & Reputation"
-msgstr "黑白名单与信誉"
+msgid "Lists & Lexicon"
+msgstr "黑白名单与词库"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Lists and custom rules saved."
@@ -488,8 +568,32 @@ msgid "Mark Spam"
 msgstr "标为垃圾"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Matched high-risk phrase: {0}"
+msgstr "命中高危垃圾短语：{0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Matched manual allowlist"
+msgstr "命中手动白名单"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Matched manual blocklist"
+msgstr "命中手动黑名单"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Matched promotional phrase: {0}"
+msgstr "命中推广招揽短语：{0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Metadata"
 msgstr "来源元数据"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Missing User-Agent"
+msgstr "缺少浏览器 User-Agent 请求头"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Multiple external link domains"
+msgstr "包含多个外部链接域名"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Never blocks normal visitors if Akismet times out (3s) or returns errors."
@@ -510,6 +614,10 @@ msgstr "暂无匹配的拦截日志。"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "No spam blocks recorded in the last 30 days."
 msgstr "近 30 天暂无垃圾拦截记录。"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Non-CJK comment with external link on Chinese post"
+msgstr "中文文章下出现零中文且携带外链的评论"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Not configured"
@@ -600,12 +708,24 @@ msgid "Previous"
 msgstr "上一页"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Processing…"
+msgstr "处理中…"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Queue scan"
 msgstr "存量扫描"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Refresh"
+msgstr "刷新"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Refresh Metrics"
 msgstr "刷新指标"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Refreshing…"
+msgstr "刷新中…"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Relaxed"
@@ -614,6 +734,10 @@ msgstr "宽松"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Relaxed (40 / 68 / 88)"
 msgstr "宽松（40 / 68 / 88）"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Repeated identical comment within 24 hours"
+msgstr "24 小时内重复提交相同评论"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Reputation entry removed."
@@ -626,6 +750,10 @@ msgstr "仅吸收审核员人工标记与纠偏，并按指数半衰期自动衰
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Reset"
 msgstr "重置"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Resetting…"
+msgstr "重置中…"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Run Local Scoring Test"
@@ -644,6 +772,18 @@ msgid "Save Settings"
 msgstr "保存设置"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Save failed"
+msgstr "保存失败"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Saved"
+msgstr "已保存"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Saved at {0}"
+msgstr "已保存于 {0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Saved: {0}"
 msgstr "落库状态：{0}"
 
@@ -652,16 +792,16 @@ msgid "Saves API quota by skipping Akismet when local engine scores Ham."
 msgstr "本地评定正常时跳过云端复核以节省额度（可能漏检无本地特征的垃圾）。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Saving…"
+msgstr "保存中…"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Scan Pending Comments"
 msgstr "扫描待审核评论"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Scan Running…"
 msgstr "正在扫描…"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Scan existing pending comments in cursor batches using your active rules without overwriting recent approvals."
-msgstr "按游标分批扫描现有待审核评论，不遗漏条目，并自动跳过并发期间已被人工批准或纠偏的评论。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Scanning pending queue… Checked {0}, marked {1} as spam, skipped {2}."
@@ -716,12 +856,28 @@ msgid "Single-dimension weak hits never auto-spam; two independent dimensions ar
 msgstr "单维弱证据封顶不直接判垃圾，需至少两个独立维度证据才自动归垃圾。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Solicitation intent paired with contact handle"
+msgstr "招揽意图叠加联系方式引流"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Source"
 msgstr "来源"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Source Reputation"
+msgstr "来源信誉"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Source has prior human-confirmed spam reputation"
+msgstr "来源存在人工确认的垃圾历史信誉"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Spam"
 msgstr "垃圾"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Starting Scan…"
+msgstr "启动中…"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Strict"
@@ -734,6 +890,18 @@ msgstr "严格（22 / 48 / 75）"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Suspect"
 msgstr "疑似"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Suspicious author display name"
+msgstr "异常作者昵称特征"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Suspicious burst submissions from same IP within 10 minutes"
+msgstr "同一 IP 10 分钟内连续触发疑似提交"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Testing…"
+msgstr "评分中…"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "The Anti-Spam API is unavailable."
@@ -768,6 +936,10 @@ msgid "Updated"
 msgstr "更新时间"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "User has previously approved comments"
+msgstr "该用户此前有已批准评论记录"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "User-Agent"
 msgstr "User-Agent"
 
@@ -788,137 +960,21 @@ msgid "Verify Key"
 msgstr "验证密钥"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "{0} items"
-msgstr "共 {0} 条"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "{0} spam · {1} ham"
-msgstr "{0} 次垃圾 · {1} 次正常"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Matched manual allowlist"
-msgstr "命中手动白名单"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Matched manual blocklist"
-msgstr "命中手动黑名单"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "{0} distinct external link domains"
-msgstr "包含 {0} 个不同外部链接域名"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Multiple external link domains"
-msgstr "包含多个外部链接域名"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Almost pure external link content"
-msgstr "正文几乎全为外部链接"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Contains URL shortener"
-msgstr "包含短链接域名"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "High-risk TLD or raw IP URL"
-msgstr "高危后缀或裸 IP 外部链接"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Anchor text URL differs from actual link target"
-msgstr "锚文本显示域名与实际跳转目标不一致"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Author name or website contains promotional link"
-msgstr "作者名或主页含推广型外链"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "BBCode link markup outside code block"
-msgstr "正文外出现 BBCode 链接标记"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Hidden CSS style or dangerous HTML tag"
-msgstr "包含隐藏 CSS 样式或高危 HTML 标签"
+msgid "Verifying…"
+msgstr "验证中…"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Zero-width, fullwidth ASCII, or homoglyph obfuscation"
 msgstr "检测到零宽字符、全角混淆或同形字绕过"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Excessive repetition or all-caps shouting"
-msgstr "异常重复词刷屏或全大写喊叫"
+msgid "{0} distinct external link domains"
+msgstr "包含 {0} 个不同外部链接域名"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Matched high-risk phrase: {0}"
-msgstr "命中高危垃圾短语：{0}"
+msgid "{0} items"
+msgstr "共 {0} 条"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Matched promotional phrase: {0}"
-msgstr "命中推广招揽短语：{0}"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Solicitation intent paired with contact handle"
-msgstr "招揽意图叠加联系方式引流"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Contact handle in very short comment"
-msgstr "极短评论中夹带联系方式"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Non-CJK comment with external link on Chinese post"
-msgstr "中文文章下出现零中文且携带外链的评论"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Disposable email domain: {0}"
-msgstr "一次性临时邮箱域名：{0}"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Missing User-Agent"
-msgstr "缺少浏览器 User-Agent 请求头"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Automated HTTP client User-Agent"
-msgstr "自动化脚本客户端 User-Agent"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Suspicious author display name"
-msgstr "异常作者昵称特征"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Identical comment repeated across multiple posts"
-msgstr "相同正文短时间内跨多篇文章群发"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Repeated identical comment within 24 hours"
-msgstr "24 小时内重复提交相同评论"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Suspicious burst submissions from same IP within 10 minutes"
-msgstr "同一 IP 10 分钟内连续触发疑似提交"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Source has prior human-confirmed spam reputation"
-msgstr "来源存在人工确认的垃圾历史信誉"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Authenticated site user"
-msgstr "已登录站点认证用户"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "User has previously approved comments"
-msgstr "该用户此前有已批准评论记录"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Akismet classified as spam"
-msgstr "Akismet 云端判定为垃圾评论"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Akismet classified as ham"
-msgstr "Akismet 云端判定为正常评论"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Akismet unavailable; fell back to safe policy"
-msgstr "Akismet 暂不可用，已按降级策略处理"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Akismet delayed recheck flagged as spam"
-msgstr "Akismet 延时复查判定为垃圾评论"
+msgid "{0} spam · {1} ham"
+msgstr "{0} 次垃圾 · {1} 次正常"

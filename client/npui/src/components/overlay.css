@@ -25,7 +25,7 @@
 .np-dropdown__item.is-checked, .np-dropdown__item[aria-checked="true"] { font-weight: var(--npa-fw-semibold); }
 .np-dropdown__item--danger, :where(.np-app, .np-scope) a.np-dropdown__item--danger { color: var(--npa-danger-fg); }
 .np-dropdown__item--danger:hover { color: var(--npa-danger-solid-hover); }
-.np-dropdown__item[aria-disabled="true"] { color: var(--npa-text-disabled); cursor: not-allowed; }
+.np-dropdown__item[aria-disabled="true"] { color: var(--npa-text-disabled); cursor: default; }
 .np-dropdown__hint { margin-left: auto; color: var(--npa-text-3); font-size: var(--npa-fs-sm); }
 .np-dropdown__label { padding: 8px 8px 4px; color: var(--npa-text-subtle); font-size: var(--npa-fs-xs); line-height: var(--npa-lh-xs); font-weight: var(--npa-fw-medium); text-transform: uppercase; }
 .np-dropdown__sep { height: 1px; margin: 8px -8px; background: var(--npa-border-disabled); }

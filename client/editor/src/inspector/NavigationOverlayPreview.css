@@ -45,4 +45,4 @@
   outline: 2px solid var(--npa-focus);
   outline-offset: 2px;
 }
-.npe-navigation-trigger-preview button:disabled { opacity: 0.6; cursor: not-allowed; }
+.npe-navigation-trigger-preview button:disabled { opacity: 0.6; cursor: default; }

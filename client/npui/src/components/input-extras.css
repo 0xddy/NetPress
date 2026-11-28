@@ -18,11 +18,11 @@
 .np-number__step { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; background: var(--npa-surface); color: var(--npa-text); cursor: pointer; }
 .np-number__step + .np-number__step { border-top: 1px solid var(--npa-border-disabled); }
 .np-number__step:hover { color: var(--npa-accent); }
-.np-number__step:disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
+.np-number__step:disabled { color: var(--npa-text-disabled); cursor: default; }
 .np-number--split > .np-input { padding: 0 40px; text-align: center; }
 .np-number__btn { position: absolute; top: 1px; bottom: 1px; width: 32px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; background: var(--npa-surface); color: var(--npa-text); cursor: pointer; }
 .np-number__btn:hover { color: var(--npa-accent); }
-.np-number__btn:disabled { color: var(--npa-text-disabled); cursor: not-allowed; }
+.np-number__btn:disabled { color: var(--npa-text-disabled); cursor: default; }
 .np-number__btn--minus { left: 1px; border-right: 1px solid var(--npa-border-disabled); }
 .np-number__btn--plus { right: 1px; border-left: 1px solid var(--npa-border-disabled); }
 

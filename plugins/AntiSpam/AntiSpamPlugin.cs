@@ -23,6 +23,7 @@ public sealed class AntiSpamPlugin : Plugin
         ("", "Anti-Spam", true),
         ("/logs", "Anti-Spam", false),
         ("/lists", "Anti-Spam", false),
+        ("/reputation", "Anti-Spam", false),
         ("/settings", "Anti-Spam", false),
     ];
 

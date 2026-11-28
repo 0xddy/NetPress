@@ -33,7 +33,7 @@
 .np-day.is-range-end { border-radius: 0 var(--npa-r-full) var(--npa-r-full) 0; }
 .np-day[aria-selected="true"], .np-day[aria-pressed="true"] { background: var(--npa-accent); color: var(--npa-on-accent); font-weight: var(--npa-fw-semibold); }
 .np-day[aria-selected="true"]::after, .np-day[aria-pressed="true"]::after { background: var(--npa-on-accent); }
-.np-day:disabled, .np-day[aria-disabled="true"] { color: var(--npa-text-disabled); text-decoration: line-through; background: transparent; cursor: not-allowed; }
+.np-day:disabled, .np-day[aria-disabled="true"] { color: var(--npa-text-disabled); text-decoration: line-through; background: transparent; cursor: default; }
 .np-calendar__months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .np-calendar__months .np-day { width: auto; height: 40px; border-radius: var(--npa-r-sm); }
 
@@ -45,4 +45,4 @@
 .np-timecell { flex: none; height: 32px; border: 0; padding: 0; border-radius: var(--npa-r-sm); background: transparent; color: var(--npa-text); font-size: var(--npa-fs-md); font-variant-numeric: tabular-nums; cursor: pointer; }
 .np-timecell:hover { background: var(--npa-accent-soft-2); color: var(--npa-accent-active); }
 .np-timecell[aria-selected="true"] { background: var(--npa-accent); color: var(--npa-on-accent); font-weight: var(--npa-fw-semibold); }
-.np-timecell:disabled, .np-timecell[aria-disabled="true"] { color: var(--npa-text-disabled); background: transparent; cursor: not-allowed; }
+.np-timecell:disabled, .np-timecell[aria-disabled="true"] { color: var(--npa-text-disabled); background: transparent; cursor: default; }

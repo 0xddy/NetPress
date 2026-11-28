@@ -16,7 +16,66 @@ function button(label, variant = "", type = "button") {
   const cls = variant ? `np-btn np-btn--${variant}` : "np-btn";
   const btn = node("button", cls, label);
   btn.type = type;
+  btn.dataset.npLabel = label;
   return btn;
+}
+
+/** 统一按钮加载态：保持语义色与稳定宽度、内嵌原生 np-spinner 并禁止重复提交。 */
+function setButtonLoading(btn, loading, loadingLabel = "", disabledAfter = false) {
+  if (!btn) return;
+  const orig = btn.dataset.npLabel ?? btn.textContent ?? "";
+  if (loading) {
+    if (!btn.classList.contains("is-loading")) {
+      const rect = btn.getBoundingClientRect();
+      if (rect.width > 0) btn.style.minWidth = `${Math.ceil(rect.width)}px`;
+    }
+    btn.disabled = true;
+    btn.classList.add("is-loading");
+    btn.setAttribute("aria-busy", "true");
+    const spinner = node("span", "np-spinner");
+    spinner.setAttribute("aria-hidden", "true");
+    btn.replaceChildren(spinner, document.createTextNode(loadingLabel || orig));
+  } else {
+    btn.classList.remove("is-loading");
+    btn.removeAttribute("aria-busy");
+    btn.style.minWidth = "";
+    btn.textContent = orig;
+    btn.disabled = Boolean(disabledAfter);
+  }
+}
+
+/** 构造与 NpSaveBar 一致的保存条（左侧状态文字，右侧提交/辅助按钮）。 */
+function createSaveBar(saveLabel, canSave, { staticBar = false, extraButtons = [] } = {}) {
+  const bar = node("div", staticBar ? "np-savebar np-savebar--static" : "np-savebar");
+  const status = node("span", "np-savebar__status");
+  const actions = node("div", "np-savebar__actions");
+  const saveBtn = button(saveLabel, "primary", "submit");
+  saveBtn.disabled = !canSave;
+  actions.append(saveBtn, ...extraButtons);
+  bar.append(status, actions);
+
+  return {
+    bar,
+    saveBtn,
+    setSaving(label) {
+      setButtonLoading(saveBtn, true, label || t("Saving…"));
+      status.className = "np-savebar__status";
+      status.replaceChildren();
+    },
+    setSaved(timeText, stillCanSave = true) {
+      setButtonLoading(saveBtn, false, "", !stillCanSave);
+      status.className = "np-savebar__status";
+      status.textContent = timeText ? t("Saved at {0}", timeText) : t("Saved");
+    },
+    setIdle(stillCanSave = true) {
+      setButtonLoading(saveBtn, false, "", !stillCanSave);
+    },
+    setError(stillCanSave = true) {
+      setButtonLoading(saveBtn, false, "", !stillCanSave);
+      status.className = "np-savebar__status np-danger-text";
+      status.textContent = t("Save failed");
+    },
+  };
 }
 
 function feedback(host, message, tone = "info", detail = "") {
@@ -133,8 +192,13 @@ function tabFromPath(pathname) {
   const normalized = (pathname || BASE_PATH).split(/[?#]/)[0].replace(/\/+$/, "");
   if (normalized === `${BASE_PATH}/logs`) return "logs";
   if (normalized === `${BASE_PATH}/lists`) return "lists";
+  if (normalized === `${BASE_PATH}/reputation`) return "reputation";
   if (normalized === `${BASE_PATH}/settings`) return "settings";
   return "overview";
+}
+
+function formatTimeOnly(date, locale) {
+  return date.toLocaleTimeString(locale || undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 function formatDateTime(iso, locale) {
@@ -299,7 +363,7 @@ function signalDetailText(sig) {
   }
 }
 
-function confirmDialog(mountRoot, title, description, confirmLabel, onConfirm) {
+function confirmDialog(mountRoot, title, description, confirmLabel, loadingLabel, onConfirm) {
   const previous = document.activeElement;
   const dialog = node("dialog", "np-dialog np-dialog--sm");
   const titleId = `antispam-dialog-${Date.now()}`;
@@ -324,13 +388,13 @@ function confirmDialog(mountRoot, title, description, confirmLabel, onConfirm) {
   };
   cancelBtn.addEventListener("click", close);
   okBtn.addEventListener("click", async () => {
-    okBtn.disabled = true;
+    setButtonLoading(okBtn, true, loadingLabel || t("Processing…"));
     cancelBtn.disabled = true;
     try {
       await onConfirm();
       close();
     } finally {
-      okBtn.disabled = false;
+      setButtonLoading(okBtn, false, "", false);
       cancelBtn.disabled = false;
     }
   });
@@ -369,7 +433,8 @@ export default function mount(el, ctx) {
   const tabSpecs = [
     ["overview", "", t("Overview")],
     ["logs", "/logs", t("Detection Logs")],
-    ["lists", "/lists", t("Lists & Reputation")],
+    ["lists", "/lists", t("Lists & Lexicon")],
+    ["reputation", "/reputation", t("Source Reputation")],
     ["settings", "/settings", t("Settings & Sandbox")],
   ];
 
@@ -527,16 +592,31 @@ export default function mount(el, ctx) {
     }
   }
 
-  async function loadListsAndReputation() {
-    if (!state.reputation) showLoading(panels.lists);
+  async function loadLists() {
+    if (!state.settings) showLoading(panels.lists);
     try {
-      const [settings, reputation] = await Promise.all([request("/settings"), request("/reputation")]);
-      state.settings = settings;
-      state.reputation = reputation;
+      await loadSettings();
       renderLists();
     } catch (err) {
       if (!signal.aborted && !isAbortError(err)) {
-        feedback(noticeHost, t("Failed to load lists and reputation."), "danger", err?.message || "");
+        feedback(noticeHost, t("Failed to load lists."), "danger", err?.message || "");
+      }
+    }
+  }
+
+  async function loadReputation(silent = false) {
+    if (!silent && !state.reputation) showLoading(panels.reputation);
+    try {
+      const [settings, reputation] = await Promise.all([
+        state.settings ? Promise.resolve(state.settings) : request("/settings"),
+        request("/reputation"),
+      ]);
+      state.settings = settings;
+      state.reputation = reputation;
+      renderReputation();
+    } catch (err) {
+      if (!signal.aborted && !isAbortError(err)) {
+        feedback(noticeHost, t("Failed to load source reputation."), "danger", err?.message || "");
       }
     }
   }
@@ -556,7 +636,8 @@ export default function mount(el, ctx) {
   function loadActiveTab() {
     if (activeTab === "overview") return loadOverview();
     if (activeTab === "logs") return loadLogs();
-    if (activeTab === "lists") return loadListsAndReputation();
+    if (activeTab === "lists") return loadLists();
+    if (activeTab === "reputation") return loadReputation();
     return loadSettingsTab();
   }
 
@@ -586,53 +667,59 @@ export default function mount(el, ctx) {
     }
 
     const sc = o.scan || { status: "idle", checked: 0, markedSpam: 0, skipped: 0 };
-    const scanBtn = button(sc.status === "running" ? t("Scan Running…") : t("Scan Pending Comments"), "primary");
-    scanBtn.disabled = !s.canManage || !s.canModerateComments || sc.status === "running";
+    const scanBtn = button(t("Scan Pending Comments"), "primary");
+    if (sc.status === "running") {
+      setButtonLoading(scanBtn, true, t("Scan Running…"));
+    } else {
+      scanBtn.disabled = !s.canManage || !s.canModerateComments;
+    }
     scanBtn.addEventListener("click", async () => {
-      scanBtn.disabled = true;
+      setButtonLoading(scanBtn, true, t("Starting Scan…"));
       try {
         await request("/scan", "POST", {});
         feedback(noticeHost, t("Pending comment scan queued."), "success");
         await loadOverview(true);
       } catch (err) {
         feedback(noticeHost, t("Failed to start scan."), "danger", err?.message || "");
-        scanBtn.disabled = !s.canManage || !s.canModerateComments;
+        setButtonLoading(scanBtn, false, "", !s.canManage || !s.canModerateComments);
       }
     });
 
     const openComments = node("a", "np-btn", t("Open Comments"));
     openComments.href = "/admin/comments?status=spam";
     const refreshBtn = button(t("Refresh Metrics"));
-    refreshBtn.addEventListener("click", () => loadOverview(true));
+    refreshBtn.addEventListener("click", async () => {
+      setButtonLoading(refreshBtn, true, t("Refreshing…"));
+      await loadOverview(true);
+      if (refreshBtn.isConnected) setButtonLoading(refreshBtn, false);
+    });
 
     const actionsBar = node("div", "antispam-row");
     actionsBar.append(scanBtn, openComments, refreshBtn);
 
-    let scanBanner;
+    const telemetryBody = [statsGrid, actionsBar];
     if (sc.status === "running") {
-      scanBanner = node(
-        "div",
-        "np-inline-alert np-inline-alert--info",
-        t("Scanning pending queue… Checked {0}, marked {1} as spam, skipped {2}.", sc.checked, sc.markedSpam, sc.skipped),
+      telemetryBody.push(
+        node(
+          "div",
+          "np-inline-alert np-inline-alert--info",
+          t("Scanning pending queue… Checked {0}, marked {1} as spam, skipped {2}.", sc.checked, sc.markedSpam, sc.skipped),
+        ),
       );
     } else if (sc.status === "completed") {
-      scanBanner = node(
-        "div",
-        "np-inline-alert np-inline-alert--success",
-        t("Last scan completed ({0}): checked {1}, marked {2} as spam, skipped {3}.", formatDateTime(sc.completedAt, locale), sc.checked, sc.markedSpam, sc.skipped),
-      );
-    } else {
-      scanBanner = node(
-        "p",
-        "np-help",
-        t("Scan existing pending comments in cursor batches using your active rules without overwriting recent approvals."),
+      telemetryBody.push(
+        node(
+          "div",
+          "np-inline-alert np-inline-alert--success",
+          t("Last scan completed ({0}): checked {1}, marked {2} as spam, skipped {3}.", formatDateTime(sc.completedAt, locale), sc.checked, sc.markedSpam, sc.skipped),
+        ),
       );
     }
 
     const activeBadge = badge(modeLabel(o.mode), o.mode === "disabled" ? "" : "success");
     const telemetryCard = contentCard(
       t("Anti-Spam Protection Overview"),
-      [statsGrid, actionsBar, scanBanner],
+      telemetryBody,
       { headerBadges: [activeBadge] },
     );
 
@@ -719,7 +806,7 @@ export default function mount(el, ctx) {
     searchInput.value = state.logFilter.search;
 
     const filterBtn = button(t("Filter"), "", "submit");
-    toolbar.addEventListener("submit", (e) => {
+    toolbar.addEventListener("submit", async (e) => {
       e.preventDefault();
       state.logFilter = {
         verdict: verdictSel.value,
@@ -727,7 +814,9 @@ export default function mount(el, ctx) {
         search: searchInput.value.trim(),
         page: 1,
       };
-      loadLogs();
+      setButtonLoading(filterBtn, true, t("Filtering…"));
+      await loadLogs();
+      if (filterBtn.isConnected) setButtonLoading(filterBtn, false);
     });
 
     toolbar.append(verdictSel, engineSel, searchInput, filterBtn);
@@ -741,6 +830,7 @@ export default function mount(el, ctx) {
           t("Clear Detection Logs"),
           t("Clear all anti-spam detection logs? This does not delete any comments."),
           t("Clear Logs"),
+          t("Clearing…"),
           async () => {
             try {
               await request("/logs", "DELETE");
@@ -827,33 +917,50 @@ export default function mount(el, ctx) {
           rowActions.append(editLink);
           if (s.canManage && s.canModerateComments) {
             const targetStatus = item.finalStatus === "spam" ? "approved" : "spam";
+            const modOrigLabel = targetStatus === "approved" ? t("Approve") : t("Mark Spam");
             const modBtn = node(
               "button",
               targetStatus === "approved" ? "is-success" : "is-danger",
-              targetStatus === "approved" ? t("Approve") : t("Mark Spam"),
+              modOrigLabel,
             );
             modBtn.type = "button";
             modBtn.addEventListener("click", async () => {
+              modBtn.disabled = true;
+              modBtn.setAttribute("aria-busy", "true");
+              modBtn.textContent = t("Processing…");
               try {
                 await request(`/comments/${item.commentId}/status?status=${targetStatus}`, "POST", {});
                 feedback(noticeHost, t("Comment status updated."), "success");
-                loadLogs();
+                await loadLogs();
               } catch (err) {
                 feedback(noticeHost, t("Failed to update comment status."), "danger", err?.message || "");
+                modBtn.removeAttribute("aria-busy");
+                modBtn.textContent = modOrigLabel;
+                modBtn.disabled = false;
               }
             });
             rowActions.append(modBtn);
           }
         }
         if (s.canManage && item.urlDomain) {
-          const blockDomBtn = node("button", "is-warning", t("Block Domain"));
+          const blockDomOrig = t("Block Domain");
+          const blockDomBtn = node("button", "is-warning", blockDomOrig);
           blockDomBtn.type = "button";
           blockDomBtn.addEventListener("click", async () => {
+            blockDomBtn.disabled = true;
+            blockDomBtn.setAttribute("aria-busy", "true");
+            blockDomBtn.textContent = t("Processing…");
             try {
               await request("/lists", "POST", { listType: "block_domain", value: item.urlDomain });
               feedback(noticeHost, t("Added {0} to blocked domains.", item.urlDomain), "success");
             } catch (err) {
               feedback(noticeHost, t("Failed to update list."), "danger", err?.message || "");
+            } finally {
+              if (blockDomBtn.isConnected) {
+                blockDomBtn.removeAttribute("aria-busy");
+                blockDomBtn.textContent = blockDomOrig;
+                blockDomBtn.disabled = false;
+              }
             }
           });
           rowActions.append(blockDomBtn);
@@ -915,8 +1022,7 @@ export default function mount(el, ctx) {
 
   function renderLists() {
     const s = state.settings;
-    const rep = state.reputation;
-    if (!s || !rep) return;
+    if (!s) return;
 
     const makeTextArea = (id, arr) => {
       const ta = node("textarea", "np-textarea np-textarea--mono");
@@ -945,15 +1051,12 @@ export default function mount(el, ctx) {
     ]);
 
     const form = node("form", "antispam-form");
-    const savebar = node("div", "np-savebar");
-    const saveBtn = button(t("Save Lists & Custom Rules"), "primary", "submit");
-    saveBtn.disabled = !s.canManage;
-    savebar.append(saveBtn);
-    form.append(listsCard, savebar);
+    const saveBar = createSaveBar(t("Save Lists & Custom Rules"), s.canManage);
+    form.append(listsCard, saveBar.bar);
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      saveBtn.disabled = true;
+      saveBar.setSaving(t("Saving…"));
       try {
         state.settings = await request("/settings", "PUT", {
           version: state.settings.version,
@@ -965,13 +1068,21 @@ export default function mount(el, ctx) {
           customSpamPhrases: linesToArray(customPhrases),
           customDisposableDomains: linesToArray(customDisposable),
         });
+        saveBar.setSaved(formatTimeOnly(new Date(), locale), state.settings.canManage);
         feedback(noticeHost, t("Lists and custom rules saved."), "success");
       } catch (err) {
+        saveBar.setError(state.settings?.canManage);
         feedback(noticeHost, t("Failed to save lists."), "danger", err?.message || "");
-      } finally {
-        saveBtn.disabled = !state.settings?.canManage;
       }
     });
+
+    panels.lists.replaceChildren(form);
+  }
+
+  function renderReputation() {
+    const s = state.settings;
+    const rep = state.reputation;
+    if (!s || !rep) return;
 
     const repWrap = node("div", "np-table-wrap");
     const repTable = node("table", "np-table");
@@ -1006,14 +1117,14 @@ export default function mount(el, ctx) {
         if (s.canManage) {
           const resetBtn = button(t("Reset"), "sm");
           resetBtn.addEventListener("click", async () => {
-            resetBtn.disabled = true;
+            setButtonLoading(resetBtn, true, t("Resetting…"));
             try {
               await request(`/reputation/${item.id}`, "DELETE");
               feedback(noticeHost, t("Reputation entry removed."), "success");
-              loadListsAndReputation();
+              await loadReputation(true);
             } catch (err) {
               feedback(noticeHost, t("Failed to remove reputation entry."), "danger", err?.message || "");
-              resetBtn.disabled = false;
+              if (resetBtn.isConnected) setButtonLoading(resetBtn, false);
             }
           });
           td.append(resetBtn);
@@ -1025,19 +1136,27 @@ export default function mount(el, ctx) {
     repTable.append(tbody);
     repWrap.append(repTable);
 
+    const refreshRepBtn = button(t("Refresh"), "sm");
+    refreshRepBtn.addEventListener("click", async () => {
+      setButtonLoading(refreshRepBtn, true, t("Refreshing…"));
+      await loadReputation(true);
+      if (refreshRepBtn.isConnected) setButtonLoading(refreshRepBtn, false);
+    });
+
     const repCard = contentCard(
       t("Learned Source Reputation (Human-Confirmed Only)"),
       [repWrap],
       {
+        headerBadges: [badge(t("{0} items", rep.items.length)), refreshRepBtn],
         desc: t("Reputation only learns from moderator feedback and decays exponentially over time (7d IP / 30d domain). Public email and major platform domains are protected."),
         flush: true,
       },
     );
 
-    panels.lists.replaceChildren(form, repCard);
+    panels.reputation.replaceChildren(repCard);
   }
 
-  function renderSettings() {
+  function renderSettings(savedAt = "") {
     const s = state.settings;
     if (!s) return;
 
@@ -1111,14 +1230,14 @@ export default function mount(el, ctx) {
     const verifyBtn = button(t("Verify Key"));
     verifyBtn.disabled = !s.canManage;
     verifyBtn.addEventListener("click", async () => {
-      verifyBtn.disabled = true;
+      setButtonLoading(verifyBtn, true, t("Verifying…"));
       try {
         const res = await request("/akismet/verify", "POST", { apiKey: apiKeyInput.value.trim() || null });
         feedback(verifyOut, res.message || akismetStatusLabel(res.status), res.valid ? "success" : "danger");
       } catch (err) {
         feedback(verifyOut, t("Verification failed."), "danger", err?.message || "");
       } finally {
-        verifyBtn.disabled = !s.canManage;
+        setButtonLoading(verifyBtn, false, "", !s.canManage);
       }
     });
 
@@ -1163,11 +1282,9 @@ export default function mount(el, ctx) {
     ]);
 
     const settingsForm = node("form", "antispam-form");
-    const savebar = node("div", "np-savebar");
-    const saveBtn = button(t("Save Settings"), "primary", "submit");
-    saveBtn.disabled = !s.canManage;
-    savebar.append(saveBtn);
-    settingsForm.append(engineCard, akismetCard, savebar);
+    const saveBar = createSaveBar(t("Save Settings"), s.canManage);
+    if (savedAt) saveBar.setSaved(savedAt, s.canManage);
+    settingsForm.append(engineCard, akismetCard, saveBar.bar);
 
     settingsForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1178,7 +1295,7 @@ export default function mount(el, ctx) {
         feedback(noticeHost, t("Thresholds must satisfy 0 < Suspect < Spam < Discard ≤ 100."), "danger");
         return;
       }
-      saveBtn.disabled = true;
+      saveBar.setSaving(t("Saving…"));
       try {
         state.settings = await request("/settings", "PUT", {
           version: state.settings.version,
@@ -1203,12 +1320,12 @@ export default function mount(el, ctx) {
           spamRetentionDays: Number(spamDaysIn.value),
           logRetentionDays: Number(logDaysIn.value),
         });
+        const savedAt = formatTimeOnly(new Date(), locale);
         feedback(noticeHost, t("Settings saved."), "success");
-        renderSettings();
+        renderSettings(savedAt);
       } catch (err) {
+        saveBar.setError(state.settings?.canManage);
         feedback(noticeHost, t("Failed to save settings."), "danger", err?.message || "");
-      } finally {
-        saveBtn.disabled = !state.settings?.canManage;
       }
     });
 
@@ -1244,7 +1361,6 @@ export default function mount(el, ctx) {
     sbBody.placeholder = t("Enter sample comment text to test local scoring without writing to database…");
 
     const sbResult = node("div", "antispam-sandbox-result");
-    const sbBtn = button(t("Run Local Scoring Test"), "primary", "submit");
     const fillSampleBtn = button(t("Fill Spam Example"));
     fillSampleBtn.addEventListener("click", () => {
       sbAuthor.value = "PromoBot";
@@ -1270,13 +1386,12 @@ export default function mount(el, ctx) {
       controlRow(t("Comment Body"), sbBody),
     );
 
-    const sbBar = node("div", "np-savebar np-savebar--static");
-    sbBar.append(sbBtn, fillSampleBtn);
-    sandboxForm.append(sbFields, sbBar, sbResult);
+    const sbBar = createSaveBar(t("Run Local Scoring Test"), true, { staticBar: true, extraButtons: [fillSampleBtn] });
+    sandboxForm.append(sbFields, sbBar.bar, sbResult);
 
     sandboxForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      sbBtn.disabled = true;
+      setButtonLoading(sbBar.saveBtn, true, t("Testing…"));
       try {
         const res = await request("/sandbox", "POST", {
           authorName: sbAuthor.value,
@@ -1337,7 +1452,7 @@ export default function mount(el, ctx) {
       } catch (err) {
         feedback(sbResult, t("Sandbox test failed."), "danger", err?.message || "");
       } finally {
-        sbBtn.disabled = false;
+        setButtonLoading(sbBar.saveBtn, false);
       }
     });
 
