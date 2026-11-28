@@ -98,6 +98,19 @@
   min-width: 0;
 }
 
+.antispam-admin .np-settings__row {
+  grid-template-columns: 248px minmax(0, 1fr);
+  column-gap: var(--npa-sp-8);
+}
+
+.antispam-admin .np-settings__label {
+  padding: 18px 0;
+}
+
+.antispam-admin .np-settings__control {
+  padding: 14px 0;
+}
+
 .antispam-admin .np-settings__control > .antispam-number {
   width: 9rem;
   max-width: 100%;
@@ -211,6 +224,7 @@
 
   .antispam-admin .np-settings__row {
     grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
   }
 
   .antispam-admin .np-settings__label {

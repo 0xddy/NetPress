@@ -48,8 +48,8 @@ msgid "Akismet delayed recheck flagged as spam"
 msgstr "Akismet delayed recheck flagged as spam"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Akismet test mode (is_test=1)"
-msgstr "Akismet test mode (is_test=1)"
+msgid "Akismet test mode"
+msgstr "Akismet test mode"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet unavailable; fell back to safe policy"
@@ -148,8 +148,8 @@ msgid "Author name or website contains promotional link"
 msgstr "Author name or website contains promotional link"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Auto-delete leaf spam after (days)"
-msgstr "Auto-delete leaf spam after (days)"
+msgid "Auto-delete expired spam (days)"
+msgstr "Auto-delete expired spam (days)"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Automated HTTP client User-Agent"
@@ -476,8 +476,8 @@ msgid "Hybrid (Local Pre-screen + Akismet)"
 msgstr "Hybrid (Local Pre-screen + Akismet)"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Hybrid: only call Akismet for suspect comments"
-msgstr "Hybrid: only call Akismet for suspect comments"
+msgid "Hybrid: cloud-check suspect only"
+msgstr "Hybrid: cloud-check suspect only"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "IP Address"
@@ -500,8 +500,8 @@ msgid "Keep detection logs for (days)"
 msgstr "Keep detection logs for (days)"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Keep private/protected post comments local"
-msgstr "Keep private/protected post comments local"
+msgid "Keep private post comments local"
+msgstr "Keep private post comments local"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Kind"
@@ -594,6 +594,10 @@ msgstr "Missing User-Agent"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Multiple external link domains"
 msgstr "Multiple external link domains"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Must satisfy 0 < Suspect < Spam < Discard ≤ 100."
+msgstr "Must satisfy 0 < Suspect < Spam < Discard ≤ 100."
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Never blocks normal visitors if Akismet times out (3s) or returns errors."
@@ -812,8 +816,8 @@ msgid "Score breakdown ({0} signals)"
 msgstr "Score breakdown ({0} signals)"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Script mismatch on Chinese posts (optional)"
-msgstr "Script mismatch on Chinese posts (optional)"
+msgid "Script mismatch on Chinese posts"
+msgstr "Script mismatch on Chinese posts"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Search author, excerpt, domain or IP…"
@@ -836,6 +840,10 @@ msgid "Semantics & Contact Solicitation (cap 40)"
 msgstr "Semantics & Contact Solicitation (cap 40)"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Sends is_test=1 to Akismet for verification without affecting live model training."
+msgstr "Sends is_test=1 to Akismet for verification without affecting live model training."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Sensitivity Preset"
 msgstr "Sensitivity Preset"
 
@@ -848,8 +856,8 @@ msgid "Settings saved."
 msgstr "Settings saved."
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Silently discard high-confidence spam"
-msgstr "Silently discard high-confidence spam"
+msgid "Silent High-Confidence Discard"
+msgstr "Silent High-Confidence Discard"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Single-dimension weak hits never auto-spam; two independent dimensions are required."
@@ -908,8 +916,8 @@ msgid "The Anti-Spam API is unavailable."
 msgstr "The Anti-Spam API is unavailable."
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Thresholds (0 < Suspect < Spam < Discard ≤ 100)"
-msgstr "Thresholds (0 < Suspect < Spam < Discard ≤ 100)"
+msgid "Thresholds"
+msgstr "Thresholds"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Thresholds must satisfy 0 < Suspect < Spam < Discard ≤ 100."

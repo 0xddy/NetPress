@@ -1253,14 +1253,14 @@ export default function mount(el, ctx) {
     const engineCard = settingsCard(t("Engine & Local Scoring"), !s.canManage, [
       controlRow(t("Operating Mode"), modeSel, t("Choose pure local scoring, Akismet cloud, or hybrid synergy.")),
       controlRow(t("Sensitivity Preset"), presetSel, t("Single-dimension weak hits never auto-spam; two independent dimensions are required.")),
-      controlRow(t("Thresholds (0 < Suspect < Spam < Discard ≤ 100)"), thresholdWrap),
-      switchRow(t("Silently discard high-confidence spam"), discardHighChk, t("Disabled by default. When enabled, extreme multi-evidence spam or Akismet pro-tip:discard is dropped without storing in comments table.")),
+      controlRow(t("Thresholds"), thresholdWrap, t("Must satisfy 0 < Suspect < Spam < Discard ≤ 100.")),
+      switchRow(t("Silent High-Confidence Discard"), discardHighChk, t("Disabled by default. When enabled, extreme multi-evidence spam or Akismet pro-tip:discard is dropped without storing in comments table.")),
       switchRow(t("Links & External Structure (cap 30)"), enableLinksChk),
       switchRow(t("Obfuscation & Bot Artifacts (cap 35)"), enableObfChk),
       switchRow(t("Semantics & Contact Solicitation (cap 40)"), enableSemChk),
       switchRow(t("Identity Metadata (cap 22)"), enableMetaChk),
       switchRow(t("Cross-Post Duplicates & Reputation (cap 45)"), enableBehChk),
-      switchRow(t("Script mismatch on Chinese posts (optional)"), enableScriptChk, t("Off by default; adds light weight only when a non-CJK comment carries external links on a Chinese post.")),
+      switchRow(t("Script mismatch on Chinese posts"), enableScriptChk, t("Off by default; adds light weight only when a non-CJK comment carries external links on a Chinese post.")),
     ]);
 
     const akismetCard = settingsCard(t("Akismet v1.1 Cloud & Maintenance"), !s.canManage, [
@@ -1274,10 +1274,10 @@ export default function mount(el, ctx) {
       ),
       switchRow(t("Clear stored API key"), clearKeyChk),
       controlRow(t("Cloud Failure Fallback"), fallbackSel, t("Never blocks normal visitors if Akismet times out (3s) or returns errors.")),
-      switchRow(t("Hybrid: only call Akismet for suspect comments"), hybridSuspectChk, t("Saves API quota by skipping Akismet when local engine scores Ham.")),
-      switchRow(t("Keep private/protected post comments local"), skipPrivateChk, t("Avoids sending private or password-protected post comments to external cloud.")),
-      switchRow(t("Akismet test mode (is_test=1)"), akismetTestChk),
-      controlRow(t("Auto-delete leaf spam after (days)"), spamDaysIn, t("0 disables auto-deletion. Counts from time entered Spam and skips comments with replies.")),
+      switchRow(t("Hybrid: cloud-check suspect only"), hybridSuspectChk, t("Saves API quota by skipping Akismet when local engine scores Ham.")),
+      switchRow(t("Keep private post comments local"), skipPrivateChk, t("Avoids sending private or password-protected post comments to external cloud.")),
+      switchRow(t("Akismet test mode"), akismetTestChk, t("Sends is_test=1 to Akismet for verification without affecting live model training.")),
+      controlRow(t("Auto-delete expired spam (days)"), spamDaysIn, t("0 disables auto-deletion. Counts from time entered Spam and skips comments with replies.")),
       controlRow(t("Keep detection logs for (days)"), logDaysIn),
     ]);
 

@@ -48,8 +48,8 @@ msgid "Akismet delayed recheck flagged as spam"
 msgstr "Akismet 延时复查判定为垃圾评论"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Akismet test mode (is_test=1)"
-msgstr "Akismet 测试模式（is_test=1）"
+msgid "Akismet test mode"
+msgstr "Akismet 测试模式"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet unavailable; fell back to safe policy"
@@ -148,8 +148,8 @@ msgid "Author name or website contains promotional link"
 msgstr "作者名或主页含推广型外链"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Auto-delete leaf spam after (days)"
-msgstr "自动清理过期叶节点垃圾评论（天）"
+msgid "Auto-delete expired spam (days)"
+msgstr "过期垃圾自动清理（天）"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Automated HTTP client User-Agent"
@@ -273,7 +273,7 @@ msgstr "包含短链接域名"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Cross-Post Duplicates & Reputation (cap 45)"
-msgstr "E. 跨文章重复与人工信誉（上限 45）"
+msgstr "E. 跨文重复与人工信誉（上限 45）"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Custom"
@@ -476,8 +476,8 @@ msgid "Hybrid (Local Pre-screen + Akismet)"
 msgstr "混合协同（本地初筛 + Akismet 复核）"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Hybrid: only call Akismet for suspect comments"
-msgstr "混合模式仅对本地疑似评论调用 Akismet"
+msgid "Hybrid: cloud-check suspect only"
+msgstr "混合模式仅复核疑似评论"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "IP Address"
@@ -500,8 +500,8 @@ msgid "Keep detection logs for (days)"
 msgstr "拦截日志保留天数"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Keep private/protected post comments local"
-msgstr "私密/密码保护文章评论仅走本地"
+msgid "Keep private post comments local"
+msgstr "私密文章评论仅走本地"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Kind"
@@ -594,6 +594,10 @@ msgstr "缺少浏览器 User-Agent 请求头"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Multiple external link domains"
 msgstr "包含多个外部链接域名"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Must satisfy 0 < Suspect < Spam < Discard ≤ 100."
+msgstr "需满足 0 < 疑似 < 垃圾 < 丢弃 ≤ 100。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Never blocks normal visitors if Akismet times out (3s) or returns errors."
@@ -812,8 +816,8 @@ msgid "Score breakdown ({0} signals)"
 msgstr "查看评分拆解（命中 {0} 项信号）"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Script mismatch on Chinese posts (optional)"
-msgstr "中文文章纯外文带链加权（可选）"
+msgid "Script mismatch on Chinese posts"
+msgstr "中文文章纯外文带链加权"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Search author, excerpt, domain or IP…"
@@ -836,6 +840,10 @@ msgid "Semantics & Contact Solicitation (cap 40)"
 msgstr "C. 语义与招揽组合（上限 40）"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Sends is_test=1 to Akismet for verification without affecting live model training."
+msgstr "向 Akismet 附加 is_test=1 参数，仅用于联调测试，不影响线上模型。"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Sensitivity Preset"
 msgstr "灵敏度预设"
 
@@ -848,8 +856,8 @@ msgid "Settings saved."
 msgstr "设置已保存。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Silently discard high-confidence spam"
-msgstr "高置信度垃圾静默丢弃（不入库）"
+msgid "Silent High-Confidence Discard"
+msgstr "高置信度静默丢弃"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Single-dimension weak hits never auto-spam; two independent dimensions are required."
@@ -908,8 +916,8 @@ msgid "The Anti-Spam API is unavailable."
 msgstr "反垃圾接口不可用，请刷新页面重试。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Thresholds (0 < Suspect < Spam < Discard ≤ 100)"
-msgstr "分级阈值（0 < 疑似 < 垃圾 < 丢弃 ≤ 100）"
+msgid "Thresholds"
+msgstr "分级阈值"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Thresholds must satisfy 0 < Suspect < Spam < Discard ≤ 100."
