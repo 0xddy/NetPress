@@ -318,12 +318,12 @@ internal static class AntiSpamApi
         }
         catch (JsonException)
         {
-            return Results.BadRequest(new AntiSpamStatusMessage { Ok = false, Message = "Invalid JSON payload." });
+            return Results.Problem(detail: "Invalid JSON payload.", statusCode: StatusCodes.Status400BadRequest);
         }
 
         if (edit is null)
         {
-            return Results.BadRequest(new AntiSpamStatusMessage { Ok = false, Message = "Empty request body." });
+            return Results.Problem(detail: "Empty request body.", statusCode: StatusCodes.Status400BadRequest);
         }
 
         try
@@ -331,7 +331,7 @@ internal static class AntiSpamApi
             var updated = await settingsStore.UpdateAsync(edit, http.RequestAborted);
             if (updated is null)
             {
-                return Results.Conflict(new AntiSpamStatusMessage { Ok = false, Message = "Settings were updated by another user. Refresh and try again." });
+                return Results.Problem(detail: "Settings were updated by another user. Refresh and try again.", statusCode: StatusCodes.Status409Conflict);
             }
 
             var canModerate = await capabilities.HasAsync(http.User, Capabilities.CommentsModerate, http.RequestAborted);
@@ -339,7 +339,7 @@ internal static class AntiSpamApi
         }
         catch (InvalidDataException ex)
         {
-            return Results.Json(new AntiSpamStatusMessage { Ok = false, Message = ex.Message }, AntiSpamJson.Default.AntiSpamStatusMessage, statusCode: StatusCodes.Status400BadRequest);
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
     }
 
@@ -372,7 +372,7 @@ internal static class AntiSpamApi
         }
         catch (InvalidDataException ex)
         {
-            return Results.Json(new AntiSpamStatusMessage { Ok = false, Message = ex.Message }, AntiSpamJson.Default.AntiSpamStatusMessage, statusCode: StatusCodes.Status400BadRequest);
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
     }
 

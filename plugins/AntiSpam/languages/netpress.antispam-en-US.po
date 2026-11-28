@@ -7,17 +7,918 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: plugins/AntiSpam/AntiSpamPlugin.cs
 msgid "Anti-Spam"
 msgstr "Anti-Spam"
 
-msgid "Overview"
-msgstr "Overview"
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "0 disables auto-deletion. Counts from time entered Spam and skips comments with replies."
+msgstr "0 disables auto-deletion. Counts from time entered Spam and skips comments with replies."
 
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Action"
+msgstr "Action"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Added {0} to blocked domains."
+msgstr "Added {0} to blocked domains."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet"
+msgstr "Akismet"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet API Key"
+msgstr "Akismet API Key"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet Cloud Only"
+msgstr "Akismet Cloud Only"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet test mode (is_test=1)"
+msgstr "Akismet test mode (is_test=1)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet v1.1 Cloud & Maintenance"
+msgstr "Akismet v1.1 Cloud & Maintenance"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet: Not configured"
+msgstr "Akismet: Not configured"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet: {0}"
+msgstr "Akismet: {0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "All engines"
+msgstr "All engines"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "All verdicts"
+msgstr "All verdicts"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Allowlist"
+msgstr "Allowlist"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Allowlisted Emails / Domains"
+msgstr "Allowlisted Emails / Domains"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Allowlisted IPs / CIDRs"
+msgstr "Allowlisted IPs / CIDRs"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Anonymous"
+msgstr "Anonymous"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Anti-Spam Protection Overview"
+msgstr "Anti-Spam Protection Overview"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Anti-Spam sections"
+msgstr "Anti-Spam sections"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Approve"
+msgstr "Approve"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Approved"
+msgstr "Approved"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Authenticated user"
+msgstr "Authenticated user"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Author & Comment"
+msgstr "Author & Comment"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Author Email"
+msgstr "Author Email"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Author Name"
+msgstr "Author Name"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Author URL"
+msgstr "Author URL"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Author name"
+msgstr "Author name"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Auto-delete leaf spam after (days)"
+msgstr "Auto-delete leaf spam after (days)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Avoids sending private or password-protected post comments to external cloud."
+msgstr "Avoids sending private or password-protected post comments to external cloud."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Balanced"
+msgstr "Balanced"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Balanced (30 / 55 / 82)"
+msgstr "Balanced (30 / 55 / 82)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Behavior & Rep"
+msgstr "Behavior & Rep"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Block Domain"
+msgstr "Block Domain"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Block rate: {0} ({1} checked)"
+msgstr "Block rate: {0} ({1} checked)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Blocked (30 Days)"
+msgstr "Blocked (30 Days)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Blocked (7 Days)"
+msgstr "Blocked (7 Days)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Blocked Emails / Domains"
+msgstr "Blocked Emails / Domains"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Blocked IPs / CIDRs"
+msgstr "Blocked IPs / CIDRs"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Blocked Link Domains"
+msgstr "Blocked Link Domains"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Blocklist"
+msgstr "Blocklist"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Cancel"
+msgstr "Cancel"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Choose pure local scoring, Akismet cloud, or hybrid synergy."
+msgstr "Choose pure local scoring, Akismet cloud, or hybrid synergy."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Clear Detection Logs"
+msgstr "Clear Detection Logs"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Clear Logs"
+msgstr "Clear Logs"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Clear all anti-spam detection logs? This does not delete any comments."
+msgstr "Clear all anti-spam detection logs? This does not delete any comments."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Clear stored API key"
+msgstr "Clear stored API key"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Client IP"
+msgstr "Client IP"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Cloud Failure Fallback"
+msgstr "Cloud Failure Fallback"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Comment Body"
+msgstr "Comment Body"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Comment Queue"
+msgstr "Comment Queue"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Comment status updated."
+msgstr "Comment status updated."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Configured (leave blank to keep)"
+msgstr "Configured (leave blank to keep)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Connection error"
+msgstr "Connection error"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Cross-Post Duplicates & Reputation (cap 45)"
+msgstr "Cross-Post Duplicates & Reputation (cap 45)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Custom"
+msgstr "Custom"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Custom Spam Phrases"
+msgstr "Custom Spam Phrases"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Decayed Spam / Ham"
+msgstr "Decayed Spam / Ham"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Delayed recheck"
+msgstr "Delayed recheck"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Detection Logs"
 msgstr "Detection Logs"
 
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Detection logs cleared."
+msgstr "Detection logs cleared."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Disabled by default. When enabled, extreme multi-evidence spam or Akismet pro-tip:discard is dropped without storing in comments table."
+msgstr "Disabled by default. When enabled, extreme multi-evidence spam or Akismet pro-tip:discard is dropped without storing in comments table."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Discard"
+msgstr "Discard"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Discarded"
+msgstr "Discarded"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Dry-run any sample comment against the local engine. Does not write logs, alter reputation, or call Akismet."
+msgstr "Dry-run any sample comment against the local engine. Does not write logs, alter reputation, or call Akismet."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Edit"
+msgstr "Edit"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Email Domain"
+msgstr "Email Domain"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Encrypted at rest via Data Protection. Status: {0}"
+msgstr "Encrypted at rest via Data Protection. Status: {0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Engine"
+msgstr "Engine"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Engine & Local Scoring"
+msgstr "Engine & Local Scoring"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Engine Status & 30-Day Breakdown"
+msgstr "Engine Status & 30-Day Breakdown"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Enter Akismet API key"
+msgstr "Enter Akismet API key"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Enter sample comment text to test local scoring without writing to database…"
+msgstr "Enter sample comment text to test local scoring without writing to database…"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Events"
+msgstr "Events"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Extra Disposable Email Domains"
+msgstr "Extra Disposable Email Domains"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to clear logs."
+msgstr "Failed to clear logs."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to load detection logs."
+msgstr "Failed to load detection logs."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to load lists and reputation."
+msgstr "Failed to load lists and reputation."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to load overview."
+msgstr "Failed to load overview."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to load settings."
+msgstr "Failed to load settings."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to remove reputation entry."
+msgstr "Failed to remove reputation entry."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to save lists."
+msgstr "Failed to save lists."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to save settings."
+msgstr "Failed to save settings."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to start scan."
+msgstr "Failed to start scan."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to update comment status."
+msgstr "Failed to update comment status."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to update list."
+msgstr "Failed to update list."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Fall back to local scoring"
+msgstr "Fall back to local scoring"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Fallback"
+msgstr "Fallback"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "False positives: {0} · Missed: {1}"
+msgstr "False positives: {0} · Missed: {1}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Fill Spam Example"
+msgstr "Fill Spam Example"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Filter"
+msgstr "Filter"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Filter by engine"
+msgstr "Filter by engine"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Filter by verdict"
+msgstr "Filter by verdict"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Ham"
+msgstr "Ham"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Has approved history"
+msgstr "Has approved history"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Held as Suspect (30d)"
+msgstr "Held as Suspect (30d)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Hold for moderation (Pending)"
+msgstr "Hold for moderation (Pending)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Hybrid"
+msgstr "Hybrid"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Hybrid (Local Pre-screen + Akismet)"
+msgstr "Hybrid (Local Pre-screen + Akismet)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Hybrid: only call Akismet for suspect comments"
+msgstr "Hybrid: only call Akismet for suspect comments"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "IP Address"
+msgstr "IP Address"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Identity Metadata (cap 22)"
+msgstr "Identity Metadata (cap 22)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Invalid"
+msgstr "Invalid"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Keep detection logs for (days)"
+msgstr "Keep detection logs for (days)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Keep private/protected post comments local"
+msgstr "Keep private/protected post comments local"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Kind"
+msgstr "Kind"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Last scan completed ({0}): checked {1}, marked {2} as spam, skipped {3}."
+msgstr "Last scan completed ({0}): checked {1}, marked {2} as spam, skipped {3}."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Learned Source Reputation (Human-Confirmed Only)"
+msgstr "Learned Source Reputation (Human-Confirmed Only)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Link Domain"
+msgstr "Link Domain"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Links"
+msgstr "Links"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Links & External Structure (cap 30)"
+msgstr "Links & External Structure (cap 30)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Lists & Reputation"
 msgstr "Lists & Reputation"
 
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Lists and custom rules saved."
+msgstr "Lists and custom rules saved."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Live submission"
+msgstr "Live submission"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Loading…"
+msgstr "Loading…"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Local Engine"
+msgstr "Local Engine"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Local Scoring Engine Only"
+msgstr "Local Scoring Engine Only"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Local Scoring Sandbox"
+msgstr "Local Scoring Sandbox"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Managed by deployment configuration (AntiSpam:Akismet:ApiKey)."
+msgstr "Managed by deployment configuration (AntiSpam:Akismet:ApiKey)."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Manual Allowlist, Blocklist & Custom Lexicon"
+msgstr "Manual Allowlist, Blocklist & Custom Lexicon"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Mark Spam"
+msgstr "Mark Spam"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Metadata"
+msgstr "Metadata"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Never blocks normal visitors if Akismet times out (3s) or returns errors."
+msgstr "Never blocks normal visitors if Akismet times out (3s) or returns errors."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Next"
+msgstr "Next"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "No human-confirmed reputation entries yet."
+msgstr "No human-confirmed reputation entries yet."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "No matching detection logs."
+msgstr "No matching detection logs."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "No spam blocks recorded in the last 30 days."
+msgstr "No spam blocks recorded in the last 30 days."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Not configured"
+msgstr "Not configured"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Obfuscation"
+msgstr "Obfuscation"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Obfuscation & Bot Artifacts (cap 35)"
+msgstr "Obfuscation & Bot Artifacts (cap 35)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Off by default; adds light weight only when a non-CJK comment carries external links on a Chinese post."
+msgstr "Off by default; adds light weight only when a non-CJK comment carries external links on a Chinese post."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "One domain per line (matches subdomains automatically)."
+msgstr "One domain per line (matches subdomains automatically)."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "One domain per line in addition to the built-in list."
+msgstr "One domain per line in addition to the built-in list."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "One per line (e.g. 203.0.113.10 or 10.0.0.0/24). Skips anti-spam while preserving core discussion rules."
+msgstr "One per line (e.g. 203.0.113.10 or 10.0.0.0/24). Skips anti-spam while preserving core discussion rules."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "One per line (e.g. trusted@example.com or @example.org)."
+msgstr "One per line (e.g. trusted@example.com or @example.org)."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "One per line."
+msgstr "One per line."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "One per line. Immediately marked as spam without cloud calls."
+msgstr "One per line. Immediately marked as spam without cloud calls."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "One phrase per line. Treated as high-confidence semantic signal."
+msgstr "One phrase per line. Treated as high-confidence semantic signal."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Open Comments"
+msgstr "Open Comments"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Operating Mode"
+msgstr "Operating Mode"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Overview"
+msgstr "Overview"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Page {0} of {1}"
+msgstr "Page {0} of {1}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Paused"
+msgstr "Paused"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Pending"
+msgstr "Pending"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Pending comment scan queued."
+msgstr "Pending comment scan queued."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Pending review · {0} in Spam"
+msgstr "Pending review · {0} in Spam"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Positive dimensions hit: {0}"
+msgstr "Positive dimensions hit: {0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Preset: {0}"
+msgstr "Preset: {0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Previous"
+msgstr "Previous"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Queue scan"
+msgstr "Queue scan"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Refresh Metrics"
+msgstr "Refresh Metrics"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Relaxed"
+msgstr "Relaxed"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Relaxed (40 / 68 / 88)"
+msgstr "Relaxed (40 / 68 / 88)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Reputation entry removed."
+msgstr "Reputation entry removed."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Reputation only learns from moderator feedback and decays exponentially over time (7d IP / 30d domain). Public email and major platform domains are protected."
+msgstr "Reputation only learns from moderator feedback and decays exponentially over time (7d IP / 30d domain). Public email and major platform domains are protected."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Reset"
+msgstr "Reset"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Run Local Scoring Test"
+msgstr "Run Local Scoring Test"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Sandbox test failed."
+msgstr "Sandbox test failed."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Save Lists & Custom Rules"
+msgstr "Save Lists & Custom Rules"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Save Settings"
+msgstr "Save Settings"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Saved: {0}"
+msgstr "Saved: {0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Saves API quota by skipping Akismet when local engine scores Ham."
+msgstr "Saves API quota by skipping Akismet when local engine scores Ham."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Scan Pending Comments"
+msgstr "Scan Pending Comments"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Scan Running…"
+msgstr "Scan Running…"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Scan existing pending comments in cursor batches using your active rules without overwriting recent approvals."
+msgstr "Scan existing pending comments in cursor batches using your active rules without overwriting recent approvals."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Scanning pending queue… Checked {0}, marked {1} as spam, skipped {2}."
+msgstr "Scanning pending queue… Checked {0}, marked {1} as spam, skipped {2}."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Score breakdown ({0} signals)"
+msgstr "Score breakdown ({0} signals)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Script mismatch on Chinese posts (optional)"
+msgstr "Script mismatch on Chinese posts (optional)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Search author, excerpt, domain or IP…"
+msgstr "Search author, excerpt, domain or IP…"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Search detection logs"
+msgstr "Search detection logs"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Security token is missing. Reload the page and try again."
+msgstr "Security token is missing. Reload the page and try again."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Semantics"
+msgstr "Semantics"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Semantics & Contact Solicitation (cap 40)"
+msgstr "Semantics & Contact Solicitation (cap 40)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Sensitivity Preset"
+msgstr "Sensitivity Preset"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Settings & Sandbox"
 msgstr "Settings & Sandbox"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Settings saved."
+msgstr "Settings saved."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Silently discard high-confidence spam"
+msgstr "Silently discard high-confidence spam"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Single-dimension weak hits never auto-spam; two independent dimensions are required."
+msgstr "Single-dimension weak hits never auto-spam; two independent dimensions are required."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Source"
+msgstr "Source"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Spam"
+msgstr "Spam"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Strict"
+msgstr "Strict"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Strict (22 / 48 / 75)"
+msgstr "Strict (22 / 48 / 75)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Suspect"
+msgstr "Suspect"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "The Anti-Spam API is unavailable."
+msgstr "The Anti-Spam API is unavailable."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Thresholds (0 < Suspect < Spam < Discard ≤ 100)"
+msgstr "Thresholds (0 < Suspect < Spam < Discard ≤ 100)"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Thresholds must satisfy 0 < Suspect < Spam < Discard ≤ 100."
+msgstr "Thresholds must satisfy 0 < Suspect < Spam < Discard ≤ 100."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Time"
+msgstr "Time"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Today: {0} · Discarded: {1}"
+msgstr "Today: {0} · Discarded: {1}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Trashed"
+msgstr "Trashed"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Trust Credit"
+msgstr "Trust Credit"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Updated"
+msgstr "Updated"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "User-Agent"
+msgstr "User-Agent"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Verdict / Score"
+msgstr "Verdict / Score"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Verification failed."
+msgstr "Verification failed."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Verified"
+msgstr "Verified"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Verify Key"
+msgstr "Verify Key"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "{0} items"
+msgstr "{0} items"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "{0} spam · {1} ham"
+msgstr "{0} spam · {1} ham"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Matched manual allowlist"
+msgstr "Matched manual allowlist"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Matched manual blocklist"
+msgstr "Matched manual blocklist"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "{0} distinct external link domains"
+msgstr "{0} distinct external link domains"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Multiple external link domains"
+msgstr "Multiple external link domains"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Almost pure external link content"
+msgstr "Almost pure external link content"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Contains URL shortener"
+msgstr "Contains URL shortener"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "High-risk TLD or raw IP URL"
+msgstr "High-risk TLD or raw IP URL"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Anchor text URL differs from actual link target"
+msgstr "Anchor text URL differs from actual link target"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Author name or website contains promotional link"
+msgstr "Author name or website contains promotional link"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "BBCode link markup outside code block"
+msgstr "BBCode link markup outside code block"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Hidden CSS style or dangerous HTML tag"
+msgstr "Hidden CSS style or dangerous HTML tag"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Zero-width, fullwidth ASCII, or homoglyph obfuscation"
+msgstr "Zero-width, fullwidth ASCII, or homoglyph obfuscation"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Excessive repetition or all-caps shouting"
+msgstr "Excessive repetition or all-caps shouting"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Matched high-risk phrase: {0}"
+msgstr "Matched high-risk phrase: {0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Matched promotional phrase: {0}"
+msgstr "Matched promotional phrase: {0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Solicitation intent paired with contact handle"
+msgstr "Solicitation intent paired with contact handle"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Contact handle in very short comment"
+msgstr "Contact handle in very short comment"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Non-CJK comment with external link on Chinese post"
+msgstr "Non-CJK comment with external link on Chinese post"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Disposable email domain: {0}"
+msgstr "Disposable email domain: {0}"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Missing User-Agent"
+msgstr "Missing User-Agent"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Automated HTTP client User-Agent"
+msgstr "Automated HTTP client User-Agent"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Suspicious author display name"
+msgstr "Suspicious author display name"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Identical comment repeated across multiple posts"
+msgstr "Identical comment repeated across multiple posts"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Repeated identical comment within 24 hours"
+msgstr "Repeated identical comment within 24 hours"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Suspicious burst submissions from same IP within 10 minutes"
+msgstr "Suspicious burst submissions from same IP within 10 minutes"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Source has prior human-confirmed spam reputation"
+msgstr "Source has prior human-confirmed spam reputation"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Authenticated site user"
+msgstr "Authenticated site user"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "User has previously approved comments"
+msgstr "User has previously approved comments"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet classified as spam"
+msgstr "Akismet classified as spam"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet classified as ham"
+msgstr "Akismet classified as ham"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet unavailable; fell back to safe policy"
+msgstr "Akismet unavailable; fell back to safe policy"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet delayed recheck flagged as spam"
+msgstr "Akismet delayed recheck flagged as spam"
