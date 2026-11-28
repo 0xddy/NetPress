@@ -250,7 +250,7 @@ function commentStatusLabel(status) {
 
 function engineLabel(engine) {
   switch (engine) {
-    case "local": return t("Local Engine");
+    case "local": return t("Local Scoring");
     case "akismet": return t("Akismet");
     case "hybrid": return t("Hybrid");
     case "blocklist": return t("Blocklist");
@@ -263,7 +263,7 @@ function engineLabel(engine) {
 function sourceLabel(source) {
   switch (source) {
     case "live": return t("Live submission");
-    case "scan": return t("Queue scan");
+    case "scan": return t("Batch scan");
     case "recheck": return t("Delayed recheck");
     default: return source || "—";
   }
@@ -271,9 +271,9 @@ function sourceLabel(source) {
 
 function modeLabel(mode) {
   switch (mode) {
-    case "local_only": return t("Local Scoring Engine Only");
-    case "akismet_only": return t("Akismet Cloud Only");
-    case "hybrid": return t("Hybrid (Local Pre-screen + Akismet)");
+    case "local_only": return t("Local Only");
+    case "akismet_only": return t("Akismet Only");
+    case "hybrid": return t("Hybrid (Local + Akismet)");
     case "disabled": return t("Paused");
     default: return mode || "—";
   }
@@ -312,9 +312,9 @@ function dimensionLabel(dim) {
   switch (dim) {
     case "links": return t("Links");
     case "obfuscation": return t("Obfuscation");
-    case "semantics": return t("Semantics");
+    case "semantics": return t("Promo & Spam Words");
     case "metadata": return t("Metadata");
-    case "behavior": return t("Behavior & Rep");
+    case "behavior": return t("Duplicates & Reputation");
     case "trust": return t("Trust Credit");
     default: return dim;
   }
@@ -324,43 +324,43 @@ function signalDetailText(sig) {
   const detail = sig.detail || "";
   const afterColon = (prefix) => (detail.startsWith(prefix) ? detail.slice(prefix.length).trim() : detail);
   switch (sig.code) {
-    case "manual_allowlist": return t("Matched manual allowlist");
-    case "manual_blocklist": return t("Matched manual blocklist");
+    case "manual_allowlist": return t("Matched allowlist");
+    case "manual_blocklist": return t("Matched blocklist");
     case "links_many_domains":
     case "links_multiple_domains":
     case "links_two_domains": {
       const m = detail.match(/^(\d+)/);
-      return m ? t("{0} distinct external link domains", m[1]) : t("Multiple external link domains");
+      return m ? t("{0} external link domains", m[1]) : t("Multiple external link domains");
     }
-    case "link_only_body": return t("Almost pure external link content");
+    case "link_only_body": return t("Mostly external links");
     case "url_shortener": return t("Contains URL shortener");
-    case "high_risk_tld_or_ip": return t("High-risk TLD or raw IP URL");
-    case "anchor_domain_mismatch": return t("Anchor text URL differs from actual link target");
-    case "author_url_promo": return t("Author name or website contains promotional link");
-    case "bbcode_markup": return t("BBCode link markup outside code block");
-    case "hidden_or_dangerous_html": return t("Hidden CSS style or dangerous HTML tag");
-    case "unicode_obfuscation": return t("Zero-width, fullwidth ASCII, or homoglyph obfuscation");
-    case "repetition_or_shouting": return t("Excessive repetition or all-caps shouting");
+    case "high_risk_tld_or_ip": return t("High-risk TLD or IP link");
+    case "anchor_domain_mismatch": return t("Link text differs from destination");
+    case "author_url_promo": return t("Author name or URL looks promotional");
+    case "bbcode_markup": return t("Contains BBCode link");
+    case "hidden_or_dangerous_html": return t("Hidden styles or unsafe HTML");
+    case "unicode_obfuscation": return t("Invisible characters or homoglyph obfuscation");
+    case "repetition_or_shouting": return t("Excessive repetition or all-caps");
     case "spam_phrase_strong": return t("Matched high-risk phrase: {0}", afterColon("Matched phrase:"));
     case "spam_phrase_weak": return t("Matched promotional phrase: {0}", afterColon("Matched promotional phrase:"));
-    case "contact_solicitation_pair": return t("Solicitation intent paired with contact handle");
-    case "contact_short_body": return t("Contact handle in very short comment");
-    case "script_mismatch": return t("Non-CJK comment with external link on Chinese post");
+    case "contact_solicitation_pair": return t("Promotional intent with contact info");
+    case "contact_short_body": return t("Short comment with contact info");
+    case "script_mismatch": return t("Non-Chinese comment with link on Chinese post");
     case "disposable_email": return t("Disposable email domain: {0}", afterColon("Disposable email domain:"));
     case "missing_user_agent": return t("Missing User-Agent");
-    case "scripted_user_agent": return t("Automated HTTP client User-Agent");
-    case "suspicious_author_name": return t("Suspicious author display name");
-    case "cross_post_duplicate": return t("Identical comment repeated across multiple posts");
-    case "same_author_duplicate": return t("Repeated identical comment within 24 hours");
+    case "scripted_user_agent": return t("Automated client User-Agent");
+    case "suspicious_author_name": return t("Suspicious author name");
+    case "cross_post_duplicate": return t("Repeated across multiple posts");
+    case "same_author_duplicate": return t("Repeated within 24 hours");
     case "ip_burst_high":
-    case "ip_burst_moderate": return t("Suspicious burst submissions from same IP within 10 minutes");
-    case "human_reputation": return t("Source has prior human-confirmed spam reputation");
-    case "authenticated_user": return t("Authenticated site user");
-    case "approved_user_history": return t("User has previously approved comments");
-    case "akismet_spam": return t("Akismet classified as spam");
-    case "akismet_ham": return t("Akismet classified as ham");
-    case "akismet_fallback": return t("Akismet unavailable; fell back to safe policy");
-    case "akismet_recheck_spam": return t("Akismet delayed recheck flagged as spam");
+    case "ip_burst_moderate": return t("High submission rate from same IP");
+    case "human_reputation": return t("Prior spam history from this source");
+    case "authenticated_user": return t("Signed-in user");
+    case "approved_user_history": return t("Previously approved author");
+    case "akismet_spam": return t("Flagged as spam by Akismet");
+    case "akismet_ham": return t("Cleared by Akismet");
+    case "akismet_fallback": return t("Akismet unavailable; fallback applied");
+    case "akismet_recheck_spam": return t("Flagged on Akismet recheck");
     default: return detail || sig.code;
   }
 }
@@ -434,9 +434,9 @@ export default function mount(el, ctx) {
 
   const tabSpecs = [
     ["overview", "", t("Overview")],
-    ["logs", "/logs", t("Detection Logs")],
-    ["lists", "/lists", t("Lists & Lexicon")],
-    ["reputation", "/reputation", t("Source Reputation")],
+    ["logs", "/logs", t("Logs")],
+    ["lists", "/lists", t("Lists")],
+    ["reputation", "/reputation", t("Reputation")],
     ["settings", "/settings", t("Settings")],
     ["akismet", "/akismet", t("Akismet")],
     ["sandbox", "/sandbox", t("Sandbox")],
@@ -674,10 +674,10 @@ export default function mount(el, ctx) {
     const statsGrid = node("div", "antispam-stats");
 
     const statItems = [
-      [t("Blocked (30 Days)"), String(o.blockedLast30Days), t("Block rate: {0} ({1} checked)", rate30, o.totalLast30Days)],
-      [t("Blocked (7 Days)"), String(o.blockedLast7Days), t("Today: {0} · Discarded: {1}", o.blockedToday, o.discardedLast30Days)],
-      [t("Held as Suspect (30d)"), String(o.suspectLast30Days), t("False positives: {0} · Missed: {1}", o.falsePositivesLast30Days, o.missedSpamLast30Days)],
-      [t("Comment Queue"), String(o.pendingCommentsCount), t("Pending review · {0} in Spam", o.spamCommentsCount)],
+      [t("Blocked (30 Days)"), String(o.blockedLast30Days), t("Block rate {0} ({1} checked)", rate30, o.totalLast30Days)],
+      [t("Blocked (7 Days)"), String(o.blockedLast7Days), t("Today {0} · Discarded {1}", o.blockedToday, o.discardedLast30Days)],
+      [t("Suspect (30 Days)"), String(o.suspectLast30Days), t("False positives {0} · Missed {1}", o.falsePositivesLast30Days, o.missedSpamLast30Days)],
+      [t("Pending Comments"), String(o.pendingCommentsCount), t("Pending · {0} in Spam", o.spamCommentsCount)],
     ];
 
     for (const [label, val, sub] of statItems) {
@@ -691,17 +691,17 @@ export default function mount(el, ctx) {
     }
 
     const sc = o.scan || { status: "idle", checked: 0, markedSpam: 0, skipped: 0 };
-    const scanBtn = button(t("Scan Pending Comments"), "primary");
+    const scanBtn = button(t("Scan Pending"), "primary");
     if (sc.status === "running") {
-      setButtonLoading(scanBtn, true, t("Scan Running…"));
+      setButtonLoading(scanBtn, true, t("Scanning…"));
     } else {
       scanBtn.disabled = !s.canManage || !s.canModerateComments;
     }
     scanBtn.addEventListener("click", async () => {
-      setButtonLoading(scanBtn, true, t("Starting Scan…"));
+      setButtonLoading(scanBtn, true, t("Starting…"));
       try {
         await request("/scan", "POST", {});
-        feedback(noticeHost, t("Pending comment scan queued."), "success");
+        feedback(noticeHost, t("Started scanning pending comments."), "success");
         await loadOverview(true);
       } catch (err) {
         feedback(noticeHost, t("Failed to start scan."), "danger", err?.message || "");
@@ -709,9 +709,9 @@ export default function mount(el, ctx) {
       }
     });
 
-    const openComments = node("a", "np-btn", t("Open Comments"));
+    const openComments = node("a", "np-btn", t("Comments"));
     openComments.href = "/admin/comments?status=spam";
-    const refreshBtn = button(t("Refresh Metrics"));
+    const refreshBtn = button(t("Refresh"));
     refreshBtn.addEventListener("click", async () => {
       setButtonLoading(refreshBtn, true, t("Refreshing…"));
       await loadOverview(true);
@@ -727,7 +727,7 @@ export default function mount(el, ctx) {
         node(
           "div",
           "np-inline-alert np-inline-alert--info",
-          t("Scanning pending queue… Checked {0}, marked {1} as spam, skipped {2}.", sc.checked, sc.markedSpam, sc.skipped),
+          t("Scanning: {0} checked, {1} spam, {2} skipped.", sc.checked, sc.markedSpam, sc.skipped),
         ),
       );
     } else if (sc.status === "completed") {
@@ -735,20 +735,20 @@ export default function mount(el, ctx) {
         node(
           "div",
           "np-inline-alert np-inline-alert--success",
-          t("Last scan completed ({0}): checked {1}, marked {2} as spam, skipped {3}.", formatDateTime(sc.completedAt, locale), sc.checked, sc.markedSpam, sc.skipped),
+          t("Last scan ({0}): {1} checked, {2} spam, {3} skipped.", formatDateTime(sc.completedAt, locale), sc.checked, sc.markedSpam, sc.skipped),
         ),
       );
     }
 
     const activeBadge = badge(modeLabel(o.mode), o.mode === "disabled" ? "" : "success");
     const telemetryCard = contentCard(
-      t("Anti-Spam Protection Overview"),
+      t("Protection Overview"),
       telemetryBody,
       { headerBadges: [activeBadge] },
     );
 
     const statusBadges = [
-      badge(t("Preset: {0}", presetLabel(o.preset)), "info"),
+      badge(t("Sensitivity: {0}", presetLabel(o.preset)), "info"),
       badge(
         o.hasAkismetKey
           ? t("Akismet: {0}", akismetStatusLabel(o.akismetKeyStatus))
@@ -761,7 +761,7 @@ export default function mount(el, ctx) {
     let breakdownNode;
     if (engineEntries.length === 0) {
       const empty = node("div", "np-empty np-empty--compact");
-      empty.append(node("p", "np-empty__text", t("No spam blocks recorded in the last 30 days.")));
+      empty.append(node("p", "np-empty__text", t("No blocks recorded in the last 30 days.")));
       breakdownNode = empty;
     } else {
       const list = node("ul", "np-list np-list--striped");
@@ -777,7 +777,7 @@ export default function mount(el, ctx) {
     }
 
     const breakdownCard = contentCard(
-      t("Engine Status & 30-Day Breakdown"),
+      t("30-Day Blocks by Source"),
       [breakdownNode],
       { headerBadges: statusBadges, flush: engineEntries.length > 0 },
     );
@@ -812,7 +812,7 @@ export default function mount(el, ctx) {
       state.logFilter.engine,
       [
         ["", t("All engines")],
-        ["local", t("Local Engine")],
+        ["local", t("Local Scoring")],
         ["akismet", t("Akismet")],
         ["hybrid", t("Hybrid")],
         ["blocklist", t("Blocklist")],
@@ -825,8 +825,8 @@ export default function mount(el, ctx) {
 
     const searchInput = node("input", "np-input np-toolbar__search");
     searchInput.type = "search";
-    searchInput.placeholder = t("Search author, excerpt, domain or IP…");
-    searchInput.setAttribute("aria-label", t("Search detection logs"));
+    searchInput.placeholder = t("Search author, content, domain or IP…");
+    searchInput.setAttribute("aria-label", t("Search logs"));
     searchInput.value = state.logFilter.search;
 
     const filterBtn = button(t("Filter"), "", "submit");
@@ -851,14 +851,14 @@ export default function mount(el, ctx) {
       clearBtn.addEventListener("click", () => {
         confirmDialog(
           root,
-          t("Clear Detection Logs"),
-          t("Clear all anti-spam detection logs? This does not delete any comments."),
+          t("Clear Logs"),
+          t("Clear all logs? Comments themselves will not be deleted."),
           t("Clear Logs"),
           t("Clearing…"),
           async () => {
             try {
               await request("/logs", "DELETE");
-              feedback(noticeHost, t("Detection logs cleared."), "success");
+              feedback(noticeHost, t("Logs cleared."), "success");
               state.logFilter.page = 1;
               await loadLogs();
             } catch (err) {
@@ -875,7 +875,7 @@ export default function mount(el, ctx) {
     const table = node("table", "np-table");
     const thead = node("thead");
     const headRow = node("tr");
-    for (const h of [t("Time"), t("Verdict / Score"), t("Engine"), t("Author & Comment")]) {
+    for (const h of [t("Time"), t("Verdict"), t("Engine"), t("Comment")]) {
       headRow.append(node("th", "", h));
     }
     thead.append(headRow);
@@ -884,7 +884,7 @@ export default function mount(el, ctx) {
     const tbody = node("tbody");
     if (data.items.length === 0) {
       const emptyRow = node("tr", "np-table__empty");
-      const td = node("td", "", t("No matching detection logs."));
+      const td = node("td", "", t("No logs yet."));
       td.colSpan = 4;
       emptyRow.append(td);
       tbody.append(emptyRow);
@@ -899,7 +899,7 @@ export default function mount(el, ctx) {
         );
         if (item.finalStatus && item.finalStatus !== item.suggestedVerdict) {
           verdictCell.append(
-            node("span", "np-cell-sub", t("Saved: {0}", commentStatusLabel(item.finalStatus))),
+            node("span", "np-cell-sub", t("Status: {0}", commentStatusLabel(item.finalStatus))),
           );
         }
         tr.append(verdictCell);
@@ -921,7 +921,7 @@ export default function mount(el, ctx) {
 
         if (item.signals && item.signals.length > 0) {
           const details = node("details", "antispam-details");
-          details.append(node("summary", "", t("Score breakdown ({0} signals)", item.signals.length)));
+          details.append(node("summary", "", t("Matched signals ({0})", item.signals.length)));
           const sigList = node("ul", "np-list np-list--striped");
           for (const sig of item.signals) {
             const li = node("li", "np-list__item");
@@ -1064,18 +1064,18 @@ export default function mount(el, ctx) {
     const customPhrases = makeTextArea("as-custom-phrases", s.customSpamPhrases);
     const customDisposable = makeTextArea("as-custom-disposable", s.customDisposableDomains);
 
-    const listsCard = settingsCard(t("Manual Allowlist, Blocklist & Custom Lexicon"), !s.canManage, [
-      controlRow(t("Allowlisted IPs / CIDRs"), allowIps, t("One per line (e.g. 203.0.113.10 or 10.0.0.0/24). Skips anti-spam while preserving core discussion rules.")),
-      controlRow(t("Allowlisted Emails / Domains"), allowEmails, t("One per line (e.g. trusted@example.com or @example.org).")),
-      controlRow(t("Blocked IPs / CIDRs"), blockIps, t("One per line. Immediately marked as spam without cloud calls.")),
-      controlRow(t("Blocked Emails / Domains"), blockEmails, t("One per line.")),
-      controlRow(t("Blocked Link Domains"), blockDomains, t("One domain per line (matches subdomains automatically).")),
-      controlRow(t("Custom Spam Phrases"), customPhrases, t("One phrase per line. Treated as high-confidence semantic signal.")),
-      controlRow(t("Extra Disposable Email Domains"), customDisposable, t("One domain per line in addition to the built-in list.")),
+    const listsCard = settingsCard(t("Lists & Custom Rules"), !s.canManage, [
+      controlRow(t("IP Allowlist"), allowIps, t("One IP or CIDR per line (e.g. 10.0.0.0/24). Skips anti-spam checks.")),
+      controlRow(t("Email & Domain Allowlist"), allowEmails, t("One per line, e.g. trusted@example.com or @example.org.")),
+      controlRow(t("IP Blocklist"), blockIps, t("One per line. Immediately marked as spam.")),
+      controlRow(t("Email & Domain Blocklist"), blockEmails, t("One per line. Immediately marked as spam.")),
+      controlRow(t("Blocked Link Domains"), blockDomains, t("One domain per line; includes subdomains.")),
+      controlRow(t("Custom Spam Words"), customPhrases, t("One word or phrase per line; strongly increases spam score.")),
+      controlRow(t("Disposable Email Domains"), customDisposable, t("One domain per line, appended to the built-in list.")),
     ]);
 
     const form = node("form", "antispam-form");
-    const saveBar = createSaveBar(t("Save Lists & Custom Rules"), s.canManage);
+    const saveBar = createSaveBar(t("Save Changes"), s.canManage);
     form.append(listsCard, saveBar.bar);
 
     form.addEventListener("submit", async (e) => {
@@ -1093,7 +1093,7 @@ export default function mount(el, ctx) {
           customDisposableDomains: linesToArray(customDisposable),
         });
         saveBar.setSaved(formatTimeOnly(new Date(), locale), state.settings.canManage);
-        feedback(noticeHost, t("Lists and custom rules saved."), "success");
+        feedback(noticeHost, t("Lists and rules saved."), "success");
       } catch (err) {
         saveBar.setError(state.settings?.canManage);
         feedback(noticeHost, t("Failed to save lists."), "danger", err?.message || "");
@@ -1112,7 +1112,7 @@ export default function mount(el, ctx) {
     const repTable = node("table", "np-table");
     const thead = node("thead");
     const hr = node("tr");
-    for (const h of [t("Kind"), t("Source"), t("Decayed Spam / Ham"), t("Events"), t("Updated"), t("Action")]) {
+    for (const h of [t("Kind"), t("Source"), t("Weight (Spam / Ham)"), t("History"), t("Updated"), t("Action")]) {
       hr.append(node("th", "", h));
     }
     thead.append(hr);
@@ -1121,7 +1121,7 @@ export default function mount(el, ctx) {
     const tbody = node("tbody");
     if (rep.items.length === 0) {
       const tr = node("tr", "np-table__empty");
-      const td = node("td", "", t("No human-confirmed reputation entries yet."));
+      const td = node("td", "", t("No reputation entries yet."));
       td.colSpan = 6;
       tr.append(td);
       tbody.append(tr);
@@ -1168,11 +1168,11 @@ export default function mount(el, ctx) {
     });
 
     const repCard = contentCard(
-      t("Learned Source Reputation (Human-Confirmed Only)"),
+      t("Source Reputation"),
       [repWrap],
       {
         headerBadges: [badge(t("{0} items", rep.items.length)), refreshRepBtn],
-        desc: t("Reputation only learns from moderator feedback and decays exponentially over time (7d IP / 30d domain). Public email and major platform domains are protected."),
+        desc: t("Learned automatically from moderator decisions and decays over time. Public email and major platform domains are excluded."),
         flush: true,
       },
     );
@@ -1185,9 +1185,9 @@ export default function mount(el, ctx) {
     if (!s) return;
 
     const modeSel = selectControl("as-mode", s.mode, [
-      ["local_only", t("Local Scoring Engine Only")],
-      ["hybrid", t("Hybrid (Local Pre-screen + Akismet)")],
-      ["akismet_only", t("Akismet Cloud Only")],
+      ["local_only", t("Local Only")],
+      ["hybrid", t("Hybrid (Local + Akismet)")],
+      ["akismet_only", t("Akismet Only")],
       ["disabled", t("Paused")],
     ]);
 
@@ -1237,22 +1237,22 @@ export default function mount(el, ctx) {
     const spamDaysIn = numberInput("as-spam-days", s.spamRetentionDays, 0, 3650);
     const logDaysIn = numberInput("as-log-days", s.logRetentionDays, 1, 3650);
 
-    const engineCard = settingsCard(t("Engine & Local Scoring"), !s.canManage, [
-      controlRow(t("Operating Mode"), modeSel, t("Choose pure local scoring, Akismet cloud, or hybrid synergy.")),
-      controlRow(t("Sensitivity Preset"), presetSel, t("Single-dimension weak hits never auto-spam; two independent dimensions are required.")),
-      controlRow(t("Thresholds"), thresholdWrap, t("Must satisfy 0 < Suspect < Spam < Discard ≤ 100.")),
-      switchRow(t("Silent High-Confidence Discard"), discardHighChk, t("Disabled by default. When enabled, extreme multi-evidence spam or Akismet pro-tip:discard is dropped without storing in comments table.")),
-      switchRow(t("Links & External Structure (cap 30)"), enableLinksChk),
-      switchRow(t("Obfuscation & Bot Artifacts (cap 35)"), enableObfChk),
-      switchRow(t("Semantics & Contact Solicitation (cap 40)"), enableSemChk),
-      switchRow(t("Identity Metadata (cap 22)"), enableMetaChk),
-      switchRow(t("Cross-Post Duplicates & Reputation (cap 45)"), enableBehChk),
-      switchRow(t("Script mismatch on Chinese posts"), enableScriptChk, t("Off by default; adds light weight only when a non-CJK comment carries external links on a Chinese post.")),
+    const engineCard = settingsCard(t("Detection Engine"), !s.canManage, [
+      controlRow(t("Operating Mode"), modeSel, t("Choose local detection, Akismet cloud, or both.")),
+      controlRow(t("Sensitivity"), presetSel, t("Multiple matching signals are required before marking a comment as spam.")),
+      controlRow(t("Score Thresholds"), thresholdWrap, t("Must satisfy 0 < Suspect < Spam < Discard ≤ 100.")),
+      switchRow(t("Discard high-risk spam"), discardHighChk, t("Drop extreme spam directly without saving it to the database.")),
+      switchRow(t("External links"), enableLinksChk),
+      switchRow(t("Text obfuscation & bots"), enableObfChk),
+      switchRow(t("Promotional phrases"), enableSemChk),
+      switchRow(t("Sender metadata"), enableMetaChk),
+      switchRow(t("Duplicates & reputation"), enableBehChk),
+      switchRow(t("Non-Chinese link boost"), enableScriptChk, t("Adds light risk weight to non-Chinese comments with links on Chinese posts.")),
     ]);
 
-    const retentionCard = settingsCard(t("Retention & Cleanup"), !s.canManage, [
-      controlRow(t("Auto-delete expired spam (days)"), spamDaysIn, t("0 disables auto-deletion. Counts from time entered Spam and skips comments with replies.")),
-      controlRow(t("Keep detection logs for (days)"), logDaysIn),
+    const retentionCard = settingsCard(t("Cleanup & Retention"), !s.canManage, [
+      controlRow(t("Auto-delete spam (days)"), spamDaysIn, t("Set to 0 to disable. Comments with replies are preserved.")),
+      controlRow(t("Log retention (days)"), logDaysIn),
     ]);
 
     const settingsForm = node("form", "antispam-form");
@@ -1309,15 +1309,15 @@ export default function mount(el, ctx) {
     const akismetTestChk = checkInput("as-akismet-test", s.akismetTestMode);
 
     const fallbackSel = selectControl("as-fallback", s.akismetFallback, [
-      ["hold_pending", t("Hold for moderation (Pending)")],
-      ["fallback_local", t("Fall back to local scoring")],
+      ["hold_pending", t("Hold for moderation")],
+      ["fallback_local", t("Use local scoring")],
     ]);
 
     const apiKeyInput = node("input", "np-input");
     apiKeyInput.id = "as-akismet-key";
     apiKeyInput.type = "password";
     apiKeyInput.autocomplete = "new-password";
-    apiKeyInput.placeholder = s.hasAkismetKey ? t("Configured (leave blank to keep)") : t("Enter Akismet API key");
+    apiKeyInput.placeholder = s.hasAkismetKey ? t("Configured (leave blank to keep)") : t("Enter API key");
     apiKeyInput.disabled = !s.canManage || s.hasDeploymentAkismetKey;
 
     const statusBadge = badge(
@@ -1361,24 +1361,24 @@ export default function mount(el, ctx) {
       !s.canManage,
       [
         controlRow(
-          t("Akismet API Key"),
+          t("API Key"),
           keyGroup,
           s.hasDeploymentAkismetKey
-            ? t("Managed by deployment configuration (AntiSpam:Akismet:ApiKey).")
-            : t("Encrypted at rest via Data Protection. Status: {0}", akismetStatusLabel(s.akismetKeyStatus)),
+            ? t("Managed by server configuration (AntiSpam:Akismet:ApiKey).")
+            : t("Stored encrypted. Status: {0}", akismetStatusLabel(s.akismetKeyStatus)),
           [verifyOut],
         ),
-        switchRow(t("Clear stored API key"), clearKeyChk),
-        controlRow(t("Cloud Failure Fallback"), fallbackSel, t("Never blocks normal visitors if Akismet times out (3s) or returns errors.")),
-        switchRow(t("Hybrid: cloud-check suspect only"), hybridSuspectChk, t("Saves API quota by skipping Akismet when local engine scores Ham.")),
-        switchRow(t("Keep private post comments local"), skipPrivateChk, t("Avoids sending private or password-protected post comments to external cloud.")),
-        switchRow(t("Akismet test mode"), akismetTestChk, t("Sends is_test=1 to Akismet for verification without affecting live model training.")),
+        switchRow(t("Clear stored key"), clearKeyChk),
+        controlRow(t("Fallback Policy"), fallbackSel, t("Used if Akismet times out or is unreachable, without blocking submissions.")),
+        switchRow(t("Check suspect only"), hybridSuspectChk, t("Skip Akismet when local scoring clears a comment to save quota.")),
+        switchRow(t("Keep private posts local"), skipPrivateChk, t("Keep comments on private or password-protected posts local.")),
+        switchRow(t("Test mode"), akismetTestChk, t("For testing only; does not affect Akismet training.")),
       ],
       [statusBadge],
     );
 
     const akismetForm = node("form", "antispam-form");
-    const saveBar = createSaveBar(t("Save Akismet Settings"), s.canManage);
+    const saveBar = createSaveBar(t("Save Settings"), s.canManage);
     if (savedAt) saveBar.setSaved(savedAt, s.canManage);
     akismetForm.append(akismetCard, saveBar.bar);
 
@@ -1437,10 +1437,10 @@ export default function mount(el, ctx) {
     const sbBody = node("textarea", "np-textarea");
     sbBody.id = "as-sb-body";
     sbBody.rows = 4;
-    sbBody.placeholder = t("Enter sample comment text to test local scoring without writing to database…");
+    sbBody.placeholder = t("Enter sample comment text…");
 
     const sbResult = node("div", "antispam-sandbox-result");
-    const fillSampleBtn = button(t("Fill Spam Example"));
+    const fillSampleBtn = button(t("Fill Example"));
     fillSampleBtn.addEventListener("click", () => {
       sbAuthor.value = "PromoBot";
       sbEmail.value = "promo@yopmail.com";
@@ -1455,17 +1455,17 @@ export default function mount(el, ctx) {
     const sandboxForm = node("form", "antispam-form");
     const sbFields = node("fieldset", "np-fieldset np-settings");
     sbFields.append(
-      controlRow(t("Author Name"), sbAuthor),
-      controlRow(t("Author Email"), sbEmail),
-      controlRow(t("Author URL"), sbUrl),
-      controlRow(t("Client IP"), sbIp),
+      controlRow(t("Author"), sbAuthor),
+      controlRow(t("Email"), sbEmail),
+      controlRow(t("Website"), sbUrl),
+      controlRow(t("IP Address"), sbIp),
       controlRow(t("User-Agent"), sbUa),
-      switchRow(t("Authenticated user"), sbAuthChk),
+      switchRow(t("Signed-in user"), sbAuthChk),
       switchRow(t("Has approved history"), sbHistChk),
-      controlRow(t("Comment Body"), sbBody),
+      controlRow(t("Comment"), sbBody),
     );
 
-    const sbBar = createSaveBar(t("Run Local Scoring Test"), true, { staticBar: true, extraButtons: [fillSampleBtn] });
+    const sbBar = createSaveBar(t("Run Test"), true, { staticBar: true, extraButtons: [fillSampleBtn] });
     sandboxForm.append(sbFields, sbBar.bar, sbResult);
 
     sandboxForm.addEventListener("submit", async (e) => {
@@ -1487,7 +1487,7 @@ export default function mount(el, ctx) {
         top.append(
           badge(`${verdictLabel(res.verdict)} · ${res.score}/100`, verdictTone(res.verdict)),
           badge(engineLabel(res.engine), "info"),
-          node("span", "np-help", t("Positive dimensions hit: {0}", res.positiveDimensionsHit)),
+          node("span", "np-help", t("Dimensions hit: {0}", res.positiveDimensionsHit)),
         );
         box.append(top);
 
@@ -1529,16 +1529,16 @@ export default function mount(el, ctx) {
         }
         sbResult.replaceChildren(box);
       } catch (err) {
-        feedback(sbResult, t("Sandbox test failed."), "danger", err?.message || "");
+        feedback(sbResult, t("Test failed."), "danger", err?.message || "");
       } finally {
         setButtonLoading(sbBar.saveBtn, false);
       }
     });
 
     const sandboxCard = contentCard(
-      t("Local Scoring Sandbox"),
+      t("Local Scoring Test"),
       [sandboxForm],
-      { desc: t("Dry-run any sample comment against the local engine. Does not write logs, alter reputation, or call Akismet.") },
+      { desc: t("Preview local scoring results without saving data or calling Akismet.") },
     );
 
     panels.sandbox.replaceChildren(sandboxCard);
