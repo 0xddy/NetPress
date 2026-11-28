@@ -471,6 +471,32 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(urlInput).ToHaveValueAsync("");
             await Assertions.Expect(altInput).ToHaveValueAsync("");
             await Assertions.Expect(thumb.Locator("img")).ToHaveCountAsync(0);
+
+            // 从媒体库上传并选取非正方形图片（2:1）：预览必须保持原图比例，不能退化成 150×150 正方形裁切缩略图。
+            await pick.ClickAsync();
+            await ExpectVisibleAsync(picker);
+            await picker.Locator("#np-picker-tab-upload").ClickAsync();
+            await picker.Locator("#np-picker-file").SetInputFilesAsync(new FilePayload
+            {
+                Name = $"featured-wide-{Guid.NewGuid():N}.png",
+                MimeType = "image/png",
+                Buffer = TestImage.Png(360, 180, (0x2F, 0x5F, 0xD0)),
+            });
+            var confirmPick = picker.GetByRole(AriaRole.Button, new() { Name = "设置特色图片", Exact = true });
+            await Assertions.Expect(confirmPick).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = Timeout });
+            await confirmPick.ClickAsync();
+            await Assertions.Expect(picker).ToBeHiddenAsync();
+            await Assertions.Expect(emptyArea).ToBeHiddenAsync();
+            var pickedImg = thumb.Locator("img");
+            await Assertions.Expect(pickedImg).ToBeVisibleAsync();
+            await Assertions.Expect(pickedImg).ToHaveJSPropertyAsync("complete", true);
+            var dims = await pickedImg.EvaluateAsync<int[]>("el => [el.naturalWidth, el.naturalHeight]");
+            Assert.Equal([360, 180], dims);
+            var rendered = await pickedImg.BoundingBoxAsync();
+            Assert.NotNull(rendered);
+            Assert.True(rendered.Width > rendered.Height * 1.8f, $"预期保持 2:1 宽图比例，实际渲染 {rendered.Width}x{rendered.Height}");
+            await clearLink.ClickAsync();
+            await Assertions.Expect(emptyArea).ToBeVisibleAsync();
             Assert.Empty(pageErrors);
         }
         finally

@@ -14009,7 +14009,7 @@ msgstr ""
 #: client/editor/src/canvas/views/video.ts:149
 #: client/editor/src/toolbar/FileControls.tsx:28
 #: client/editor/src/toolbar/PlaylistTools.tsx:45
-#: client/npui/src/behaviors/media-field.ts:324
+#: client/npui/src/behaviors/media-field.ts:330
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:70
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:60
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:100
@@ -14021,7 +14021,7 @@ msgstr ""
 #: client/editor-sdk/src/controls/MediaControl.tsx:105
 #: client/editor-sdk/src/controls/RefControl.tsx:164
 #: client/editor/src/inspector/GroupPositionPanel.tsx:149
-#: client/npui/src/behaviors/media-field.ts:324
+#: client/npui/src/behaviors/media-field.ts:330
 #: client/npui/src/behaviors/media-library.ts:1015
 #: client/npui/src/behaviors/media-picker.ts:423
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:382

@@ -19,7 +19,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const MEDIA_PATH =
   "M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20";
 
-type MediaFieldValue = { id: number; url?: string; name: string } | null;
+type MediaFieldValue = { id: number; url?: string | undefined; name: string; alt?: string | undefined } | null;
 
 let installed = false;
 
@@ -100,7 +100,13 @@ async function choose(field: HTMLElement, mime: string): Promise<void> {
     const siteIcon = field.hasAttribute("data-np-site-icon");
     const selected = siteIcon ? await chooseSiteIcon(field, first) : first;
     if (selected === null) return;
-    write(field, { id: selected.id, url: siteIcon ? selected.url : first.thumbUrl ?? first.url, name: selected.title });
+    // 避免用 150×150 正方形裁切缩略图（thumbUrl）当预览，按原比例优先取等比派生档或原图；非图片不渲染 <img>。
+    const previewUrl = siteIcon
+      ? selected.url
+      : first.mimeType.startsWith("image/")
+        ? (first.variants["medium_large"]?.url ?? first.variants["large"]?.url ?? first.url)
+        : undefined;
+    write(field, { id: selected.id, url: previewUrl, name: selected.title, alt: first.alt });
     // 打开选择器的入口随之藏起来：焦点落到当前可见的更换入口或移除链接上，别丢到 body
     if (document.activeElement === document.body || document.activeElement === null) {
       ([...field.querySelectorAll<HTMLElement>("[data-np-media-pick]")]
@@ -309,7 +315,7 @@ function write(field: HTMLElement, value: MediaFieldValue, notify = true): void 
     if (value?.url !== undefined) {
       const img = document.createElement("img");
       img.src = value.url;
-      img.alt = "";
+      img.alt = value.alt ?? "";
       thumb.append(img);
     } else if (!thumb.hasAttribute("data-np-media-no-placeholder")) {
       thumb.append(placeholder());
