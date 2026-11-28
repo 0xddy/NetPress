@@ -176,10 +176,30 @@
 }
 
 .mailer-dialog-check {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--npa-sp-2);
-  padding-top: 4px;
+  justify-self: start;
+  gap: 8px;
+  padding: 4px 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mailer-dialog-check.is-disabled {
+  cursor: default;
+}
+
+.mailer-dialog-check > input[type="checkbox"] {
+  margin-top: 0;
+}
+
+.mailer-dialog-flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--npa-sp-5);
+  padding-top: 2px;
 }
 
 .mailer-preview-meta {

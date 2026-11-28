@@ -737,6 +737,29 @@ export default function mount(el, ctx) {
     const enabledChk = checkInput("ml-conn-enabled", existing ? existing.enabled : true);
     const setPrimaryChk = checkInput("ml-conn-primary", existing ? existing.isPrimary : (state.settings?.connections.length === 0));
 
+    const makeDialogCheck = (input, labelText) => {
+      const wrap = node("label", "np-check mailer-dialog-check");
+      wrap.append(input, node("span", "np-check__text", labelText));
+      return wrap;
+    };
+
+    const syncSmtpAuthFields = () => {
+      const isSmtp = providerSel.value === "smtp";
+      const authOn = !isSmtp || smtpAuthChk.checked;
+      smtpUserIn.disabled = isSmtp && !authOn;
+      secretIn.disabled = Boolean(existing?.hasDeploymentSecret) || (isSmtp && !authOn);
+    };
+
+    const syncPrimaryFlag = () => {
+      if (!enabledChk.checked) {
+        setPrimaryChk.checked = false;
+        setPrimaryChk.disabled = true;
+      } else {
+        setPrimaryChk.disabled = false;
+      }
+      priLabel.classList.toggle("is-disabled", setPrimaryChk.disabled);
+    };
+
     const dynamicHost = node("div", "mailer-dialog-form");
 
     const renderProviderFields = () => {
@@ -747,8 +770,7 @@ export default function mount(el, ctx) {
         g1.append(field(t("SMTP Host"), smtpHostIn), field(t("Port"), smtpPortIn));
         const g2 = node("div", "mailer-dialog-grid");
         g2.append(field(t("Encryption"), smtpSecSel), field(t("Username"), smtpUserIn));
-        const authWrap = node("label", "mailer-dialog-check");
-        authWrap.append(smtpAuthChk, node("span", "", t("Require SMTP authentication")));
+        const authWrap = makeDialogCheck(smtpAuthChk, t("Require SMTP authentication"));
         dynamicHost.append(
           g1,
           g2,
@@ -784,13 +806,14 @@ export default function mount(el, ctx) {
           field(t("API Key"), secretIn, existing?.hasDeploymentSecret ? t("Managed by server configuration.") : ""),
         );
       }
+      syncSmtpAuthFields();
     };
 
+    smtpAuthChk.addEventListener("change", syncSmtpAuthFields);
     providerSel.addEventListener("change", () => {
       renderProviderFields();
       updateSecretPlaceholder();
     });
-    renderProviderFields();
 
     const topGrid = node("div", "mailer-dialog-grid");
     topGrid.append(field(t("Provider"), providerSel), field(t("Connection Name"), nameIn));
@@ -804,12 +827,13 @@ export default function mount(el, ctx) {
       field(t("Timeout (seconds)"), timeoutIn),
     );
 
-    const flagsRow = node("div", "mailer-row");
-    const enLabel = node("label", "mailer-dialog-check");
-    enLabel.append(enabledChk, node("span", "", t("Enabled")));
-    const priLabel = node("label", "mailer-dialog-check");
-    priLabel.append(setPrimaryChk, node("span", "", t("Set as primary")));
+    const flagsRow = node("div", "mailer-dialog-flags");
+    const enLabel = makeDialogCheck(enabledChk, t("Enabled"));
+    const priLabel = makeDialogCheck(setPrimaryChk, t("Set as primary"));
     flagsRow.append(enLabel, priLabel);
+    enabledChk.addEventListener("change", syncPrimaryFlag);
+    syncPrimaryFlag();
+    renderProviderFields();
 
     form.append(modalNotice, topGrid, dynamicHost, fromGrid, routeGrid, flagsRow);
 
