@@ -194,6 +194,8 @@ function tabFromPath(pathname) {
   if (normalized === `${BASE_PATH}/lists`) return "lists";
   if (normalized === `${BASE_PATH}/reputation`) return "reputation";
   if (normalized === `${BASE_PATH}/settings`) return "settings";
+  if (normalized === `${BASE_PATH}/akismet`) return "akismet";
+  if (normalized === `${BASE_PATH}/sandbox`) return "sandbox";
   return "overview";
 }
 
@@ -435,7 +437,9 @@ export default function mount(el, ctx) {
     ["logs", "/logs", t("Detection Logs")],
     ["lists", "/lists", t("Lists & Lexicon")],
     ["reputation", "/reputation", t("Source Reputation")],
-    ["settings", "/settings", t("Settings & Sandbox")],
+    ["settings", "/settings", t("Settings")],
+    ["akismet", "/akismet", t("Akismet")],
+    ["sandbox", "/sandbox", t("Sandbox")],
   ];
 
   const tabDefs = [];
@@ -633,12 +637,32 @@ export default function mount(el, ctx) {
     }
   }
 
+  async function loadAkismetTab() {
+    if (!state.settings) showLoading(panels.akismet);
+    try {
+      await loadSettings();
+      renderAkismet();
+    } catch (err) {
+      if (!signal.aborted && !isAbortError(err)) {
+        feedback(noticeHost, t("Failed to load Akismet settings."), "danger", err?.message || "");
+      }
+    }
+  }
+
+  function loadSandboxTab() {
+    if (!panels.sandbox.firstElementChild) {
+      renderSandbox();
+    }
+  }
+
   function loadActiveTab() {
     if (activeTab === "overview") return loadOverview();
     if (activeTab === "logs") return loadLogs();
     if (activeTab === "lists") return loadLists();
     if (activeTab === "reputation") return loadReputation();
-    return loadSettingsTab();
+    if (activeTab === "settings") return loadSettingsTab();
+    if (activeTab === "akismet") return loadAkismetTab();
+    return loadSandboxTab();
   }
 
   function renderOverview() {
@@ -1210,43 +1234,6 @@ export default function mount(el, ctx) {
     const enableMetaChk = checkInput("as-enable-meta", s.enableMetadata);
     const enableBehChk = checkInput("as-enable-beh", s.enableBehavior);
     const enableScriptChk = checkInput("as-enable-script", s.enableScriptMismatch);
-    const hybridSuspectChk = checkInput("as-hybrid-suspect", s.hybridCheckSuspectOnly);
-    const skipPrivateChk = checkInput("as-skip-private", s.skipCloudOnPrivateContent);
-    const akismetTestChk = checkInput("as-akismet-test", s.akismetTestMode);
-
-    const fallbackSel = selectControl("as-fallback", s.akismetFallback, [
-      ["hold_pending", t("Hold for moderation (Pending)")],
-      ["fallback_local", t("Fall back to local scoring")],
-    ]);
-
-    const apiKeyInput = node("input", "np-input");
-    apiKeyInput.id = "as-akismet-key";
-    apiKeyInput.type = "password";
-    apiKeyInput.autocomplete = "new-password";
-    apiKeyInput.placeholder = s.hasAkismetKey ? t("Configured (leave blank to keep)") : t("Enter Akismet API key");
-    apiKeyInput.disabled = !s.canManage || s.hasDeploymentAkismetKey;
-
-    const verifyOut = node("div", "antispam-status");
-    const verifyBtn = button(t("Verify Key"));
-    verifyBtn.disabled = !s.canManage;
-    verifyBtn.addEventListener("click", async () => {
-      setButtonLoading(verifyBtn, true, t("Verifying…"));
-      try {
-        const res = await request("/akismet/verify", "POST", { apiKey: apiKeyInput.value.trim() || null });
-        feedback(verifyOut, res.message || akismetStatusLabel(res.status), res.valid ? "success" : "danger");
-      } catch (err) {
-        feedback(verifyOut, t("Verification failed."), "danger", err?.message || "");
-      } finally {
-        setButtonLoading(verifyBtn, false, "", !s.canManage);
-      }
-    });
-
-    const keyGroup = node("div", "np-input-group");
-    keyGroup.append(apiKeyInput, verifyBtn);
-
-    const clearKeyChk = checkInput("as-clear-key", false);
-    clearKeyChk.disabled = !s.canManage || !s.hasAkismetKey || s.hasDeploymentAkismetKey;
-
     const spamDaysIn = numberInput("as-spam-days", s.spamRetentionDays, 0, 3650);
     const logDaysIn = numberInput("as-log-days", s.logRetentionDays, 1, 3650);
 
@@ -1263,20 +1250,7 @@ export default function mount(el, ctx) {
       switchRow(t("Script mismatch on Chinese posts"), enableScriptChk, t("Off by default; adds light weight only when a non-CJK comment carries external links on a Chinese post.")),
     ]);
 
-    const akismetCard = settingsCard(t("Akismet v1.1 Cloud & Maintenance"), !s.canManage, [
-      controlRow(
-        t("Akismet API Key"),
-        keyGroup,
-        s.hasDeploymentAkismetKey
-          ? t("Managed by deployment configuration (AntiSpam:Akismet:ApiKey).")
-          : t("Encrypted at rest via Data Protection. Status: {0}", akismetStatusLabel(s.akismetKeyStatus)),
-        [verifyOut],
-      ),
-      switchRow(t("Clear stored API key"), clearKeyChk),
-      controlRow(t("Cloud Failure Fallback"), fallbackSel, t("Never blocks normal visitors if Akismet times out (3s) or returns errors.")),
-      switchRow(t("Hybrid: cloud-check suspect only"), hybridSuspectChk, t("Saves API quota by skipping Akismet when local engine scores Ham.")),
-      switchRow(t("Keep private post comments local"), skipPrivateChk, t("Avoids sending private or password-protected post comments to external cloud.")),
-      switchRow(t("Akismet test mode"), akismetTestChk, t("Sends is_test=1 to Akismet for verification without affecting live model training.")),
+    const retentionCard = settingsCard(t("Retention & Cleanup"), !s.canManage, [
       controlRow(t("Auto-delete expired spam (days)"), spamDaysIn, t("0 disables auto-deletion. Counts from time entered Spam and skips comments with replies.")),
       controlRow(t("Keep detection logs for (days)"), logDaysIn),
     ]);
@@ -1284,7 +1258,7 @@ export default function mount(el, ctx) {
     const settingsForm = node("form", "antispam-form");
     const saveBar = createSaveBar(t("Save Settings"), s.canManage);
     if (savedAt) saveBar.setSaved(savedAt, s.canManage);
-    settingsForm.append(engineCard, akismetCard, saveBar.bar);
+    settingsForm.append(engineCard, retentionCard, saveBar.bar);
 
     settingsForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1311,24 +1285,129 @@ export default function mount(el, ctx) {
           enableMetadata: enableMetaChk.checked,
           enableBehavior: enableBehChk.checked,
           enableScriptMismatch: enableScriptChk.checked,
-          hybridCheckSuspectOnly: hybridSuspectChk.checked,
-          akismetFallback: fallbackSel.value,
-          akismetTestMode: akismetTestChk.checked,
-          skipCloudOnPrivateContent: skipPrivateChk.checked,
-          akismetApiKey: apiKeyInput.value.trim() || null,
-          clearAkismetApiKey: clearKeyChk.checked,
           spamRetentionDays: Number(spamDaysIn.value),
           logRetentionDays: Number(logDaysIn.value),
         });
-        const savedAt = formatTimeOnly(new Date(), locale);
+        const nextSavedAt = formatTimeOnly(new Date(), locale);
         feedback(noticeHost, t("Settings saved."), "success");
-        renderSettings(savedAt);
+        renderSettings(nextSavedAt);
       } catch (err) {
         saveBar.setError(state.settings?.canManage);
         feedback(noticeHost, t("Failed to save settings."), "danger", err?.message || "");
       }
     });
 
+    panels.settings.replaceChildren(settingsForm);
+  }
+
+  function renderAkismet(savedAt = "") {
+    const s = state.settings;
+    if (!s) return;
+
+    const hybridSuspectChk = checkInput("as-hybrid-suspect", s.hybridCheckSuspectOnly);
+    const skipPrivateChk = checkInput("as-skip-private", s.skipCloudOnPrivateContent);
+    const akismetTestChk = checkInput("as-akismet-test", s.akismetTestMode);
+
+    const fallbackSel = selectControl("as-fallback", s.akismetFallback, [
+      ["hold_pending", t("Hold for moderation (Pending)")],
+      ["fallback_local", t("Fall back to local scoring")],
+    ]);
+
+    const apiKeyInput = node("input", "np-input");
+    apiKeyInput.id = "as-akismet-key";
+    apiKeyInput.type = "password";
+    apiKeyInput.autocomplete = "new-password";
+    apiKeyInput.placeholder = s.hasAkismetKey ? t("Configured (leave blank to keep)") : t("Enter Akismet API key");
+    apiKeyInput.disabled = !s.canManage || s.hasDeploymentAkismetKey;
+
+    const statusBadge = badge(
+      s.hasAkismetKey ? akismetStatusLabel(s.akismetKeyStatus) : t("Not configured"),
+      s.akismetKeyStatus === "valid" ? "success" : s.akismetKeyStatus === "invalid" || s.akismetKeyStatus === "error" ? "danger" : "",
+    );
+
+    const verifyOut = node("div", "antispam-status");
+    const verifyBtn = button(t("Verify Key"));
+    verifyBtn.disabled = !s.canManage;
+    verifyBtn.addEventListener("click", async () => {
+      setButtonLoading(verifyBtn, true, t("Verifying…"));
+      const enteredKey = apiKeyInput.value.trim();
+      try {
+        const res = await request("/akismet/verify", "POST", { apiKey: enteredKey || null });
+        if (!enteredKey) {
+          await loadSettings();
+          statusBadge.className = res.status === "valid"
+            ? "np-badge np-badge--success"
+            : res.status === "invalid" || res.status === "error"
+              ? "np-badge np-badge--danger"
+              : "np-badge";
+          statusBadge.textContent = akismetStatusLabel(res.status);
+        }
+        feedback(verifyOut, res.message || akismetStatusLabel(res.status), res.valid ? "success" : "danger");
+      } catch (err) {
+        feedback(verifyOut, t("Verification failed."), "danger", err?.message || "");
+      } finally {
+        if (verifyBtn.isConnected) setButtonLoading(verifyBtn, false, "", !s.canManage);
+      }
+    });
+
+    const keyGroup = node("div", "np-input-group");
+    keyGroup.append(apiKeyInput, verifyBtn);
+
+    const clearKeyChk = checkInput("as-clear-key", false);
+    clearKeyChk.disabled = !s.canManage || !s.hasAkismetKey || s.hasDeploymentAkismetKey;
+
+    const akismetCard = settingsCard(
+      t("Akismet Cloud Service"),
+      !s.canManage,
+      [
+        controlRow(
+          t("Akismet API Key"),
+          keyGroup,
+          s.hasDeploymentAkismetKey
+            ? t("Managed by deployment configuration (AntiSpam:Akismet:ApiKey).")
+            : t("Encrypted at rest via Data Protection. Status: {0}", akismetStatusLabel(s.akismetKeyStatus)),
+          [verifyOut],
+        ),
+        switchRow(t("Clear stored API key"), clearKeyChk),
+        controlRow(t("Cloud Failure Fallback"), fallbackSel, t("Never blocks normal visitors if Akismet times out (3s) or returns errors.")),
+        switchRow(t("Hybrid: cloud-check suspect only"), hybridSuspectChk, t("Saves API quota by skipping Akismet when local engine scores Ham.")),
+        switchRow(t("Keep private post comments local"), skipPrivateChk, t("Avoids sending private or password-protected post comments to external cloud.")),
+        switchRow(t("Akismet test mode"), akismetTestChk, t("Sends is_test=1 to Akismet for verification without affecting live model training.")),
+      ],
+      [statusBadge],
+    );
+
+    const akismetForm = node("form", "antispam-form");
+    const saveBar = createSaveBar(t("Save Akismet Settings"), s.canManage);
+    if (savedAt) saveBar.setSaved(savedAt, s.canManage);
+    akismetForm.append(akismetCard, saveBar.bar);
+
+    akismetForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      saveBar.setSaving(t("Saving…"));
+      try {
+        state.settings = await request("/settings", "PUT", {
+          version: state.settings.version,
+          hybridCheckSuspectOnly: hybridSuspectChk.checked,
+          akismetFallback: fallbackSel.value,
+          akismetTestMode: akismetTestChk.checked,
+          skipCloudOnPrivateContent: skipPrivateChk.checked,
+          akismetApiKey: apiKeyInput.value.trim() || null,
+          clearAkismetApiKey: clearKeyChk.checked,
+        });
+        const nextSavedAt = formatTimeOnly(new Date(), locale);
+        feedback(noticeHost, t("Akismet settings saved."), "success");
+        renderAkismet(nextSavedAt);
+      } catch (err) {
+        saveBar.setError(state.settings?.canManage);
+        feedback(noticeHost, t("Failed to save Akismet settings."), "danger", err?.message || "");
+      }
+    });
+
+    panels.akismet.replaceChildren(akismetForm);
+  }
+
+  function renderSandbox() {
     // 本地评分测试沙盒（独立表单，只读不写库）
     const sbAuthor = node("input", "np-input");
     sbAuthor.id = "as-sb-author";
@@ -1462,7 +1541,7 @@ export default function mount(el, ctx) {
       { desc: t("Dry-run any sample comment against the local engine. Does not write logs, alter reputation, or call Akismet.") },
     );
 
-    panels.settings.replaceChildren(settingsForm, sandboxCard);
+    panels.sandbox.replaceChildren(sandboxCard);
   }
 
   syncTabs();

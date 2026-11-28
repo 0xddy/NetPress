@@ -25,6 +25,8 @@ public sealed class AntiSpamPlugin : Plugin
         ("/lists", "Anti-Spam", false),
         ("/reputation", "Anti-Spam", false),
         ("/settings", "Anti-Spam", false),
+        ("/akismet", "Anti-Spam", false),
+        ("/sandbox", "Anti-Spam", false),
     ];
 
     /// <inheritdoc />

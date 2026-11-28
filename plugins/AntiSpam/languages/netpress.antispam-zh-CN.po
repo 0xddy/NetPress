@@ -36,6 +36,10 @@ msgid "Akismet Cloud Only"
 msgstr "仅 Akismet 云端服务"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet Cloud Service"
+msgstr "Akismet 云端服务"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet classified as ham"
 msgstr "Akismet 云端判定为正常评论"
 
@@ -48,16 +52,16 @@ msgid "Akismet delayed recheck flagged as spam"
 msgstr "Akismet 延时复查判定为垃圾评论"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet settings saved."
+msgstr "Akismet 设置已保存。"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet test mode"
 msgstr "Akismet 测试模式"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet unavailable; fell back to safe policy"
 msgstr "Akismet 暂不可用，已按降级策略处理"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Akismet v1.1 Cloud & Maintenance"
-msgstr "Akismet v1.1 云端服务与定时维护"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet: Not configured"
@@ -368,6 +372,10 @@ msgid "Failed to clear logs."
 msgstr "清空日志失败。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to load Akismet settings."
+msgstr "加载 Akismet 设置失败。"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Failed to load detection logs."
 msgstr "加载拦截日志失败。"
 
@@ -390,6 +398,10 @@ msgstr "加载来源信誉失败。"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Failed to remove reputation entry."
 msgstr "重置信誉记录失败。"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to save Akismet settings."
+msgstr "保存 Akismet 设置失败。"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Failed to save lists."
@@ -760,12 +772,24 @@ msgid "Resetting…"
 msgstr "重置中…"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Retention & Cleanup"
+msgstr "数据保留与清理"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Run Local Scoring Test"
 msgstr "运行本地评分测试"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Sandbox"
+msgstr "测试沙盒"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Sandbox test failed."
 msgstr "沙盒评分测试失败。"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Save Akismet Settings"
+msgstr "保存 Akismet 设置"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Save Lists & Custom Rules"
@@ -848,8 +872,8 @@ msgid "Sensitivity Preset"
 msgstr "灵敏度预设"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Settings & Sandbox"
-msgstr "设置与测试沙盒"
+msgid "Settings"
+msgstr "设置"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Settings saved."

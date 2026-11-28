@@ -36,6 +36,10 @@ msgid "Akismet Cloud Only"
 msgstr "Akismet Cloud Only"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet Cloud Service"
+msgstr "Akismet Cloud Service"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet classified as ham"
 msgstr "Akismet classified as ham"
 
@@ -48,16 +52,16 @@ msgid "Akismet delayed recheck flagged as spam"
 msgstr "Akismet delayed recheck flagged as spam"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Akismet settings saved."
+msgstr "Akismet settings saved."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet test mode"
 msgstr "Akismet test mode"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet unavailable; fell back to safe policy"
 msgstr "Akismet unavailable; fell back to safe policy"
-
-#: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Akismet v1.1 Cloud & Maintenance"
-msgstr "Akismet v1.1 Cloud & Maintenance"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Akismet: Not configured"
@@ -368,6 +372,10 @@ msgid "Failed to clear logs."
 msgstr "Failed to clear logs."
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to load Akismet settings."
+msgstr "Failed to load Akismet settings."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Failed to load detection logs."
 msgstr "Failed to load detection logs."
 
@@ -390,6 +398,10 @@ msgstr "Failed to load source reputation."
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Failed to remove reputation entry."
 msgstr "Failed to remove reputation entry."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Failed to save Akismet settings."
+msgstr "Failed to save Akismet settings."
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Failed to save lists."
@@ -760,12 +772,24 @@ msgid "Resetting…"
 msgstr "Resetting…"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Retention & Cleanup"
+msgstr "Retention & Cleanup"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Run Local Scoring Test"
 msgstr "Run Local Scoring Test"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Sandbox"
+msgstr "Sandbox"
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Sandbox test failed."
 msgstr "Sandbox test failed."
+
+#: plugins/AntiSpam/wwwroot/admin/antispam.js
+msgid "Save Akismet Settings"
+msgstr "Save Akismet Settings"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Save Lists & Custom Rules"
@@ -848,8 +872,8 @@ msgid "Sensitivity Preset"
 msgstr "Sensitivity Preset"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
-msgid "Settings & Sandbox"
-msgstr "Settings & Sandbox"
+msgid "Settings"
+msgstr "Settings"
 
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "Settings saved."
