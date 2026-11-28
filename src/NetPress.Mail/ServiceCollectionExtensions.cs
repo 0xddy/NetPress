@@ -26,12 +26,13 @@ public static class ServiceCollectionExtensions
         {
             var options = host.GetRequiredService<MailOptions>();
             shell.AddSingleton(options);
-            shell.AddSingleton<IMailTransport>(sp => options.TransportName switch
+            shell.AddSingleton<IHostMailTransport>(sp => options.TransportName switch
             {
                 "pickup" => new PickupDirectoryMailTransport(options, sp.GetRequiredService<ILogger<PickupDirectoryMailTransport>>(), sp.GetRequiredService<TimeProvider>()),
                 "smtp" => new SmtpMailTransport(options, sp.GetRequiredService<ILogger<SmtpMailTransport>>()),
                 _ => new NullMailTransport(),
             });
+            shell.AddSingleton<IMailTransport>(static sp => sp.GetRequiredService<IHostMailTransport>());
             shell.AddScoped<IMailer, QueuedMailer>();
         }));
         return services;

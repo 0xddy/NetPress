@@ -19,12 +19,15 @@ using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
 using NetPress.Localization;
+using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Plugins.AntiSpam;
 using NetPress.Plugins.AntiSpam.Data;
 using NetPress.Plugins.AntiSpam.Engine;
+using NetPress.Plugins.Mailer;
+using NetPress.Plugins.Mailer.Data;
 using NetPress.Routing;
 using NetPress.Samples.Events;
 using NetPress.Samples.Events.Contracts;
@@ -274,8 +277,8 @@ internal static class DatabaseAssertions
         // Events 示例共用一套中立迁移，由 Shell 构建步骤执行。
         await using var fixture = new ShellFixture();
         await using var site = await fixture.CreateSiteAsync(
-            plugins: [typeof(EventsPlugin), typeof(PostsPlugin), typeof(CommentsPlugin), typeof(AntiSpamPlugin)],
-            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressLocalization().AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressJobs().AddNetPressMedia().AddNetPressApi(),
+            plugins: [typeof(EventsPlugin), typeof(PostsPlugin), typeof(CommentsPlugin), typeof(AntiSpamPlugin), typeof(MailerPlugin)],
+            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressLocalization().AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressJobs().AddNetPressMail().AddNetPressMedia().AddNetPressApi(),
             cancellationToken: cancellationToken);
 
         await using var scope = site.CreateScope();
@@ -364,6 +367,80 @@ internal static class DatabaseAssertions
 
         await 插件模型公开修订声明与双向升级(provider, connectionString, db, publicRevision, secondReader, cancellationToken);
         await 反垃圾三库迁移并发信誉与叶节点安全删除(site, publicRevision, cancellationToken);
+        await 邮件插件三库迁移日志与零缓存失效(site, publicRevision, cancellationToken);
+    }
+
+    private static async Task 邮件插件三库迁移日志与零缓存失效(
+        TestSite site,
+        DatabaseCacheRevision publicRevision,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = site.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MailerDbContext>();
+        var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+        Assert.Equal("netpress_mailer_", db.TablePrefix);
+        Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
+
+        var revBefore = await publicRevision.ReadAsync(cancellationToken);
+        var logService = scope.ServiceProvider.GetRequiredService<MailerLogService>();
+        var settings = new MailerSettings { EnableLogging = true, StoreBodyInLogs = true };
+        var msg = new MailMessage
+        {
+            From = new MailAddress("noreply@example.com", "Demo"),
+            To = [new MailAddress("u@example.com")],
+            Subject = $"三库日志验证-{Guid.NewGuid():N}",
+            TextBody = "纯文本",
+            HtmlBody = "<p>HTML</p>",
+            Kind = "integration",
+        };
+        // 1. 多次即时测试（JobId 均为 null）在唯一索引下必须允许多行并存
+        await logService.RecordDirectTestAsync(settings, msg, MailerIds.Providers.Resend, "Main", "rcpt-1", error: null, cancellationToken);
+        await logService.RecordDirectTestAsync(settings, msg with { Subject = msg.Subject + "-2" }, MailerIds.Providers.Resend, "Main", "rcpt-2", error: null, cancellationToken);
+
+        // 2. 乱序事件验证：同 JobId 先到达 OnSentAsync 后到达 OnQueuedAsync，必须保持唯一单行且状态不被降级
+        const long outOfOrderJobId = 987654321;
+        await logService.OnSentAsync(
+            new MailSent(msg, "resend:Main") { JobId = outOfOrderJobId, ProviderMessageId = "re-order-1" },
+            cancellationToken);
+        await logService.OnQueuedAsync(new MailQueued(outOfOrderJobId, msg), cancellationToken);
+
+        var jobRows = await db.Logs.AsNoTracking().Where(r => r.JobId == outOfOrderJobId).ToListAsync(cancellationToken);
+        var singleJobRow = Assert.Single(jobRows);
+        Assert.Equal(MailerIds.LogStatuses.Sent, singleJobRow.Status);
+        Assert.Equal("re-order-1", singleJobRow.ProviderMessageId);
+
+        // 3. 验证 SQL 投影摘要查询与 UTC 保留期边界清理（SQLite / MySQL / PostgreSQL 全通过）
+        var oldRow = new MailerLogRow
+        {
+            OccurredAt = clock.GetUtcNow().AddDays(-35).UtcDateTime,
+            Status = MailerIds.LogStatuses.Sent,
+            Kind = "expired",
+            Provider = MailerIds.Providers.Smtp,
+            ConnectionName = "Old",
+            FromAddress = "a@example.com",
+            ToSummary = "b@example.com",
+            Subject = "过期日志边界",
+            RecipientsJson = "{}",
+        };
+        db.Logs.Add(oldRow);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var summaries = await MailerApi.ProjectLogSummaries(
+            db.Logs.AsNoTracking().Where(r => r.Subject == msg.Subject && r.JobId == null),
+            cancellationToken);
+        var summary = Assert.Single(summaries);
+        Assert.True(summary.HasBody);
+        Assert.True(summary.CanResend);
+        Assert.Equal(MailerIds.LogStatuses.TestSent, summary.Status);
+
+        var cutoff = clock.GetUtcNow().AddDays(-30).UtcDateTime;
+        var pruned = await db.Logs.Where(r => r.OccurredAt < cutoff).ExecuteDeleteAsync(cancellationToken);
+        Assert.Equal(1, pruned);
+        Assert.Equal(3, await db.Logs.CountAsync(cancellationToken));
+
+        // 写邮件日志与清理绝不推进公开输出版本，避免误清前台页面缓存。
+        Assert.Equal(revBefore, await publicRevision.ReadAsync(cancellationToken));
     }
 
     private static async Task 反垃圾三库迁移并发信誉与叶节点安全删除(

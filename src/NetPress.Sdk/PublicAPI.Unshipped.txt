@@ -4383,3 +4383,58 @@ static NetPress.Comments.CommentSaveResult.Discard() -> NetPress.Comments.Commen
 static NetPress.Comments.CommentSubmitting.operator !=(NetPress.Comments.CommentSubmitting? left, NetPress.Comments.CommentSubmitting? right) -> bool
 static NetPress.Comments.CommentSubmitting.operator ==(NetPress.Comments.CommentSubmitting? left, NetPress.Comments.CommentSubmitting? right) -> bool
 static readonly NetPress.Comments.CommentHooks.Submitting -> NetPress.Hooks.KeyedActionHook<NetPress.Comments.CommentSubmitting!>!
+NetPress.Mail.IHostMailTransport
+NetPress.Mail.IHostMailTransport.DefaultFrom.get -> NetPress.Mail.MailAddress?
+NetPress.Mail.IMailTransport.DeliverWithResultAsync(NetPress.Mail.MailMessage! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Mail.MailDeliveryResult!>!
+NetPress.Mail.MailDeliveryException
+NetPress.Mail.MailDeliveryException.MailDeliveryException(string! message, string? transport = null, System.Exception? innerException = null) -> void
+NetPress.Mail.MailDeliveryException.Transport.get -> string?
+NetPress.Mail.MailDeliveryResult
+NetPress.Mail.MailDeliveryResult.<Clone>$() -> NetPress.Mail.MailDeliveryResult!
+NetPress.Mail.MailDeliveryResult.Deconstruct(out string! Transport, out string? ProviderMessageId, out bool FallbackUsed) -> void
+NetPress.Mail.MailDeliveryResult.EffectiveFrom.get -> NetPress.Mail.MailAddress?
+NetPress.Mail.MailDeliveryResult.EffectiveFrom.init -> void
+NetPress.Mail.MailDeliveryResult.Equals(NetPress.Mail.MailDeliveryResult? other) -> bool
+NetPress.Mail.MailDeliveryResult.FallbackUsed.get -> bool
+NetPress.Mail.MailDeliveryResult.FallbackUsed.init -> void
+NetPress.Mail.MailDeliveryResult.MailDeliveryResult(string! Transport, string? ProviderMessageId = null, bool FallbackUsed = false) -> void
+NetPress.Mail.MailDeliveryResult.ProviderMessageId.get -> string?
+NetPress.Mail.MailDeliveryResult.ProviderMessageId.init -> void
+NetPress.Mail.MailDeliveryResult.Transport.get -> string!
+NetPress.Mail.MailDeliveryResult.Transport.init -> void
+NetPress.Mail.MailFailed.JobId.get -> long?
+NetPress.Mail.MailFailed.JobId.init -> void
+NetPress.Mail.MailFailed.Transport.get -> string?
+NetPress.Mail.MailFailed.Transport.init -> void
+NetPress.Mail.MailMessage.Bcc.get -> System.Collections.Generic.IReadOnlyList<NetPress.Mail.MailAddress!>?
+NetPress.Mail.MailMessage.Bcc.init -> void
+NetPress.Mail.MailMessage.Cc.get -> System.Collections.Generic.IReadOnlyList<NetPress.Mail.MailAddress!>?
+NetPress.Mail.MailMessage.Cc.init -> void
+NetPress.Mail.MailMessage.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+NetPress.Mail.MailMessage.Headers.init -> void
+NetPress.Mail.MailQueued
+NetPress.Mail.MailQueued.<Clone>$() -> NetPress.Mail.MailQueued!
+NetPress.Mail.MailQueued.Deconstruct(out long JobId, out NetPress.Mail.MailMessage! Message) -> void
+NetPress.Mail.MailQueued.Equals(NetPress.Mail.MailQueued? other) -> bool
+NetPress.Mail.MailQueued.JobId.get -> long
+NetPress.Mail.MailQueued.JobId.init -> void
+NetPress.Mail.MailQueued.MailQueued(long JobId, NetPress.Mail.MailMessage! Message) -> void
+NetPress.Mail.MailQueued.Message.get -> NetPress.Mail.MailMessage!
+NetPress.Mail.MailQueued.Message.init -> void
+NetPress.Mail.MailSent.FallbackUsed.get -> bool
+NetPress.Mail.MailSent.FallbackUsed.init -> void
+NetPress.Mail.MailSent.JobId.get -> long?
+NetPress.Mail.MailSent.JobId.init -> void
+NetPress.Mail.MailSent.ProviderMessageId.get -> string?
+NetPress.Mail.MailSent.ProviderMessageId.init -> void
+override NetPress.Mail.MailDeliveryResult.Equals(object? obj) -> bool
+override NetPress.Mail.MailDeliveryResult.GetHashCode() -> int
+override NetPress.Mail.MailDeliveryResult.ToString() -> string!
+override NetPress.Mail.MailQueued.Equals(object? obj) -> bool
+override NetPress.Mail.MailQueued.GetHashCode() -> int
+override NetPress.Mail.MailQueued.ToString() -> string!
+static NetPress.Mail.MailDeliveryResult.operator !=(NetPress.Mail.MailDeliveryResult? left, NetPress.Mail.MailDeliveryResult? right) -> bool
+static NetPress.Mail.MailDeliveryResult.operator ==(NetPress.Mail.MailDeliveryResult? left, NetPress.Mail.MailDeliveryResult? right) -> bool
+static NetPress.Mail.MailQueued.operator !=(NetPress.Mail.MailQueued? left, NetPress.Mail.MailQueued? right) -> bool
+static NetPress.Mail.MailQueued.operator ==(NetPress.Mail.MailQueued? left, NetPress.Mail.MailQueued? right) -> bool
+static readonly NetPress.Mail.MailHooks.Queued -> NetPress.Hooks.ActionHook<NetPress.Mail.MailQueued!>!

@@ -21924,7 +21924,7 @@ msgstr ""
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:120
 #: client/editor/src/app/header/SavedState.tsx:76
 #: client/editor/src/app/header/SavedState.tsx:80
-#: client/npui/src/behaviors/save-state.ts:36
+#: client/npui/src/behaviors/save-state.ts:40
 #: client/npui/src/behaviors/site-workspace.ts:241
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:63
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:79

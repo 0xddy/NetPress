@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Plugins.Mailer</RootNamespace>
+    <Description>NetPress 邮件发送插件：支持通用 SMTP 与多家主流 HTTP 发信服务、主备自动故障转移、邮件日志与一键重发、后台测试发信。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/NetPress.Sdk.Data/NetPress.Sdk.Data.csproj" Private="false" />
+    <PackageReference Include="MailKit" PrivateAssets="all" />
+    <Content Include="wwwroot/**" Exclude="wwwroot/**/._*" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
+    <Content Include="languages/**" Exclude="languages/**/._*" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="languages/" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetPress.Content.Tests" />
+    <InternalsVisibleTo Include="NetPress.Integration.Tests" />
+  </ItemGroup>
+</Project>

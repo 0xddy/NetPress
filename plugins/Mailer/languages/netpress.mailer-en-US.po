@@ -1,0 +1,845 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: netpress.mailer 1.0\n"
+"Language: en-US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: plugins/Mailer/MailerPlugin.cs
+msgid "Mailer"
+msgstr "Mailer"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "(No subject)"
+msgstr "(No subject)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "30-Day Deliveries by Provider"
+msgstr "30-Day Deliveries by Provider"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "API Key"
+msgstr "API Key"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "AccessKey ID"
+msgstr "AccessKey ID"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "AccessKey Secret"
+msgstr "AccessKey Secret"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Actions"
+msgstr "Actions"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Add Connection"
+msgstr "Add Connection"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Aliyun DirectMail"
+msgstr "Aliyun DirectMail"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "All providers"
+msgstr "All providers"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "All statuses"
+msgstr "All statuses"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Auto"
+msgstr "Auto"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Cancel"
+msgstr "Cancel"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "China Hangzhou (cn-hangzhou)"
+msgstr "China Hangzhou (cn-hangzhou)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Clear Fallback"
+msgstr "Clear Fallback"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Clear Logs"
+msgstr "Clear Logs"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Clear all email delivery logs?"
+msgstr "Clear all email delivery logs?"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Clearing…"
+msgstr "Clearing…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Close"
+msgstr "Close"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Configure SMTP or API providers. If the primary connection fails, delivery automatically switches to the fallback."
+msgstr "Configure SMTP or API providers. If the primary connection fails, delivery automatically switches to the fallback."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Configured (leave blank to keep)"
+msgstr "Configured (leave blank to keep)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connection"
+msgstr "Connection"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connection Name"
+msgstr "Connection Name"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connection added."
+msgstr "Connection added."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connection deleted."
+msgstr "Connection deleted."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connection updated."
+msgstr "Connection updated."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connections"
+msgstr "Connections"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Default From Email"
+msgstr "Default From Email"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Default From Name"
+msgstr "Default From Name"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Default Reply-To"
+msgstr "Default Reply-To"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Default sender"
+msgstr "Default sender"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Defaults to site title"
+msgstr "Defaults to site title"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delete"
+msgstr "Delete"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delete Connection"
+msgstr "Delete Connection"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delete connection \"{0}\"? This cannot be undone."
+msgstr "Delete connection \"{0}\"? This cannot be undone."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Deleting…"
+msgstr "Deleting…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delivered successfully. Receipt: {0}"
+msgstr "Delivered successfully. Receipt: {0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delivery Overview"
+msgstr "Delivery Overview"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delivery failed."
+msgstr "Delivery failed."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delivery rate {0}"
+msgstr "Delivery rate {0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Disabled"
+msgstr "Disabled"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "EU (api.eu.mailgun.net)"
+msgstr "EU (api.eu.mailgun.net)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Edit"
+msgstr "Edit"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Edit Connection"
+msgstr "Edit Connection"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Email"
+msgstr "Email"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Email body was not saved for this log entry."
+msgstr "Email body was not saved for this log entry."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Email preview"
+msgstr "Email preview"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Email queued for resend."
+msgstr "Email queued for resend."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Enable Email Logs"
+msgstr "Enable Email Logs"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Enabled"
+msgstr "Enabled"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Encryption"
+msgstr "Encryption"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Endpoint / Sender"
+msgstr "Endpoint / Sender"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Enter key or password"
+msgstr "Enter key or password"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed"
+msgstr "Failed"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed (30 Days)"
+msgstr "Failed (30 Days)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to clear logs."
+msgstr "Failed to clear logs."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to delete connection."
+msgstr "Failed to delete connection."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to load connections."
+msgstr "Failed to load connections."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to load log detail."
+msgstr "Failed to load log detail."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to load logs."
+msgstr "Failed to load logs."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to load overview."
+msgstr "Failed to load overview."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to resend email."
+msgstr "Failed to resend email."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to save connection."
+msgstr "Failed to save connection."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to save settings."
+msgstr "Failed to save settings."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Fallback"
+msgstr "Fallback"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Fallback cleared."
+msgstr "Fallback cleared."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Fallback connection updated."
+msgstr "Fallback connection updated."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Fallback: {0}"
+msgstr "Fallback: {0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Filter"
+msgstr "Filter"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Filter by provider"
+msgstr "Filter by provider"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Filter by status"
+msgstr "Filter by status"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Filtering…"
+msgstr "Filtering…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Force From Email"
+msgstr "Force From Email"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Force From Name"
+msgstr "Force From Name"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "From"
+msgstr "From"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "From Email"
+msgstr "From Email"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "From Name"
+msgstr "From Name"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "HTML Format"
+msgstr "HTML Format"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "In queue: {0}"
+msgstr "In queue: {0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Leave blank for default subject"
+msgstr "Leave blank for default subject"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Loading…"
+msgstr "Loading…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Log Retention (days)"
+msgstr "Log Retention (days)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Logs"
+msgstr "Logs"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Logs cleared."
+msgstr "Logs cleared."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Mail Connections"
+msgstr "Mail Connections"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Mailer sections"
+msgstr "Mailer sections"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Manage Connections"
+msgstr "Manage Connections"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Managed by server configuration."
+msgstr "Managed by server configuration."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Message ID"
+msgstr "Message ID"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Message Stream"
+msgstr "Message Stream"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Next"
+msgstr "Next"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "No connections configured yet. Add SMTP or an API provider to start sending."
+msgstr "No connections configured yet. Add SMTP or an API provider to start sending."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "No custom connections yet. Currently using server default ({0})."
+msgstr "No custom connections yet. Currently using server default ({0})."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "No emails sent in the last 30 days."
+msgstr "No emails sent in the last 30 days."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "No logs yet."
+msgstr "No logs yet."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "None"
+msgstr "None"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Not configured"
+msgstr "Not configured"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Operation failed."
+msgstr "Operation failed."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Optional display name"
+msgstr "Optional display name"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Optional, e.g. @alerts.example.com"
+msgstr "Optional, e.g. @alerts.example.com"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Optional: match sender email or @domain to use this connection."
+msgstr "Optional: match sender email or @domain to use this connection."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Override sender address across all outgoing site emails."
+msgstr "Override sender address across all outgoing site emails."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Override sender display name across all outgoing site emails."
+msgstr "Override sender display name across all outgoing site emails."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Overview"
+msgstr "Overview"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Page {0} of {1}"
+msgstr "Page {0} of {1}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Password"
+msgstr "Password"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Port"
+msgstr "Port"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Previous"
+msgstr "Previous"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Primary"
+msgstr "Primary"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Primary Connection"
+msgstr "Primary Connection"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Primary connection (default)"
+msgstr "Primary connection (default)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Primary connection updated."
+msgstr "Primary connection updated."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Processing…"
+msgstr "Processing…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Provider"
+msgstr "Provider"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Queued"
+msgstr "Queued"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Ready"
+msgstr "Ready"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Recent Failures"
+msgstr "Recent Failures"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Refresh"
+msgstr "Refresh"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Refreshing…"
+msgstr "Refreshing…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Region"
+msgstr "Region"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Require SMTP authentication"
+msgstr "Require SMTP authentication"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Required for previewing and resending emails from logs."
+msgstr "Required for previewing and resending emails from logs."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Resend"
+msgstr "Resend"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Resending…"
+msgstr "Resending…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Retrying"
+msgstr "Retrying"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Role"
+msgstr "Role"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Route: {0}"
+msgstr "Route: {0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "SMTP"
+msgstr "SMTP"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "SMTP Host"
+msgstr "SMTP Host"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Save Changes"
+msgstr "Save Changes"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Save Email Content"
+msgstr "Save Email Content"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Save Settings"
+msgstr "Save Settings"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Save failed"
+msgstr "Save failed"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Saved"
+msgstr "Saved"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Saved at {0}"
+msgstr "Saved at {0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Saving…"
+msgstr "Saving…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Search logs"
+msgstr "Search logs"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Search recipient, subject, or error…"
+msgstr "Search recipient, subject, or error…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Security token expired. Reload the page and try again."
+msgstr "Security token expired. Reload the page and try again."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Send Test Email"
+msgstr "Send Test Email"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Send To"
+msgstr "Send To"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Send a direct test email immediately and inspect delivery diagnostics."
+msgstr "Send a direct test email immediately and inspect delivery diagnostics."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sender & Logging"
+msgstr "Sender & Logging"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sender Route"
+msgstr "Sender Route"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sending Domain"
+msgstr "Sending Domain"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sending…"
+msgstr "Sending…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sent"
+msgstr "Sent"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sent (30 Days)"
+msgstr "Sent (30 Days)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sent (7 Days)"
+msgstr "Sent (7 Days)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Server Default"
+msgstr "Server Default"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Server Token"
+msgstr "Server Token"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Service unavailable. Reload the page and try again."
+msgstr "Service unavailable. Reload the page and try again."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Set Fallback"
+msgstr "Set Fallback"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Set Primary"
+msgstr "Set Primary"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Set as primary"
+msgstr "Set as primary"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Set to 0 to keep logs indefinitely."
+msgstr "Set to 0 to keep logs indefinitely."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Settings saved."
+msgstr "Settings saved."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Singapore (ap-southeast-1)"
+msgstr "Singapore (ap-southeast-1)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Standby"
+msgstr "Standby"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Status"
+msgstr "Status"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Subject"
+msgstr "Subject"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sydney (ap-southeast-2)"
+msgstr "Sydney (ap-southeast-2)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Test Email"
+msgstr "Test Email"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Test Failed"
+msgstr "Test Failed"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Test Sent"
+msgstr "Test Sent"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Test email sent successfully."
+msgstr "Test email sent successfully."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Test failed."
+msgstr "Test failed."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Time"
+msgstr "Time"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Timeout (seconds)"
+msgstr "Timeout (seconds)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "To"
+msgstr "To"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Today {0} · Fallback {1}"
+msgstr "Today {0} · Fallback {1}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "US (api.mailgun.net)"
+msgstr "US (api.mailgun.net)"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Used when an email does not specify a sender address."
+msgstr "Used when an email does not specify a sender address."
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Username"
+msgstr "Username"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "View"
+msgstr "View"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "e.g. Primary SMTP"
+msgstr "e.g. Primary SMTP"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "{0} connections"
+msgstr "{0} connections"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "{0} items"
+msgstr "{0} items"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Required after changing provider or endpoint"
+msgstr "Required after changing provider or endpoint"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Body is omitted for account security emails."
+msgstr "Body is omitted for account security emails."
+
+msgid "Invalid JSON request body."
+msgstr "Invalid JSON request body."
+
+msgid "Request body is empty."
+msgstr "Request body is empty."
+
+msgid "Settings were modified by another session. Please refresh and try again."
+msgstr "Settings were modified by another session. Please refresh and try again."
+
+msgid "Default From Email address is invalid."
+msgstr "Default From Email address is invalid."
+
+msgid "Default Reply-To email address is invalid."
+msgstr "Default Reply-To email address is invalid."
+
+msgid "Log retention days must be between 0 and 3650."
+msgstr "Log retention days must be between 0 and 3650."
+
+msgid "Maximum number of mail connections (20) reached."
+msgstr "Maximum number of mail connections (20) reached."
+
+msgid "Mail connection not found."
+msgstr "Mail connection not found."
+
+msgid "Unsupported mail provider."
+msgstr "Unsupported mail provider."
+
+msgid "Connection name is required."
+msgstr "Connection name is required."
+
+msgid "Connection From Email address is invalid."
+msgstr "Connection From Email address is invalid."
+
+msgid "SMTP host is invalid."
+msgstr "SMTP host is invalid."
+
+msgid "SMTP port must be between 1 and 65535."
+msgstr "SMTP port must be between 1 and 65535."
+
+msgid "SMTP encryption mode is invalid."
+msgstr "SMTP encryption mode is invalid."
+
+msgid "Mailgun sending domain is invalid."
+msgstr "Mailgun sending domain is invalid."
+
+msgid "Aliyun AccessKey ID is required."
+msgstr "Aliyun AccessKey ID is required."
+
+msgid "This connection's secret is managed by server configuration and cannot be reassigned to a different provider or endpoint."
+msgstr "This connection's secret is managed by server configuration and cannot be reassigned to a different provider or endpoint."
+
+msgid "API key or password format is invalid."
+msgstr "API key or password format is invalid."
+
+msgid "Aliyun AccessKey Secret is required."
+msgstr "Aliyun AccessKey Secret is required."
+
+msgid "Provider API key is required."
+msgstr "Provider API key is required."
+
+msgid "SMTP username is required when authentication is enabled."
+msgstr "SMTP username is required when authentication is enabled."
+
+msgid "Changing the SMTP host or port requires re-entering the SMTP password."
+msgstr "Changing the SMTP host or port requires re-entering the SMTP password."
+
+msgid "Enable this connection before assigning it as primary or fallback."
+msgstr "Enable this connection before assigning it as primary or fallback."
+
+msgid "Fallback connection cannot be the same as the primary connection."
+msgstr "Fallback connection cannot be the same as the primary connection."
+
+msgid "Sender domain route is invalid (example: @alerts.example.com)."
+msgstr "Sender domain route is invalid (example: @alerts.example.com)."
+
+msgid "Sender route must be a full email address or @domain."
+msgstr "Sender route must be a full email address or @domain."
+
+msgid "Mail log entry not found."
+msgstr "Mail log entry not found."
+
+msgid "Account security emails cannot be resent from logs."
+msgstr "Account security emails cannot be resent from logs."
+
+msgid "This email is still queued or retrying delivery."
+msgstr "This email is still queued or retrying delivery."
+
+msgid "This log entry does not have a complete saved body or recipient list and cannot be resent."
+msgstr "This log entry does not have a complete saved body or recipient list and cannot be resent."
+
+msgid "Email could not be queued for delivery."
+msgstr "Email could not be queued for delivery."
+
+msgid "Recipient email address is invalid."
+msgstr "Recipient email address is invalid."
+
+msgid "Please enter a recipient email address."
+msgstr "Please enter a recipient email address."
+
+msgid "[{0}] Test Email"
+msgstr "[{0}] Test Email"
+
+msgid "This is a test email from {0} ({1}).\nReceiving this message confirms that your email delivery configuration is working properly."
+msgstr "This is a test email from {0} ({1}).\nReceiving this message confirms that your email delivery configuration is working properly."
+
+msgid "{0} Mail Test"
+msgstr "{0} Mail Test"
+
+msgid "This is a test email from {0}."
+msgstr "This is a test email from {0}."
+
+msgid "Receiving this message confirms that your mail channel is configured correctly and ready to deliver system notifications and password reset emails."
+msgstr "Receiving this message confirms that your mail channel is configured correctly and ready to deliver system notifications and password reset emails."
+
+msgid "No mail connection is configured yet. Please add and enable a connection first."
+msgstr "No mail connection is configured yet. Please add and enable a connection first."

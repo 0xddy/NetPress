@@ -72,8 +72,17 @@ public sealed class QueuedMailer : IMailer
             return MailSendResult.Skipped("没有配置邮件传输");
         }
 
-        var ready = filtered with { To = recipients, From = filtered.From ?? DefaultFrom() };
+        var cc = filtered.Cc?.Where(static addr => !string.IsNullOrWhiteSpace(addr.Address)).ToList();
+        var bcc = filtered.Bcc?.Where(static addr => !string.IsNullOrWhiteSpace(addr.Address)).ToList();
+        var ready = filtered with
+        {
+            To = recipients,
+            Cc = cc is { Count: > 0 } ? cc : null,
+            Bcc = bcc is { Count: > 0 } ? bcc : null,
+            From = filtered.From ?? DefaultFrom(),
+        };
         var job = await _jobs.EnqueueAsync(MailJobs.Send, ready, cancellationToken: cancellationToken);
+        await _hooks.DoAsync(MailHooks.Queued, new MailQueued(job.Id, ready), cancellationToken);
         return MailSendResult.Sent(job.Id);
     }
 
@@ -121,17 +130,35 @@ public sealed class SendMailHandler : IJobHandler<MailMessage>
     {
         ArgumentNullException.ThrowIfNull(payload);
         ArgumentNullException.ThrowIfNull(context);
+        MailDeliveryResult receipt;
         try
         {
-            await _transport.DeliverAsync(payload, context.CancellationToken);
+            receipt = await _transport.DeliverWithResultAsync(payload, context.CancellationToken);
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        catch (Exception error) when (!(error is OperationCanceledException && context.CancellationToken.IsCancellationRequested))
         {
-            MailLog.Failed(_logger, context.Attempt, _transport.Name, payload.Kind, error.Message);
-            await _hooks.DoAsync(MailHooks.Failed, new MailFailed(payload, error.Message, context.Attempt, context.Attempt >= MailJobs.MaxAttempts), context.CancellationToken);
+            var failedTransport = (error as MailDeliveryException)?.Transport ?? _transport.Name;
+            MailLog.Failed(_logger, context.Attempt, failedTransport, payload.Kind, error.Message);
+            await _hooks.DoAsync(
+                MailHooks.Failed,
+                new MailFailed(payload, error.Message, context.Attempt, context.Attempt >= MailJobs.MaxAttempts)
+                {
+                    JobId = context.Job?.Id,
+                    Transport = failedTransport,
+                },
+                context.CancellationToken);
             throw;
         }
 
-        await _hooks.DoAsync(MailHooks.Sent, new MailSent(payload, _transport.Name), context.CancellationToken);
+        var deliveredMessage = receipt.EffectiveFrom is null ? payload : payload with { From = receipt.EffectiveFrom };
+        await _hooks.DoAsync(
+            MailHooks.Sent,
+            new MailSent(deliveredMessage, receipt.Transport)
+            {
+                JobId = context.Job?.Id,
+                ProviderMessageId = receipt.ProviderMessageId,
+                FallbackUsed = receipt.FallbackUsed,
+            },
+            context.CancellationToken);
     }
 }

@@ -1,0 +1,845 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: netpress.mailer 1.0\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: plugins/Mailer/MailerPlugin.cs
+msgid "Mailer"
+msgstr "邮件发送"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "(No subject)"
+msgstr "（无主题）"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "30-Day Deliveries by Provider"
+msgstr "近 30 天发信分布"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "API Key"
+msgstr "API 密钥"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "AccessKey ID"
+msgstr "AccessKey ID"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "AccessKey Secret"
+msgstr "AccessKey Secret"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Actions"
+msgstr "操作"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Add Connection"
+msgstr "添加通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Aliyun DirectMail"
+msgstr "阿里云邮件推送"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "All providers"
+msgstr "全部服务商"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "All statuses"
+msgstr "全部状态"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Auto"
+msgstr "自动"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Cancel"
+msgstr "取消"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "China Hangzhou (cn-hangzhou)"
+msgstr "华东1 杭州（cn-hangzhou）"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Clear Fallback"
+msgstr "取消备用"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Clear Logs"
+msgstr "清空日志"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Clear all email delivery logs?"
+msgstr "确定清空所有邮件发送日志？"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Clearing…"
+msgstr "清空中…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Close"
+msgstr "关闭"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Configure SMTP or API providers. If the primary connection fails, delivery automatically switches to the fallback."
+msgstr "支持通用 SMTP 与主流发信 API；主通道异常时自动切换备用通道。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Configured (leave blank to keep)"
+msgstr "已配置（留空保持不变）"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connection"
+msgstr "通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connection Name"
+msgstr "通道名称"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connection added."
+msgstr "通道已添加。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connection deleted."
+msgstr "通道已删除。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connection updated."
+msgstr "通道已更新。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Connections"
+msgstr "发信通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Default From Email"
+msgstr "默认发件邮箱"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Default From Name"
+msgstr "默认发件人名称"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Default Reply-To"
+msgstr "默认回复邮箱"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Default sender"
+msgstr "默认发件人"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Defaults to site title"
+msgstr "留空默认使用站点名称"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delete"
+msgstr "删除"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delete Connection"
+msgstr "删除通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delete connection \"{0}\"? This cannot be undone."
+msgstr "确定删除通道“{0}”？删除后不可恢复。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Deleting…"
+msgstr "删除中…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delivered successfully. Receipt: {0}"
+msgstr "发送成功，回执 ID：{0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delivery Overview"
+msgstr "发信概览"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delivery failed."
+msgstr "发送失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Delivery rate {0}"
+msgstr "成功率 {0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Disabled"
+msgstr "已停用"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "EU (api.eu.mailgun.net)"
+msgstr "欧洲（api.eu.mailgun.net）"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Edit"
+msgstr "编辑"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Edit Connection"
+msgstr "编辑通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Email"
+msgstr "邮件内容"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Email body was not saved for this log entry."
+msgstr "此记录未保存邮件正文。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Email preview"
+msgstr "邮件正文预览"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Email queued for resend."
+msgstr "已重新加入发送队列。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Enable Email Logs"
+msgstr "记录邮件日志"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Enabled"
+msgstr "启用通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Encryption"
+msgstr "加密方式"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Endpoint / Sender"
+msgstr "服务器 / 发件人"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Enter key or password"
+msgstr "输入密钥或密码"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed"
+msgstr "发送失败"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed (30 Days)"
+msgstr "近 30 天失败"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to clear logs."
+msgstr "清空日志失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to delete connection."
+msgstr "删除通道失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to load connections."
+msgstr "加载发信通道失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to load log detail."
+msgstr "加载日志详情失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to load logs."
+msgstr "加载发送日志失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to load overview."
+msgstr "加载概览失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to resend email."
+msgstr "重发邮件失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to save connection."
+msgstr "保存通道失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Failed to save settings."
+msgstr "保存设置失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Fallback"
+msgstr "备用"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Fallback cleared."
+msgstr "已取消备用通道。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Fallback connection updated."
+msgstr "已设为备用通道。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Fallback: {0}"
+msgstr "备用：{0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Filter"
+msgstr "筛选"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Filter by provider"
+msgstr "按服务商筛选"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Filter by status"
+msgstr "按状态筛选"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Filtering…"
+msgstr "筛选中…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Force From Email"
+msgstr "强制覆盖发件邮箱"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Force From Name"
+msgstr "强制覆盖发件人"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "From"
+msgstr "发件人"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "From Email"
+msgstr "发件邮箱"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "From Name"
+msgstr "发件人名称"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "HTML Format"
+msgstr "HTML 格式"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "In queue: {0}"
+msgstr "队列中 {0} 封"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Leave blank for default subject"
+msgstr "留空使用默认测试主题"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Loading…"
+msgstr "加载中…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Log Retention (days)"
+msgstr "日志保留天数"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Logs"
+msgstr "发送日志"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Logs cleared."
+msgstr "已清空日志。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Mail Connections"
+msgstr "发信通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Mailer sections"
+msgstr "邮件功能分区"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Manage Connections"
+msgstr "管理通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Managed by server configuration."
+msgstr "由服务器环境变量接管。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Message ID"
+msgstr "回执 ID"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Message Stream"
+msgstr "消息流（Stream）"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Next"
+msgstr "下一页"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "No connections configured yet. Add SMTP or an API provider to start sending."
+msgstr "尚未配置发信通道，请先添加 SMTP 或第三方发信服务。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "No custom connections yet. Currently using server default ({0})."
+msgstr "暂未添加通道，当前使用服务器默认通道（{0}）。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "No emails sent in the last 30 days."
+msgstr "近 30 天暂无发信记录。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "No logs yet."
+msgstr "暂无发送日志。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "None"
+msgstr "不加密"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Not configured"
+msgstr "未配置"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Operation failed."
+msgstr "操作失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Optional display name"
+msgstr "留空使用全局设置"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Optional, e.g. @alerts.example.com"
+msgstr "如 @alerts.example.com"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Optional: match sender email or @domain to use this connection."
+msgstr "可选：按发件邮箱或 @域名优先走此通道。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Override sender address across all outgoing site emails."
+msgstr "统一使用默认发件邮箱，避免因域名未认证被拒收。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Override sender display name across all outgoing site emails."
+msgstr "统一使用默认发件人名称。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Overview"
+msgstr "概览"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Page {0} of {1}"
+msgstr "第 {0} / {1} 页"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Password"
+msgstr "密码"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Port"
+msgstr "端口"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Previous"
+msgstr "上一页"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Primary"
+msgstr "主通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Primary Connection"
+msgstr "当前主通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Primary connection (default)"
+msgstr "默认主通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Primary connection updated."
+msgstr "已设为主通道。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Processing…"
+msgstr "处理中…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Provider"
+msgstr "服务商"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Queued"
+msgstr "排队中"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Ready"
+msgstr "已就绪"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Recent Failures"
+msgstr "最近失败"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Refresh"
+msgstr "刷新"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Refreshing…"
+msgstr "刷新中…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Region"
+msgstr "区域"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Require SMTP authentication"
+msgstr "需要身份认证"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Required for previewing and resending emails from logs."
+msgstr "开启后可在日志中预览正文和一键重发。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Resend"
+msgstr "重发"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Resending…"
+msgstr "重发中…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Retrying"
+msgstr "重试中"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Role"
+msgstr "角色"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Route: {0}"
+msgstr "路由：{0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "SMTP"
+msgstr "通用 SMTP"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "SMTP Host"
+msgstr "SMTP 服务器"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Save Changes"
+msgstr "保存更改"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Save Email Content"
+msgstr "保存邮件正文"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Save Settings"
+msgstr "保存设置"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Save failed"
+msgstr "保存失败"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Saved"
+msgstr "已保存"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Saved at {0}"
+msgstr "已保存于 {0}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Saving…"
+msgstr "保存中…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Search logs"
+msgstr "搜索日志"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Search recipient, subject, or error…"
+msgstr "搜索收件人、主题或错误信息…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Security token expired. Reload the page and try again."
+msgstr "安全令牌失效，请刷新页面后重试。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Send Test Email"
+msgstr "发送测试邮件"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Send To"
+msgstr "收件邮箱"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Send a direct test email immediately and inspect delivery diagnostics."
+msgstr "立即直连发送测试邮件，实时查看投递结果与错误信息。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sender & Logging"
+msgstr "发件策略与日志"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sender Route"
+msgstr "发件匹配路由"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sending Domain"
+msgstr "发信域名"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sending…"
+msgstr "发送中…"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sent"
+msgstr "已发送"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sent (30 Days)"
+msgstr "近 30 天已发送"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sent (7 Days)"
+msgstr "近 7 天已发送"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Server Default"
+msgstr "服务器默认"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Server Token"
+msgstr "Server Token"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Service unavailable. Reload the page and try again."
+msgstr "接口暂不可用，请刷新页面后重试。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Set Fallback"
+msgstr "设为备用"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Set Primary"
+msgstr "设为主通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Set as primary"
+msgstr "设为主通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Set to 0 to keep logs indefinitely."
+msgstr "填 0 表示永久保留。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Settings saved."
+msgstr "设置已保存。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Singapore (ap-southeast-1)"
+msgstr "新加坡（ap-southeast-1）"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Standby"
+msgstr "已启用"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Status"
+msgstr "状态"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Subject"
+msgstr "邮件主题"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Sydney (ap-southeast-2)"
+msgstr "悉尼（ap-southeast-2）"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Test Email"
+msgstr "测试发信"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Test Failed"
+msgstr "测试失败"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Test Sent"
+msgstr "测试成功"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Test email sent successfully."
+msgstr "测试邮件已发送成功。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Test failed."
+msgstr "测试失败。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Time"
+msgstr "时间"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Timeout (seconds)"
+msgstr "超时时间（秒）"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "To"
+msgstr "收件人"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Today {0} · Fallback {1}"
+msgstr "今日 {0} · 备用接管 {1}"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "US (api.mailgun.net)"
+msgstr "美国（api.mailgun.net）"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Used when an email does not specify a sender address."
+msgstr "邮件未指定发件地址时自动使用。"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Username"
+msgstr "用户名"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "View"
+msgstr "查看"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "e.g. Primary SMTP"
+msgstr "例如：主力 SMTP"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "{0} connections"
+msgstr "共 {0} 个通道"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "{0} items"
+msgstr "共 {0} 条"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Required after changing provider or endpoint"
+msgstr "更改服务商或服务端点后需重新填写密钥"
+
+#: plugins/Mailer/wwwroot/admin/mailer.js
+msgid "Body is omitted for account security emails."
+msgstr "出于安全保护，账户重置与设密邮件不保存正文内容。"
+
+msgid "Invalid JSON request body."
+msgstr "请求 JSON 格式无效。"
+
+msgid "Request body is empty."
+msgstr "请求内容为空。"
+
+msgid "Settings were modified by another session. Please refresh and try again."
+msgstr "设置已被其他会话修改，请刷新页面后重试。"
+
+msgid "Default From Email address is invalid."
+msgstr "默认发件邮箱格式无效。"
+
+msgid "Default Reply-To email address is invalid."
+msgstr "默认回复邮箱格式无效。"
+
+msgid "Log retention days must be between 0 and 3650."
+msgstr "日志保留天数须在 0 到 3650 之间。"
+
+msgid "Maximum number of mail connections (20) reached."
+msgstr "发信通道数量已达上限（20 条）。"
+
+msgid "Mail connection not found."
+msgstr "找不到指定的发信通道。"
+
+msgid "Unsupported mail provider."
+msgstr "不支持的发信服务商类型。"
+
+msgid "Connection name is required."
+msgstr "通道名称不能为空。"
+
+msgid "Connection From Email address is invalid."
+msgstr "通道发件邮箱格式无效。"
+
+msgid "SMTP host is invalid."
+msgstr "SMTP 服务器地址无效。"
+
+msgid "SMTP port must be between 1 and 65535."
+msgstr "SMTP 端口须在 1 到 65535 之间。"
+
+msgid "SMTP encryption mode is invalid."
+msgstr "SMTP 加密方式无效。"
+
+msgid "Mailgun sending domain is invalid."
+msgstr "Mailgun 发信域名无效。"
+
+msgid "Aliyun AccessKey ID is required."
+msgstr "请填写阿里云 AccessKey ID。"
+
+msgid "This connection's secret is managed by server configuration and cannot be reassigned to a different provider or endpoint."
+msgstr "该通道密钥由服务端配置托管，不允许更改服务商或服务端点。"
+
+msgid "API key or password format is invalid."
+msgstr "密钥或密码格式无效。"
+
+msgid "Aliyun AccessKey Secret is required."
+msgstr "请填写阿里云 AccessKey Secret。"
+
+msgid "Provider API key is required."
+msgstr "请填写服务商 API 密钥。"
+
+msgid "SMTP username is required when authentication is enabled."
+msgstr "开启 SMTP 认证时请填写用户名。"
+
+msgid "Changing the SMTP host or port requires re-entering the SMTP password."
+msgstr "修改 SMTP 服务器地址或端口后，请重新输入 SMTP 密码。"
+
+msgid "Enable this connection before assigning it as primary or fallback."
+msgstr "请先启用该通道再设为主通道或备用通道。"
+
+msgid "Fallback connection cannot be the same as the primary connection."
+msgstr "备用通道不能与主通道相同。"
+
+msgid "Sender domain route is invalid (example: @alerts.example.com)."
+msgstr "发件域名路由格式无效（示例：@alerts.example.com）。"
+
+msgid "Sender route must be a full email address or @domain."
+msgstr "发件匹配规则须为完整邮箱或 @域名。"
+
+msgid "Mail log entry not found."
+msgstr "找不到对应的邮件日志。"
+
+msgid "Account security emails cannot be resent from logs."
+msgstr "账户安全类邮件不支持从日志中重发。"
+
+msgid "This email is still queued or retrying delivery."
+msgstr "该邮件仍在排队或重试投递中，请稍后再试。"
+
+msgid "This log entry does not have a complete saved body or recipient list and cannot be resent."
+msgstr "该日志未保存完整正文或缺少收件人，无法重发。"
+
+msgid "Email could not be queued for delivery."
+msgstr "邮件未能进入发送队列。"
+
+msgid "Recipient email address is invalid."
+msgstr "收件人邮箱格式无效。"
+
+msgid "Please enter a recipient email address."
+msgstr "请输入收件人邮箱。"
+
+msgid "[{0}] Test Email"
+msgstr "[{0}] 测试邮件"
+
+msgid "This is a test email from {0} ({1}).\nReceiving this message confirms that your email delivery configuration is working properly."
+msgstr "这是一封来自 {0}（{1}）的测试邮件。\n收到此邮件说明您的邮件发送通道已正确配置。"
+
+msgid "{0} Mail Test"
+msgstr "{0} 邮件测试"
+
+msgid "This is a test email from {0}."
+msgstr "这是一封来自 {0} 的测试邮件。"
+
+msgid "Receiving this message confirms that your mail channel is configured correctly and ready to deliver system notifications and password reset emails."
+msgstr "收到此邮件说明您的发信通道配置正确，可以正常发送系统通知与找回密码邮件。"
+
+msgid "No mail connection is configured yet. Please add and enable a connection first."
+msgstr "当前未配置任何可用发信通道，请先添加并启用一个通道。"

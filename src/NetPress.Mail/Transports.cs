@@ -9,6 +9,13 @@ namespace NetPress.Mail;
 /// <summary>把 <see cref="MailMessage"/> 变成 MIME。</summary>
 internal static class Mime
 {
+    private static readonly HashSet<string> ReservedHeaders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "From", "To", "Cc", "Bcc", "Reply-To", "Sender", "Return-Path", "Delivered-To", "Received",
+        "Subject", "Date", "Message-Id", "Content-Type", "MIME-Version", "Content-Transfer-Encoding",
+        "Content-Disposition", "X-NetPress-Mail",
+    };
+
     public static MimeMessage Build(MailMessage message)
     {
         var mime = new MimeMessage();
@@ -22,12 +29,28 @@ internal static class Mime
             mime.To.Add(Address(to));
         }
 
+        if (message.Cc is { Count: > 0 })
+        {
+            foreach (var cc in message.Cc)
+            {
+                mime.Cc.Add(Address(cc));
+            }
+        }
+
+        if (message.Bcc is { Count: > 0 })
+        {
+            foreach (var bcc in message.Bcc)
+            {
+                mime.Bcc.Add(Address(bcc));
+            }
+        }
+
         if (message.ReplyTo is { } replyTo)
         {
             mime.ReplyTo.Add(Address(replyTo));
         }
 
-        mime.Subject = message.Subject;
+        mime.Subject = SanitizeHeaderValue(message.Subject);
         var body = new BodyBuilder { TextBody = message.TextBody };
         if (!string.IsNullOrEmpty(message.HtmlBody))
         {
@@ -37,17 +60,69 @@ internal static class Mime
         mime.Body = body.ToMessageBody();
         if (!string.IsNullOrEmpty(message.Kind))
         {
-            mime.Headers.Add("X-NetPress-Mail", message.Kind);
+            mime.Headers.Add("X-NetPress-Mail", SanitizeHeaderValue(message.Kind));
+        }
+
+        if (message.Headers is { Count: > 0 })
+        {
+            foreach (var (key, value) in message.Headers)
+            {
+                var trimmed = key?.Trim();
+                if (string.IsNullOrWhiteSpace(trimmed)
+                    || ReservedHeaders.Contains(trimmed)
+                    || trimmed.StartsWith("Resent-", StringComparison.OrdinalIgnoreCase)
+                    || HasControlChars(trimmed))
+                {
+                    continue;
+                }
+
+                mime.Headers.Add(trimmed, SanitizeHeaderValue(value));
+            }
         }
 
         return mime;
     }
 
-    private static MailboxAddress Address(MailAddress address) => new(address.Name ?? "", address.Address);
+    public static (MailboxAddress Sender, List<MailboxAddress> Recipients) BuildEnvelope(MailMessage message)
+    {
+        var sender = message.From is { } from
+            ? Address(from)
+            : throw new InvalidOperationException("邮件缺少发件人地址。");
+        var recipients = new List<MailboxAddress>(message.To.Count + (message.Cc?.Count ?? 0) + (message.Bcc?.Count ?? 0));
+        foreach (var to in message.To)
+        {
+            recipients.Add(Address(to));
+        }
+
+        if (message.Cc is { Count: > 0 })
+        {
+            foreach (var cc in message.Cc)
+            {
+                recipients.Add(Address(cc));
+            }
+        }
+
+        if (message.Bcc is { Count: > 0 })
+        {
+            foreach (var bcc in message.Bcc)
+            {
+                recipients.Add(Address(bcc));
+            }
+        }
+
+        return (sender, recipients);
+    }
+
+    private static MailboxAddress Address(MailAddress address) => new(SanitizeHeaderValue(address.Name ?? ""), SanitizeHeaderValue(address.Address));
+
+    private static string SanitizeHeaderValue(string value) =>
+        value.Replace("\r", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal);
+
+    private static bool HasControlChars(string value) => value.Any(static c => c < 0x21 || c == ':' || c > 0x7E);
 }
 
 /// <summary>SMTP 传输（MailKit）。每封邮件连一次、发完断开；不保持长连接。</summary>
-public sealed class SmtpMailTransport : IMailTransport
+public sealed class SmtpMailTransport : IHostMailTransport
 {
     private readonly MailOptions _options;
     private readonly ILogger<SmtpMailTransport> _logger;
@@ -70,11 +145,21 @@ public sealed class SmtpMailTransport : IMailTransport
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_options.ResolvedHost);
 
     /// <inheritdoc />
-    public async Task DeliverAsync(MailMessage message, CancellationToken cancellationToken = default)
+    public MailAddress? DefaultFrom => string.IsNullOrWhiteSpace(_options.FromAddress)
+        ? null
+        : new MailAddress(_options.FromAddress, string.IsNullOrWhiteSpace(_options.FromName) ? null : _options.FromName);
+
+    /// <inheritdoc />
+    public async Task DeliverAsync(MailMessage message, CancellationToken cancellationToken = default) =>
+        _ = await DeliverWithResultAsync(message, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<MailDeliveryResult> DeliverWithResultAsync(MailMessage message, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
         var host = _options.ResolvedHost ?? throw new InvalidOperationException("没有配置 SMTP 主机。");
         var mime = Mime.Build(message);
+        var (sender, recipients) = Mime.BuildEnvelope(message);
         using var client = new SmtpClient { Timeout = Math.Max(1, _options.TimeoutSeconds) * 1000 };
         var security = _options.Security switch
         {
@@ -90,14 +175,15 @@ public sealed class SmtpMailTransport : IMailTransport
             await client.AuthenticateAsync(_options.UserName, _options.Password ?? "", cancellationToken);
         }
 
-        await client.SendAsync(mime, cancellationToken);
+        await client.SendAsync(mime, sender, recipients, cancellationToken);
         await client.DisconnectAsync(quit: true, cancellationToken);
         MailLog.Delivered(_logger, Name, message.Kind, message.To.Count, message.Subject);
+        return new MailDeliveryResult(Name, mime.MessageId) { EffectiveFrom = message.From };
     }
 }
 
 /// <summary>投递目录传输：每封邮件写成一个 .eml 文件（文件名按时间排序），给开发（没有 SMTP）与端到端测试用。</summary>
-public sealed class PickupDirectoryMailTransport : IMailTransport
+public sealed class PickupDirectoryMailTransport : IHostMailTransport
 {
     private readonly MailOptions _options;
     private readonly ILogger<PickupDirectoryMailTransport> _logger;
@@ -123,11 +209,20 @@ public sealed class PickupDirectoryMailTransport : IMailTransport
     /// <inheritdoc />
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_options.PickupDirectory);
 
+    /// <inheritdoc />
+    public MailAddress? DefaultFrom => string.IsNullOrWhiteSpace(_options.FromAddress)
+        ? null
+        : new MailAddress(_options.FromAddress, string.IsNullOrWhiteSpace(_options.FromName) ? null : _options.FromName);
+
     /// <summary>投递目录的绝对路径。</summary>
     public string Directory => Path.GetFullPath(_options.PickupDirectory ?? throw new InvalidOperationException("没有配置投递目录。"));
 
     /// <inheritdoc />
-    public async Task DeliverAsync(MailMessage message, CancellationToken cancellationToken = default)
+    public async Task DeliverAsync(MailMessage message, CancellationToken cancellationToken = default) =>
+        _ = await DeliverWithResultAsync(message, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<MailDeliveryResult> DeliverWithResultAsync(MailMessage message, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
         var directory = Directory;
@@ -137,11 +232,12 @@ public sealed class PickupDirectoryMailTransport : IMailTransport
         var path = Path.Combine(directory, $"{stamp}-{Guid.NewGuid():N}.eml");
         await mime.WriteToAsync(path, cancellationToken);
         MailLog.Delivered(_logger, Name, message.Kind, message.To.Count, message.Subject);
+        return new MailDeliveryResult(Name, mime.MessageId) { EffectiveFrom = message.From };
     }
 }
 
 /// <summary>没有配置传输时的占位：<see cref="IsConfigured"/> 为假，<see cref="IMailer"/> 看到它就不排队。</summary>
-public sealed class NullMailTransport : IMailTransport
+public sealed class NullMailTransport : IHostMailTransport
 {
     /// <inheritdoc />
     public string Name => "none";

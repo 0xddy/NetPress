@@ -1,0 +1,265 @@
+/* 布局补充仅作用于邮件插件挂载点；色彩、标签页、表单、表格、徽标与对话框均复用 NetPress NPUI。 */
+.mailer-admin,
+.mailer-panels,
+.mailer-panel,
+.mailer-form,
+.mailer-stack {
+  display: grid;
+  gap: var(--npa-sp-4);
+  min-width: 0;
+}
+
+.mailer-admin {
+  max-width: 62rem;
+}
+
+.mailer-admin [hidden],
+.mailer-panel[hidden] {
+  display: none;
+}
+
+.mailer-status:empty {
+  display: none;
+}
+
+.mailer-tabs {
+  margin: 0;
+  gap: 2px;
+}
+
+.mailer-tabs .np-tabs__item {
+  position: relative;
+  padding: 10px 16px 12px;
+  color: var(--npa-text-2);
+  font-weight: var(--npa-fw-medium, 500);
+}
+
+.mailer-tabs .np-tabs__item.is-current,
+.mailer-tabs .np-tabs__item[aria-selected="true"],
+.mailer-tabs .np-tabs__item[aria-current="page"] {
+  color: var(--npa-accent);
+  font-weight: var(--npa-fw-semibold);
+  box-shadow: none;
+}
+
+.mailer-tabs .np-tabs__item.is-current::after,
+.mailer-tabs .np-tabs__item[aria-selected="true"]::after,
+.mailer-tabs .np-tabs__item[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: var(--npa-accent);
+  pointer-events: none;
+}
+
+.mailer-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--npa-sp-3);
+}
+
+.mailer-stat {
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-lg);
+  background: var(--npa-surface);
+  padding: var(--npa-sp-3) var(--npa-sp-4);
+  display: grid;
+  gap: var(--npa-sp-1);
+  min-width: 0;
+}
+
+.mailer-stat__label {
+  font-size: var(--npa-fs-sm);
+  color: var(--npa-text-3);
+}
+
+.mailer-stat__value {
+  font-size: var(--npa-fs-2xl);
+  font-weight: var(--npa-fw-semibold);
+  color: var(--npa-text-heading);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mailer-stat__sub {
+  font-size: var(--npa-fs-xs);
+  color: var(--npa-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.mailer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--npa-sp-2);
+  min-width: 0;
+}
+
+.mailer-admin .np-settings__row {
+  grid-template-columns: 220px minmax(0, 1fr);
+  column-gap: var(--npa-sp-8);
+}
+
+.mailer-admin .np-settings__label {
+  padding: 18px 0;
+}
+
+.mailer-admin .np-settings__control {
+  padding: 14px 0;
+}
+
+.mailer-admin .np-settings__control > .mailer-number {
+  width: 9rem;
+  max-width: 100%;
+}
+
+.mailer-admin .np-card__head .mailer-head-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+
+.mailer-admin .np-table .np-col-time {
+  white-space: nowrap;
+}
+
+.mailer-cell-main {
+  max-width: 28rem;
+  overflow-wrap: anywhere;
+}
+
+.mailer-error-text {
+  margin-top: 4px;
+  color: var(--npa-danger-fg);
+  font-size: var(--npa-fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.mailer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mailer-pager-label {
+  padding: 0 6px;
+  font-size: var(--npa-fs-md);
+  color: var(--npa-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.mailer-dialog-form {
+  display: grid;
+  gap: var(--npa-sp-3);
+}
+
+.mailer-dialog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--npa-sp-3);
+}
+
+.mailer-dialog-grid .np-input,
+.mailer-dialog-grid .np-select,
+.mailer-dialog-form .np-input,
+.mailer-dialog-form .np-select {
+  width: 100%;
+}
+
+.mailer-dialog-check {
+  display: flex;
+  align-items: center;
+  gap: var(--npa-sp-2);
+  padding-top: 4px;
+}
+
+.mailer-preview-meta {
+  display: grid;
+  gap: 6px;
+  padding: var(--npa-sp-3);
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-md);
+  background: var(--npa-surface-subtle);
+  font-size: var(--npa-fs-sm);
+}
+
+.mailer-preview-meta-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--npa-sp-2);
+}
+
+.mailer-preview-meta-key {
+  color: var(--npa-text-3);
+}
+
+.mailer-preview-frame {
+  width: 100%;
+  height: 22rem;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-md);
+  background: #ffffff;
+}
+
+.mailer-preview-text {
+  margin: 0;
+  padding: var(--npa-sp-3);
+  max-height: 22rem;
+  overflow: auto;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-md);
+  background: var(--npa-surface-subtle);
+  font-family: var(--npa-font-mono);
+  font-size: var(--npa-fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mailer-test-result:empty {
+  display: none;
+}
+
+.mailer-test-box {
+  display: grid;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-3) var(--npa-sp-4);
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-lg);
+  background: var(--npa-surface-subtle);
+}
+
+@media (max-width: 782px) {
+  .mailer-tabs .np-tabs__item {
+    padding: 8px 12px;
+  }
+
+  .mailer-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mailer-admin .np-settings__row {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .mailer-admin .np-settings__label {
+    padding: var(--npa-sp-2) 0 0;
+  }
+
+  .mailer-admin .np-settings__control {
+    padding: var(--npa-sp-2) 0 var(--npa-sp-3);
+  }
+
+  .mailer-dialog-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
