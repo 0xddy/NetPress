@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Kernel.Shells;
+using NetPress.Search;
 
 namespace NetPress.Jobs;
 
@@ -45,6 +46,9 @@ public static class ServiceCollectionExtensions
             registry.AddRecurring<CleanupTrashJob>(CoreJobs.CleanupTrash, "0 3 * * *");
             registry.AddRecurring<PruneJobsJob>(CoreJobs.Prune, "15 3 * * *");
             registry.Add<ReindexFieldsHandler, ReindexFields>(CoreJobs.ReindexFields, maxAttempts: 3);
+            registry.Add<SearchIndexJobHandler, SearchIndexJobPayload>(SearchJobs.Index, maxAttempts: 5);
+            registry.Add<SearchDeleteJobHandler, SearchDeleteJobPayload>(SearchJobs.Delete, maxAttempts: 5);
+            registry.Add<SearchRebuildJobHandler, SearchRebuildJobPayload>(SearchJobs.Rebuild, maxAttempts: 3);
             registries.Add(typeof(IJobRegistry), registry, RegistrySet.CorePluginId);
         }
     }

@@ -214,6 +214,18 @@ public static class ServiceCollectionExtensions
 
             var commands = registries.Get<IAdminCommandRegistry>();
             commands.Add(new AdminCommand { Id = "plugins:check-updates", Label = I18n.Mark("ServiceCollectionExtensions.CheckForPluginUpdates"), Url = AdminPaths.PluginUpdates, Icon = "refresh", Group = I18n.Mark("CommandPalette.Command"), Capabilities = [Capabilities.SitePlugins] });
+
+            var pages = registries.Get<IAdminPageRegistry>();
+            pages.Module(new AdminModulePage
+            {
+                Url = "/admin/search-engines/index",
+                Title = I18n.Mark("AdminSettings.SearchIndex"),
+                Module = "/_content/NetPress.Admin/pages/search-index.js",
+                Style = "/_content/NetPress.Admin/pages/search-index.css",
+                Capabilities = [Capabilities.SiteSettings],
+                SettingsGroup = AdminSettingsGroups.SearchEngines,
+                PluginId = "netpress",
+            });
         }
     }
 

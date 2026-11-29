@@ -1,0 +1,4 @@
+.np-ms__key-row {
+  display: grid;
+  gap: var(--npa-sp-2);
+}

@@ -4,6 +4,7 @@ using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
 using NetPress.Mail;
+using NetPress.Search;
 
 namespace NetPress.Admin.Services;
 
@@ -89,7 +90,7 @@ public sealed record SiteHealthReport(IReadOnlyList<SiteHealthCheck> Checks)
 /// 运行时是否安全模式、插件熔断 / 故障、失败的任务、邮件有没有配置、未回收的旧运行时与插件上下文、可用更新、钩子出错、构建告警、插件目录问题。
 /// 只读内核快照，不刷新插件目录（刷新是诊断页自己的事）。请求作用域。
 /// </summary>
-public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states, IPluginUpdater updater, IPluginCatalog catalog, IJobQueue jobs, IMailTransport mail, TimeProvider time, IStringLocalizer translator)
+public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states, IPluginUpdater updater, IPluginCatalog catalog, IJobQueue jobs, IMailTransport mail, TimeProvider time, IStringLocalizer translator, ISearchIndexManager? search = null)
 {
     /// <summary>「性能」徽标。</summary>
     public string Performance => translator["SiteHealth.Performance"].Value;
@@ -114,6 +115,9 @@ public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states
 
         /// <summary>邮件发送。</summary>
         public const string Mail = "mail";
+
+        /// <summary>全文搜索引擎。</summary>
+        public const string Search = "search";
 
         /// <summary>未回收的旧运行时与插件上下文。</summary>
         public const string Memory = "memory";
@@ -181,6 +185,17 @@ public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states
             ? new SiteHealthCheck(Keys.Mail, translator["SiteHealth.EmailIsSentThrough", mail.Name].Value, SiteHealthSeverity.Good, Performance, [translator["SiteHealth.PasswordRecoveryNewUserAndCommentNotificationsAllUseThis"].Value])
             : new SiteHealthCheck(Keys.Mail, translator["SiteHealth.EmailSendingIsNotConfigured"].Value, SiteHealthSeverity.Recommended, Performance,
                 [translator["SiteHealth.EmailCanOnlyBeSentAfterMailHostOrMail"].Value]));
+
+        if (search is not null)
+        {
+            var searchStatus = await search.GetStatusAsync(cancellationToken);
+            var docCount = searchStatus.DocumentCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "0";
+            checks.Add(searchStatus.Healthy
+                ? new SiteHealthCheck(Keys.Search, translator["SiteHealth.SearchEngineHealthy", searchStatus.Provider].Value, SiteHealthSeverity.Good, Performance,
+                    [translator["SiteHealth.SearchEngineHealthyDetail", searchStatus.Provider, docCount].Value])
+                : new SiteHealthCheck(Keys.Search, translator["SiteHealth.SearchEngineUnhealthy", searchStatus.Provider].Value, SiteHealthSeverity.Recommended, Performance,
+                    [translator["SiteHealth.SearchEngineUnhealthyDetail", searchStatus.Message ?? translator["SiteHealth.UnknownReason"].Value].Value]));
+        }
 
         var leaked = diagnostics.Loader.CountLeaked(time.GetUtcNow(), PluginLoader.LeakGracePeriod);
         var lingering = new List<string>(2);

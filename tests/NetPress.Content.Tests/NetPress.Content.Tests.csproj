@@ -9,6 +9,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../plugins/AntiSpam/NetPress.Plugins.AntiSpam.csproj" />
     <ProjectReference Include="../../plugins/Mailer/NetPress.Plugins.Mailer.csproj" />
+    <ProjectReference Include="../../plugins/Meilisearch/NetPress.Plugins.Meilisearch.csproj" />
     <ProjectReference Include="../../plugins/Redirection/NetPress.Plugins.Redirection.csproj" />
     <ProjectReference Include="../../plugins/RedisCache/NetPress.Plugins.RedisCache.csproj" />
     <ProjectReference Include="../../plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj" />
@@ -39,6 +40,7 @@
     <ProjectReference Include="../../modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Feeds/NetPress.Modules.Feeds.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Sitemaps/NetPress.Modules.Sitemaps.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Notifications/NetPress.Modules.Notifications.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />

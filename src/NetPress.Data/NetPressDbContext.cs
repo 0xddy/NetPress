@@ -117,6 +117,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>可查询字段的索引行。</summary>
     public DbSet<ContentFieldIndexRecord> ContentFieldIndex => Set<ContentFieldIndexRecord>();
 
+    /// <summary>全文检索派生索引行。</summary>
+    public DbSet<SearchDocumentRecord> SearchDocuments => Set<SearchDocumentRecord>();
+
     /// <summary>术语。</summary>
     public DbSet<TermRecord> Terms => Set<TermRecord>();
 
@@ -600,6 +603,27 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             audit.HasIndex(static a => a.At);
             audit.HasIndex(static a => a.UserId);
             audit.HasIndex(static a => new { a.ObjectType, a.ObjectId });
+        });
+
+        builder.Entity<SearchDocumentRecord>(search =>
+        {
+            search.ToTable("search_documents");
+            search.HasKey(static s => s.ContentId);
+            search.Property(static s => s.ContentId).ValueGeneratedNever();
+            search.Property(static s => s.Type).HasMaxLength(64).IsRequired();
+            search.Property(static s => s.Status).HasMaxLength(32).IsRequired();
+            search.Property(static s => s.Locale).HasMaxLength(32).IsRequired();
+            search.Property(static s => s.Slug).HasMaxLength(200).IsRequired();
+            search.Property(static s => s.Title).HasMaxLength(500).IsRequired();
+            search.Property(static s => s.TitleTokens).IsRequired();
+            search.Property(static s => s.TermsTokens).IsRequired();
+            search.Property(static s => s.ExcerptTokens).IsRequired();
+            search.Property(static s => s.BodyTokens).IsRequired();
+            search.Property(static s => s.PlainText).IsRequired();
+            search.HasOne<ContentRecord>().WithOne().HasForeignKey<SearchDocumentRecord>(static s => s.ContentId).OnDelete(DeleteBehavior.Cascade);
+            search.HasIndex(static s => new { s.Type, s.Status, s.PublishedAt });
+            search.HasIndex(static s => s.AuthorId);
+            search.HasIndex(static s => s.Locale);
         });
 
         builder.UseSnakeCaseNames();

@@ -72,6 +72,7 @@
     <Project Path="plugins/AntiSpam/NetPress.Plugins.AntiSpam.csproj" />
     <Project Path="plugins/WebMonitor/NetPress.Plugins.WebMonitor.csproj" />
     <Project Path="plugins/Mailer/NetPress.Plugins.Mailer.csproj" />
+    <Project Path="plugins/Meilisearch/NetPress.Plugins.Meilisearch.csproj" />
     <Project Path="plugins/QueryMonitor/NetPress.Plugins.QueryMonitor.csproj" />
     <Project Path="plugins/SeoTools/NetPress.Plugins.SeoTools.csproj" />
     <Project Path="plugins/Redirection/NetPress.Plugins.Redirection.csproj" />

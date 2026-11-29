@@ -4456,3 +4456,512 @@ override NetPress.Admin.AdminAsset.ToString() -> string!
 static NetPress.Admin.AdminAsset.operator !=(NetPress.Admin.AdminAsset? left, NetPress.Admin.AdminAsset? right) -> bool
 static NetPress.Admin.AdminAsset.operator ==(NetPress.Admin.AdminAsset? left, NetPress.Admin.AdminAsset? right) -> bool
 static readonly NetPress.Admin.AdminHooks.Assets -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IList<NetPress.Admin.AdminAsset!>!, NetPress.Admin.AdminMenuArgs!>!
+NetPress.Search.IHostSearchProvider
+NetPress.Search.ISearchDocumentBuilder
+NetPress.Search.ISearchDocumentBuilder.BuildAsync(NetPress.Contents.Content! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Search.SearchDocument?>!
+NetPress.Search.ISearchDocumentBuilder.BuildByIdAsync(long contentId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Search.SearchDocument?>!
+NetPress.Search.ISearchIndexManager
+NetPress.Search.ISearchIndexManager.DeleteContentAsync(long contentId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Search.ISearchIndexManager.EnqueueDeleteAsync(long contentId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Search.ISearchIndexManager.EnqueueIndexAsync(long contentId, int? expectedVersion = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Search.ISearchIndexManager.EnqueueRebuildAsync(string? type = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Search.ISearchIndexManager.GetStatusAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Search.SearchIndexStatus!>!
+NetPress.Search.ISearchIndexManager.IndexContentAsync(long contentId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Search.ISearchIndexManager.RebuildAsync(string? type = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Search.SearchRebuildResult!>!
+NetPress.Search.ISearchProvider
+NetPress.Search.ISearchProvider.Capabilities.get -> NetPress.Search.SearchCapabilities!
+NetPress.Search.ISearchProvider.CheckHealthAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Search.SearchProviderHealth!>!
+NetPress.Search.ISearchProvider.ClearAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Search.ISearchProvider.DeleteAsync(System.Collections.Generic.IReadOnlyList<long>! contentIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Search.ISearchProvider.IndexAsync(System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchDocument!>! documents, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Search.ISearchProvider.Name.get -> string!
+NetPress.Search.ISearchProvider.SearchAsync(NetPress.Search.SearchRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Search.SearchResult!>!
+NetPress.Search.ISearchProvider.SuggestAsync(NetPress.Search.SearchSuggestRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchSuggestion!>!>!
+NetPress.Search.ISearchTokenizer
+NetPress.Search.ISearchTokenizer.ParseQuery(string? query) -> NetPress.Search.SearchParsedQuery!
+NetPress.Search.ISearchTokenizer.TokenizeForIndex(string? text) -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Search.ISearchTokenizer.TokenizeForQuery(string? text) -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Search.SearchCapabilities
+NetPress.Search.SearchCapabilities.<Clone>$() -> NetPress.Search.SearchCapabilities!
+NetPress.Search.SearchCapabilities.Equals(NetPress.Search.SearchCapabilities? other) -> bool
+NetPress.Search.SearchCapabilities.SearchCapabilities() -> void
+NetPress.Search.SearchCapabilities.SupportsPrivateVisibility.get -> bool
+NetPress.Search.SearchCapabilities.SupportsPrivateVisibility.init -> void
+NetPress.Search.SearchCapabilities.SupportsSnippets.get -> bool
+NetPress.Search.SearchCapabilities.SupportsSnippets.init -> void
+NetPress.Search.SearchCapabilities.SupportsSuggestions.get -> bool
+NetPress.Search.SearchCapabilities.SupportsSuggestions.init -> void
+NetPress.Search.SearchCapabilities.SupportsTransactionalIndexing.get -> bool
+NetPress.Search.SearchCapabilities.SupportsTransactionalIndexing.init -> void
+NetPress.Search.SearchCapabilities.SupportsTypoTolerance.get -> bool
+NetPress.Search.SearchCapabilities.SupportsTypoTolerance.init -> void
+NetPress.Search.SearchDeleteJobPayload
+NetPress.Search.SearchDeleteJobPayload.ContentId.get -> long
+NetPress.Search.SearchDeleteJobPayload.ContentId.set -> void
+NetPress.Search.SearchDeleteJobPayload.SearchDeleteJobPayload() -> void
+NetPress.Search.SearchDocument
+NetPress.Search.SearchDocument.<Clone>$() -> NetPress.Search.SearchDocument!
+NetPress.Search.SearchDocument.AuthorId.get -> long?
+NetPress.Search.SearchDocument.AuthorId.init -> void
+NetPress.Search.SearchDocument.AuthorName.get -> string?
+NetPress.Search.SearchDocument.AuthorName.init -> void
+NetPress.Search.SearchDocument.Body.get -> string!
+NetPress.Search.SearchDocument.Body.init -> void
+NetPress.Search.SearchDocument.ContentId.get -> long
+NetPress.Search.SearchDocument.ContentId.init -> void
+NetPress.Search.SearchDocument.Equals(NetPress.Search.SearchDocument? other) -> bool
+NetPress.Search.SearchDocument.Excerpt.get -> string?
+NetPress.Search.SearchDocument.Excerpt.init -> void
+NetPress.Search.SearchDocument.Excluded.get -> bool
+NetPress.Search.SearchDocument.Excluded.init -> void
+NetPress.Search.SearchDocument.ExtraText.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Search.SearchDocument.ExtraText.init -> void
+NetPress.Search.SearchDocument.IsProtected.get -> bool
+NetPress.Search.SearchDocument.IsProtected.init -> void
+NetPress.Search.SearchDocument.Locale.get -> string!
+NetPress.Search.SearchDocument.Locale.init -> void
+NetPress.Search.SearchDocument.PublishedAt.get -> System.DateTimeOffset?
+NetPress.Search.SearchDocument.PublishedAt.init -> void
+NetPress.Search.SearchDocument.SearchDocument() -> void
+NetPress.Search.SearchDocument.Slug.get -> string!
+NetPress.Search.SearchDocument.Slug.init -> void
+NetPress.Search.SearchDocument.Status.get -> string!
+NetPress.Search.SearchDocument.Status.init -> void
+NetPress.Search.SearchDocument.Sticky.get -> bool
+NetPress.Search.SearchDocument.Sticky.init -> void
+NetPress.Search.SearchDocument.TermIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Search.SearchDocument.TermIds.init -> void
+NetPress.Search.SearchDocument.TermNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Search.SearchDocument.TermNames.init -> void
+NetPress.Search.SearchDocument.Title.get -> string!
+NetPress.Search.SearchDocument.Title.init -> void
+NetPress.Search.SearchDocument.Type.get -> string!
+NetPress.Search.SearchDocument.Type.init -> void
+NetPress.Search.SearchDocument.UpdatedAt.get -> System.DateTimeOffset
+NetPress.Search.SearchDocument.UpdatedAt.init -> void
+NetPress.Search.SearchDocument.Version.get -> int
+NetPress.Search.SearchDocument.Version.init -> void
+NetPress.Search.SearchDocumentArgs
+NetPress.Search.SearchDocumentArgs.<Clone>$() -> NetPress.Search.SearchDocumentArgs!
+NetPress.Search.SearchDocumentArgs.Content.get -> NetPress.Contents.Content!
+NetPress.Search.SearchDocumentArgs.Content.init -> void
+NetPress.Search.SearchDocumentArgs.Deconstruct(out NetPress.Contents.Content! Content, out System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>! Terms) -> void
+NetPress.Search.SearchDocumentArgs.Equals(NetPress.Search.SearchDocumentArgs? other) -> bool
+NetPress.Search.SearchDocumentArgs.SearchDocumentArgs(NetPress.Contents.Content! Content, System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>! Terms) -> void
+NetPress.Search.SearchDocumentArgs.Terms.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>!
+NetPress.Search.SearchDocumentArgs.Terms.init -> void
+NetPress.Search.SearchDocumentHit
+NetPress.Search.SearchDocumentHit.<Clone>$() -> NetPress.Search.SearchDocumentHit!
+NetPress.Search.SearchDocumentHit.ContentId.get -> long
+NetPress.Search.SearchDocumentHit.ContentId.init -> void
+NetPress.Search.SearchDocumentHit.Deconstruct(out long ContentId, out double Score, out string? Snippet) -> void
+NetPress.Search.SearchDocumentHit.Equals(NetPress.Search.SearchDocumentHit? other) -> bool
+NetPress.Search.SearchDocumentHit.Score.get -> double
+NetPress.Search.SearchDocumentHit.Score.init -> void
+NetPress.Search.SearchDocumentHit.SearchDocumentHit(long ContentId, double Score = 0, string? Snippet = null) -> void
+NetPress.Search.SearchDocumentHit.Snippet.get -> string?
+NetPress.Search.SearchDocumentHit.Snippet.init -> void
+NetPress.Search.SearchHooks
+NetPress.Search.SearchIndexJobPayload
+NetPress.Search.SearchIndexJobPayload.ContentId.get -> long
+NetPress.Search.SearchIndexJobPayload.ContentId.set -> void
+NetPress.Search.SearchIndexJobPayload.ExpectedVersion.get -> int?
+NetPress.Search.SearchIndexJobPayload.ExpectedVersion.set -> void
+NetPress.Search.SearchIndexJobPayload.SearchIndexJobPayload() -> void
+NetPress.Search.SearchIndexStatus
+NetPress.Search.SearchIndexStatus.<Clone>$() -> NetPress.Search.SearchIndexStatus!
+NetPress.Search.SearchIndexStatus.Deconstruct(out string! Provider, out bool Healthy, out long? DocumentCount, out string? Message, out System.DateTimeOffset? LastRebuiltAt, out int? LastRebuildIndexed, out long? LastRebuildElapsedMs) -> void
+NetPress.Search.SearchIndexStatus.DocumentCount.get -> long?
+NetPress.Search.SearchIndexStatus.DocumentCount.init -> void
+NetPress.Search.SearchIndexStatus.Equals(NetPress.Search.SearchIndexStatus? other) -> bool
+NetPress.Search.SearchIndexStatus.Healthy.get -> bool
+NetPress.Search.SearchIndexStatus.Healthy.init -> void
+NetPress.Search.SearchIndexStatus.LastRebuildElapsedMs.get -> long?
+NetPress.Search.SearchIndexStatus.LastRebuildElapsedMs.init -> void
+NetPress.Search.SearchIndexStatus.LastRebuildIndexed.get -> int?
+NetPress.Search.SearchIndexStatus.LastRebuildIndexed.init -> void
+NetPress.Search.SearchIndexStatus.LastRebuiltAt.get -> System.DateTimeOffset?
+NetPress.Search.SearchIndexStatus.LastRebuiltAt.init -> void
+NetPress.Search.SearchIndexStatus.Message.get -> string?
+NetPress.Search.SearchIndexStatus.Message.init -> void
+NetPress.Search.SearchIndexStatus.Provider.get -> string!
+NetPress.Search.SearchIndexStatus.Provider.init -> void
+NetPress.Search.SearchIndexStatus.SearchIndexStatus(string! Provider, bool Healthy, long? DocumentCount, string? Message, System.DateTimeOffset? LastRebuiltAt, int? LastRebuildIndexed, long? LastRebuildElapsedMs) -> void
+NetPress.Search.SearchJobs
+NetPress.Search.SearchParsedQuery
+NetPress.Search.SearchParsedQuery.<Clone>$() -> NetPress.Search.SearchParsedQuery!
+NetPress.Search.SearchParsedQuery.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchQueryTerm!>! Terms) -> void
+NetPress.Search.SearchParsedQuery.Equals(NetPress.Search.SearchParsedQuery? other) -> bool
+NetPress.Search.SearchParsedQuery.Excluded.get -> System.Collections.Generic.IEnumerable<NetPress.Search.SearchQueryTerm!>!
+NetPress.Search.SearchParsedQuery.Positive.get -> System.Collections.Generic.IEnumerable<NetPress.Search.SearchQueryTerm!>!
+NetPress.Search.SearchParsedQuery.SearchParsedQuery(System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchQueryTerm!>! Terms) -> void
+NetPress.Search.SearchParsedQuery.Terms.get -> System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchQueryTerm!>!
+NetPress.Search.SearchParsedQuery.Terms.init -> void
+NetPress.Search.SearchProviderHealth
+NetPress.Search.SearchProviderHealth.<Clone>$() -> NetPress.Search.SearchProviderHealth!
+NetPress.Search.SearchProviderHealth.Deconstruct(out string! Provider, out bool Healthy, out long? DocumentCount, out string? Message) -> void
+NetPress.Search.SearchProviderHealth.DocumentCount.get -> long?
+NetPress.Search.SearchProviderHealth.DocumentCount.init -> void
+NetPress.Search.SearchProviderHealth.Equals(NetPress.Search.SearchProviderHealth? other) -> bool
+NetPress.Search.SearchProviderHealth.Healthy.get -> bool
+NetPress.Search.SearchProviderHealth.Healthy.init -> void
+NetPress.Search.SearchProviderHealth.Message.get -> string?
+NetPress.Search.SearchProviderHealth.Message.init -> void
+NetPress.Search.SearchProviderHealth.Provider.get -> string!
+NetPress.Search.SearchProviderHealth.Provider.init -> void
+NetPress.Search.SearchProviderHealth.SearchProviderHealth(string! Provider, bool Healthy, long? DocumentCount = null, string? Message = null) -> void
+NetPress.Search.SearchQueryArgs
+NetPress.Search.SearchQueryArgs.<Clone>$() -> NetPress.Search.SearchQueryArgs!
+NetPress.Search.SearchQueryArgs.Deconstruct(out string! ProviderName, out System.IServiceProvider! Services) -> void
+NetPress.Search.SearchQueryArgs.Equals(NetPress.Search.SearchQueryArgs? other) -> bool
+NetPress.Search.SearchQueryArgs.ProviderName.get -> string!
+NetPress.Search.SearchQueryArgs.ProviderName.init -> void
+NetPress.Search.SearchQueryArgs.SearchQueryArgs(string! ProviderName, System.IServiceProvider! Services) -> void
+NetPress.Search.SearchQueryArgs.Services.get -> System.IServiceProvider!
+NetPress.Search.SearchQueryArgs.Services.init -> void
+NetPress.Search.SearchQueryTerm
+NetPress.Search.SearchQueryTerm.<Clone>$() -> NetPress.Search.SearchQueryTerm!
+NetPress.Search.SearchQueryTerm.Deconstruct(out string! Text, out bool IsPhrase, out bool IsExcluded) -> void
+NetPress.Search.SearchQueryTerm.Equals(NetPress.Search.SearchQueryTerm? other) -> bool
+NetPress.Search.SearchQueryTerm.IsExcluded.get -> bool
+NetPress.Search.SearchQueryTerm.IsExcluded.init -> void
+NetPress.Search.SearchQueryTerm.IsPhrase.get -> bool
+NetPress.Search.SearchQueryTerm.IsPhrase.init -> void
+NetPress.Search.SearchQueryTerm.SearchQueryTerm(string! Text, bool IsPhrase = false, bool IsExcluded = false) -> void
+NetPress.Search.SearchQueryTerm.Text.get -> string!
+NetPress.Search.SearchQueryTerm.Text.init -> void
+NetPress.Search.SearchRebuildJobPayload
+NetPress.Search.SearchRebuildJobPayload.SearchRebuildJobPayload() -> void
+NetPress.Search.SearchRebuildJobPayload.Type.get -> string?
+NetPress.Search.SearchRebuildJobPayload.Type.set -> void
+NetPress.Search.SearchRebuildResult
+NetPress.Search.SearchRebuildResult.<Clone>$() -> NetPress.Search.SearchRebuildResult!
+NetPress.Search.SearchRebuildResult.Deconstruct(out string! Provider, out int Indexed, out int Skipped, out System.TimeSpan Elapsed) -> void
+NetPress.Search.SearchRebuildResult.Elapsed.get -> System.TimeSpan
+NetPress.Search.SearchRebuildResult.Elapsed.init -> void
+NetPress.Search.SearchRebuildResult.Equals(NetPress.Search.SearchRebuildResult? other) -> bool
+NetPress.Search.SearchRebuildResult.Indexed.get -> int
+NetPress.Search.SearchRebuildResult.Indexed.init -> void
+NetPress.Search.SearchRebuildResult.Provider.get -> string!
+NetPress.Search.SearchRebuildResult.Provider.init -> void
+NetPress.Search.SearchRebuildResult.SearchRebuildResult(string! Provider, int Indexed, int Skipped, System.TimeSpan Elapsed) -> void
+NetPress.Search.SearchRebuildResult.Skipped.get -> int
+NetPress.Search.SearchRebuildResult.Skipped.init -> void
+NetPress.Search.SearchRequest
+NetPress.Search.SearchRequest.<Clone>$() -> NetPress.Search.SearchRequest!
+NetPress.Search.SearchRequest.AuthorIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Search.SearchRequest.AuthorIds.init -> void
+NetPress.Search.SearchRequest.Equals(NetPress.Search.SearchRequest? other) -> bool
+NetPress.Search.SearchRequest.ExcludeAuthorIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Search.SearchRequest.ExcludeAuthorIds.init -> void
+NetPress.Search.SearchRequest.ExcludeIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Search.SearchRequest.ExcludeIds.init -> void
+NetPress.Search.SearchRequest.ExcludeProtected.get -> bool
+NetPress.Search.SearchRequest.ExcludeProtected.init -> void
+NetPress.Search.SearchRequest.ExcludedTermIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Search.SearchRequest.ExcludedTermIds.init -> void
+NetPress.Search.SearchRequest.IncludeSnippets.get -> bool
+NetPress.Search.SearchRequest.IncludeSnippets.init -> void
+NetPress.Search.SearchRequest.Locale.get -> string?
+NetPress.Search.SearchRequest.Locale.init -> void
+NetPress.Search.SearchRequest.Offset.get -> int
+NetPress.Search.SearchRequest.Offset.init -> void
+NetPress.Search.SearchRequest.Order.get -> NetPress.Search.SearchSortOrder
+NetPress.Search.SearchRequest.Order.init -> void
+NetPress.Search.SearchRequest.Page.get -> int
+NetPress.Search.SearchRequest.Page.init -> void
+NetPress.Search.SearchRequest.PageSize.get -> int
+NetPress.Search.SearchRequest.PageSize.init -> void
+NetPress.Search.SearchRequest.PublishedFrom.get -> System.DateTimeOffset?
+NetPress.Search.SearchRequest.PublishedFrom.init -> void
+NetPress.Search.SearchRequest.PublishedUntil.get -> System.DateTimeOffset?
+NetPress.Search.SearchRequest.PublishedUntil.init -> void
+NetPress.Search.SearchRequest.Query.get -> string!
+NetPress.Search.SearchRequest.Query.init -> void
+NetPress.Search.SearchRequest.RequiredTermGroups.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<long>!>!
+NetPress.Search.SearchRequest.RequiredTermGroups.init -> void
+NetPress.Search.SearchRequest.SearchRequest() -> void
+NetPress.Search.SearchRequest.Statuses.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Search.SearchRequest.Statuses.init -> void
+NetPress.Search.SearchRequest.StickyFirst.get -> bool
+NetPress.Search.SearchRequest.StickyFirst.init -> void
+NetPress.Search.SearchRequest.Types.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Search.SearchRequest.Types.init -> void
+NetPress.Search.SearchRequest.Visibility.get -> NetPress.Search.SearchVisibility?
+NetPress.Search.SearchRequest.Visibility.init -> void
+NetPress.Search.SearchResult
+NetPress.Search.SearchResult.<Clone>$() -> NetPress.Search.SearchResult!
+NetPress.Search.SearchResult.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchDocumentHit!>! Hits, out int Total, out int Page, out int PageSize, out string! Provider) -> void
+NetPress.Search.SearchResult.Equals(NetPress.Search.SearchResult? other) -> bool
+NetPress.Search.SearchResult.Hits.get -> System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchDocumentHit!>!
+NetPress.Search.SearchResult.Hits.init -> void
+NetPress.Search.SearchResult.Page.get -> int
+NetPress.Search.SearchResult.Page.init -> void
+NetPress.Search.SearchResult.PageSize.get -> int
+NetPress.Search.SearchResult.PageSize.init -> void
+NetPress.Search.SearchResult.Provider.get -> string!
+NetPress.Search.SearchResult.Provider.init -> void
+NetPress.Search.SearchResult.SearchResult(System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchDocumentHit!>! Hits, int Total, int Page, int PageSize, string! Provider) -> void
+NetPress.Search.SearchResult.Total.get -> int
+NetPress.Search.SearchResult.Total.init -> void
+NetPress.Search.SearchSortOrder
+NetPress.Search.SearchSortOrder.PublishedAscending = 2 -> NetPress.Search.SearchSortOrder
+NetPress.Search.SearchSortOrder.PublishedDescending = 1 -> NetPress.Search.SearchSortOrder
+NetPress.Search.SearchSortOrder.Relevance = 0 -> NetPress.Search.SearchSortOrder
+NetPress.Search.SearchSortOrder.UpdatedAscending = 4 -> NetPress.Search.SearchSortOrder
+NetPress.Search.SearchSortOrder.UpdatedDescending = 3 -> NetPress.Search.SearchSortOrder
+NetPress.Search.SearchSuggestRequest
+NetPress.Search.SearchSuggestRequest.<Clone>$() -> NetPress.Search.SearchSuggestRequest!
+NetPress.Search.SearchSuggestRequest.Deconstruct(out string! Query, out System.Collections.Generic.IReadOnlyList<string!>! Types, out int Limit) -> void
+NetPress.Search.SearchSuggestRequest.Equals(NetPress.Search.SearchSuggestRequest? other) -> bool
+NetPress.Search.SearchSuggestRequest.Limit.get -> int
+NetPress.Search.SearchSuggestRequest.Limit.init -> void
+NetPress.Search.SearchSuggestRequest.Query.get -> string!
+NetPress.Search.SearchSuggestRequest.Query.init -> void
+NetPress.Search.SearchSuggestRequest.SearchSuggestRequest(string! Query, System.Collections.Generic.IReadOnlyList<string!>! Types, int Limit = 10) -> void
+NetPress.Search.SearchSuggestRequest.Types.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Search.SearchSuggestRequest.Types.init -> void
+NetPress.Search.SearchSuggestion
+NetPress.Search.SearchSuggestion.<Clone>$() -> NetPress.Search.SearchSuggestion!
+NetPress.Search.SearchSuggestion.ContentId.get -> long
+NetPress.Search.SearchSuggestion.ContentId.init -> void
+NetPress.Search.SearchSuggestion.Deconstruct(out long ContentId, out string! Type, out string! Title, out string! Slug) -> void
+NetPress.Search.SearchSuggestion.Equals(NetPress.Search.SearchSuggestion? other) -> bool
+NetPress.Search.SearchSuggestion.SearchSuggestion(long ContentId, string! Type, string! Title, string! Slug) -> void
+NetPress.Search.SearchSuggestion.Slug.get -> string!
+NetPress.Search.SearchSuggestion.Slug.init -> void
+NetPress.Search.SearchSuggestion.Title.get -> string!
+NetPress.Search.SearchSuggestion.Title.init -> void
+NetPress.Search.SearchSuggestion.Type.get -> string!
+NetPress.Search.SearchSuggestion.Type.init -> void
+NetPress.Search.SearchVisibility
+NetPress.Search.SearchVisibility.<Clone>$() -> NetPress.Search.SearchVisibility!
+NetPress.Search.SearchVisibility.Deconstruct(out long UserId, out System.Collections.Generic.IReadOnlyList<string!>! PublicTypes, out System.Collections.Generic.IReadOnlyList<string!>! PrivateTypes) -> void
+NetPress.Search.SearchVisibility.Equals(NetPress.Search.SearchVisibility? other) -> bool
+NetPress.Search.SearchVisibility.PrivateTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Search.SearchVisibility.PrivateTypes.init -> void
+NetPress.Search.SearchVisibility.PublicTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Search.SearchVisibility.PublicTypes.init -> void
+NetPress.Search.SearchVisibility.SearchVisibility(long UserId, System.Collections.Generic.IReadOnlyList<string!>! PublicTypes, System.Collections.Generic.IReadOnlyList<string!>! PrivateTypes) -> void
+NetPress.Search.SearchVisibility.UserId.get -> long
+NetPress.Search.SearchVisibility.UserId.init -> void
+const NetPress.Search.SearchJobs.Delete = "search.delete" -> string!
+const NetPress.Search.SearchJobs.Index = "search.index" -> string!
+const NetPress.Search.SearchJobs.Rebuild = "search.rebuild" -> string!
+override NetPress.Search.SearchCapabilities.Equals(object? obj) -> bool
+override NetPress.Search.SearchCapabilities.GetHashCode() -> int
+override NetPress.Search.SearchCapabilities.ToString() -> string!
+override NetPress.Search.SearchDocument.Equals(object? obj) -> bool
+override NetPress.Search.SearchDocument.GetHashCode() -> int
+override NetPress.Search.SearchDocument.ToString() -> string!
+override NetPress.Search.SearchDocumentArgs.Equals(object? obj) -> bool
+override NetPress.Search.SearchDocumentArgs.GetHashCode() -> int
+override NetPress.Search.SearchDocumentArgs.ToString() -> string!
+override NetPress.Search.SearchDocumentHit.Equals(object? obj) -> bool
+override NetPress.Search.SearchDocumentHit.GetHashCode() -> int
+override NetPress.Search.SearchDocumentHit.ToString() -> string!
+override NetPress.Search.SearchIndexStatus.Equals(object? obj) -> bool
+override NetPress.Search.SearchIndexStatus.GetHashCode() -> int
+override NetPress.Search.SearchIndexStatus.ToString() -> string!
+override NetPress.Search.SearchParsedQuery.Equals(object? obj) -> bool
+override NetPress.Search.SearchParsedQuery.GetHashCode() -> int
+override NetPress.Search.SearchParsedQuery.ToString() -> string!
+override NetPress.Search.SearchProviderHealth.Equals(object? obj) -> bool
+override NetPress.Search.SearchProviderHealth.GetHashCode() -> int
+override NetPress.Search.SearchProviderHealth.ToString() -> string!
+override NetPress.Search.SearchQueryArgs.Equals(object? obj) -> bool
+override NetPress.Search.SearchQueryArgs.GetHashCode() -> int
+override NetPress.Search.SearchQueryArgs.ToString() -> string!
+override NetPress.Search.SearchQueryTerm.Equals(object? obj) -> bool
+override NetPress.Search.SearchQueryTerm.GetHashCode() -> int
+override NetPress.Search.SearchQueryTerm.ToString() -> string!
+override NetPress.Search.SearchRebuildResult.Equals(object? obj) -> bool
+override NetPress.Search.SearchRebuildResult.GetHashCode() -> int
+override NetPress.Search.SearchRebuildResult.ToString() -> string!
+override NetPress.Search.SearchRequest.Equals(object? obj) -> bool
+override NetPress.Search.SearchRequest.GetHashCode() -> int
+override NetPress.Search.SearchRequest.ToString() -> string!
+override NetPress.Search.SearchResult.Equals(object? obj) -> bool
+override NetPress.Search.SearchResult.GetHashCode() -> int
+override NetPress.Search.SearchResult.ToString() -> string!
+override NetPress.Search.SearchSuggestRequest.Equals(object? obj) -> bool
+override NetPress.Search.SearchSuggestRequest.GetHashCode() -> int
+override NetPress.Search.SearchSuggestRequest.ToString() -> string!
+override NetPress.Search.SearchSuggestion.Equals(object? obj) -> bool
+override NetPress.Search.SearchSuggestion.GetHashCode() -> int
+override NetPress.Search.SearchSuggestion.ToString() -> string!
+override NetPress.Search.SearchVisibility.Equals(object? obj) -> bool
+override NetPress.Search.SearchVisibility.GetHashCode() -> int
+override NetPress.Search.SearchVisibility.ToString() -> string!
+static NetPress.Admin.AdminSettingsGroups.SearchEngines.get -> NetPress.Admin.AdminSettingsGroup!
+static NetPress.Search.SearchCapabilities.operator !=(NetPress.Search.SearchCapabilities? left, NetPress.Search.SearchCapabilities? right) -> bool
+static NetPress.Search.SearchCapabilities.operator ==(NetPress.Search.SearchCapabilities? left, NetPress.Search.SearchCapabilities? right) -> bool
+static NetPress.Search.SearchDocument.operator !=(NetPress.Search.SearchDocument? left, NetPress.Search.SearchDocument? right) -> bool
+static NetPress.Search.SearchDocument.operator ==(NetPress.Search.SearchDocument? left, NetPress.Search.SearchDocument? right) -> bool
+static NetPress.Search.SearchDocumentArgs.operator !=(NetPress.Search.SearchDocumentArgs? left, NetPress.Search.SearchDocumentArgs? right) -> bool
+static NetPress.Search.SearchDocumentArgs.operator ==(NetPress.Search.SearchDocumentArgs? left, NetPress.Search.SearchDocumentArgs? right) -> bool
+static NetPress.Search.SearchDocumentHit.operator !=(NetPress.Search.SearchDocumentHit? left, NetPress.Search.SearchDocumentHit? right) -> bool
+static NetPress.Search.SearchDocumentHit.operator ==(NetPress.Search.SearchDocumentHit? left, NetPress.Search.SearchDocumentHit? right) -> bool
+static NetPress.Search.SearchIndexStatus.operator !=(NetPress.Search.SearchIndexStatus? left, NetPress.Search.SearchIndexStatus? right) -> bool
+static NetPress.Search.SearchIndexStatus.operator ==(NetPress.Search.SearchIndexStatus? left, NetPress.Search.SearchIndexStatus? right) -> bool
+static NetPress.Search.SearchParsedQuery.Empty.get -> NetPress.Search.SearchParsedQuery!
+static NetPress.Search.SearchParsedQuery.operator !=(NetPress.Search.SearchParsedQuery? left, NetPress.Search.SearchParsedQuery? right) -> bool
+static NetPress.Search.SearchParsedQuery.operator ==(NetPress.Search.SearchParsedQuery? left, NetPress.Search.SearchParsedQuery? right) -> bool
+static NetPress.Search.SearchProviderHealth.operator !=(NetPress.Search.SearchProviderHealth? left, NetPress.Search.SearchProviderHealth? right) -> bool
+static NetPress.Search.SearchProviderHealth.operator ==(NetPress.Search.SearchProviderHealth? left, NetPress.Search.SearchProviderHealth? right) -> bool
+static NetPress.Search.SearchQueryArgs.operator !=(NetPress.Search.SearchQueryArgs? left, NetPress.Search.SearchQueryArgs? right) -> bool
+static NetPress.Search.SearchQueryArgs.operator ==(NetPress.Search.SearchQueryArgs? left, NetPress.Search.SearchQueryArgs? right) -> bool
+static NetPress.Search.SearchQueryTerm.operator !=(NetPress.Search.SearchQueryTerm? left, NetPress.Search.SearchQueryTerm? right) -> bool
+static NetPress.Search.SearchQueryTerm.operator ==(NetPress.Search.SearchQueryTerm? left, NetPress.Search.SearchQueryTerm? right) -> bool
+static NetPress.Search.SearchRebuildResult.operator !=(NetPress.Search.SearchRebuildResult? left, NetPress.Search.SearchRebuildResult? right) -> bool
+static NetPress.Search.SearchRebuildResult.operator ==(NetPress.Search.SearchRebuildResult? left, NetPress.Search.SearchRebuildResult? right) -> bool
+static NetPress.Search.SearchRequest.operator !=(NetPress.Search.SearchRequest? left, NetPress.Search.SearchRequest? right) -> bool
+static NetPress.Search.SearchRequest.operator ==(NetPress.Search.SearchRequest? left, NetPress.Search.SearchRequest? right) -> bool
+static NetPress.Search.SearchResult.Empty(int page, int pageSize, string! provider) -> NetPress.Search.SearchResult!
+static NetPress.Search.SearchResult.operator !=(NetPress.Search.SearchResult? left, NetPress.Search.SearchResult? right) -> bool
+static NetPress.Search.SearchResult.operator ==(NetPress.Search.SearchResult? left, NetPress.Search.SearchResult? right) -> bool
+static NetPress.Search.SearchSuggestRequest.operator !=(NetPress.Search.SearchSuggestRequest? left, NetPress.Search.SearchSuggestRequest? right) -> bool
+static NetPress.Search.SearchSuggestRequest.operator ==(NetPress.Search.SearchSuggestRequest? left, NetPress.Search.SearchSuggestRequest? right) -> bool
+static NetPress.Search.SearchSuggestion.operator !=(NetPress.Search.SearchSuggestion? left, NetPress.Search.SearchSuggestion? right) -> bool
+static NetPress.Search.SearchSuggestion.operator ==(NetPress.Search.SearchSuggestion? left, NetPress.Search.SearchSuggestion? right) -> bool
+static NetPress.Search.SearchVisibility.operator !=(NetPress.Search.SearchVisibility? left, NetPress.Search.SearchVisibility? right) -> bool
+static NetPress.Search.SearchVisibility.operator ==(NetPress.Search.SearchVisibility? left, NetPress.Search.SearchVisibility? right) -> bool
+static readonly NetPress.Search.SearchHooks.Document -> NetPress.Hooks.AsyncFilterHook<NetPress.Search.SearchDocument!, NetPress.Search.SearchDocumentArgs!>!
+static readonly NetPress.Search.SearchHooks.Querying -> NetPress.Hooks.AsyncFilterHook<NetPress.Search.SearchRequest!, NetPress.Search.SearchQueryArgs!>!
+NetPress.Search.ISearchDocumentBuilder.BuildBatchAsync(System.Collections.Generic.IReadOnlyList<long>! contentIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<long, NetPress.Search.SearchDocument!>!>!
+NetPress.Search.ISearchIndexManager.ReindexByAuthorAsync(long authorId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+NetPress.Search.ISearchIndexManager.ReindexByTermAsync(long termId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+NetPress.Search.ISearchStagingProvider
+NetPress.Search.ISearchStagingProvider.BeginRebuildAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Search.ISearchStagingSession!>!
+NetPress.Search.ISearchStagingSession
+NetPress.Search.ISearchStagingSession.CommitAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Search.ISearchStagingSession.IndexAsync(System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchDocument!>! documents, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Search.ISearchTokenizer.Tokenize(string? text, NetPress.Search.SearchTokenizeContext! context) -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Search.ISearchTokenizer.Version.get -> string!
+NetPress.Search.SearchCapabilities.SupportsFacets.get -> bool
+NetPress.Search.SearchCapabilities.SupportsFacets.init -> void
+NetPress.Search.SearchCapabilities.SupportsFieldFilters.get -> bool
+NetPress.Search.SearchCapabilities.SupportsFieldFilters.init -> void
+NetPress.Search.SearchCapabilities.SupportsSemanticSearch.get -> bool
+NetPress.Search.SearchCapabilities.SupportsSemanticSearch.init -> void
+NetPress.Search.SearchCapabilities.UsesHostTokenizer.get -> bool
+NetPress.Search.SearchCapabilities.UsesHostTokenizer.init -> void
+NetPress.Search.SearchDocument.Attributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Search.SearchFieldValue!>!
+NetPress.Search.SearchDocument.Attributes.init -> void
+NetPress.Search.SearchDocument.CreatedAt.get -> System.DateTimeOffset
+NetPress.Search.SearchDocument.CreatedAt.init -> void
+NetPress.Search.SearchDocumentHit.Highlights.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+NetPress.Search.SearchDocumentHit.Highlights.init -> void
+NetPress.Search.SearchFacetBucket
+NetPress.Search.SearchFacetBucket.<Clone>$() -> NetPress.Search.SearchFacetBucket!
+NetPress.Search.SearchFacetBucket.Count.get -> int
+NetPress.Search.SearchFacetBucket.Count.init -> void
+NetPress.Search.SearchFacetBucket.Deconstruct(out string! Value, out int Count) -> void
+NetPress.Search.SearchFacetBucket.Equals(NetPress.Search.SearchFacetBucket? other) -> bool
+NetPress.Search.SearchFacetBucket.SearchFacetBucket(string! Value, int Count) -> void
+NetPress.Search.SearchFacetBucket.Value.get -> string!
+NetPress.Search.SearchFacetBucket.Value.init -> void
+NetPress.Search.SearchFacetRequest
+NetPress.Search.SearchFacetRequest.<Clone>$() -> NetPress.Search.SearchFacetRequest!
+NetPress.Search.SearchFacetRequest.Deconstruct(out string! Field, out int MaxValues) -> void
+NetPress.Search.SearchFacetRequest.Equals(NetPress.Search.SearchFacetRequest? other) -> bool
+NetPress.Search.SearchFacetRequest.Field.get -> string!
+NetPress.Search.SearchFacetRequest.Field.init -> void
+NetPress.Search.SearchFacetRequest.MaxValues.get -> int
+NetPress.Search.SearchFacetRequest.MaxValues.init -> void
+NetPress.Search.SearchFacetRequest.SearchFacetRequest(string! Field, int MaxValues = 20) -> void
+NetPress.Search.SearchFieldFilter
+NetPress.Search.SearchFieldFilter.<Clone>$() -> NetPress.Search.SearchFieldFilter!
+NetPress.Search.SearchFieldFilter.Deconstruct(out string! Field, out NetPress.Search.SearchFieldOperator Operator, out NetPress.Search.SearchFieldValue! Value) -> void
+NetPress.Search.SearchFieldFilter.Equals(NetPress.Search.SearchFieldFilter? other) -> bool
+NetPress.Search.SearchFieldFilter.Field.get -> string!
+NetPress.Search.SearchFieldFilter.Field.init -> void
+NetPress.Search.SearchFieldFilter.Operator.get -> NetPress.Search.SearchFieldOperator
+NetPress.Search.SearchFieldFilter.Operator.init -> void
+NetPress.Search.SearchFieldFilter.SearchFieldFilter(string! Field, NetPress.Search.SearchFieldOperator Operator, NetPress.Search.SearchFieldValue! Value) -> void
+NetPress.Search.SearchFieldFilter.Value.get -> NetPress.Search.SearchFieldValue!
+NetPress.Search.SearchFieldFilter.Value.init -> void
+NetPress.Search.SearchFieldOperator
+NetPress.Search.SearchFieldOperator.Equal = 0 -> NetPress.Search.SearchFieldOperator
+NetPress.Search.SearchFieldOperator.GreaterThan = 2 -> NetPress.Search.SearchFieldOperator
+NetPress.Search.SearchFieldOperator.GreaterThanOrEqual = 3 -> NetPress.Search.SearchFieldOperator
+NetPress.Search.SearchFieldOperator.In = 6 -> NetPress.Search.SearchFieldOperator
+NetPress.Search.SearchFieldOperator.LessThan = 4 -> NetPress.Search.SearchFieldOperator
+NetPress.Search.SearchFieldOperator.LessThanOrEqual = 5 -> NetPress.Search.SearchFieldOperator
+NetPress.Search.SearchFieldOperator.NotEqual = 1 -> NetPress.Search.SearchFieldOperator
+NetPress.Search.SearchFieldValue
+NetPress.Search.SearchFieldValue.<Clone>$() -> NetPress.Search.SearchFieldValue!
+NetPress.Search.SearchFieldValue.BooleanValue.get -> bool?
+NetPress.Search.SearchFieldValue.BooleanValue.init -> void
+NetPress.Search.SearchFieldValue.DateTimeValue.get -> System.DateTimeOffset?
+NetPress.Search.SearchFieldValue.DateTimeValue.init -> void
+NetPress.Search.SearchFieldValue.Equals(NetPress.Search.SearchFieldValue? other) -> bool
+NetPress.Search.SearchFieldValue.Kind.get -> NetPress.Search.SearchFieldValueKind
+NetPress.Search.SearchFieldValue.Kind.init -> void
+NetPress.Search.SearchFieldValue.NumberValue.get -> double?
+NetPress.Search.SearchFieldValue.NumberValue.init -> void
+NetPress.Search.SearchFieldValue.SearchFieldValue() -> void
+NetPress.Search.SearchFieldValue.TextListValue.get -> System.Collections.Generic.IReadOnlyList<string!>?
+NetPress.Search.SearchFieldValue.TextListValue.init -> void
+NetPress.Search.SearchFieldValue.TextValue.get -> string?
+NetPress.Search.SearchFieldValue.TextValue.init -> void
+NetPress.Search.SearchFieldValueKind
+NetPress.Search.SearchFieldValueKind.Boolean = 2 -> NetPress.Search.SearchFieldValueKind
+NetPress.Search.SearchFieldValueKind.DateTime = 3 -> NetPress.Search.SearchFieldValueKind
+NetPress.Search.SearchFieldValueKind.Number = 1 -> NetPress.Search.SearchFieldValueKind
+NetPress.Search.SearchFieldValueKind.Text = 0 -> NetPress.Search.SearchFieldValueKind
+NetPress.Search.SearchFieldValueKind.TextList = 4 -> NetPress.Search.SearchFieldValueKind
+NetPress.Search.SearchRequest.Extensions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Search.SearchRequest.Extensions.init -> void
+NetPress.Search.SearchRequest.Facets.get -> System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchFacetRequest!>!
+NetPress.Search.SearchRequest.Facets.init -> void
+NetPress.Search.SearchRequest.FieldFilters.get -> System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchFieldFilter!>!
+NetPress.Search.SearchRequest.FieldFilters.init -> void
+NetPress.Search.SearchResult.Facets.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<NetPress.Search.SearchFacetBucket!>!>!
+NetPress.Search.SearchResult.Facets.init -> void
+NetPress.Search.SearchResult.IsTotalEstimated.get -> bool
+NetPress.Search.SearchResult.IsTotalEstimated.init -> void
+NetPress.Search.SearchTokenizeContext
+NetPress.Search.SearchTokenizeContext.<Clone>$() -> NetPress.Search.SearchTokenizeContext!
+NetPress.Search.SearchTokenizeContext.Deconstruct(out string? Locale, out string? Field, out NetPress.Search.SearchTokenizeMode Mode) -> void
+NetPress.Search.SearchTokenizeContext.Equals(NetPress.Search.SearchTokenizeContext? other) -> bool
+NetPress.Search.SearchTokenizeContext.Field.get -> string?
+NetPress.Search.SearchTokenizeContext.Field.init -> void
+NetPress.Search.SearchTokenizeContext.Locale.get -> string?
+NetPress.Search.SearchTokenizeContext.Locale.init -> void
+NetPress.Search.SearchTokenizeContext.Mode.get -> NetPress.Search.SearchTokenizeMode
+NetPress.Search.SearchTokenizeContext.Mode.init -> void
+NetPress.Search.SearchTokenizeContext.SearchTokenizeContext(string? Locale = null, string? Field = null, NetPress.Search.SearchTokenizeMode Mode = NetPress.Search.SearchTokenizeMode.Index) -> void
+NetPress.Search.SearchTokenizeMode
+NetPress.Search.SearchTokenizeMode.Index = 0 -> NetPress.Search.SearchTokenizeMode
+NetPress.Search.SearchTokenizeMode.Query = 1 -> NetPress.Search.SearchTokenizeMode
+override NetPress.Search.SearchFacetBucket.Equals(object? obj) -> bool
+override NetPress.Search.SearchFacetBucket.GetHashCode() -> int
+override NetPress.Search.SearchFacetBucket.ToString() -> string!
+override NetPress.Search.SearchFacetRequest.Equals(object? obj) -> bool
+override NetPress.Search.SearchFacetRequest.GetHashCode() -> int
+override NetPress.Search.SearchFacetRequest.ToString() -> string!
+override NetPress.Search.SearchFieldFilter.Equals(object? obj) -> bool
+override NetPress.Search.SearchFieldFilter.GetHashCode() -> int
+override NetPress.Search.SearchFieldFilter.ToString() -> string!
+override NetPress.Search.SearchFieldValue.Equals(object? obj) -> bool
+override NetPress.Search.SearchFieldValue.GetHashCode() -> int
+override NetPress.Search.SearchFieldValue.ToString() -> string!
+override NetPress.Search.SearchTokenizeContext.Equals(object? obj) -> bool
+override NetPress.Search.SearchTokenizeContext.GetHashCode() -> int
+override NetPress.Search.SearchTokenizeContext.ToString() -> string!
+static NetPress.Search.SearchFacetBucket.operator !=(NetPress.Search.SearchFacetBucket? left, NetPress.Search.SearchFacetBucket? right) -> bool
+static NetPress.Search.SearchFacetBucket.operator ==(NetPress.Search.SearchFacetBucket? left, NetPress.Search.SearchFacetBucket? right) -> bool
+static NetPress.Search.SearchFacetRequest.operator !=(NetPress.Search.SearchFacetRequest? left, NetPress.Search.SearchFacetRequest? right) -> bool
+static NetPress.Search.SearchFacetRequest.operator ==(NetPress.Search.SearchFacetRequest? left, NetPress.Search.SearchFacetRequest? right) -> bool
+static NetPress.Search.SearchFieldFilter.operator !=(NetPress.Search.SearchFieldFilter? left, NetPress.Search.SearchFieldFilter? right) -> bool
+static NetPress.Search.SearchFieldFilter.operator ==(NetPress.Search.SearchFieldFilter? left, NetPress.Search.SearchFieldFilter? right) -> bool
+static NetPress.Search.SearchFieldValue.FromBoolean(bool value) -> NetPress.Search.SearchFieldValue!
+static NetPress.Search.SearchFieldValue.FromDateTime(System.DateTimeOffset value) -> NetPress.Search.SearchFieldValue!
+static NetPress.Search.SearchFieldValue.FromNumber(double value) -> NetPress.Search.SearchFieldValue!
+static NetPress.Search.SearchFieldValue.FromText(string! value) -> NetPress.Search.SearchFieldValue!
+static NetPress.Search.SearchFieldValue.FromTexts(System.Collections.Generic.IReadOnlyList<string!>! values) -> NetPress.Search.SearchFieldValue!
+static NetPress.Search.SearchFieldValue.operator !=(NetPress.Search.SearchFieldValue? left, NetPress.Search.SearchFieldValue? right) -> bool
+static NetPress.Search.SearchFieldValue.operator ==(NetPress.Search.SearchFieldValue? left, NetPress.Search.SearchFieldValue? right) -> bool
+static NetPress.Search.SearchTokenizeContext.operator !=(NetPress.Search.SearchTokenizeContext? left, NetPress.Search.SearchTokenizeContext? right) -> bool
+static NetPress.Search.SearchTokenizeContext.operator ==(NetPress.Search.SearchTokenizeContext? left, NetPress.Search.SearchTokenizeContext? right) -> bool

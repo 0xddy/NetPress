@@ -27,6 +27,7 @@ internal static class MySqlWriteTracking
         "oauth_authorizations",
         "oauth_scopes",
         "oauth_tokens",
+        "search_documents",
     };
 
     internal static async Task EnsureAsync(DbContext database, CancellationToken cancellationToken)

@@ -60,6 +60,9 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     private readonly IObjectCache _cache;
     private readonly PublicReadCache? _publicReads;
     internal ReplicaQuery? Replica { get; set; }
+    internal NetPress.Search.ISearchProvider? SearchProvider { get; set; }
+    internal NetPress.Contents.Search.SearchIndexRuntimeState? SearchRuntimeState { get; set; }
+    internal IServiceProvider? SearchServices { get; set; }
     private readonly ICurrentUser? _currentUser;
     private readonly ICapabilityChecker? _capabilities;
     private readonly IContentPasswordGate? _passwords;
@@ -625,7 +628,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         query = await ResolveWeekAsync(query, cancellationToken);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
         var visitor = await ReadVisitorScopeAsync(query, user, cancellationToken);
-        var bypass = query.NoCache || query.DocumentFilters.Count > 0 || query.OrderByNumber is not null || visitor is not null || _db.RequiresPrimaryRead;
+        var asyncExternalSearch = query.SearchBody && !string.IsNullOrWhiteSpace(query.Search) && SearchProvider is { Capabilities.SupportsTransactionalIndexing: false };
+        var bypass = query.NoCache || query.DocumentFilters.Count > 0 || query.OrderByNumber is not null || visitor is not null || _db.RequiresPrimaryRead || asyncExternalSearch;
         var publicQuery = query.Statuses is [ContentStatus.Published] && query.Types.Count > 0
             && query.Types.All(type => _types.Find(type)?.IsPublic == true);
         var replica = publicQuery ? Replica : null;
@@ -965,6 +969,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     /// <summary>真正执行查询：意图过滤 → 表达式钩子 → 占位翻译 → 计数、排序、分页。查询在 <see cref="IContentRow"/> 上组合，EF 仍按 <see cref="ContentRecord"/> 翻译与物化。</summary>
     private async Task<ContentPage> ExecuteQueryAsync(NetPressDbContext database, ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
+        if (await TryExecuteFullTextSearchAsync(database, query, visitor, termIds, cancellationToken) is { } fullTextPage)
+            return fullTextPage;
         var window = await ReadQueryWindowAsync(database, query, user, visitor, termIds, cancellationToken);
         if (window.Rows is null)
             return new ContentPage([], window.Page, window.Size, window.Total);

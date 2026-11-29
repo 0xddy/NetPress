@@ -3,10 +3,12 @@ using Microsoft.Extensions.Logging;
 using NetPress.Caching;
 using NetPress.Comments;
 using NetPress.Contents.Fields;
+using NetPress.Contents.Search;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Kernel.Shells;
 using NetPress.Menus;
+using NetPress.Search;
 
 namespace NetPress.Contents;
 
@@ -29,12 +31,32 @@ public static class ServiceCollectionExtensions
             shell.AddObjectCacheGroup<TermAncestorPath, TermStore.AncestorsLoader>(TermStore.AncestorsCache);
             shell.AddSingleton<ISlugGenerator, DefaultSlugGenerator>();
             shell.AddSingleton<FieldValidator>();
+            shell.AddSingleton<SearchIndexRuntimeState>();
+            shell.AddSingleton<ISearchTokenizer, MultilingualSearchTokenizer>();
+            shell.AddScoped<ISearchDocumentBuilder, SearchDocumentBuilder>();
+            shell.AddScoped<IHostSearchProvider>(static sp =>
+            {
+                var dbProvider = ActivatorUtilities.CreateInstance<DatabaseSearchProvider>(sp);
+                dbProvider.RuntimeState = sp.GetRequiredService<SearchIndexRuntimeState>();
+                return dbProvider;
+            });
+            shell.AddScoped<ISearchProvider>(static sp => sp.GetRequiredService<IHostSearchProvider>());
+            shell.AddScoped<ISearchIndexManager>(static sp =>
+            {
+                var manager = ActivatorUtilities.CreateInstance<SearchIndexManager>(sp);
+                manager.RuntimeState = sp.GetRequiredService<SearchIndexRuntimeState>();
+                return manager;
+            });
+            shell.AddScoped<IContentCommitParticipant, SearchCommitParticipant>();
             shell.AddSingleton<IObjectCache>(static sp => new MemoryObjectCache(sp.GetRequiredService<TimeProvider>(),
                 sp.GetService<DatabaseCacheRevision>(), sp.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>(), null));
             shell.AddScoped<IContentStore>(static sp =>
             {
                 var store = ActivatorUtilities.CreateInstance<ContentStore>(sp);
                 store.Replica = sp.GetService<ReplicaQuery>();
+                store.SearchProvider = sp.GetService<ISearchProvider>();
+                store.SearchRuntimeState = sp.GetService<SearchIndexRuntimeState>();
+                store.SearchServices = sp;
                 return store;
             });
             shell.AddScoped<IContentGroupCreator, ContentGroupCreator>();

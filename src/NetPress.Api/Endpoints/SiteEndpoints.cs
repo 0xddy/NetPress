@@ -743,7 +743,57 @@ public static class SiteEndpoints
             return Results.Ok(new PageResponse<SearchHit>([], page, size, 0));
         }
 
-        var result = await contents.QueryAsync(new ContentQuery { Types = publicTypes, Statuses = [ContentStatus.Published], Search = string.IsNullOrWhiteSpace(q) ? null : q, Page = page, PageSize = size }, cancellationToken);
+        if (suggestions && !string.IsNullOrWhiteSpace(q) &&
+            http.RequestServices.GetService(typeof(NetPress.Search.ISearchProvider)) is NetPress.Search.ISearchProvider { Capabilities.SupportsSuggestions: true } suggestProvider)
+        {
+            try
+            {
+                var suggested = await suggestProvider.SuggestAsync(new NetPress.Search.SearchSuggestRequest(q, publicTypes, size), cancellationToken);
+                if (suggested.Count == 0)
+                {
+                    // 引擎正常返回空建议即表示无匹配标题，不再回退主库避免穿透 SearchHooks.Document 排除规则。
+                    Paging.WriteHeaders(http, page, size, 0);
+                    return Results.Ok(new PageResponse<SearchHit>([], page, size, 0));
+                }
+
+                var loaded = await contents.QueryAsync(new ContentQuery
+                {
+                    Ids = [.. suggested.Select(static s => s.ContentId)],
+                    Types = publicTypes,
+                    Statuses = [ContentStatus.Published],
+                    Page = 1,
+                    PageSize = suggested.Count,
+                }, cancellationToken);
+                var byId = loaded.Items.ToDictionary(static c => c.Id);
+                var ordered = new List<SearchHit>(suggested.Count);
+                foreach (var s in suggested)
+                {
+                    if (byId.TryGetValue(s.ContentId, out var c))
+                    {
+                        ordered.Add(new SearchHit(c.Id, c.Type, c.Title, c.Slug, null, router.PermalinkFor(c), c.PublishedAt));
+                    }
+                }
+
+                Paging.WriteHeaders(http, page, size, ordered.Count);
+                return Results.Ok(new PageResponse<SearchHit>(ordered, page, size, ordered.Count));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // 外部引擎异常或未初始化时透明回退下方标准内容查询。
+                _ = ex;
+            }
+        }
+
+        var result = await contents.QueryAsync(new ContentQuery
+        {
+            Types = publicTypes,
+            Statuses = [ContentStatus.Published],
+            Search = string.IsNullOrWhiteSpace(q) ? null : q,
+            SearchBody = !suggestions && !string.IsNullOrWhiteSpace(q),
+            Order = !suggestions && !string.IsNullOrWhiteSpace(q) ? ContentOrder.SearchRelevance : ContentOrder.PublishedDescending,
+            Page = page,
+            PageSize = size,
+        }, cancellationToken);
         Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
         return Results.Ok(new PageResponse<SearchHit>([.. result.Items.Select(c => suggestions
             ? new SearchHit(c.Id, c.Type, c.Title, c.Slug, null, router.PermalinkFor(c), c.PublishedAt)

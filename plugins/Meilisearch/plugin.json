@@ -1,0 +1,15 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.meilisearch",
+  "name": "Meilisearch",
+  "version": "0.0.0",
+  "description": "Meilisearch 外部全文搜索引擎适配器：提供中文分词、拼写容错、毫秒级检索与摘要片段，未配置或故障时自动回退本地检索。",
+  "authors": ["NetPress"],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=1.0.0-preview.0.822.60" },
+  "replaces": ["NetPress.Search.ISearchProvider"],
+  "permissions": ["sdk:http.outbound", "sdk:jobs"],
+  "settingsTabs": { "/admin/search-engines/meilisearch": "Meilisearch" },
+  "assembly": "NetPress.Plugins.Meilisearch.dll",
+  "category": "tools"
+}

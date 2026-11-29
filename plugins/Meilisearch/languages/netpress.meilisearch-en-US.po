@@ -1,0 +1,178 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: NetPress Meilisearch\n"
+"Language: en-US\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Meilisearch"
+msgstr "Meilisearch"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Manage Meilisearch search engine settings"
+msgstr "Manage Meilisearch search engine settings"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Enter a valid http:// or https:// Meilisearch endpoint URL."
+msgstr "Enter a valid http:// or https:// Meilisearch endpoint URL."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Enter a valid http:// or https:// Meilisearch endpoint URL without query or fragment."
+msgstr "Enter a valid http:// or https:// Meilisearch endpoint URL without query or fragment."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Index UID must be 1–128 characters containing only ASCII letters, digits, hyphens, or underscores."
+msgstr "Index UID must be 1–128 characters containing only ASCII letters, digits, hyphens, or underscores."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Timeout must be between 1 and 30 seconds."
+msgstr "Timeout must be between 1 and 30 seconds."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "API key must be at most 4,096 characters."
+msgstr "API key must be at most 4,096 characters."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Enter a new API key or clear the saved key, not both."
+msgstr "Enter a new API key or clear the saved key, not both."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Changing the endpoint URL requires re-entering the API key or clearing the saved key."
+msgstr "Changing the endpoint URL requires re-entering the API key or clearing the saved key."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Enter valid Meilisearch connection settings."
+msgstr "Enter valid Meilisearch connection settings."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Enable and save a Meilisearch connection before rebuilding the Meilisearch index."
+msgstr "Enable and save a Meilisearch connection before rebuilding the Meilisearch index."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Meilisearch Connection"
+msgstr "Meilisearch Connection"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "When enabled, theme search pages and /api/v1/search transparently route to Meilisearch (CJK tokenization, typo tolerance, sub-10ms latency) and automatically fall back to local database search on outage."
+msgstr "When enabled, theme search pages and /api/v1/search transparently route to Meilisearch (CJK tokenization, typo tolerance, sub-10ms latency) and automatically fall back to local database search on outage."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Enable Meilisearch"
+msgstr "Enable Meilisearch"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Use Meilisearch as the site full-text search engine"
+msgstr "Use Meilisearch as the site full-text search engine"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Meilisearch Endpoint"
+msgstr "Meilisearch Endpoint"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Example: http://127.0.0.1:7700 or https://search.example.com"
+msgstr "Example: http://127.0.0.1:7700 or https://search.example.com"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Index UID"
+msgstr "Index UID"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "ASCII letters, digits, hyphens, or underscores (1–128 chars). A per-site unique default is generated automatically."
+msgstr "ASCII letters, digits, hyphens, or underscores (1–128 chars). A per-site unique default is generated automatically."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "API Key (Master / Admin Key)"
+msgstr "API Key (Master / Admin Key)"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Leave blank to keep existing key"
+msgstr "Leave blank to keep existing key"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "An encrypted API key is saved. Changing the endpoint requires re-entering or clearing the key."
+msgstr "An encrypted API key is saved. Changing the endpoint requires re-entering or clearing the key."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "No API key saved (unauthenticated local instance or enter your key)."
+msgstr "No API key saved (unauthenticated local instance or enter your key)."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Clear saved API key"
+msgstr "Clear saved API key"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Request Timeout (seconds)"
+msgstr "Request Timeout (seconds)"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "1–30 seconds; automatic SQL fallback triggers on timeout."
+msgstr "1–30 seconds; automatic SQL fallback triggers on timeout."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Save Settings"
+msgstr "Save Settings"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Saving…"
+msgstr "Saving…"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Test Connection"
+msgstr "Test Connection"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Testing…"
+msgstr "Testing…"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Rebuild Meilisearch Index"
+msgstr "Rebuild Meilisearch Index"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Rebuilding…"
+msgstr "Rebuilding…"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Clear & Revert to Built-in"
+msgstr "Clear & Revert to Built-in"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Failed to load Meilisearch settings."
+msgstr "Failed to load Meilisearch settings."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Failed to save settings. Check the highlighted fields."
+msgstr "Failed to save settings. Check the highlighted fields."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Meilisearch settings saved."
+msgstr "Meilisearch settings saved."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Meilisearch settings saved. Because the endpoint, index UID, or active state changed, run Rebuild Meilisearch Index to sync existing content."
+msgstr "Meilisearch settings saved. Because the endpoint, index UID, or active state changed, run Rebuild Meilisearch Index to sync existing content."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Meilisearch disabled. Switched back to the built-in database index and queued a background local rebuild."
+msgstr "Meilisearch disabled. Switched back to the built-in database index and queued a background local rebuild."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Meilisearch settings cleared; switched back to the built-in database search index and queued a local rebuild."
+msgstr "Meilisearch settings cleared; switched back to the built-in database search index and queued a local rebuild."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Connection succeeded (status: {0}, documents: {1})."
+msgstr "Connection succeeded (status: {0}, documents: {1})."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Connection failed: {0}"
+msgstr "Connection failed: {0}"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Could not reach Meilisearch."
+msgstr "Could not reach Meilisearch."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Meilisearch index rebuilt: {0} indexed, {1} skipped in {2} ms."
+msgstr "Meilisearch index rebuilt: {0} indexed, {1} skipped in {2} ms."

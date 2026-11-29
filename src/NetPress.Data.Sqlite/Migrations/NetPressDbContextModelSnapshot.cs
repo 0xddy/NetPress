@@ -1305,6 +1305,110 @@ namespace NetPress.Data.Sqlite.Migrations
                     b.ToTable("roles", (string)null);
                 });
 
+            modelBuilder.Entity("NetPress.Data.Entities.SearchDocumentRecord", b =>
+                {
+                    b.Property<long>("ContentId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("content_id");
+
+                    b.Property<long?>("AuthorId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("BodyTokens")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("body_tokens");
+
+                    b.Property<int>("ContentVersion")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("content_version");
+
+                    b.Property<string>("ExcerptTokens")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("excerpt_tokens");
+
+                    b.Property<DateTime>("IndexedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("indexed_at");
+
+                    b.Property<bool>("IsProtected")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_protected");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("locale");
+
+                    b.Property<string>("PlainText")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("plain_text");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<bool>("Sticky")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sticky");
+
+                    b.Property<string>("TermsTokens")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("terms_tokens");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("title");
+
+                    b.Property<string>("TitleTokens")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("title_tokens");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ContentId")
+                        .HasName("pk_search_documents");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_search_documents_author_id");
+
+                    b.HasIndex("Locale")
+                        .HasDatabaseName("ix_search_documents_locale");
+
+                    b.HasIndex("Type", "Status", "PublishedAt")
+                        .HasDatabaseName("ix_search_documents_type_status_published_at");
+
+                    b.ToTable("search_documents", (string)null);
+                });
+
             modelBuilder.Entity("NetPress.Data.Entities.SettingRecord", b =>
                 {
                     b.Property<string>("Key")
@@ -2223,6 +2327,16 @@ namespace NetPress.Data.Sqlite.Migrations
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_menu_items_menu_items_parent_id");
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.SearchDocumentRecord", b =>
+                {
+                    b.HasOne("NetPress.Data.Entities.ContentRecord", null)
+                        .WithOne()
+                        .HasForeignKey("NetPress.Data.Entities.SearchDocumentRecord", "ContentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_search_documents_contents_content_id");
                 });
 
             modelBuilder.Entity("NetPress.Data.Entities.SiteRecord", b =>

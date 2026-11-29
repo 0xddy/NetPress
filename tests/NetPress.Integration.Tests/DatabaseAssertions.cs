@@ -175,6 +175,7 @@ internal static class DatabaseAssertions
         Assert.Equal(reverse.Id, (await store.QueryAsync(query with { Search = "Survey violet" }, cancellationToken)).Items[0].Id);
         Assert.Equal(3, (await store.QueryAsync(query with { Search = "\"Violet survey\"" }, cancellationToken)).Total);
         Assert.Empty((await store.QueryAsync(query with { Search = "Violet -survey" }, cancellationToken)).Items);
+        Assert.Equal(reverse.Id, Assert.Single((await store.QueryAsync(query with { Search = "Violet -\"Violet survey\"" }, cancellationToken)).Items).Id);
         Assert.Equal(page.Id, Assert.Single((await store.QueryAsync(query with { Search = "路线 100% café" }, cancellationToken)).Items).Id);
         Assert.Empty((await store.QueryAsync(query with { Search = "100_" }, cancellationToken)).Items);
         Assert.Equal(page.Id, Assert.Single((await store.QueryAsync(query with { Search = "路径!_\\完成" }, cancellationToken)).Items).Id);
@@ -186,6 +187,40 @@ internal static class DatabaseAssertions
         var main = publicResult.Body[publicResult.Body.IndexOf("<main", StringComparison.Ordinal)..];
         Assert.Contains(router.PermalinkFor("page", page.Slug)!, main, StringComparison.Ordinal);
         Assert.DoesNotContain($"{slug}-protected", main, StringComparison.Ordinal);
+
+        // 三库原生倒排索引、中文单字/多字分词、标题联想建议、重建索引且不推进公开输出版本。
+        var searchProvider = scope.ServiceProvider.GetRequiredService<NetPress.Search.ISearchProvider>();
+        var searchManager = scope.ServiceProvider.GetRequiredService<NetPress.Search.ISearchIndexManager>();
+        Assert.Equal("database", searchProvider.Name);
+
+        var singleCjk = await searchProvider.SearchAsync(new NetPress.Search.SearchRequest
+        {
+            Query = "线",
+            Types = ["page"],
+            Statuses = [ContentStatus.Published],
+            ExcludeProtected = true,
+            IncludeSnippets = true,
+        }, cancellationToken);
+        Assert.Equal(page.Id, Assert.Single(singleCjk.Hits).ContentId);
+        Assert.Contains("路线", singleCjk.Hits[0].Snippet ?? "", StringComparison.Ordinal);
+
+        var titleSuggest = await searchProvider.SuggestAsync(new NetPress.Search.SearchSuggestRequest("Viol", ["post"], 5), cancellationToken);
+        Assert.Contains(titleSuggest, hit => hit.ContentId == title.Id);
+
+        var pageRevision = site.Shell.Services.GetRequiredService<DatabaseCacheRevision>();
+        var beforeRebuildRev = await pageRevision.ReadAsync(cancellationToken);
+        var rebuilt = await searchManager.RebuildAsync(cancellationToken: cancellationToken);
+        Assert.Equal("database", rebuilt.Provider);
+        Assert.True(rebuilt.Indexed >= 5);
+        // search_documents 排除在公开输出版本与 MySQL 缓存写追踪之外。
+        if (site.Shell.Services.GetRequiredService<IDatabaseProvider>().Name == "mysql")
+        {
+            Assert.Equal(beforeRebuildRev, await pageRevision.ReadAsync(cancellationToken));
+        }
+
+        var afterRebuild = await store.QueryAsync(query, cancellationToken);
+        Assert.Equal(4, afterRebuild.Total);
+        Assert.Equal(new[] { title.Id, reverse.Id }, afterRebuild.Items.Select(static item => item.Id));
     }
 
     private static async Task 独立连接提交后版本与对象缓存共同更新(TestSite site, IDatabaseProvider provider, string slug, CancellationToken cancellationToken)
@@ -863,7 +898,7 @@ internal static class DatabaseAssertions
 
                 Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
-                string[] coreTables = ["access_tokens", "audit_log", "comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "jobs", "media_files", "menu_items", "menus", "oauth_applications", "oauth_authorizations", "oauth_scopes", "oauth_tokens", "plugin_documents", "plugin_packages", "plugin_states", "role_claims", "roles", "settings", "shell_descriptors", "sites", "terms", "theme_package_generations", "theme_regions", "theme_templates", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"];
+                string[] coreTables = ["access_tokens", "audit_log", "comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "jobs", "media_files", "menu_items", "menus", "oauth_applications", "oauth_authorizations", "oauth_scopes", "oauth_tokens", "plugin_documents", "plugin_packages", "plugin_states", "role_claims", "roles", "search_documents", "settings", "shell_descriptors", "sites", "terms", "theme_package_generations", "theme_regions", "theme_templates", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"];
                 string[] expectedTables = provider.Name == "mysql" ? ["__netpress_time_zone_intervals", .. coreTables] : coreTables;
                 Assert.Equal(expectedTables, db.Model.GetEntityTypes().Where(static e => !e.IsOwned()).Select(static e => e.GetTableName()).Distinct().Order(StringComparer.Ordinal));
                 Assert.Equal("primary_url", db.Model.FindEntityType(typeof(SiteRecord))!.FindProperty(nameof(SiteRecord.PrimaryUrl))!.GetColumnName());

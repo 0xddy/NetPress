@@ -175,6 +175,7 @@ public static class ServiceCollectionExtensions
                 TransferEndpoints.Map(api);
                 AuditEndpoints.Map(api);
                 DiagnosticsEndpoints.Map(api);
+                SearchAdminEndpoints.Map(api);
                 if (commentsEnabled)
                 {
                     CommentEndpoints.Map(api);

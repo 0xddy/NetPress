@@ -50,6 +50,7 @@ internal static class CliApp
         root.Subcommands.Add(MenuCommands.Create(context));
         root.Subcommands.Add(MediaCommands.Create(context));
         root.Subcommands.Add(JobCommands.Create(context));
+        root.Subcommands.Add(SearchCommands.Create(context));
         root.Subcommands.Add(TokenCommands.Create(context));
         root.Subcommands.Add(OAuthCommands.Create(context));
         root.Subcommands.Add(PluginCommands.Create(context));

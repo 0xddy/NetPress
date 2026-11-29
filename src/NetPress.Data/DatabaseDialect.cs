@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
+using NetPress.Search;
 
 namespace NetPress.Data;
 
@@ -49,6 +50,20 @@ public abstract class DatabaseDialect
 
     /// <summary>搜索区块正文中的可搜索字符串属性；返回带参数的查询。</summary>
     public abstract FormattableString MatchingContentBodies(string pattern);
+
+    /// <summary>在原生倒排索引上执行分页全文检索。</summary>
+    /// <param name="database">当前数据库上下文。</param>
+    /// <param name="query">结构化全文查询。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>分页命中结果。</returns>
+    public abstract Task<DatabaseFullTextPage> QueryFullTextAsync(NetPressDbContext database, DatabaseFullTextQuery query, CancellationToken cancellationToken);
+
+    /// <summary>在原生倒排索引上执行标题联想建议。</summary>
+    /// <param name="database">当前数据库上下文。</param>
+    /// <param name="query">建议查询。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>建议列表。</returns>
+    public abstract Task<IReadOnlyList<SearchSuggestion>> SuggestFullTextAsync(NetPressDbContext database, DatabaseFullTextSuggestQuery query, CancellationToken cancellationToken);
 
     /// <summary>生成内容行锁查询；返回 null 表示事务本身已取得所需写锁。</summary>
     public abstract FormattableString? LockContentForUpdate(long id, string type);

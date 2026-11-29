@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Contents;
 using NetPress.Data;
+using NetPress.Search;
 
 namespace NetPress.Jobs;
 
@@ -232,5 +233,41 @@ public sealed class PruneJobsJob : IJob
         {
             JobLog.JobsPruned(_logger, deleted);
         }
+    }
+}
+
+/// <summary>后台任务：增量索引单篇内容到当前生效的全文搜索引擎。</summary>
+public sealed class SearchIndexJobHandler(ISearchIndexManager manager) : IJobHandler<SearchIndexJobPayload>
+{
+    /// <inheritdoc />
+    public Task HandleAsync(SearchIndexJobPayload payload, JobContext context)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        ArgumentNullException.ThrowIfNull(context);
+        return manager.IndexContentAsync(payload.ContentId, context.CancellationToken);
+    }
+}
+
+/// <summary>后台任务：从当前生效的全文搜索引擎移除单篇内容（按主库最新状态核对，避免历史遗留删除任务误删已重新发布的内容）。</summary>
+public sealed class SearchDeleteJobHandler(ISearchIndexManager manager) : IJobHandler<SearchDeleteJobPayload>
+{
+    /// <inheritdoc />
+    public Task HandleAsync(SearchDeleteJobPayload payload, JobContext context)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        ArgumentNullException.ThrowIfNull(context);
+        return manager.IndexContentAsync(payload.ContentId, context.CancellationToken);
+    }
+}
+
+/// <summary>后台任务：全量重建站点或指定类型的全文索引。</summary>
+public sealed class SearchRebuildJobHandler(ISearchIndexManager manager) : IJobHandler<SearchRebuildJobPayload>
+{
+    /// <inheritdoc />
+    public Task HandleAsync(SearchRebuildJobPayload payload, JobContext context)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        ArgumentNullException.ThrowIfNull(context);
+        return manager.RebuildAsync(payload.Type, context.CancellationToken);
     }
 }

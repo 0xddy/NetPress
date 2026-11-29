@@ -179,6 +179,16 @@ public sealed class CliTests : IDisposable
         Assert.Equal(1, (await RunAsync("job", "retry", "99")).ExitCode);
         Assert.Equal(1, (await RunAsync("job", "list", "--status", "weird")).ExitCode);
 
+        var searchStatus = await RunAsync("search", "status");
+        Assert.Equal(0, searchStatus.ExitCode);
+        Assert.Contains("引擎：database，状态：正常", searchStatus.Output, StringComparison.Ordinal);
+        var searchRebuild = await RunAsync("search", "rebuild");
+        Assert.Equal(0, searchRebuild.ExitCode);
+        Assert.Contains("重建完成：引擎 database", searchRebuild.Output, StringComparison.Ordinal);
+        var searchQuery = await RunAsync("search", "query", "你好");
+        Assert.Equal(0, searchQuery.ExitCode);
+        Assert.Contains("引擎：database", searchQuery.Output, StringComparison.Ordinal);
+
         var token = await RunAsync("token", "create", "--user", "admin", "--name", "ci", "--scope", "content:post:create");
         Assert.Equal(0, token.ExitCode);
         Assert.Contains("已为 admin 创建令牌 #1「ci」，能力：content:post:create", token.Output, StringComparison.Ordinal);

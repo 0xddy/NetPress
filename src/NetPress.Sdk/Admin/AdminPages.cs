@@ -21,6 +21,9 @@ public static class AdminSettingsGroups
 {
     /// <summary>供缓存适配器登记连接设置的分组。</summary>
     public static AdminSettingsGroup CacheConnections { get; } = new("/admin/cache-connections", Localization.I18n.Mark("AdminSettings.CacheConnections"));
+
+    /// <summary>供内置全文索引与外部搜索引擎适配器登记设置的分组。</summary>
+    public static AdminSettingsGroup SearchEngines { get; } = new("/admin/search-engines", Localization.I18n.Mark("AdminSettings.SearchEngines"));
 }
 
 /// <summary>

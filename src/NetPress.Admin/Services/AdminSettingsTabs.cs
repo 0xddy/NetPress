@@ -23,7 +23,9 @@ public sealed class AdminSettingsTabs(IAdminPageRegistry pages, IPluginCatalog c
     {
         var tabs = pages.All.Where(static page => page.SettingsGroup is not null)
             .ToDictionary(static page => page.Url, static page => new AdminSettingsTab(page.SettingsGroup!, page.Url, page.Title, page.PluginId, page), StringComparer.OrdinalIgnoreCase);
-        var groups = tabs.Values.Select(static tab => tab.Group).Prepend(AdminSettingsGroups.CacheConnections)
+        var groups = tabs.Values.Select(static tab => tab.Group)
+            .Prepend(AdminSettingsGroups.SearchEngines)
+            .Prepend(AdminSettingsGroups.CacheConnections)
             .DistinctBy(static group => group.Url).ToDictionary(static group => group.Url, StringComparer.Ordinal);
 
         var inactive = catalog.Plugins.Select(static descriptor => descriptor.Id)

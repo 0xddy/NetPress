@@ -1089,7 +1089,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/ContentListService.cs:699
 #: src/NetPress.Admin/Services/ContentListService.cs:1008
 #: src/NetPress.Admin/Services/MenuEditorService.cs:646
-#: src/NetPress.Admin/Services/SiteHealthService.cs:170
+#: src/NetPress.Admin/Services/SiteHealthService.cs:174
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:211
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:848
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:849
@@ -1151,6 +1151,14 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ModulePage.razor:36
 msgid "AdminSettings.PluginInactive"
+msgstr ""
+
+#: src/NetPress.Sdk/Admin/AdminPages.cs:26
+msgid "AdminSettings.SearchEngines"
+msgstr ""
+
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:222
+msgid "AdminSettings.SearchIndex"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:52
@@ -1255,7 +1263,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:191
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:411
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:436
-#: src/NetPress.Admin/Services/SiteHealthService.cs:226
+#: src/NetPress.Admin/Services/SiteHealthService.cs:241
 msgid "Announce.Label"
 msgstr ""
 
@@ -3999,7 +4007,7 @@ msgid "Comment.ContentIdIsMissing"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/CommentEndpoints.cs:139
-#: src/NetPress.Api/ServiceCollectionExtensions.cs:242
+#: src/NetPress.Api/ServiceCollectionExtensions.cs:243
 msgid "Comment.MissingOrInvalidAntiForgeryToken"
 msgstr ""
 
@@ -7109,7 +7117,7 @@ msgid "Dashboard.EditThisComment"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:185
-#: src/NetPress.Admin/Services/SiteHealthService.cs:61
+#: src/NetPress.Admin/Services/SiteHealthService.cs:62
 msgid "Dashboard.Good"
 msgstr ""
 
@@ -7219,7 +7227,7 @@ msgid "Dashboard.SeeOn"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:185
-#: src/NetPress.Admin/Services/SiteHealthService.cs:60
+#: src/NetPress.Admin/Services/SiteHealthService.cs:61
 msgid "Dashboard.ShouldBeImproved"
 msgstr ""
 
@@ -7603,7 +7611,7 @@ msgid "DiagnosticsPage.AvailableUpdates"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:264
-#: src/NetPress.Admin/Services/SiteHealthService.cs:146
+#: src/NetPress.Admin/Services/SiteHealthService.cs:150
 msgid "DiagnosticsPage.BuildFailed"
 msgstr ""
 
@@ -7878,7 +7886,7 @@ msgid "DiagnosticsPage.PausedPlugins"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:265
-#: src/NetPress.Admin/Services/SiteHealthService.cs:147
+#: src/NetPress.Admin/Services/SiteHealthService.cs:151
 msgid "DiagnosticsPage.Plugin"
 msgstr ""
 
@@ -8014,7 +8022,7 @@ msgid "DiagnosticsPage.Takeover"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:264
-#: src/NetPress.Admin/Services/SiteHealthService.cs:146
+#: src/NetPress.Admin/Services/SiteHealthService.cs:150
 msgid "DiagnosticsPage.TheBuildFailedAtStep"
 msgstr ""
 
@@ -13891,7 +13899,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/CommentEditService.cs:411
 #: src/NetPress.Admin/Services/PluginInstallService.cs:295
 #: src/NetPress.Admin/Services/ShellChangeFlash.cs:22
-#: src/NetPress.Admin/Services/SiteHealthService.cs:200
+#: src/NetPress.Admin/Services/SiteHealthService.cs:215
 msgid "MediaAction.Label"
 msgstr ""
 
@@ -20058,7 +20066,7 @@ msgstr ""
 msgid "Pullquote.Title"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:200
+#: src/NetPress.Admin/Services/SiteHealthService.cs:215
 msgctxt "句中分隔符"
 msgid "Punctuation.ClauseSeparator"
 msgstr ""
@@ -22097,6 +22105,130 @@ msgstr ""
 msgid "SearchControl.ResetSearch"
 msgstr ""
 
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:39
+msgid "SearchIndex.ActionFailed"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:12
+msgid "SearchIndex.ActiveEngine"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:25
+msgid "SearchIndex.CapAsyncJobs"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:26
+msgid "SearchIndex.CapSnippets"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:27
+msgid "SearchIndex.CapSuggestions"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:24
+msgid "SearchIndex.CapTransactional"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:28
+msgid "SearchIndex.CapTypo"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:34
+msgid "SearchIndex.EmptyHits"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:22
+msgid "SearchIndex.EnqueueRebuild"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:13
+msgid "SearchIndex.HealthStatus"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:16
+msgid "SearchIndex.Healthy"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:14
+msgid "SearchIndex.IndexedDocs"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:15
+msgid "SearchIndex.LastRebuild"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:38
+msgid "SearchIndex.LoadFailed"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:18
+msgid "SearchIndex.Never"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:11
+msgid "SearchIndex.OverviewHint"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:10
+msgid "SearchIndex.OverviewTitle"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:31
+msgid "SearchIndex.QueryPlaceholder"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:37
+msgid "SearchIndex.QueuedOk"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:20
+msgid "SearchIndex.RebuildNow"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:21
+msgid "SearchIndex.Rebuilding"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:36
+msgid "SearchIndex.RebuiltOk"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:23
+msgid "SearchIndex.Refresh"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:32
+msgid "SearchIndex.RunSearch"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:30
+msgid "SearchIndex.SandboxHint"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:29
+msgid "SearchIndex.SandboxTitle"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:40
+msgid "SearchIndex.ScoreLabel"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:33
+msgid "SearchIndex.Searching"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:35
+msgid "SearchIndex.SummaryHits"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:17
+msgid "SearchIndex.Unhealthy"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs:19
+msgid "SearchIndex.Unknown"
+msgstr ""
+
 #: client/editor/src/app/secondary/SecondarySidebar.tsx:61
 msgid "SecondarySidebar.BlockLibrary"
 msgstr ""
@@ -23346,179 +23478,196 @@ msgstr ""
 msgid "SiteEditor.ViewOptions"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:176
+#: src/NetPress.Admin/Services/SiteHealthService.cs:180
 msgid "SiteHealth.AScheduledTaskHasFailed"
 msgid_plural "SiteHealth.AScheduledTaskHasFailed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:203
+#: src/NetPress.Admin/Services/SiteHealthService.cs:218
 msgid "SiteHealth.AfterPluginsWereInstalledOrRemovedAndTheRuntimeWas"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:203
+#: src/NetPress.Admin/Services/SiteHealthService.cs:218
 msgid "SiteHealth.AllOldRuntimesHaveBeenReclaimed"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:227
+#: src/NetPress.Admin/Services/SiteHealthService.cs:242
 msgid "SiteHealth.AllPackagesInThePluginDirectoryCanBeRead"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:209
+#: src/NetPress.Admin/Services/SiteHealthService.cs:224
 msgid "SiteHealth.AllPluginsAreUpToDate"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:209
+#: src/NetPress.Admin/Services/SiteHealthService.cs:224
 msgid "SiteHealth.AtTheLastCheckNoneOfTheInstalledPluginsHad"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:59
+#: src/NetPress.Admin/Services/SiteHealthService.cs:60
 msgid "SiteHealth.CriticalIssues"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:183
+#: src/NetPress.Admin/Services/SiteHealthService.cs:187
 msgid "SiteHealth.EmailCanOnlyBeSentAfterMailHostOrMail"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:181
+#: src/NetPress.Admin/Services/SiteHealthService.cs:185
 msgid "SiteHealth.EmailIsSentThrough"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:182
+#: src/NetPress.Admin/Services/SiteHealthService.cs:186
 msgid "SiteHealth.EmailSendingIsNotConfigured"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:213
+#: src/NetPress.Admin/Services/SiteHealthService.cs:228
 msgid "SiteHealth.HookHandlersHaveErrored"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:151
+#: src/NetPress.Admin/Services/SiteHealthService.cs:155
 msgid "SiteHealth.Label"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:215
+#: src/NetPress.Admin/Services/SiteHealthService.cs:230
 msgid "SiteHealth.NoHookHandlerHasThrownAnExceptionSinceTheRuntime"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:215
+#: src/NetPress.Admin/Services/SiteHealthService.cs:230
 msgid "SiteHealth.NoHookHandlersHaveFailed"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:227
+#: src/NetPress.Admin/Services/SiteHealthService.cs:242
 msgid "SiteHealth.NoPackageInThePluginDirectoryHasABrokenManifest"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:164
+#: src/NetPress.Admin/Services/SiteHealthService.cs:168
 msgid "SiteHealth.NoPausedPluginsHelp"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:164
+#: src/NetPress.Admin/Services/SiteHealthService.cs:168
 msgid "SiteHealth.NoPluginsHaveBeenPausedAutomatically"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:221
+#: src/NetPress.Admin/Services/SiteHealthService.cs:236
 msgid "SiteHealth.NoProblemsWereFoundWithServiceReplacementsOrHookOrdering"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:189
+#: src/NetPress.Admin/Services/SiteHealthService.cs:204
 msgid "SiteHealth.OldRuntimesAreStillReferenced"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:207
+#: src/NetPress.Admin/Services/SiteHealthService.cs:222
 msgid "SiteHealth.OnePluginHasAnUpdateAvailable"
 msgid_plural "SiteHealth.OnePluginHasAnUpdateAvailable"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:225
+#: src/NetPress.Admin/Services/SiteHealthService.cs:240
 msgid "SiteHealth.PackagesInThePluginDirectoryCannotBeRead"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:181
+#: src/NetPress.Admin/Services/SiteHealthService.cs:185
 msgid "SiteHealth.PasswordRecoveryNewUserAndCommentNotificationsAllUseThis"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:163
+#: src/NetPress.Admin/Services/SiteHealthService.cs:167
 msgid "SiteHealth.PausedPluginsHelp"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:95
+#: src/NetPress.Admin/Services/SiteHealthService.cs:96
 msgid "SiteHealth.Performance"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:208
+#: src/NetPress.Admin/Services/SiteHealthService.cs:223
 msgid "SiteHealth.PluginUpdatesOftenIncludeSecurityFixesKeepingYourPluginsUp"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:169
+#: src/NetPress.Admin/Services/SiteHealthService.cs:173
 msgid "SiteHealth.PluginsAreErroringFrequently"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:162
+#: src/NetPress.Admin/Services/SiteHealthService.cs:166
 msgid "SiteHealth.PluginsHaveBeenPausedAutomatically"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:201
+#: src/NetPress.Admin/Services/SiteHealthService.cs:216
 msgid "SiteHealth.RestartingTheApplicationWhenItIsIdleIsRecommended"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:178
+#: src/NetPress.Admin/Services/SiteHealthService.cs:182
 msgid "SiteHealth.ScheduledJobsAreRunningNormally"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:98
+#: src/NetPress.Admin/Services/SiteHealthService.cs:194
+msgid "SiteHealth.SearchEngineHealthy"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SiteHealthService.cs:195
+msgid "SiteHealth.SearchEngineHealthyDetail"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SiteHealthService.cs:196
+msgid "SiteHealth.SearchEngineUnhealthy"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SiteHealthService.cs:197
+msgid "SiteHealth.SearchEngineUnhealthyDetail"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SiteHealthService.cs:99
 msgid "SiteHealth.Security"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:198
+#: src/NetPress.Admin/Services/SiteHealthService.cs:213
 msgid "SiteHealth.SomeOldRuntimesHaveNotReleasedMemory"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:156
+#: src/NetPress.Admin/Services/SiteHealthService.cs:160
 msgid "SiteHealth.TheDescriptorVersionOfTheCurrentRuntimeIs"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:221
+#: src/NetPress.Admin/Services/SiteHealthService.cs:236
 msgid "SiteHealth.TheRuntimeBuildHasNoWarnings"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:219
+#: src/NetPress.Admin/Services/SiteHealthService.cs:234
 msgid "SiteHealth.TheRuntimeBuildHasWarnings"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:148
+#: src/NetPress.Admin/Services/SiteHealthService.cs:152
 msgid "SiteHealth.TheSiteIsRunningInSafeMode"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:156
+#: src/NetPress.Admin/Services/SiteHealthService.cs:160
 msgid "SiteHealth.TheSiteRuntimeBuiltSuccessfully"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:150
+#: src/NetPress.Admin/Services/SiteHealthService.cs:154
 msgid "SiteHealth.TheSiteRuntimeFailedToBuildOnlyBuiltInModules"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:177
+#: src/NetPress.Admin/Services/SiteHealthService.cs:181
 msgid "SiteHealth.TheSiteStillWorksButThisMayMeanBackgroundJobs"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:178
+#: src/NetPress.Admin/Services/SiteHealthService.cs:182
 msgid "SiteHealth.ThereAreNoFailedJobsInTheQueue"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:214
+#: src/NetPress.Admin/Services/SiteHealthService.cs:229
 msgid "SiteHealth.TheseHandlersHaveThrownExceptionsSinceTheRuntimeWasRebuilt"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:170
+#: src/NetPress.Admin/Services/SiteHealthService.cs:174
 msgid "SiteHealth.ThesePluginsHaveRecentlyCrossedTheErrorThresholdAndAre"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:151
+#: src/NetPress.Admin/Services/SiteHealthService.cs:155
+#: src/NetPress.Admin/Services/SiteHealthService.cs:197
 msgid "SiteHealth.UnknownReason"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteHealthService.cs:194
+#: src/NetPress.Admin/Services/SiteHealthService.cs:209
 msgid "SiteHealth.UnloadedPluginContextsHaveNotBeenCollectedAfterTheGrace"
 msgstr ""
 

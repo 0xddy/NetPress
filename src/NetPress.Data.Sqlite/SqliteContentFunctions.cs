@@ -16,14 +16,19 @@ internal sealed class SqliteContentFunctions : DbCommandInterceptor
     {
         if (result.Connection is SqliteConnection connection)
         {
-            _registered.GetValue(connection, static value =>
-            {
-                value.CreateFunction<string, string, int>("np_local_date", static (utc, zone) =>
-                    ContentDateFunctions.LocalDate(DateTime.Parse(utc, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal), zone), isDeterministic: true);
-                value.CreateFunction<string?, string?>("np_search_fold", ContentSearchFunctions.Fold, isDeterministic: true);
-                return new object();
-            });
+            EnsureRegistered(connection);
         }
         return result;
+    }
+
+    internal void EnsureRegistered(SqliteConnection connection)
+    {
+        _registered.GetValue(connection, static value =>
+        {
+            value.CreateFunction<string, string, int>("np_local_date", static (utc, zone) =>
+                ContentDateFunctions.LocalDate(DateTime.Parse(utc, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal), zone), isDeterministic: true);
+            value.CreateFunction<string?, string?>("np_search_fold", ContentSearchFunctions.Fold, isDeterministic: true);
+            return new object();
+        });
     }
 }

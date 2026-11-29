@@ -1668,7 +1668,63 @@ public sealed class LinkPreviewRequest
 public sealed record LinkPreviewResponse(string? Title, string? Icon);
 
 /// <summary>搜索命中。</summary>
-public sealed record SearchHit(long Id, string Type, string Title, string Slug, string? Excerpt, string? Url, DateTimeOffset? PublishedAt);
+public sealed record SearchHit(long Id, string Type, string Title, string Slug, string? Excerpt, string? Url, DateTimeOffset? PublishedAt)
+{
+    /// <summary>可选的命中纯文本摘要片段。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Snippet { get; init; }
+}
+
+/// <summary>后台搜索引擎状态响应。</summary>
+public sealed record AdminSearchStatusResponse(
+    string Provider,
+    bool Healthy,
+    long? DocumentCount,
+    string? Message,
+    bool SupportsTransactionalIndexing,
+    bool SupportsSnippets,
+    bool SupportsSuggestions,
+    bool SupportsTypoTolerance,
+    DateTimeOffset? LastRebuiltAt,
+    int? LastRebuildIndexed,
+    long? LastRebuildElapsedMs);
+
+/// <summary>后台触发全文索引重建响应。</summary>
+public sealed record AdminSearchRebuildResponse(
+    bool Queued,
+    string Provider,
+    int Indexed,
+    int Skipped,
+    long ElapsedMs);
+
+/// <summary>后台搜索沙盒测试请求。</summary>
+public sealed class AdminSearchTestRequest
+{
+    /// <summary>检索词。</summary>
+    public string Query { get; set; } = "";
+
+    /// <summary>可选内容类型过滤。</summary>
+    public string? Type { get; set; }
+
+    /// <summary>最多返回条数（1–50）。</summary>
+    public int PageSize { get; set; } = 10;
+}
+
+/// <summary>后台搜索沙盒单条命中。</summary>
+public sealed record AdminSearchTestHitResponse(
+    long Id,
+    string Type,
+    string Title,
+    string? Url,
+    double Score,
+    string? Snippet);
+
+/// <summary>后台搜索沙盒测试响应。</summary>
+public sealed record AdminSearchTestResponse(
+    string Provider,
+    int Total,
+    long ElapsedMs,
+    IReadOnlyList<AdminSearchTestHitResponse> Hits);
 
 /// <summary>
 /// 插件。<c>Dependents</c> 是必需地依赖它的已启用插件（含间接依赖，直接依赖者在前）：非空时停用它要带 <c>withDependents=true</c>；未启用的插件一律为空。
@@ -2548,6 +2604,10 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(LinkPreviewRequest))]
 [JsonSerializable(typeof(LinkPreviewResponse))]
 [JsonSerializable(typeof(PageResponse<SearchHit>))]
+[JsonSerializable(typeof(AdminSearchStatusResponse))]
+[JsonSerializable(typeof(AdminSearchRebuildResponse))]
+[JsonSerializable(typeof(AdminSearchTestRequest))]
+[JsonSerializable(typeof(AdminSearchTestResponse))]
 [JsonSerializable(typeof(PageResponse<NetPress.Routing.PageListEntry>))]
 [JsonSerializable(typeof(PluginsResponse))]
 [JsonSerializable(typeof(PluginInstallResponse))]
