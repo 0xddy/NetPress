@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../plugins/WebMonitor/NetPress.Plugins.WebMonitor.csproj" />
     <ProjectReference Include="../../plugins/Redirection/NetPress.Plugins.Redirection.csproj" />
     <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../../src/NetPress.Kernel/NetPress.Kernel.csproj" />
@@ -20,11 +21,13 @@
     <ProjectReference Include="../../modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />
     <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Verify.XunitV3" />
   </ItemGroup>
 
-  <ItemGroup Label="P20 安装测试：拼插件包要一个真程序集，先把示例插件编译出来，不引用它的程序集">
+  <ItemGroup Label="P20 安装测试与动态插件卸载回收回归：先把程序集编译出来，但不直接引用进默认上下文">
     <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../../plugins/QueryMonitor/NetPress.Plugins.QueryMonitor.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
 </Project>

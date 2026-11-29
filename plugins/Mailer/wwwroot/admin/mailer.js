@@ -320,8 +320,8 @@ export default function mount(el, ctx) {
     return apiFetch(ctx, `${apiBase}${path}`, opts);
   }
 
-  const root = node("div", "mailer-admin");
-  const tabs = node("nav", "np-tabs mailer-tabs");
+  const root = node("div", "np-admin-page mailer-admin");
+  const tabs = node("nav", "np-tabs np-tabs--line mailer-tabs");
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", t("Mailer sections"));
 
@@ -376,7 +376,7 @@ export default function mount(el, ctx) {
     target.el.focus();
   }, { signal });
 
-  const noticeHost = node("div", "mailer-status");
+  const noticeHost = node("div", "np-admin-status mailer-status");
   noticeHost.setAttribute("aria-live", "polite");
   root.append(tabs, noticeHost, panelHost);
   el.replaceChildren(root);
@@ -500,7 +500,7 @@ export default function mount(el, ctx) {
 
     const total30 = o.sentLast30Days + o.failedLast30Days;
     const rate = total30 > 0 ? `${Math.round((o.sentLast30Days / total30) * 100)}%` : "—";
-    const statsGrid = node("div", "mailer-stats");
+    const statsGrid = node("div", "np-kpi-grid");
     const items = [
       [t("Sent (30 Days)"), String(o.sentLast30Days), t("Delivery rate {0}", rate)],
       [t("Sent (7 Days)"), String(o.sentLast7Days), t("Today {0} · Fallback {1}", o.sentToday, o.fallbackDeliveries30Days)],
@@ -515,16 +515,16 @@ export default function mount(el, ctx) {
     ];
 
     for (const [label, val, sub] of items) {
-      const box = node("div", "mailer-stat");
+      const box = node("div", "np-kpi");
       box.append(
-        node("div", "mailer-stat__label", label),
-        node("div", "mailer-stat__value", val),
-        node("div", "mailer-stat__sub", sub),
+        node("div", "np-kpi__label", label),
+        node("div", "np-kpi__value", val),
+        node("div", "np-kpi__sub", sub),
       );
       statsGrid.append(box);
     }
 
-    const actions = node("div", "mailer-row");
+    const actions = node("div", "np-card-actions");
     const addOrConfigBtn = button(o.connectionsCount > 0 ? t("Manage Connections") : t("Add Connection"), "primary");
     addOrConfigBtn.addEventListener("click", () => setTab("connections", true));
     const testBtn = button(t("Send Test Email"));

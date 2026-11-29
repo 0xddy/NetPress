@@ -1,10 +1,10 @@
 using System.Diagnostics;
-using System.Globalization;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -15,11 +15,9 @@ using NetPress.Api.Endpoints;
 using NetPress.Api.Models;
 using NetPress.Api.OpenApi;
 using NetPress.Data;
-using NetPress.Kernel.Http;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
-using NetPress.Users;
 using Scalar.AspNetCore;
 
 namespace NetPress.Api;
@@ -81,22 +79,10 @@ public static class ServiceCollectionExtensions
             var searchLimit = Math.Clamp(configuration?.GetValue<int?>("Api:RateLimits:SearchPermitLimit") ?? 120, 1, 100000);
             var publicLimit = Math.Clamp(configuration?.GetValue<int?>("Api:RateLimits:PublicPermitLimit") ?? 300, 1, 100000);
             var window = TimeSpan.FromSeconds(windowSeconds);
-            shell.AddRateLimiter(limiter =>
-            {
-                limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                limiter.OnRejected = static async (rejected, ct) =>
-                {
-                    if (rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-                    {
-                        rejected.HttpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-                    }
-
-                    await Results.Problem(statusCode: StatusCodes.Status429TooManyRequests).ExecuteAsync(rejected.HttpContext);
-                };
-                limiter.AddPolicy(ApiRateLimitPolicies.Write, http => FixedWindow(http, ApiRateLimitPolicies.Write, writeLimit, window));
-                limiter.AddPolicy(ApiRateLimitPolicies.Search, http => FixedWindow(http, ApiRateLimitPolicies.Search, searchLimit, window));
-                limiter.AddPolicy(ApiRateLimitPolicies.Public, http => FixedWindow(http, ApiRateLimitPolicies.Public, publicLimit, window));
-            });
+            // 默认拒绝状态码与 NetPress 契约一致为 429；插件可在其 ConfigureServices 中补充 GlobalLimiter 或覆写 OnRejected。
+            shell.Configure<RateLimiterOptions>(static options => options.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
+            // 工厂注册确保归本 Shell 容器所有，热重载退役时同步释放全部自有定时器，避免锚定旧 Shell 与插件 ALC
+            shell.AddSingleton(sp => new ShellRateLimiter(window, writeLimit, searchLimit, publicLimit, sp.GetService<IOptions<RateLimiterOptions>>()));
             // 找回密码与注册的限速（每个 Shell 一份，只在内存里）
             shell.AddSingleton<AccountThrottle>();
             shell.AddSingleton<LinkPreviewReader>();
@@ -121,20 +107,6 @@ public static class ServiceCollectionExtensions
         public int Order => -899;
 
         public void Configure(IApplicationBuilder app, ShellBuildContext context) => app.UseNetPressErrors();
-    }
-
-    private static RateLimitPartition<string> FixedWindow(HttpContext http, string policy, int permitLimit, TimeSpan window)
-    {
-        var userPart = http.User.GetUserId() is { } id ? "u:" + id.ToString(CultureInfo.InvariantCulture) : "ip:" + (ClientAddresses.Normalize(http.Connection.RemoteIpAddress) ?? "-");
-        return RateLimitPartition.GetFixedWindowLimiter(
-            policy + "|" + userPart,
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = permitLimit,
-                Window = window,
-                QueueLimit = 0,
-                AutoReplenishment = true,
-            });
     }
 
     private sealed class ApiRegistryContributor : IShellRegistryContributor
@@ -177,7 +149,7 @@ public static class ServiceCollectionExtensions
             });
             app.UseRouting();
             app.UseAuthorization();
-            app.UseRateLimiter();
+            app.Use(ShellRateLimiter.InvokeAsync);
             app.UseAntiforgery();
             app.Use(PublicRestResponseCache.InvokeAsync);
             app.UseEndpoints(endpoints =>
@@ -231,6 +203,10 @@ public static class ServiceCollectionExtensions
                     contributor.Map(endpoints, context);
                 }
             });
+
+            // 全部路由映射完毕后做 fail-closed 限流校验：拒绝无名称策略实例或未注册策略名，防止失效限流上线。
+            var dataSource = app.ApplicationServices.GetRequiredService<EndpointDataSource>();
+            app.ApplicationServices.GetRequiredService<ShellRateLimiter>().ValidateEndpoints(dataSource.Endpoints);
         }
     }
 }

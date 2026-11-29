@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NetPress.Assets;
+using NetPress.Kernel.Http;
 
 namespace NetPress.Theming.Assets;
 
@@ -143,11 +144,19 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
 
             foreach (var module in modules.Where(m => roots.Contains(m.Handle)))
             {
+                var href = ResolvedHref(module);
                 writer.Write("<script type=\"module\" id=\"");
                 writer.Write(module.Handle);
                 writer.Write("-js\" src=\"");
-                writer.Write(WebUtility.HtmlEncode(ResolvedHref(module)));
+                writer.Write(WebUtility.HtmlEncode(href));
                 writer.Write('"');
+                if (UrlSafety.IsLocal(href) && !module.Attributes.Keys.Any(static key => string.Equals(key, "nonce", StringComparison.OrdinalIgnoreCase)))
+                {
+                    writer.Write(" nonce=\"");
+                    writer.Write(Nonce);
+                    writer.Write('"');
+                }
+
                 WriteAttributes(writer, module);
                 writer.Write("></script>\n");
             }

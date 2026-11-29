@@ -46,8 +46,14 @@
   - **插件与模块公开输出**（前台页面、SEO / `canonical` / `og:url`、Sitemap、Feed、公开站点 API）：必须使用 `ISiteInfo.Current.ForPublic()`、`PublicUrl` 或 `PublicAbsolute(path)`；缓存含绝对 URL 的公开输出时，必须实时读取 `ISiteInfo.Current.UrlFromRequest`（禁止构造时一次性缓存）并按协议 + Host（`Scheme://Host`）隔离缓存键，避免跨域名串缓存。
   - **内部与无请求场景**：OAuth Issuer、域名别名重定向目标、账号邮件、后台任务、WXR 迁移与后台主域名设置表单继续读取 `ISiteInfo.Current.Url`（数据库主域名 `PrimaryUrl`），防止 Host 头注入或重定向死循环。
 
-### 前端与编辑器（`client/`）
+### 前端、后台 UI 与编辑器（`client/`、`plugins/`）
 
+- **优先复用 NetPress 组件与样式（NPUI）**：无特殊定制要求时，后台页面、内置模块与插件界面一律优先复用 NetPress 现有 NPUI 组件结构、类名与设计变量（`client/npui/src/`，如 `.np-admin-page`、`.np-admin-stack`、`.np-tabs.np-tabs--line`、`.np-card`、`.np-kpi-grid`/`.np-kpi`、`.np-card-actions`、`.np-option-cards`/`.np-option-card`、`.np-settings`、`.np-field`、`.np-check`、`.np-switch`、`.np-btn`、`.np-savebar`、`.np-dialog`、`.np-table`、`.np-badge`、`.np-inline-alert` 及 `--npa-*` token）；禁止直接输出未套 NPUI 样式的裸原生控件（如裸 `<input type="checkbox">`、无样式 `<button>`/`<select>`/`<input>`），插件自定义 CSS 仅用于局部布局补充。
+- **后台插件/工具页统一间距与扩展契约（以 TurboCache 为基准）**：
+  - 页面容器使用 `.np-admin-page`（最大宽度 `60rem` / `960px`，网格间距 `16px` / `var(--npa-sp-4)`）；状态提示容器挂 `.np-admin-status`（空时自动隐藏不占位）。
+  - 标签栏使用 `.np-tabs.np-tabs--line`（底留 `16px` + 网格间距 `16px` = Tabs 到首张卡片固定 `32px`）；卡片与卡片间距固定 `16px`；4 列指标概览使用 `.np-kpi-grid` + `.np-kpi`，指标区下方的操作按钮行使用 `.np-card-actions`（卡片正文 `12px` + 顶部 `16px` = `28px`）。
+  - 多档预设/模式选择卡片使用 `.np-option-cards` + `<button type="button" class="np-option-card" aria-pressed="...">`，禁止给多行卡片强套 `.np-btn` 或自造缺失焦点环的按钮卡片。
+  - 若插件面板确需跨前后台自包含样式（如 `QueryMonitor`）或定制复合交互控件，应优先用 `var(--npa-*, 回退值)` 映射后台配色、补齐 `cursor: pointer` / `:focus-visible` / 禁用态 `cursor: default`，并在组件或面板根元素标注 `data-np-ui="custom"` 或 `data-np-ui="standalone"`（与 `Web Monitor` 探针契约对齐）。
 - 工作区使用 `pnpm`（包含 `@netpress/editor-sdk`、`@netpress/editor`、`@netpress/npui`）。
 - **构建顺序**：`pnpm --dir client build` 必须先于 `pnpm --dir client typecheck`（`@netpress/npui` 依赖 `@netpress/editor-sdk/dist`），且必须先于 `dotnet build`（前端产出静态资源供 .NET 嵌入/托管）。
 - **编辑器推进原则**：改动 `client/editor` 先对照 WordPress 参考站对应页面，复刻已有功能的界面、文案与交互；缺少能力时先补能力再补 UI，不添加无功能支撑的空入口。

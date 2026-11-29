@@ -161,7 +161,7 @@ public sealed class ShellContext : IAsyncDisposable
     }
 
     /// <summary>
-    /// 下线：触发 <see cref="ShellHooks.Retiring"/> → 停后台服务 → 标记下线 → 等进行中的请求归零 → 释放容器 → 释放插件（最后一个引用释放后卸载可回收上下文）。
+    /// 下线：触发 <see cref="ShellHooks.Retiring"/> → 标记下线并通知本 Shell 的 <c>ApplicationStopping</c> → 停后台服务 → 等进行中的请求归零 → 通知 <c>ApplicationStopped</c> → 释放容器与插件（最后一个引用释放后卸载可回收上下文）。
     /// 排空与停服务各有超时，超时后记下数量并强制释放。
     /// </summary>
     internal async Task<ShellRetireReport> RetireAsync(TimeSpan stopTimeout, TimeSpan drainTimeout, TimeProvider time)
@@ -169,6 +169,16 @@ public sealed class ShellContext : IAsyncDisposable
         Volatile.Write(ref _stopping, 1);
         var started = Stopwatch.GetTimestamp();
         await DispatchAsync(ShellHooks.Retiring, CancellationToken.None);
+
+        var state = Interlocked.Add(ref _state, RetiredFlag);
+        var activeAtRetire = state & ~RetiredFlag;
+        if (state == RetiredFlag)
+        {
+            _drained.TrySetResult();
+        }
+
+        var lifetime = Services.GetService<IHostApplicationLifetime>() as ShellBuilder.ShellApplicationLifetime;
+        lifetime?.NotifyStopping();
 
         var stopTimedOut = false;
         using (var timeout = new CancellationTokenSource(stopTimeout, time))
@@ -193,13 +203,6 @@ public sealed class ShellContext : IAsyncDisposable
 
         var stopped = Stopwatch.GetElapsedTime(started);
 
-        var state = Interlocked.Add(ref _state, RetiredFlag);
-        var activeAtRetire = state & ~RetiredFlag;
-        if (state == RetiredFlag)
-        {
-            _drained.TrySetResult();
-        }
-
         var drainTimedOut = false;
         try
         {
@@ -212,6 +215,7 @@ public sealed class ShellContext : IAsyncDisposable
         }
 
         var drained = Stopwatch.GetElapsedTime(started);
+        lifetime?.NotifyStopped();
         await DisposeAsync();
         var disposed = Stopwatch.GetElapsedTime(started);
 

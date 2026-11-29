@@ -1,15 +1,15 @@
 .np-qm {
-  --qm-bg: light-dark(#fff, #17212b);
-  --qm-surface: light-dark(#f4f6f8, #23303d);
-  --qm-ink: light-dark(#182634, #edf4fa);
-  --qm-muted: light-dark(#475b6b, #b5c7d5);
-  --qm-rule: light-dark(#c7d3dd, #536676);
-  --qm-accent: light-dark(#075f64, #88e1d9);
-  --qm-warning: light-dark(#854d08, #ffd396);
-  --qm-danger: light-dark(#a12c20, #ffae9e);
+  --qm-bg: var(--npa-surface, light-dark(#fff, #17212b));
+  --qm-surface: var(--npa-surface-subtle, light-dark(#f4f6f8, #23303d));
+  --qm-ink: var(--npa-text, light-dark(#182634, #edf4fa));
+  --qm-muted: var(--npa-text-3, light-dark(#475b6b, #b5c7d5));
+  --qm-rule: var(--npa-border, light-dark(#c7d3dd, #536676));
+  --qm-accent: var(--npa-accent, light-dark(#075f64, #88e1d9));
+  --qm-warning: var(--npa-warning-fg, light-dark(#854d08, #ffd396));
+  --qm-danger: var(--npa-danger-fg, light-dark(#a12c20, #ffae9e));
   color-scheme: light dark;
   color: var(--qm-ink);
-  font: 400 0.875rem/1.5 system-ui, sans-serif;
+  font: 400 0.875rem/1.5 var(--npa-font, system-ui, sans-serif);
   min-inline-size: 0;
 }
 

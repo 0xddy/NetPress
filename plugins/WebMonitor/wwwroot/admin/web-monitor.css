@@ -1,0 +1,81 @@
+/* 页面容器、下划线标签页、表单、开关、按钮、卡片与提示均复用 NetPress NPUI。 */
+.wm-admin .np-settings__row {
+  grid-template-columns: 220px minmax(0, 1fr);
+  column-gap: var(--npa-sp-8);
+}
+
+.wm-admin .np-settings__label {
+  padding: 18px 0;
+}
+
+.wm-admin .np-settings__control {
+  padding: 14px 0;
+}
+
+.wm-admin .np-settings__control > .wm-number {
+  width: 9rem;
+  max-width: 100%;
+}
+
+.wm-head-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wm-sandbox-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--npa-sp-4);
+}
+
+.wm-sandbox-item {
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-lg);
+  background: var(--npa-surface-subtle);
+  padding: var(--npa-sp-4);
+  display: grid;
+  gap: var(--npa-sp-3);
+  align-content: start;
+}
+
+.wm-sandbox-item > .np-btn {
+  justify-self: start;
+}
+
+.wm-sandbox-item__title {
+  font-weight: var(--npa-fw-semibold);
+  color: var(--npa-text-heading);
+}
+
+.wm-sandbox-disabled-bad:disabled {
+  cursor: not-allowed;
+}
+
+.wm-sandbox-sticky-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: auto;
+  user-select: text;
+}
+
+@media (max-width: 782px) {
+  .wm-admin .np-settings__row {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .wm-admin .np-settings__label {
+    padding: var(--npa-sp-2) 0 0;
+  }
+
+  .wm-admin .np-settings__control {
+    padding: var(--npa-sp-2) 0 var(--npa-sp-3);
+  }
+
+  .wm-sandbox-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

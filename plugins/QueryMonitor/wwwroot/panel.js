@@ -378,7 +378,7 @@ export default function mount(element, context) {
   const resizePicker = () => { picker.open = !narrow.matches; };
   narrow.addEventListener("change", resizePicker);
   const heading = node("div", { class: "qm-heading" }, node("h2", {}, text.requests), button(text.refresh, load));
-  const root = node("div", { class: "np-qm np-qm-admin" }, heading,
+  const root = node("div", { class: "np-qm np-qm-admin", "data-np-ui": "standalone" }, heading,
     sessionControl(context, life.signal), node("div", { class: "qm-workspace" }, picker, detail));
   element.append(root);
 
@@ -533,7 +533,7 @@ function attachFront(marker, index) {
     node("div", { class: "qm-heading" },
       node("div", { class: "qm-front-title" }, dockGrip, node("h2", { id: title }, text.title)),
       node("div", { class: "qm-panel-actions" }, dockControl, adminLink, close)), resizer, content);
-  const root = node("div", { class: "np-qm np-qm-front" }, panel, trigger);
+  const root = node("div", { class: "np-qm np-qm-front", "data-np-ui": "standalone" }, panel, trigger);
   const compact = matchMedia("(max-width: 40rem)");
   const layout = loadFrontLayout();
   let activeDock = "bottom";

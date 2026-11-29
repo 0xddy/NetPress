@@ -427,8 +427,8 @@ export default function mount(el, ctx) {
     return apiFetch(ctx, `${apiBase}${path}`, opts);
   }
 
-  const root = node("div", "antispam-admin");
-  const tabs = node("nav", "np-tabs antispam-tabs");
+  const root = node("div", "np-admin-page antispam-admin");
+  const tabs = node("nav", "np-tabs np-tabs--line antispam-tabs");
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", t("Anti-Spam sections"));
 
@@ -486,7 +486,7 @@ export default function mount(el, ctx) {
     target.el.focus();
   }, { signal });
 
-  const noticeHost = node("div", "antispam-status");
+  const noticeHost = node("div", "np-admin-status antispam-status");
   noticeHost.setAttribute("aria-live", "polite");
   root.append(tabs, noticeHost, panelHost);
   el.replaceChildren(root);
@@ -671,7 +671,7 @@ export default function mount(el, ctx) {
     if (!o || !s) return;
 
     const rate30 = o.totalLast30Days > 0 ? `${Math.round((o.blockedLast30Days / o.totalLast30Days) * 100)}%` : "0%";
-    const statsGrid = node("div", "antispam-stats");
+    const statsGrid = node("div", "np-kpi-grid");
 
     const statItems = [
       [t("Blocked (30 Days)"), String(o.blockedLast30Days), t("Block rate {0} ({1} checked)", rate30, o.totalLast30Days)],
@@ -681,11 +681,11 @@ export default function mount(el, ctx) {
     ];
 
     for (const [label, val, sub] of statItems) {
-      const box = node("div", "antispam-stat");
+      const box = node("div", "np-kpi");
       box.append(
-        node("div", "antispam-stat__label", label),
-        node("div", "antispam-stat__value", val),
-        node("div", "antispam-stat__sub", sub),
+        node("div", "np-kpi__label", label),
+        node("div", "np-kpi__value", val),
+        node("div", "np-kpi__sub", sub),
       );
       statsGrid.append(box);
     }
@@ -718,7 +718,7 @@ export default function mount(el, ctx) {
       if (refreshBtn.isConnected) setButtonLoading(refreshBtn, false);
     });
 
-    const actionsBar = node("div", "antispam-row");
+    const actionsBar = node("div", "np-card-actions");
     actionsBar.append(scanBtn, openComments, refreshBtn);
 
     const telemetryBody = [statsGrid, actionsBar];

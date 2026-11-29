@@ -1027,13 +1027,56 @@
   gap: 6px;
   min-height: 24px;
   justify-self: start;
+  cursor: pointer;
+  user-select: none;
 }
-.pg-background__check > input {
+.pg-background__check > input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
   flex: none;
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--npa-accent);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--npa-text);
+  border-radius: var(--npa-r-xs);
+  background: var(--npa-surface);
+  box-shadow: none;
+  cursor: pointer;
+  transition: border-color 50ms ease-in-out;
+}
+.pg-background__check > input[type="checkbox"]:checked {
+  background: var(--npa-control-checked);
+  border-color: var(--npa-control-checked);
+}
+.pg-background__check > input[type="checkbox"]:checked::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  margin: -3px;
+  background: var(--npa-on-accent);
+  -webkit-mask: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2020%2020%27%3E%3Cpath%20d%3D%27M14.83%204.89l1.34.94-5.81%208.38H9.02L5.78%209.67l1.34-1.25%202.57%202.4z%27%2F%3E%3C%2Fsvg%3E") center / 20px 20px no-repeat;
+  mask: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2020%2020%27%3E%3Cpath%20d%3D%27M14.83%204.89l1.34.94-5.81%208.38H9.02L5.78%209.67l1.34-1.25%202.57%202.4z%27%2F%3E%3C%2Fsvg%3E") center / 20px 20px no-repeat;
+}
+.pg-background__check > input[type="checkbox"]:focus-visible {
+  border-color: var(--npa-text);
+  box-shadow: var(--npa-focus-shadow-check);
+  outline: 2px solid transparent;
+}
+.pg-background__check > input[type="checkbox"]:checked:focus-visible {
+  border-color: var(--npa-control-checked);
+}
+.pg-background__check > input[type="checkbox"]:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+@media (forced-colors: active) {
+  .pg-background__check > input[type="checkbox"] { appearance: auto; }
+  .pg-background__check > input[type="checkbox"]:checked::before { content: none; }
 }
 .pg-background__tile > .pg-background__check { grid-column: 1 / -1; }
 

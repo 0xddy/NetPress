@@ -56,7 +56,6 @@ public sealed class ShellBuilder : IShellContextBuilder
         typeof(IConfiguration),
         typeof(IHostEnvironment),
         typeof(IWebHostEnvironment),
-        typeof(IHostApplicationLifetime),
         // 插件的事务外协调也使用宿主同一把跨实例锁，不在每个 Shell 重建锁服务。
         typeof(NetPress.Plugins.IDistributedLock),
     ];
@@ -493,10 +492,23 @@ public sealed class ShellBuilder : IShellContextBuilder
         // 以实例注册而不是工厂：工厂创建的 IDisposable 归容器所有，旧 Shell 释放时会把宿主的 LoggerFactory 之类一起释放掉
         foreach (var type in DefaultForwarded.Concat(options.ForwardedServices).Distinct())
         {
+            if (type == typeof(IHostApplicationLifetime))
+            {
+                continue;
+            }
+
             if (_host.GetService(type) is { } instance)
             {
                 services.AddSingleton(type, instance);
             }
+        }
+
+        // IHostApplicationLifetime 不能直接裸转宿主单例：中间件或插件可能往 ApplicationStopping 注册回调并捕获旧 Shell
+        // 管线与 ServiceProvider，导致热重载后旧容器和插件 ALC 永久滞留。
+        // 这里用归本 Shell 容器所有的桥接生命周期：随宿主停止，也在本 Shell 释放时触发清理并断开与宿主令牌的全部链接。
+        if (_host.GetService(typeof(IHostApplicationLifetime)) is IHostApplicationLifetime hostLifetime)
+        {
+            services.AddSingleton<IHostApplicationLifetime>(_ => new ShellApplicationLifetime(hostLifetime));
         }
 
         services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
@@ -513,5 +525,85 @@ public sealed class ShellBuilder : IShellContextBuilder
     private sealed class ShellPluginFaultReporter(Hooks.PluginFaultTracker faults, Plugins.PluginCircuitBreaker breaker) : Plugins.IPluginFaultReporter
     {
         public void Report(string pluginId, Exception exception) => breaker.Report(faults, pluginId, exception);
+    }
+
+    internal sealed class ShellApplicationLifetime : IHostApplicationLifetime, IDisposable
+    {
+        private readonly CancellationTokenSource _started;
+        private readonly CancellationTokenSource _stopping;
+        private readonly CancellationTokenSource _stopped;
+        private IHostApplicationLifetime? _host;
+        private int _stoppingSignaled;
+        private int _stoppedSignaled;
+        private int _disposed;
+
+        public ShellApplicationLifetime(IHostApplicationLifetime host)
+        {
+            _host = host;
+            _started = CancellationTokenSource.CreateLinkedTokenSource(host.ApplicationStarted);
+            _stopping = CancellationTokenSource.CreateLinkedTokenSource(host.ApplicationStopping);
+            _stopped = CancellationTokenSource.CreateLinkedTokenSource(host.ApplicationStopped);
+        }
+
+        public CancellationToken ApplicationStarted => _started.Token;
+
+        public CancellationToken ApplicationStopping => _stopping.Token;
+
+        public CancellationToken ApplicationStopped => _stopped.Token;
+
+        public void StopApplication() => Volatile.Read(ref _host)?.StopApplication();
+
+        /// <summary>仅取消本 Shell 自身的停止令牌（绝不调用宿主 StopApplication），在退役排空前触发以促使长连接与服务尽快退出。</summary>
+        public void NotifyStopping()
+        {
+            if (Interlocked.Exchange(ref _stoppingSignaled, 1) != 0)
+            {
+                return;
+            }
+
+            CancelSafely(_stopping);
+        }
+
+        /// <summary>在排空结束后触发本 Shell 自身的已停止令牌。</summary>
+        public void NotifyStopped()
+        {
+            NotifyStopping();
+            if (Interlocked.Exchange(ref _stoppedSignaled, 1) != 0)
+            {
+                return;
+            }
+
+            CancelSafely(_stopped);
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            {
+                return;
+            }
+
+            Volatile.Write(ref _host, null);
+            NotifyStopping();
+            NotifyStopped();
+            _started.Dispose();
+            _stopping.Dispose();
+            _stopped.Dispose();
+        }
+
+        private static void CancelSafely(CancellationTokenSource source)
+        {
+            try
+            {
+                if (!source.IsCancellationRequested)
+                {
+                    source.Cancel();
+                }
+            }
+            catch (Exception ex) when (ex is AggregateException or ObjectDisposedException)
+            {
+                // 个别停止回调异常不得阻断其他令牌链接的释放，否则会残留宿主根引用。
+            }
+        }
     }
 }

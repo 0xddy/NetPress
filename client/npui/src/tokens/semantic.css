@@ -237,6 +237,7 @@
   --npa-page-px: 20px;
   --npa-page-pt: 10px;
   --npa-page-pb: 65px;
+  --npa-page-max: 60rem;  /* 插件与工具后台页标准宽度（960px，对齐 TurboCache） */
   --npa-form-max: 880px;
   --npa-read-max: 720px;
   --npa-aside-w: 280px;

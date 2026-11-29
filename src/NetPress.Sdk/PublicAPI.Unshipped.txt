@@ -4438,3 +4438,21 @@ static NetPress.Mail.MailDeliveryResult.operator ==(NetPress.Mail.MailDeliveryRe
 static NetPress.Mail.MailQueued.operator !=(NetPress.Mail.MailQueued? left, NetPress.Mail.MailQueued? right) -> bool
 static NetPress.Mail.MailQueued.operator ==(NetPress.Mail.MailQueued? left, NetPress.Mail.MailQueued? right) -> bool
 static readonly NetPress.Mail.MailHooks.Queued -> NetPress.Hooks.ActionHook<NetPress.Mail.MailQueued!>!
+NetPress.Admin.AdminAsset
+NetPress.Admin.AdminAsset.<Clone>$() -> NetPress.Admin.AdminAsset!
+NetPress.Admin.AdminAsset.AdminAsset() -> void
+NetPress.Admin.AdminAsset.DataAttributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+NetPress.Admin.AdminAsset.DataAttributes.init -> void
+NetPress.Admin.AdminAsset.Equals(NetPress.Admin.AdminAsset? other) -> bool
+NetPress.Admin.AdminAsset.Kind.get -> NetPress.Assets.AssetKind
+NetPress.Admin.AdminAsset.Kind.init -> void
+NetPress.Admin.AdminAsset.PluginId.get -> string!
+NetPress.Admin.AdminAsset.PluginId.init -> void
+NetPress.Admin.AdminAsset.Source.get -> string!
+NetPress.Admin.AdminAsset.Source.init -> void
+override NetPress.Admin.AdminAsset.Equals(object? obj) -> bool
+override NetPress.Admin.AdminAsset.GetHashCode() -> int
+override NetPress.Admin.AdminAsset.ToString() -> string!
+static NetPress.Admin.AdminAsset.operator !=(NetPress.Admin.AdminAsset? left, NetPress.Admin.AdminAsset? right) -> bool
+static NetPress.Admin.AdminAsset.operator ==(NetPress.Admin.AdminAsset? left, NetPress.Admin.AdminAsset? right) -> bool
+static readonly NetPress.Admin.AdminHooks.Assets -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IList<NetPress.Admin.AdminAsset!>!, NetPress.Admin.AdminMenuArgs!>!

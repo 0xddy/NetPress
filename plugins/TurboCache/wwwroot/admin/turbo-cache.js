@@ -113,9 +113,9 @@ export default function mount(el, ctx) {
   const controller = new AbortController();
   const { signal } = controller;
   const apiBase = pluginApi(ctx, ctx.page);
-  const root = node("div", "turbo-cache-admin");
+  const root = node("div", "np-admin-page turbo-cache-admin");
 
-  const tabs = node("nav", "np-tabs turbo-cache-tabs");
+  const tabs = node("nav", "np-tabs np-tabs--line turbo-cache-tabs");
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", t("TurboCache sections"));
 
@@ -151,7 +151,7 @@ export default function mount(el, ctx) {
     tabDefs.push({ key, suffix, el: link });
   }
 
-  const statusBanner = node("div");
+  const statusBanner = node("div", "np-admin-status");
   statusBanner.setAttribute("aria-live", "polite");
   root.append(tabs, statusBanner, body);
   el.replaceChildren(root);
@@ -312,7 +312,7 @@ export default function mount(el, ctx) {
       node("span", overview.enabled ? "np-badge np-badge--success" : "np-badge", overview.enabled ? t("Active") : t("Paused")),
     );
     const statsBody = node("div", "np-card__body");
-    const statsGrid = node("div", "turbo-cache-stats");
+    const statsGrid = node("div", "np-kpi-grid");
     const cards = [
       [t("Hit Rate"), `${overview.hitRatePercent}%`, t("{0} L0 hits · {1} 304", overview.l0Hits, overview.notModified304)],
       [t("L0 Latency"), `${overview.p50Micros} µs`, t("P95 {0} µs · P99 {1} µs", overview.p95Micros, overview.p99Micros)],
@@ -320,16 +320,15 @@ export default function mount(el, ctx) {
       [t("Bandwidth Saved"), formatBytes(overview.bandwidthSavedBytes), t("SWR {0} · Coalesced {1}", overview.swrHits, overview.coalescedFlights)],
     ];
     for (const [label, value, sub] of cards) {
-      const item = node("div", "turbo-cache-stat");
+      const item = node("div", "np-kpi");
       item.append(
-        node("div", "turbo-cache-stat__label", label),
-        node("div", "turbo-cache-stat__value", String(value)),
-        node("div", "turbo-cache-stat__sub", String(sub)),
+        node("div", "np-kpi__label", label),
+        node("div", "np-kpi__value", String(value)),
+        node("div", "np-kpi__sub", String(sub)),
       );
       statsGrid.append(item);
     }
-    const actionsBar = node("div", "turbo-cache-actions");
-    actionsBar.style.marginTop = "1rem";
+    const actionsBar = node("div", "np-card-actions");
     const warmBtn = button(t("Warm Site Now"), true);
     const purgeBtn = button(t("Purge All Caches"));
     const refreshBtn = button(t("Refresh Metrics"));
@@ -372,19 +371,21 @@ export default function mount(el, ctx) {
     const presetHead = node("div", "np-card__head");
     presetHead.append(node("h2", "np-card__title", t("One-Click Optimization Presets")));
     const presetBody = node("div", "np-card__body");
-    const presetGrid = node("div", "turbo-cache-presets");
+    const presetGrid = node("div", "np-option-cards");
     const presetDefs = [
       ["safe", t("Safe Compatibility"), t("Pre-shell Brotli/Gzip page cache, SWR, and Auto-LCP without CSS/JS minification or speculation.")],
       ["balanced", t("Balanced Turbo (Default)"), t("Zero-risk full acceleration: L0 pre-compressed cache, SWR, Auto-LCP, Early Hints, Prefetch Speculation, AVIF/WebP, CSS/JS minification.")],
       ["extreme", t("Extreme Squeeze"), t("Maximum Core Web Vitals: Prerender Speculation, HTML/Inline minification, deferred background images, aggressive SWR.")],
     ];
     for (const [id, title, desc] of presetDefs) {
-      const btn = node("button", overview.preset === id ? "turbo-cache-preset is-active" : "turbo-cache-preset");
+      const active = overview.preset === id;
+      const btn = node("button", active ? "np-option-card is-active" : "np-option-card");
       btn.type = "button";
       btn.disabled = !canConfigure;
-      const head = node("div", "turbo-cache-preset__head", title);
-      if (overview.preset === id) head.append(node("span", "np-badge np-badge--info", t("Current")));
-      btn.append(head, node("p", "turbo-cache-preset__desc", desc));
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      const head = node("div", "np-option-card__head", title);
+      if (active) head.append(node("span", "np-badge np-badge--info", t("Current")));
+      btn.append(head, node("p", "np-option-card__desc", desc));
       btn.addEventListener("click", async () => {
         try {
           const updated = await request(`/preset/${id}`, "POST", {});

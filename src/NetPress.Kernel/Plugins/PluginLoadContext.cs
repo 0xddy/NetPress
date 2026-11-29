@@ -17,6 +17,10 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
     {
         _resolver = new AssemblyDependencyResolver(mainAssemblyPath);
         _resolveExport = resolveExport;
+        if (collectible)
+        {
+            Unloading += static context => CollectibleCacheCleanup.Evict(context);
+        }
     }
 
     protected override Assembly? Load(AssemblyName assemblyName)

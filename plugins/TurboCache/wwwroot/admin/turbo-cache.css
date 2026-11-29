@@ -1,4 +1,4 @@
-.turbo-cache-admin,
+/* 页面容器、下划线标签页、KPI 指标网格、操作行与选项卡片均复用 NetPress NPUI。 */
 .turbo-cache-panels,
 .turbo-cache-panel,
 .turbo-cache-form {
@@ -13,48 +13,6 @@
 
 .turbo-cache-panel[hidden] {
   display: none;
-}
-
-.turbo-cache-admin {
-  max-width: 60rem;
-}
-
-.turbo-cache-admin [hidden] {
-  display: none;
-}
-
-.turbo-cache-tabs {
-  margin: 0;
-  gap: 2px;
-  border-bottom: 1px solid var(--npa-border);
-}
-
-.turbo-cache-tabs .np-tabs__item {
-  position: relative;
-  padding: 10px 16px 12px;
-  color: var(--npa-text-2);
-  font-weight: var(--npa-fw-medium, 500);
-}
-
-.turbo-cache-tabs .np-tabs__item.is-current,
-.turbo-cache-tabs .np-tabs__item[aria-selected="true"],
-.turbo-cache-tabs .np-tabs__item[aria-current="page"] {
-  color: var(--npa-accent);
-  font-weight: var(--npa-fw-semibold);
-  box-shadow: none;
-}
-
-.turbo-cache-tabs .np-tabs__item.is-current::after,
-.turbo-cache-tabs .np-tabs__item[aria-selected="true"]::after,
-.turbo-cache-tabs .np-tabs__item[aria-current="page"]::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 3px;
-  border-radius: 2px 2px 0 0;
-  background: var(--npa-accent);
-  pointer-events: none;
 }
 
 .turbo-cache-field-group {
@@ -102,77 +60,6 @@
 .turbo-cache-tool-box__field {
   display: grid;
   gap: var(--npa-sp-1);
-}
-
-.turbo-cache-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--npa-sp-3);
-}
-
-.turbo-cache-stat {
-  border: 1px solid var(--npa-border);
-  border-radius: var(--npa-r-lg);
-  background: var(--npa-surface);
-  padding: var(--npa-sp-3) var(--npa-sp-4);
-  display: grid;
-  gap: var(--npa-sp-1);
-}
-
-.turbo-cache-stat__label {
-  font-size: var(--npa-fs-sm);
-  color: var(--npa-text-muted);
-}
-
-.turbo-cache-stat__value {
-  font-size: 1.35rem;
-  font-weight: var(--npa-fw-semibold);
-  color: var(--npa-text-heading);
-  font-variant-numeric: tabular-nums;
-}
-
-.turbo-cache-stat__sub {
-  font-size: var(--npa-fs-xs);
-  color: var(--npa-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.turbo-cache-presets {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--npa-sp-3);
-}
-
-.turbo-cache-preset {
-  border: 1px solid var(--npa-border);
-  border-radius: var(--npa-r-lg);
-  background: var(--npa-surface);
-  padding: var(--npa-sp-3) var(--npa-sp-4);
-  display: grid;
-  gap: var(--npa-sp-2);
-  text-align: left;
-  cursor: pointer;
-}
-
-.turbo-cache-preset.is-active {
-  border-color: var(--npa-accent);
-  box-shadow: 0 0 0 1px var(--npa-accent);
-}
-
-.turbo-cache-preset__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--npa-sp-2);
-  font-weight: var(--npa-fw-semibold);
-  color: var(--npa-text-heading);
-}
-
-.turbo-cache-preset__desc {
-  margin: 0;
-  font-size: var(--npa-fs-sm);
-  color: var(--npa-text-muted);
-  line-height: 1.45;
 }
 
 .turbo-cache-actions {
@@ -244,20 +131,8 @@
 }
 
 @media (max-width: 782px) {
-  .turbo-cache-tabs .np-tabs__item {
-    padding: 8px 12px;
-  }
-
   .turbo-cache-field-group {
     padding: var(--npa-sp-3);
-  }
-
-  .turbo-cache-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .turbo-cache-presets {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .turbo-cache-summary__row,

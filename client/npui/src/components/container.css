@@ -95,3 +95,18 @@
 :where(.np-app) a.np-list__title { text-decoration: none; }
 .np-list__meta { color: var(--npa-text-3); }
 .np-list--striped > .np-list__item:nth-child(odd) { background: var(--npa-surface-subtle); }
+
+/* 插件与工具后台页容器、指标网格与卡片操作行（统一 TurboCache 间距基准） */
+.np-admin-page,
+.np-admin-stack { display: grid; gap: var(--npa-sp-4); min-width: 0; }
+.np-admin-page { max-width: var(--npa-page-max); }
+.np-admin-page [hidden] { display: none; }
+.np-admin-status:empty { display: none; }
+
+.np-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--npa-sp-3); }
+.np-kpi { border: 1px solid var(--npa-border); border-radius: var(--npa-r-lg); background: var(--npa-surface); padding: var(--npa-sp-3) var(--npa-sp-4); display: grid; gap: var(--npa-sp-1); min-width: 0; }
+.np-kpi__label { font-size: var(--npa-fs-sm); color: var(--npa-text-3); }
+.np-kpi__value { font-size: var(--npa-fs-2xl); line-height: var(--npa-lh-2xl); font-weight: var(--npa-fw-semibold); color: var(--npa-text-heading); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-kpi__sub { font-size: var(--npa-fs-xs); color: var(--npa-text-3); font-variant-numeric: tabular-nums; }
+
+.np-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--npa-sp-2); margin-top: var(--npa-sp-4); min-width: 0; }

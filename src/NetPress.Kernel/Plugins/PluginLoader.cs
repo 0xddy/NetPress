@@ -94,18 +94,23 @@ public sealed class LoadedPlugin
 /// <param name="Name">上下文名。</param>
 /// <param name="UnloadedAt">卸载时间。</param>
 /// <param name="IsAlive">是否仍未被回收。</param>
-public sealed record UnloadedContextInfo(string Name, DateTimeOffset UnloadedAt, bool IsAlive);
+public sealed record UnloadedContextInfo(string Name, DateTimeOffset UnloadedAt, bool IsAlive)
+{
+    /// <summary>卸载后已经历的完整（Gen2）GC 次数；外部直接构造快照时默认视为已完成两轮完整 GC。</summary>
+    internal int FullCollectionsSinceUnload { get; init; } = 2;
+}
 
 /// <summary>加载器的诊断快照。</summary>
 /// <param name="Loaded">当前在用的动态加载插件。</param>
-/// <param name="Unloaded">已卸载的上下文；回收判定要等 <see cref="PluginLoader.LeakGracePeriod"/>（STJ 的成员访问器缓存有滑动过期）。</param>
+/// <param name="Unloaded">已卸载的上下文；回收判定要等 <see cref="PluginLoader.LeakGracePeriod"/> 且至少经历两轮完整 GC（STJ 缓存滑窗 + LoaderAllocator 终结器）。</param>
 public sealed record PluginLoaderDiagnostics(IReadOnlyList<string> Loaded, IReadOnlyList<UnloadedContextInfo> Unloaded)
 {
-    /// <summary>卸载超过 <paramref name="minAge"/> 仍未回收的上下文数，诊断页据此提示「建议重启」。</summary>
+    /// <summary>卸载超过 <paramref name="minAge"/> 且经历至少两轮完整（Gen2）GC 后仍未回收的上下文数，与旧 Shell 的 <c>RetiredLingering</c> 口径一致。</summary>
     /// <param name="now">当前时间。</param>
     /// <param name="minAge">至少卸载了多久。</param>
     /// <returns>疑似泄漏的个数。</returns>
-    public int CountLeaked(DateTimeOffset now, TimeSpan minAge) => Unloaded.Count(u => u.IsAlive && now - u.UnloadedAt >= minAge);
+    public int CountLeaked(DateTimeOffset now, TimeSpan minAge) =>
+        Unloaded.Count(u => u.IsAlive && now - u.UnloadedAt >= minAge && u.FullCollectionsSinceUnload >= 2);
 }
 
 /// <summary>
@@ -119,7 +124,7 @@ public sealed class PluginLoader : IDisposable
 
     private readonly Dictionary<string, LoadedPlugin> _cache = new(StringComparer.Ordinal);
     // 用非泛型 WeakReference.IsAlive 判断：WeakReference<T>.TryGetTarget 会把目标取到一个临时变量里，Debug 下 JIT 让它活到方法结束，判断本身就能钉住上下文
-    private readonly List<(string Name, WeakReference Context, DateTimeOffset UnloadedAt)> _unloaded = [];
+    private readonly List<(string Name, WeakReference Context, DateTimeOffset UnloadedAt, int Collections)> _unloaded = [];
     private readonly Lock _lock = new();
     private readonly IOptions<PluginOptions> _options;
     private readonly ILogger<PluginLoader> _logger;
@@ -211,7 +216,7 @@ public sealed class PluginLoader : IDisposable
                     _unloaded.RemoveAll(static u => !u.Context.IsAlive);
                 }
 
-                _unloaded.Add((plugin.Context.Name ?? plugin.Descriptor.Key, new WeakReference(plugin.Context), _time.GetUtcNow()));
+                _unloaded.Add((plugin.Context.Name ?? plugin.Descriptor.Key, new WeakReference(plugin.Context), _time.GetUtcNow(), GC.CollectionCount(GC.MaxGeneration)));
                 PluginLog.Unloaded(_logger, plugin.Context.Name ?? plugin.Descriptor.Key, LeakGracePeriod);
             }
         }
@@ -225,9 +230,10 @@ public sealed class PluginLoader : IDisposable
     {
         lock (_lock)
         {
+            var collections = GC.CollectionCount(GC.MaxGeneration);
             return new PluginLoaderDiagnostics(
                 [.. _cache.Values.Select(static p => p.Descriptor.Key)],
-                [.. _unloaded.Select(static u => new UnloadedContextInfo(u.Name, u.UnloadedAt, u.Context.IsAlive))]);
+                [.. _unloaded.Select(u => new UnloadedContextInfo(u.Name, u.UnloadedAt, u.Context.IsAlive) { FullCollectionsSinceUnload = collections - u.Collections })]);
         }
     }
 

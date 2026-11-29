@@ -26,6 +26,7 @@ internal static class Catalog
     public static readonly string[] Modules =
     [
         "NetPress.Plugins.AntiSpam",
+        "NetPress.Plugins.WebMonitor",
         "NetPress.Plugins.Mailer",
         "NetPress.Plugins.QueryMonitor",
         "NetPress.Plugins.Redirection",
@@ -57,6 +58,7 @@ internal static class Catalog
     private static readonly Dictionary<string, Assembly> ByName = new(StringComparer.Ordinal)
     {
         ["NetPress.Plugins.AntiSpam"] = typeof(Plugins.AntiSpam.AntiSpamPlugin).Assembly,
+        ["NetPress.Plugins.WebMonitor"] = typeof(Plugins.WebMonitor.WebMonitorPlugin).Assembly,
         ["NetPress.Plugins.Mailer"] = typeof(Plugins.Mailer.MailerPlugin).Assembly,
         ["NetPress.Plugins.QueryMonitor"] = typeof(Plugins.QueryMonitor.QueryMonitorPlugin).Assembly,
         ["NetPress.Plugins.Redirection"] = typeof(Plugins.Redirection.RedirectionPlugin).Assembly,

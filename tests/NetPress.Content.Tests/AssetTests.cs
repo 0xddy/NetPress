@@ -159,7 +159,7 @@ public sealed class AssetTests(ITestOutputHelper output)
             + "<style nonce=\"" + nonce + "\">body{color:red}</style>\n"
             + "<script type=\"importmap\" nonce=\"" + nonce + "\">{\"imports\":{\"dep\":\"/dep.js\",\"main\":\"/main.js\"}}</script>\n"
             + "<link rel=\"modulepreload\" href=\"/dep.js\">\n"
-            + "<script type=\"module\" id=\"main-js\" src=\"/main.js\"></script>\n"
+            + "<script type=\"module\" id=\"main-js\" src=\"/main.js\" nonce=\"" + nonce + "\"></script>\n"
             + "<script id=\"h-js\" src=\"/h.js\"></script>\n"
             + "<script nonce=\"" + nonce + "\">var h=1;</script>\n",
             head.ToString());
@@ -171,6 +171,18 @@ public sealed class AssetTests(ITestOutputHelper output)
         // 随机数在一个队列里稳定，换一个请求就换一个
         Assert.Equal(nonce, markupQueue.Nonce);
         Assert.NotEqual(nonce, new AssetQueue(markup, NullLogger<AssetQueue>.Instance).Nonce);
+
+        // 外链模块不附加本站 CSP nonce，避免凭白放行第三方脚本；已显式声明 nonce 时不重复输出
+        var externalRegistry = new AssetRegistry();
+        externalRegistry.Module("cdn", "https://cdn.example/app.js");
+        externalRegistry.Module("custom", "/custom.js", attributes: new Dictionary<string, string>(StringComparer.Ordinal) { ["nonce"] = "explicit" });
+        var externalQueue = new AssetQueue(externalRegistry, NullLogger<AssetQueue>.Instance);
+        externalQueue.Enqueue("cdn");
+        externalQueue.Enqueue("custom");
+        using var externalHead = new StringWriter(CultureInfo.InvariantCulture);
+        new PageAssets(externalRegistry, externalQueue).WriteHead(externalHead);
+        Assert.Contains("<script type=\"module\" id=\"cdn-js\" src=\"https://cdn.example/app.js\"></script>\n", externalHead.ToString(), StringComparison.Ordinal);
+        Assert.Contains("<script type=\"module\" id=\"custom-js\" src=\"/custom.js\" nonce=\"explicit\"></script>\n", externalHead.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -191,7 +203,7 @@ public sealed class AssetTests(ITestOutputHelper output)
         Assert.Contains(pluginLink, html, StringComparison.Ordinal);
         Assert.True(html.IndexOf(themeLink, StringComparison.Ordinal) < html.IndexOf(pluginLink, StringComparison.Ordinal), "主题样式应在依赖它的插件样式之前");
         Assert.Contains("<script type=\"importmap\" nonce=\"" + NonceOf(html) + "\">{\"imports\":{\"acme-map\":\"/map.js?v=1.0.0\"}}</script>", html, StringComparison.Ordinal);
-        Assert.Contains("<script type=\"module\" id=\"acme-map-js\" src=\"/map.js?v=1.0.0\"></script>", html, StringComparison.Ordinal);
+        Assert.Contains("<script type=\"module\" id=\"acme-map-js\" src=\"/map.js?v=1.0.0\" nonce=\"" + NonceOf(html) + "\"></script>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("acme-js-js", html, StringComparison.Ordinal);          // 登记了但没排队的脚本不输出
         Assert.DoesNotContain("modulepreload", html, StringComparison.Ordinal);       // 排了队的模块不预载
 

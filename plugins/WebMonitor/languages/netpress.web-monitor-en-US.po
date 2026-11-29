@@ -1,0 +1,264 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: netpress.web-monitor 1.0\n"
+"Language: en-US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: plugins/WebMonitor/WebMonitorPlugin.cs
+msgid "Invalid Web Monitor settings payload."
+msgstr "Invalid Web Monitor settings payload."
+
+#: plugins/WebMonitor/WebMonitorPlugin.cs
+msgid "Settings were updated by another session. Please refresh and try again."
+msgstr "Settings were updated by another session. Please refresh and try again."
+
+#: plugins/WebMonitor/WebMonitorPlugin.cs
+msgid "Tools"
+msgstr "Tools"
+
+#: plugins/WebMonitor/WebMonitorPlugin.cs
+msgid "Web Monitor"
+msgstr "Web Monitor"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "1. Unstyled Native Checkbox"
+msgstr "1. Unstyled Native Checkbox"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "2. Simulated Slow Click (160 ms)"
+msgstr "2. Simulated Slow Click (160 ms)"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "3. Dead Click Button"
+msgstr "3. Dead Click Button"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "4. Disabled not-allowed Cursor"
+msgstr "4. Disabled not-allowed Cursor"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "5. HTTP 404 Fetch Error"
+msgstr "5. HTTP 404 Fetch Error"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "6. Inspect & Copy Report"
+msgstr "6. Inspect & Copy Report"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Active"
+msgstr "Active"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Allow Outside Development"
+msgstr "Allow Outside Development"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Blocked main thread for ~160 ms."
+msgstr "Blocked main thread for ~160 ms."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Capture uncaught JS errors, unhandled rejections, console.error, HTTP 4xx/5xx, and slow fetch calls."
+msgstr "Capture uncaught JS errors, unhandled rejections, console.error, HTTP 4xx/5xx, and slow fetch calls."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Click (No Effect)"
+msgstr "Click (No Effect)"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Current host environment is {0}. Web Monitor only targets authenticated administrators with web-monitor:use and never injects for anonymous visitors."
+msgstr "Current host environment is {0}. Web Monitor only targets authenticated administrators with web-monitor:use and never injects for anonymous visitors."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Detect horizontal overflow, broken images, distorted aspect ratios, and overly wrapped settings labels."
+msgstr "Detect horizontal overflow, broken images, distorted aspect ratios, and overly wrapped settings labels."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Detect slow clicks/INP, long tasks, text selection on controls, dead clicks, and not-allowed disabled cursors."
+msgstr "Detect slow clicks/INP, long tasks, text selection on controls, dead clicks, and not-allowed disabled cursors."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Detect unstyled native checkboxes/buttons/inputs, duplicate DOM IDs, dangling labels, and dialogs without dismiss actions."
+msgstr "Detect unstyled native checkboxes/buttons/inputs, duplicate DOM IDs, dangling labels, and dialogs without dismiss actions."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Disabled by default outside Development environments. Recommended to keep off in production."
+msgstr "Disabled by default outside Development environments. Recommended to keep off in production."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Disabled with not-allowed"
+msgstr "Disabled with not-allowed"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Enable Web Monitor"
+msgstr "Enable Web Monitor"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Failed to load Web Monitor settings."
+msgstr "Failed to load Web Monitor settings."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Failed to save Web Monitor settings."
+msgstr "Failed to save Web Monitor settings."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Forced enabled via host configuration WebMonitor:AllowInProduction=true."
+msgstr "Forced enabled via host configuration WebMonitor:AllowInProduction=true."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Has no handler or DOM/network effect; triggers interaction.dead-click after 350 ms."
+msgstr "Has no handler or DOM/network effect; triggers interaction.dead-click after 350 ms."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Hover items inside the drawer to highlight offending elements live."
+msgstr "Hover items inside the drawer to highlight offending elements live."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Inspect Blazor admin pages, plugin modules, and dialogs."
+msgstr "Inspect Blazor admin pages, plugin modules, and dialogs."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Inspect theme pages for signed-in admins only (bypasses page cache for monitored requests)."
+msgstr "Inspect theme pages for signed-in admins only (bypasses page cache for monitored requests)."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Interaction & Responsiveness"
+msgstr "Interaction & Responsiveness"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Interactive Monitor Verification"
+msgstr "Interactive Monitor Verification"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Layout & Media Health"
+msgstr "Layout & Media Health"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Live Sandbox"
+msgstr "Live Sandbox"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Master toggle for runtime browser diagnostics."
+msgstr "Master toggle for runtime browser diagnostics."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Monitor Admin Pages"
+msgstr "Monitor Admin Pages"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Monitor Frontend Pages"
+msgstr "Monitor Frontend Pages"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Monitor Rules & Thresholds"
+msgstr "Monitor Rules & Thresholds"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Monitor Settings"
+msgstr "Monitor Settings"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "NPUI Component Contract"
+msgstr "NPUI Component Contract"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Paused"
+msgstr "Paused"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Raw checkbox without .np-check"
+msgstr "Raw checkbox without .np-check"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Received HTTP {0}."
+msgstr "Received HTTP {0}."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Request Missing Endpoint"
+msgstr "Request Missing Endpoint"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Request failed."
+msgstr "Request failed."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Runtime Errors & APIs"
+msgstr "Runtime Errors & APIs"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Save Settings"
+msgstr "Save Settings"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Saved at {0}"
+msgstr "Saved at {0}"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Saving…"
+msgstr "Saving…"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Scan & Open Monitor Drawer"
+msgstr "Scan & Open Monitor Drawer"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Scan Page Now"
+msgstr "Scan Page Now"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Scan complete: {0} issue(s) on this page."
+msgstr "Scan complete: {0} issue(s) on this page."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Scope & Activation"
+msgstr "Scope & Activation"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Show Floating Capsule"
+msgstr "Show Floating Capsule"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Slow Interaction Threshold (ms)"
+msgstr "Slow Interaction Threshold (ms)"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Slow Request Threshold (ms)"
+msgstr "Slow Request Threshold (ms)"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "These intentional fixtures let you verify real-time Web Monitor detection and element highlighting. Click items below and check the bottom-right capsule."
+msgstr "These intentional fixtures let you verify real-time Web Monitor detection and element highlighting. Click items below and check the bottom-right capsule."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Trigger 160 ms Block"
+msgstr "Trigger 160 ms Block"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Triggers interaction.disabled-not-allowed."
+msgstr "Triggers interaction.disabled-not-allowed."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Triggers npui.bare-checkbox-radio and interaction.missing-pointer / text-select on rapid click."
+msgstr "Triggers npui.bare-checkbox-radio and interaction.missing-pointer / text-select on rapid click."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Warn when click/input handling exceeds this duration (30–2000 ms)."
+msgstr "Warn when click/input handling exceeds this duration (30–2000 ms)."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Warn when fetch requests exceed this duration (100–10000 ms)."
+msgstr "Warn when fetch requests exceed this duration (100–10000 ms)."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Web Monitor runtime is currently paused. Enable and save settings, then reload the page."
+msgstr "Web Monitor runtime is currently paused. Enable and save settings, then reload the page."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Web Monitor settings saved. Reload page if you changed activation state."
+msgstr "Web Monitor settings saved. Reload page if you changed activation state."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "When hidden, diagnostics remain available via window.__npWebMonitor for Playwright and DevTools."
+msgstr "When hidden, diagnostics remain available via window.__npWebMonitor for Playwright and DevTools."

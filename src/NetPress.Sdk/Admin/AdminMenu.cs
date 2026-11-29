@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.RegularExpressions;
+using NetPress.Assets;
 using NetPress.Hooks;
 
 namespace NetPress.Admin;
@@ -288,6 +289,25 @@ public sealed record AdminNoticeAction(string Label, string Url);
 /// <param name="Actions">操作按钮（1–2 个）。</param>
 public sealed record AdminNotice(string Id, AdminNoticeTone Tone, string Title, string? Body = null, bool Dismissible = false, IReadOnlyList<AdminNoticeAction>? Actions = null);
 
+/// <summary>后台外壳附加的全局静态资源（样式表、经典脚本或 ES 模块），按当前已登录用户能力筛选后由后台根文档输出并自动附带 CSP <c>nonce</c>。</summary>
+public sealed record AdminAsset
+{
+    /// <summary>资源类型（样式表、经典脚本或 ES 模块）。</summary>
+    public required AssetKind Kind { get; init; }
+
+    /// <summary>
+    /// 资源地址。可写以 <c>/</c> 开头的同源站内路径，或相对插件 <c>wwwroot</c> 的路径（需提供 <see cref="PluginId"/>）；
+    /// 后台会拦截外链协议与路径穿越。
+    /// </summary>
+    public required string Source { get; init; }
+
+    /// <summary>登记它的插件 ID（使用相对 <c>wwwroot</c> 路径时必填；同源站内路径可选）。</summary>
+    public string PluginId { get; init; } = "";
+
+    /// <summary>可选 <c>data-*</c> 属性（仅接受合法的 <c>data-[a-z0-9-]+</c> 名称，忽略非法键）。</summary>
+    public IReadOnlyDictionary<string, string>? DataAttributes { get; init; }
+}
+
 /// <summary>后台钩子。</summary>
 public static class AdminHooks
 {
@@ -299,4 +319,7 @@ public static class AdminHooks
 
     /// <summary>站点级通知：核心先放入安全模式、熔断、可用更新等，插件追加自己的（如「需要配置 API 密钥」）。相当于 WordPress 的 <c>admin_notices</c>。</summary>
     public static readonly AsyncFilterHook<IList<AdminNotice>, AdminMenuArgs> Notices = new("admin.notices");
+
+    /// <summary>后台外壳附加的全局资源（样式表、经典脚本或 ES 模块）。仅对已登录后台请求触发，按用户能力筛选并自动附带 CSP <c>nonce</c>。</summary>
+    public static readonly AsyncFilterHook<IList<AdminAsset>, AdminMenuArgs> Assets = new("admin.assets");
 }

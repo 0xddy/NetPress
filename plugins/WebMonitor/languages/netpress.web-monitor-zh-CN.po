@@ -1,0 +1,264 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: netpress.web-monitor 1.0\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: plugins/WebMonitor/WebMonitorPlugin.cs
+msgid "Invalid Web Monitor settings payload."
+msgstr "Web Monitor 配置请求格式无效。"
+
+#: plugins/WebMonitor/WebMonitorPlugin.cs
+msgid "Settings were updated by another session. Please refresh and try again."
+msgstr "配置已被其他会话更新，请刷新后重试。"
+
+#: plugins/WebMonitor/WebMonitorPlugin.cs
+msgid "Tools"
+msgstr "工具"
+
+#: plugins/WebMonitor/WebMonitorPlugin.cs
+msgid "Web Monitor"
+msgstr "Web Monitor"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "1. Unstyled Native Checkbox"
+msgstr "1. 未复用 NPUI 的裸原生复选框"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "2. Simulated Slow Click (160 ms)"
+msgstr "2. 模拟慢点击阻塞（160 ms）"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "3. Dead Click Button"
+msgstr "3. 疑似死点击按钮"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "4. Disabled not-allowed Cursor"
+msgstr "4. 禁用态 not-allowed 光标"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "5. HTTP 404 Fetch Error"
+msgstr "5. HTTP 404 接口异常"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "6. Inspect & Copy Report"
+msgstr "6. 查看并复制诊断报告"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Active"
+msgstr "运行中"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Allow Outside Development"
+msgstr "允许在非 Development 环境运行"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Blocked main thread for ~160 ms."
+msgstr "已模拟主线程阻塞约 160 ms。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Capture uncaught JS errors, unhandled rejections, console.error, HTTP 4xx/5xx, and slow fetch calls."
+msgstr "捕获未处理 JS 异常、Promise 拒绝、console.error、HTTP 4xx/5xx 及慢请求。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Click (No Effect)"
+msgstr "点击（无任何响应）"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Current host environment is {0}. Web Monitor only targets authenticated administrators with web-monitor:use and never injects for anonymous visitors."
+msgstr "当前宿主运行环境为 {0}。Web Monitor 仅对拥有 web-monitor:use 能力的已登录管理员注入，绝不影响匿名访客与页面缓存。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Detect horizontal overflow, broken images, distorted aspect ratios, and overly wrapped settings labels."
+msgstr "检测横向溢出、破损图片、宽高比失真图片，以及设置页折行过多的标签。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Detect slow clicks/INP, long tasks, text selection on controls, dead clicks, and not-allowed disabled cursors."
+msgstr "检测慢点击/INP 延迟、长任务阻塞、点击控件误选文本、疑似死点击及禁用态 not-allowed 光标。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Detect unstyled native checkboxes/buttons/inputs, duplicate DOM IDs, dangling labels, and dialogs without dismiss actions."
+msgstr "检测未套 NPUI 样式的裸原生复选框/按钮/输入框、重复 DOM ID、悬空 label 及缺少关闭路径的弹窗。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Disabled by default outside Development environments. Recommended to keep off in production."
+msgstr "非 Development 环境默认关闭；正式生产站点建议保持关闭或直接停用本插件。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Disabled with not-allowed"
+msgstr "禁用按钮（not-allowed）"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Enable Web Monitor"
+msgstr "启用 Web Monitor"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Failed to load Web Monitor settings."
+msgstr "加载 Web Monitor 配置失败。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Failed to save Web Monitor settings."
+msgstr "保存 Web Monitor 配置失败。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Forced enabled via host configuration WebMonitor:AllowInProduction=true."
+msgstr "当前已通过宿主配置 WebMonitor:AllowInProduction=true 强制放行。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Has no handler or DOM/network effect; triggers interaction.dead-click after 350 ms."
+msgstr "无事件处理或 DOM/网络变化；点击 350 ms 后将触发 interaction.dead-click 提示。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Hover items inside the drawer to highlight offending elements live."
+msgstr "悬停抽屉里的诊断项，可实时在页面框选高亮对应元素。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Inspect Blazor admin pages, plugin modules, and dialogs."
+msgstr "在后台所有页面、插件 JS 模块页与原生弹窗内实时运行监控。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Inspect theme pages for signed-in admins only (bypasses page cache for monitored requests)."
+msgstr "仅对已登录管理员在前台主题页启用（自动跳过页面缓存，不污染匿名缓存）。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Interaction & Responsiveness"
+msgstr "实时交互与响应卡顿"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Interactive Monitor Verification"
+msgstr "交互监控验证示例"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Layout & Media Health"
+msgstr "布局与媒体健康"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Live Sandbox"
+msgstr "自检沙盒"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Master toggle for runtime browser diagnostics."
+msgstr "Web Monitor 浏览器端实时监控总开关。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Monitor Admin Pages"
+msgstr "监控管理后台"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Monitor Frontend Pages"
+msgstr "监控前台主题页"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Monitor Rules & Thresholds"
+msgstr "监控维度与阈值"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Monitor Settings"
+msgstr "监控配置"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "NPUI Component Contract"
+msgstr "NPUI 控件与表单契约"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Paused"
+msgstr "已暂停"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Raw checkbox without .np-check"
+msgstr "未套 .np-check 的裸原生复选框"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Received HTTP {0}."
+msgstr "已收到 HTTP {0} 响应。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Request Missing Endpoint"
+msgstr "请求不存在的接口"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Request failed."
+msgstr "请求失败。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Runtime Errors & APIs"
+msgstr "运行时异常与接口"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Save Settings"
+msgstr "保存设置"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Saved at {0}"
+msgstr "已于 {0} 保存"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Saving…"
+msgstr "保存中…"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Scan & Open Monitor Drawer"
+msgstr "扫描并打开监控抽屉"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Scan Page Now"
+msgstr "立即扫描当前页"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Scan complete: {0} issue(s) on this page."
+msgstr "扫描完成：当前页发现 {0} 条问题。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Scope & Activation"
+msgstr "作用域与启停"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Show Floating Capsule"
+msgstr "显示右下角悬浮胶囊"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Slow Interaction Threshold (ms)"
+msgstr "慢交互警告阈值（毫秒）"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Slow Request Threshold (ms)"
+msgstr "慢接口警告阈值（毫秒）"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "These intentional fixtures let you verify real-time Web Monitor detection and element highlighting. Click items below and check the bottom-right capsule."
+msgstr "以下示例刻意埋入了常见前端问题，点击各项后可观察右下角 Web Monitor 悬浮胶囊的实时预警与元素高亮效果。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Trigger 160 ms Block"
+msgstr "触发 160 ms 阻塞"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Triggers interaction.disabled-not-allowed."
+msgstr "自动触发 interaction.disabled-not-allowed 警告。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Triggers npui.bare-checkbox-radio and interaction.missing-pointer / text-select on rapid click."
+msgstr "自动触发 npui.bare-checkbox-radio，连续点击还可触发缺失手型与误选文本警告。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Warn when click/input handling exceeds this duration (30–2000 ms)."
+msgstr "点击或输入响应超过该耗时即预警（30–2000 毫秒）。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Warn when fetch requests exceed this duration (100–10000 ms)."
+msgstr "fetch 请求超过该耗时即预警（100–10000 毫秒）。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Web Monitor runtime is currently paused. Enable and save settings, then reload the page."
+msgstr "Web Monitor 当前未激活，请开启并保存设置后刷新页面。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Web Monitor settings saved. Reload page if you changed activation state."
+msgstr "Web Monitor 配置已保存；若切换了启停或环境开关，刷新页面后生效。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "When hidden, diagnostics remain available via window.__npWebMonitor for Playwright and DevTools."
+msgstr "关闭悬浮胶囊后，仍可通过 window.__npWebMonitor 在控制台或 Playwright 中读取诊断结果。"

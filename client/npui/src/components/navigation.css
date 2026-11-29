@@ -32,6 +32,15 @@
 .np-tabs__item.is-current, .np-tabs__item[aria-current="page"], .np-tabs__item[aria-selected="true"] { color: var(--npa-text-heading); font-weight: var(--npa-fw-semibold); box-shadow: var(--npa-bar-tab); }
 .np-tabs__count { color: var(--npa-text-3); font-weight: var(--npa-fw-regular); font-variant-numeric: tabular-nums; }
 .np-tabs--card { justify-content: center; border-bottom: 0; }
+/* 插件后台页下划线标签变体：底留 16px，配合 .np-admin-page 16px 网格间距达成 32px 首卡留白 */
+.np-tabs--line { margin: 0 0 var(--npa-sp-4); gap: var(--npa-sp-0-5); border-bottom: 1px solid var(--npa-border); }
+.np-tabs--line .np-tabs__item { position: relative; padding: 10px 16px 12px; color: var(--npa-text-2); font-weight: var(--npa-fw-medium); }
+.np-tabs--line .np-tabs__item.is-current,
+.np-tabs--line .np-tabs__item[aria-selected="true"],
+.np-tabs--line .np-tabs__item[aria-current="page"] { color: var(--npa-accent); font-weight: var(--npa-fw-semibold); box-shadow: none; }
+.np-tabs--line .np-tabs__item.is-current::after,
+.np-tabs--line .np-tabs__item[aria-selected="true"]::after,
+.np-tabs--line .np-tabs__item[aria-current="page"]::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 3px; border-radius: var(--npa-r-sm) var(--npa-r-sm) 0 0; background: var(--npa-accent); pointer-events: none; }
 
 /* 经典标签（WordPress .nav-tab）：灰底方块，当前项与页面底连成一片 */
 .np-navtabs { display: flex; flex-wrap: wrap; gap: 0 0.5em; padding-top: 9px; border-bottom: 1px solid var(--npa-border); }

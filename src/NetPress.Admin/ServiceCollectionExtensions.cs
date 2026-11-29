@@ -76,6 +76,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<AdminModuleContextFactory>();
             shell.AddScoped<AdminSettingsTabs>();
             shell.AddScoped<AdminContext>();
+            shell.AddScoped<AdminAssetService>();
             shell.AddSingleton<AdminFormats>();
             shell.AddScoped<AdminClock>();
             shell.AddScoped<AdminMenuService>();

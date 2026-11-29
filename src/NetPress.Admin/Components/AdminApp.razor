@@ -7,6 +7,7 @@
 @inject AdminNonce Nonce
 @inject IClientTranslations ClientTranslations
 @inject AdminClock Clock
+@inject AdminAssetService ExtraAssets
 <!DOCTYPE html>
 <html lang="@System.Globalization.CultureInfo.CurrentUICulture.Name">
 <head>
@@ -23,6 +24,13 @@
     <link rel="icon" href="@_iconUrl" />
     <link rel="stylesheet" href="@AdminAssets.Css" />
     <link rel="stylesheet" href="@AdminAssets.PagesCss" />
+    @foreach (var asset in _extraAssets)
+    {
+        if (asset.Kind == NetPress.Assets.AssetKind.Style)
+        {
+            <link rel="stylesheet" href="@asset.Url" nonce="@_nonce" @attributes="asset.Attributes" />
+        }
+    }
     <HeadOutlet />
 </head>
 <body>
@@ -38,6 +46,17 @@
     @* Blazor 由 npui.js 启动（autostart=false）：这样能挂自己的重连处理器（连接状态条、重连失败整页刷新） *@
     <script src="_framework/blazor.web.js" autostart="false" nonce="@_nonce"></script>
     <script type="module" src="@AdminAssets.Js" nonce="@_nonce"></script>
+    @foreach (var asset in _extraAssets)
+    {
+        if (asset.Kind == NetPress.Assets.AssetKind.Module)
+        {
+            <script type="module" src="@asset.Url" nonce="@_nonce" @attributes="asset.Attributes"></script>
+        }
+        else if (asset.Kind == NetPress.Assets.AssetKind.Script)
+        {
+            <script src="@asset.Url" nonce="@_nonce" @attributes="asset.Attributes"></script>
+        }
+    }
 </body>
 </html>
 
@@ -46,6 +65,7 @@
     private string _csrfHeader = "X-CSRF-Token";
     private string _nonce = "";
     private string _iconUrl = "/favicon.ico";
+    private IReadOnlyList<ResolvedAdminAsset> _extraAssets = [];
     private bool _ready;
 
     /// <summary>当前请求。</summary>
@@ -72,6 +92,7 @@
         {
             _iconUrl = icon.Url;
         }
+        _extraAssets = await ExtraAssets.GetAsync(cancellationToken);
         _ready = true;
     }
 }

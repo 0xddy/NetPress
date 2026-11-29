@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Plugins.WebMonitor</RootNamespace>
+    <Description>NetPress 开发期浏览器端实时监控插件（Web Monitor）：检测交互卡顿、裸原生控件、布局溢出、图片失真、JS 报错与慢请求。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="wwwroot/**" Exclude="wwwroot/**/._*" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
+    <Content Include="languages/**" Exclude="languages/**/._*" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="languages/" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetPress.Content.Tests" />
+    <InternalsVisibleTo Include="NetPress.Admin.Tests" />
+  </ItemGroup>
+</Project>

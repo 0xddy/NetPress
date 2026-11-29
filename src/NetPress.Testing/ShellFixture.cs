@@ -165,7 +165,10 @@ public sealed partial class TestSite : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(request);
         var path = request.Path;
-        var context = new DefaultHttpContext { RequestServices = _host, RequestAborted = cancellationToken };
+        using var requestAborted = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var context = new DefaultHttpContext { RequestServices = _host, RequestAborted = requestAborted.Token };
+        var responseFeature = new TestResponseFeature();
+        context.Features.Set<Microsoft.AspNetCore.Http.Features.IHttpResponseFeature>(responseFeature);
         if (request.User is not null)
         {
             context.User = request.User;
@@ -204,10 +207,18 @@ public sealed partial class TestSite : IAsyncDisposable
         try
         {
             await middleware.InvokeAsync(context);
+            await responseFeature.FireOnStartingAsync();
         }
         finally
         {
-            accessor?.HttpContext = null;
+            try
+            {
+                await responseFeature.FireOnCompletedAsync();
+            }
+            finally
+            {
+                accessor?.HttpContext = null;
+            }
         }
 
         return new TestResponse(context.Response.StatusCode, System.Text.Encoding.UTF8.GetString(body.ToArray()), context.Response.Headers);
@@ -228,6 +239,58 @@ public sealed partial class TestSite : IAsyncDisposable
     private sealed class BodyDetection(bool canHaveBody) : Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature
     {
         public bool CanHaveBody => canHaveBody;
+    }
+
+    /// <summary>补齐内存请求的 OnStarting / OnCompleted 生命周期（按 LIFO 顺序触发，与 Kestrel 一致）。</summary>
+    private sealed class TestResponseFeature : Microsoft.AspNetCore.Http.Features.HttpResponseFeature
+    {
+        private Stack<(Func<object, Task> Callback, object State)>? _starting;
+        private Stack<(Func<object, Task> Callback, object State)>? _completed;
+        private bool _started;
+
+        public override bool HasStarted => _started;
+
+        public override void OnStarting(Func<object, Task> callback, object state)
+        {
+            ArgumentNullException.ThrowIfNull(callback);
+            if (_started)
+            {
+                throw new InvalidOperationException("Response has already started.");
+            }
+
+            (_starting ??= new()).Push((callback, state));
+        }
+
+        public override void OnCompleted(Func<object, Task> callback, object state)
+        {
+            ArgumentNullException.ThrowIfNull(callback);
+            (_completed ??= new()).Push((callback, state));
+        }
+
+        public async Task FireOnStartingAsync()
+        {
+            if (_started)
+            {
+                return;
+            }
+
+            while (_starting is { Count: > 0 })
+            {
+                var (callback, state) = _starting.Pop();
+                await callback(state);
+            }
+
+            _started = true;
+        }
+
+        public async Task FireOnCompletedAsync()
+        {
+            while (_completed is { Count: > 0 })
+            {
+                var (callback, state) = _completed.Pop();
+                await callback(state);
+            }
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
@@ -66,8 +67,8 @@ internal sealed class AdminSite : IAsyncDisposable
         CreateAsync(plugins, themesPath: null, theme: null, install: false, cancellationToken);
 
     /// <summary>起站点时指定主题目录与启用的主题（主题页测试用；省略时不装主题）。</summary>
-    public static Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, string? themesPath, string? theme, CancellationToken cancellationToken) =>
-        CreateAsync(plugins, themesPath, theme, install: true, hostServices: null, cancellationToken);
+    public static Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, string? themesPath, string? theme, CancellationToken cancellationToken, Action<IServiceCollection>? hostServices = null, IConfiguration? configuration = null) =>
+        CreateAsync(plugins, themesPath, theme, install: true, hostServices, cancellationToken, configuration);
 
     /// <summary>起站点时往宿主容器里再加服务（在后台子系统之后调用，所以能覆盖 <see cref="AdminOptions"/> 这类单例）。</summary>
     public static Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<IServiceCollection> hostServices, CancellationToken cancellationToken) =>
@@ -76,10 +77,10 @@ internal sealed class AdminSite : IAsyncDisposable
     private static Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, string? themesPath, string? theme, bool install, CancellationToken cancellationToken) =>
         CreateAsync(plugins, themesPath, theme, install, hostServices: null, cancellationToken);
 
-    private static async Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, string? themesPath, string? theme, bool install, Action<IServiceCollection>? hostServices, CancellationToken cancellationToken)
+    private static async Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, string? themesPath, string? theme, bool install, Action<IServiceCollection>? hostServices, CancellationToken cancellationToken, IConfiguration? configuration = null)
     {
         var result = new AdminSite();
-        result.Site = await result._fixture.CreateSiteAsync(new TestSiteOptions { DatabasePath = result._path, UploadsDirectory = result._uploads, ThemesPath = themesPath, Theme = theme, Install = install }, plugins, hostServices: hostServices, cancellationToken: cancellationToken);
+        result.Site = await result._fixture.CreateSiteAsync(new TestSiteOptions { DatabasePath = result._path, UploadsDirectory = result._uploads, ThemesPath = themesPath, Theme = theme, Install = install, Configuration = configuration }, plugins, hostServices: hostServices, cancellationToken: cancellationToken);
         if (!install)
         {
             // 没装过：站点描述也还没存过（安装向导存版本 1），用户一个也没有

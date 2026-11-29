@@ -17,3 +17,30 @@
 .np-switch:has(> input[aria-busy="true"]) { cursor: progress; }
 .np-switch:has(> input[aria-busy="true"]) .np-switch__track { opacity: 0.55; }
 .np-switch__busy { display: inline-flex; color: var(--npa-text-2); }
+
+/* 描边可点击选项卡片（用于多档预设、模式切换等按钮式卡片选择，不依赖内部 radio） */
+.np-option-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--npa-sp-3); }
+.np-option-cards--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.np-option-card {
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-lg);
+  background: var(--npa-surface);
+  padding: var(--npa-sp-3) var(--npa-sp-4);
+  display: grid;
+  gap: var(--npa-sp-2);
+  align-content: start;
+  text-align: left;
+  color: var(--npa-text);
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color var(--npa-dur-1) var(--npa-ease), background-color var(--npa-dur-1) var(--npa-ease), box-shadow var(--npa-dur-1) var(--npa-ease);
+}
+.np-option-card:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--npa-border-input-hover); background: var(--npa-surface-subtle); }
+.np-option-card.is-active,
+.np-option-card[aria-pressed="true"],
+.np-option-card[aria-checked="true"] { border-color: var(--npa-accent); box-shadow: var(--npa-ring-current); background: var(--npa-accent-soft); }
+.np-option-card:focus-visible { outline: 2px solid var(--npa-focus); outline-offset: 2px; border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
+.np-option-card:disabled,
+.np-option-card[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+.np-option-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--npa-sp-2); font-weight: var(--npa-fw-semibold); color: var(--npa-text-heading); }
+.np-option-card__desc { margin: 0; font-size: var(--npa-fs-sm); color: var(--npa-text-3); line-height: 1.45; }
