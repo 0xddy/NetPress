@@ -1,4 +1,82 @@
-.np-ms__key-row {
+/* Meilisearch 后台设置：对齐 TurboCache / Mailer / AntiSpam 的 NPUI 设置页基准。 */
+.ms-form {
   display: grid;
-  gap: var(--npa-sp-2);
+  gap: var(--npa-sp-4);
+  min-width: 0;
+}
+
+.ms-retry {
+  display: flex;
+  align-items: center;
+}
+
+.ms-admin .np-settings {
+  margin-top: 0;
+}
+
+.ms-admin .np-settings__row {
+  grid-template-columns: 220px minmax(0, 1fr);
+  column-gap: var(--npa-sp-8);
+}
+
+.ms-admin .np-settings__label {
+  padding: 18px 0;
+}
+
+.ms-admin .np-settings__control {
+  padding: 14px 0;
+}
+
+.ms-admin .np-settings__control > .ms-timeout-group {
+  width: 9rem;
+  max-width: 100%;
+}
+
+.ms-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--npa-sp-3) var(--npa-sp-6);
+  padding: var(--npa-sp-4);
+}
+
+.ms-action-row + .ms-action-row {
+  border-top: 1px solid var(--npa-border-subtle);
+}
+
+.ms-action-row__info {
+  display: grid;
+  gap: var(--npa-sp-1);
+  min-width: 0;
+  flex: 1 1 20rem;
+}
+
+.ms-action-row__title {
+  font-size: var(--npa-fs-lg);
+  font-weight: var(--npa-fw-semibold);
+  color: var(--npa-text-heading);
+}
+
+.ms-action-row__desc {
+  margin: 0;
+}
+
+@media (max-width: 782px) {
+  .ms-admin .np-settings__row {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .ms-admin .np-settings__label {
+    padding: var(--npa-sp-2) 0 0;
+  }
+
+  .ms-admin .np-settings__control {
+    padding: var(--npa-sp-2) 0 var(--npa-sp-3);
+  }
+
+  .ms-action-row {
+    align-items: flex-start;
+  }
 }

@@ -29276,38 +29276,32 @@ msgstr "Image description"
 
 #: src/NetPress.Sdk/Admin/AdminPages.cs
 msgid "AdminSettings.SearchEngines"
-msgstr "Search Engines"
+msgstr "Full-Text Search"
 
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs
 msgid "AdminSettings.SearchIndex"
-msgstr "Full-Text Index"
+msgstr "Index Overview"
 
 #: src/NetPress.Admin/Services/SiteHealthService.cs
 msgid "SiteHealth.SearchEngineHealthy"
-msgstr "Full-text search engine is healthy ({0})"
+msgstr "Full-text search is healthy ({0})"
 
 #: src/NetPress.Admin/Services/SiteHealthService.cs
 msgid "SiteHealth.SearchEngineHealthyDetail"
-msgstr "Full-text search is powered by \"{0}\" with {1} indexed document(s)."
+msgstr "Powered by {0} with {1} indexed document(s)."
 
 #: src/NetPress.Admin/Services/SiteHealthService.cs
 msgid "SiteHealth.SearchEngineUnhealthy"
-msgstr "Full-text search engine is unhealthy ({0})"
+msgstr "Full-text search is unhealthy ({0})"
 
 #: src/NetPress.Admin/Services/SiteHealthService.cs
 msgid "SiteHealth.SearchEngineUnhealthyDetail"
-msgstr "Search health check failed: {0}. Public search falls back to database queries automatically; check the connection or rebuild the index."
-
+msgstr "Health check failed: {0}. Site search falls back to the built-in database automatically; check the connection settings or rebuild the index."
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.OverviewTitle"
-msgstr "Full-Text Search Engine Overview"
-
-#: src/NetPress.Admin/Services/SearchIndexMessages.cs
-#: src/NetPress.Admin/wwwroot/pages/search-index.js
-msgid "SearchIndex.OverviewHint"
-msgstr "All theme search pages (/search, /?s=) and the public search API (/api/v1/search) run through the unified ISearchProvider contract."
+msgstr "Index Status"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29316,8 +29310,23 @@ msgstr "Active Engine"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
-msgid "SearchIndex.HealthStatus"
-msgstr "Health"
+msgid "SearchIndex.ProviderDatabase"
+msgstr "Built-in Database"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.ProviderMeilisearch"
+msgstr "Meilisearch"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.ProviderNativeSub"
+msgstr "Native full-text index"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.ProviderExternalSub"
+msgstr "External search service"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29326,8 +29335,48 @@ msgstr "Indexed Documents"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.IndexedDocsSub"
+msgstr "Searchable site content"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.LastRebuildIndexedSub"
+msgstr "{0} indexed last run"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.SyncMode"
+msgstr "Sync Mode"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.SyncRealtime"
+msgstr "Real-time"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.SyncAsync"
+msgstr "Background Queue"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.SyncDefaultSub"
+msgstr "Auto-updated on save"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.LastRebuild"
 msgstr "Last Rebuild"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.LastRebuildElapsed"
+msgstr "{0} ms"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.LastRebuildHint"
+msgstr "No full rebuild yet"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29341,18 +29390,23 @@ msgstr "Unhealthy"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.Loading"
+msgstr "Loading…"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.Never"
-msgstr "Not recorded"
+msgstr "Never"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.Unknown"
-msgstr "Unknown"
+msgstr "—"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.RebuildNow"
-msgstr "Rebuild Index Now"
+msgstr "Rebuild Index"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29362,7 +29416,12 @@ msgstr "Rebuilding…"
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.EnqueueRebuild"
-msgstr "Queue Background Rebuild"
+msgstr "Background Rebuild"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.Queueing"
+msgstr "Queueing…"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29371,13 +29430,8 @@ msgstr "Refresh"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
-msgid "SearchIndex.CapTransactional"
-msgstr "Transactional Sync"
-
-#: src/NetPress.Admin/Services/SearchIndexMessages.cs
-#: src/NetPress.Admin/wwwroot/pages/search-index.js
-msgid "SearchIndex.CapAsyncJobs"
-msgstr "Async Job Queue"
+msgid "SearchIndex.Refreshing"
+msgstr "Refreshing…"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29392,27 +29446,22 @@ msgstr "Suggestions"
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.CapTypo"
-msgstr "Typo Tolerance"
+msgstr "Typo tolerance"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.SandboxTitle"
-msgstr "Search Sandbox"
-
-#: src/NetPress.Admin/Services/SearchIndexMessages.cs
-#: src/NetPress.Admin/wwwroot/pages/search-index.js
-msgid "SearchIndex.SandboxHint"
-msgstr "Query the active search engine directly to inspect tokenization, relevance ranking, and snippets."
+msgstr "Search Preview"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.QueryPlaceholder"
-msgstr "Enter keywords, \"exact phrase\", or -excluded…"
+msgstr "Enter keywords to preview search results…"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.RunSearch"
-msgstr "Run Search"
+msgstr "Search"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29422,34 +29471,44 @@ msgstr "Searching…"
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.EmptyHits"
-msgstr "No matching documents found."
+msgstr "No matching content found."
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.SummaryHits"
-msgstr "{0}: {1} hit(s) in {2} ms"
+msgstr "{0} result(s) · {1} ms"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.RebuiltOk"
-msgstr "Index rebuilt ({0}): {1} indexed, {2} skipped in {3} ms."
+msgstr "Index rebuilt: {0} indexed, {1} skipped in {2} ms."
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.QueuedOk"
-msgstr "Queued full index rebuild job ({0})."
+msgstr "Background rebuild queued."
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.LoadFailed"
-msgstr "Failed to load search engine status."
+msgstr "Could not load index status."
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.ActionFailed"
-msgstr "Request failed. Please try again."
+msgstr "Action failed. Please try again."
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.ScoreLabel"
 msgstr "Score {0}"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.TypePost"
+msgstr "Post"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.TypePage"
+msgstr "Page"

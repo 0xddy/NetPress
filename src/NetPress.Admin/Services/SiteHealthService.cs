@@ -189,11 +189,17 @@ public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states
         if (search is not null)
         {
             var searchStatus = await search.GetStatusAsync(cancellationToken);
+            var providerLabel = searchStatus.Provider switch
+            {
+                "database" => translator["SearchIndex.ProviderDatabase"].Value,
+                "meilisearch" => translator["SearchIndex.ProviderMeilisearch"].Value,
+                _ => searchStatus.Provider,
+            };
             var docCount = searchStatus.DocumentCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "0";
             checks.Add(searchStatus.Healthy
-                ? new SiteHealthCheck(Keys.Search, translator["SiteHealth.SearchEngineHealthy", searchStatus.Provider].Value, SiteHealthSeverity.Good, Performance,
-                    [translator["SiteHealth.SearchEngineHealthyDetail", searchStatus.Provider, docCount].Value])
-                : new SiteHealthCheck(Keys.Search, translator["SiteHealth.SearchEngineUnhealthy", searchStatus.Provider].Value, SiteHealthSeverity.Recommended, Performance,
+                ? new SiteHealthCheck(Keys.Search, translator["SiteHealth.SearchEngineHealthy", providerLabel].Value, SiteHealthSeverity.Good, Performance,
+                    [translator["SiteHealth.SearchEngineHealthyDetail", providerLabel, docCount].Value])
+                : new SiteHealthCheck(Keys.Search, translator["SiteHealth.SearchEngineUnhealthy", providerLabel].Value, SiteHealthSeverity.Recommended, Performance,
                     [translator["SiteHealth.SearchEngineUnhealthyDetail", searchStatus.Message ?? translator["SiteHealth.UnknownReason"].Value].Value]));
         }
 

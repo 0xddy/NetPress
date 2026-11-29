@@ -18,3 +18,6 @@ body { margin: 0; }
 .pg-cache-connections__loading .np-skel { animation: none; background: var(--npa-surface-sunken); }
 .pg-cache-connections__loading .pg-cache-connections__loading-label { block-size: 18px; inline-size: 7em; }
 .pg-cache-connections__loading .pg-cache-connections__loading-input { block-size: var(--npa-h-md); inline-size: min(100%, 25em); }
+
+/* 共享设置分组（如全文搜索）：沿用 TurboCache 基准（960px + 下划线标签 + 32px 首卡留白）。 */
+.pg-settings-group > [role="tabpanel"] { min-width: 0; }

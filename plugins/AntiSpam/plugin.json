@@ -6,7 +6,7 @@
   "description": "主题无关的通用评论反垃圾插件，内置五维封顶本地评分引擎、人工信誉学习与可选 Akismet 云端协同。",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.822.59" },
+  "requires": { "netpress": ">=1.0.0-preview.0.822.56" },
   "dependencies": { "netpress.comments": "*" },
   "assembly": "NetPress.Plugins.AntiSpam.dll",
   "category": "tools"

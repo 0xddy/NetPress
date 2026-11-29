@@ -49,7 +49,10 @@ public sealed class AdminSettingsTabs(IAdminPageRegistry pages, IPluginCatalog c
             }
         }
 
-        return tabs.Values.OrderBy(static tab => tab.Url, StringComparer.Ordinal).ToList();
+        return tabs.Values
+            .OrderBy(static tab => string.Equals(tab.PluginId, "netpress", StringComparison.Ordinal) ? 0 : 1)
+            .ThenBy(static tab => tab.Url, StringComparer.Ordinal)
+            .ToList();
     }
 }
 

@@ -10,24 +10,24 @@ msgid "Meilisearch"
 msgstr "Meilisearch"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Manage Meilisearch search engine settings"
-msgstr "管理 Meilisearch 搜索引擎设置"
+msgid "Manage Meilisearch full-text search settings"
+msgstr "管理 Meilisearch 全文搜索设置"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Enter a valid http:// or https:// Meilisearch endpoint URL."
-msgstr "请输入有效的 http:// 或 https:// Meilisearch 服务地址。"
+msgstr "请输入有效的 http:// 或 https:// 服务地址。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Enter a valid http:// or https:// Meilisearch endpoint URL without query or fragment."
-msgstr "请输入不包含查询参数或锚点的有效 http:// 或 https:// Meilisearch 服务地址。"
+msgstr "请输入不含查询参数或锚点的有效服务地址。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Index UID must be 1–128 characters containing only ASCII letters, digits, hyphens, or underscores."
-msgstr "索引名称须为 1–128 位 ASCII 字母、数字、连字符或下划线。"
+msgstr "索引名称须为 1–128 位字母、数字、连字符或下划线。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Timeout must be between 1 and 30 seconds."
-msgstr "超时时间须在 1 到 30 秒之间。"
+msgstr "请求超时须在 1 到 30 秒之间。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "API key must be at most 4,096 characters."
@@ -35,79 +35,95 @@ msgstr "API 密钥长度不能超过 4,096 个字符。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Enter a new API key or clear the saved key, not both."
-msgstr "请输入新的 API 密钥或勾选清除已保存密钥，不能同时操作。"
+msgstr "请输入新的 API 密钥或勾选清除，不能同时操作。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Changing the endpoint URL requires re-entering the API key or clearing the saved key."
-msgstr "修改服务地址时必须重新输入 API 密钥或清除已保存密钥。"
+msgstr "更换服务地址时须重新输入 API 密钥或勾选清除。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Enter valid Meilisearch connection settings."
-msgstr "请输入有效的 Meilisearch 连接设置。"
+msgstr "请输入有效的连接设置。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Enable and save a Meilisearch connection before rebuilding the Meilisearch index."
-msgstr "请先启用并保存 Meilisearch 连接后再执行重建。"
+msgstr "请先启用并保存连接设置后再重建索引。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch Connection"
-msgstr "Meilisearch 连接配置"
+msgid "Loading settings…"
+msgstr "正在加载设置…"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "When enabled, theme search pages and /api/v1/search transparently route to Meilisearch (CJK tokenization, typo tolerance, sub-10ms latency) and automatically fall back to local database search on outage."
-msgstr "启用后，全站所有主题的前台搜索页与 /api/v1/search 将透明切换至 Meilisearch（原生中文分词、拼写容错与毫秒级响应）；若外部服务不可达，将自动降级到本地数据库检索。"
+msgid "Retry"
+msgstr "重试"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Active"
+msgstr "已启用"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Inactive"
+msgstr "未启用"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Connection Settings"
+msgstr "连接设置"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Enable Meilisearch"
 msgstr "启用 Meilisearch"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Use Meilisearch as the site full-text search engine"
-msgstr "将 Meilisearch 设为全站全文搜索引擎"
+msgid "Use Meilisearch for site search; falls back to the built-in database automatically if unavailable."
+msgstr "开启后由 Meilisearch 提供全站搜索，服务异常时自动回退内置数据库。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch Endpoint"
-msgstr "服务地址（Endpoint）"
+msgid "Server URL"
+msgstr "服务地址"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Example: http://127.0.0.1:7700 or https://search.example.com"
-msgstr "例如 http://127.0.0.1:7700 或 https://search.example.com"
+msgid "Index Name"
+msgstr "索引名称"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Index UID"
-msgstr "索引名称（Index UID）"
+msgid "Leave blank to auto-generate per site. Letters, digits, hyphens, and underscores only."
+msgstr "留空按站点自动生成，仅支持字母、数字、连字符和下划线。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "ASCII letters, digits, hyphens, or underscores (1–128 chars). A per-site unique default is generated automatically."
-msgstr "仅允许字母、数字、连字符与下划线（1–128 字符），默认已按站点唯一标识自动隔离。"
+msgid "API Key"
+msgstr "API 密钥"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "API Key (Master / Admin Key)"
-msgstr "API 密钥（Master / Admin Key）"
+msgid "Enter API key (optional)"
+msgstr "输入 API 密钥（可选）"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Leave blank to keep existing key"
-msgstr "留空保持现有密钥不变"
+msgstr "留空保持现有密钥"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "An encrypted API key is saved. Changing the endpoint requires re-entering or clearing the key."
-msgstr "已加密保存 API 密钥；修改服务地址时必须重新输入或勾选清除密钥。"
+msgid "A key is saved. Changing the server URL requires re-entering or clearing it."
+msgstr "已加密保存。更换服务地址时须重新输入或清除。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "No API key saved (unauthenticated local instance or enter your key)."
-msgstr "尚未保存密钥（若本地未开启认证可留空）。"
+msgid "Optional for local instances without authentication."
+msgstr "未开启认证的本地服务可留空。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Clear saved API key"
-msgstr "清除已保存的 API 密钥"
+msgstr "清除已保存密钥"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Request Timeout (seconds)"
-msgstr "请求超时（秒）"
+msgid "Request Timeout"
+msgstr "请求超时"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "1–30 seconds; automatic SQL fallback triggers on timeout."
-msgstr "1–30 秒；超时时自动降级本地数据库查询。"
+msgid "s"
+msgstr "秒"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "1–30 seconds. Falls back to built-in search on timeout."
+msgstr "范围 1–30 秒，超时后自动回退内置数据库。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Save Settings"
@@ -119,51 +135,87 @@ msgstr "保存中…"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Test Connection"
-msgstr "测试连通性"
+msgstr "测试连接"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Testing…"
 msgstr "测试中…"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Rebuild Meilisearch Index"
-msgstr "重建 Meilisearch 索引"
+msgid "Maintenance"
+msgstr "维护操作"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Rebuild Index"
+msgstr "重建索引"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Sync all published site content to the current Meilisearch index."
+msgstr "将站点内容全量同步至当前 Meilisearch 索引。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Rebuilding…"
 msgstr "重建中…"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Clear & Revert to Built-in"
-msgstr "清除配置并回退内置引擎"
+msgid "Reset Configuration"
+msgstr "清除配置"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Failed to load Meilisearch settings."
-msgstr "加载 Meilisearch 配置失败。"
+msgid "Remove saved connection details and revert to the built-in database."
+msgstr "移除已保存的服务地址与密钥，并切回内置数据库。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Failed to save settings. Check the highlighted fields."
+msgid "Resetting…"
+msgstr "清除中…"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Reset Meilisearch Configuration?"
+msgstr "确认清除 Meilisearch 配置？"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Close"
+msgstr "关闭"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "This removes the saved server URL and API key, switches search back to the built-in database, and queues a local index rebuild."
+msgstr "清除后将移除已保存的服务地址与密钥，切回内置数据库搜索并在后台补建本地索引。"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Cancel"
+msgstr "取消"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Confirm Reset"
+msgstr "确认清除"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Could not load Meilisearch settings."
+msgstr "无法加载 Meilisearch 设置。"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Could not save settings. Check the highlighted fields."
 msgstr "保存失败，请检查高亮字段。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch settings saved."
-msgstr "Meilisearch 配置已保存。"
+msgid "Settings saved."
+msgstr "设置已保存。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch settings saved. Because the endpoint, index UID, or active state changed, run Rebuild Meilisearch Index to sync existing content."
-msgstr "Meilisearch 配置已保存。由于连接目标或启用状态发生变化，建议点击「重建 Meilisearch 索引」同步已有内容。"
+msgid "Settings saved. Rebuild the index to sync existing content."
+msgstr "设置已保存，请执行「重建索引」以同步已有内容。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch disabled. Switched back to the built-in database index and queued a background local rebuild."
-msgstr "已停用 Meilisearch，切回内置数据库索引并已入队后台补建。"
+msgid "Meilisearch disabled. Switched back to the built-in database and queued a local rebuild."
+msgstr "已停用 Meilisearch，切回内置数据库并已提交本地补建任务。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch settings cleared; switched back to the built-in database search index and queued a local rebuild."
-msgstr "已清除 Meilisearch 配置，切回内置数据库全文索引并已入队本地补建。"
+msgid "Configuration cleared. Switched back to the built-in database and queued a local rebuild."
+msgstr "已清除配置，切回内置数据库并已提交本地补建任务。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Connection succeeded (status: {0}, documents: {1})."
-msgstr "连接成功（状态：{0}，文档数：{1}）。"
+msgid "Connected ({0} indexed document(s))."
+msgstr "连接成功（已索引 {0} 篇文档）。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Connection failed: {0}"
@@ -171,8 +223,16 @@ msgstr "连接失败：{0}"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Could not reach Meilisearch."
-msgstr "无法连接到 Meilisearch"
+msgstr "无法连接到 Meilisearch 服务。"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch index rebuilt: {0} indexed, {1} skipped in {2} ms."
-msgstr "Meilisearch 索引重建完成：已索引 {0} 篇，跳过 {1} 篇，耗时 {2} ms。"
+msgid "Index rebuilt: {0} indexed, {1} skipped in {2} ms."
+msgstr "索引重建完成：已索引 {0} 篇，跳过 {1} 篇，耗时 {2} ms。"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Rebuild failed."
+msgstr "重建索引失败。"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Reset failed."
+msgstr "清除配置失败。"

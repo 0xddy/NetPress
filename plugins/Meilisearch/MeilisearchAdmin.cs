@@ -16,7 +16,7 @@ internal static class MeilisearchAdmin
 {
     internal static void Register(IShellBuilder shell)
     {
-        shell.Capabilities.Add(MeilisearchPlugin.Manage, "Manage Meilisearch search engine settings", CoreRoles.Administrator);
+        shell.Capabilities.Add(MeilisearchPlugin.Manage, "Manage Meilisearch full-text search settings", CoreRoles.Administrator);
         shell.Admin.Pages.Module(new AdminModulePage
         {
             Url = MeilisearchPlugin.AdminPath,

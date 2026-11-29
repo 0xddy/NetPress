@@ -1,57 +1,66 @@
-.np-search-index__caps {
+/* 全文搜索 · 索引概览：卡片、KPI 网格、按钮、徽标与空态均复用 NetPress NPUI。 */
+.np-search-index__bar {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--npa-sp-2);
-}
-
-.np-search-index__sandbox {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--npa-sp-2);
   align-items: center;
+  gap: var(--npa-sp-2);
 }
 
-.np-search-index__sandbox .np-input {
+.np-search-index__bar > .np-input {
   flex: 1 1 18rem;
-  min-width: 12rem;
+  min-width: 0;
+}
+
+.np-search-index__summary {
+  margin: 0;
 }
 
 .np-search-index__hits {
   display: grid;
-  gap: var(--npa-sp-3);
-  margin-top: var(--npa-sp-3);
+  gap: var(--npa-sp-2-5);
 }
 
 .np-search-index__hit {
   display: grid;
-  gap: var(--npa-sp-1);
-  padding: var(--npa-sp-3);
+  gap: var(--npa-sp-1-5);
+  padding: var(--npa-sp-3) var(--npa-sp-4);
   border: 1px solid var(--npa-border);
-  border-radius: var(--npa-radius-md);
-  background: var(--npa-surface);
+  border-radius: var(--npa-r-md);
+  background: var(--npa-surface-subtle);
 }
 
 .np-search-index__hit-head {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--npa-sp-2);
   align-items: center;
   justify-content: space-between;
+  gap: var(--npa-sp-2);
 }
 
 .np-search-index__hit-title {
-  font-weight: 600;
-  color: var(--npa-ink);
+  font-size: var(--npa-fs-lg);
+  font-weight: var(--npa-fw-semibold);
+  color: var(--npa-link);
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .np-search-index__hit-title:hover {
+  color: var(--npa-link-hover);
   text-decoration: underline;
+}
+
+.np-search-index__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--npa-sp-1-5);
 }
 
 .np-search-index__hit-snippet {
   margin: 0;
-  font-size: var(--npa-text-sm);
-  color: var(--npa-ink-muted);
-  line-height: 1.5;
+  font-size: var(--npa-fs-md);
+  color: var(--npa-text-2);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }

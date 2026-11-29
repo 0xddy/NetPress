@@ -10,8 +10,8 @@ msgid "Meilisearch"
 msgstr "Meilisearch"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Manage Meilisearch search engine settings"
-msgstr "Manage Meilisearch search engine settings"
+msgid "Manage Meilisearch full-text search settings"
+msgstr "Manage Meilisearch full-text search settings"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Enter a valid http:// or https:// Meilisearch endpoint URL."
@@ -50,64 +50,80 @@ msgid "Enable and save a Meilisearch connection before rebuilding the Meilisearc
 msgstr "Enable and save a Meilisearch connection before rebuilding the Meilisearch index."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch Connection"
-msgstr "Meilisearch Connection"
+msgid "Loading settings…"
+msgstr "Loading settings…"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "When enabled, theme search pages and /api/v1/search transparently route to Meilisearch (CJK tokenization, typo tolerance, sub-10ms latency) and automatically fall back to local database search on outage."
-msgstr "When enabled, theme search pages and /api/v1/search transparently route to Meilisearch (CJK tokenization, typo tolerance, sub-10ms latency) and automatically fall back to local database search on outage."
+msgid "Retry"
+msgstr "Retry"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Active"
+msgstr "Active"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Inactive"
+msgstr "Inactive"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Connection Settings"
+msgstr "Connection Settings"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Enable Meilisearch"
 msgstr "Enable Meilisearch"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Use Meilisearch as the site full-text search engine"
-msgstr "Use Meilisearch as the site full-text search engine"
+msgid "Use Meilisearch for site search; falls back to the built-in database automatically if unavailable."
+msgstr "Use Meilisearch for site search; falls back to the built-in database automatically if unavailable."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch Endpoint"
-msgstr "Meilisearch Endpoint"
+msgid "Server URL"
+msgstr "Server URL"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Example: http://127.0.0.1:7700 or https://search.example.com"
-msgstr "Example: http://127.0.0.1:7700 or https://search.example.com"
+msgid "Index Name"
+msgstr "Index Name"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Index UID"
-msgstr "Index UID"
+msgid "Leave blank to auto-generate per site. Letters, digits, hyphens, and underscores only."
+msgstr "Leave blank to auto-generate per site. Letters, digits, hyphens, and underscores only."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "ASCII letters, digits, hyphens, or underscores (1–128 chars). A per-site unique default is generated automatically."
-msgstr "ASCII letters, digits, hyphens, or underscores (1–128 chars). A per-site unique default is generated automatically."
+msgid "API Key"
+msgstr "API Key"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "API Key (Master / Admin Key)"
-msgstr "API Key (Master / Admin Key)"
+msgid "Enter API key (optional)"
+msgstr "Enter API key (optional)"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Leave blank to keep existing key"
 msgstr "Leave blank to keep existing key"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "An encrypted API key is saved. Changing the endpoint requires re-entering or clearing the key."
-msgstr "An encrypted API key is saved. Changing the endpoint requires re-entering or clearing the key."
+msgid "A key is saved. Changing the server URL requires re-entering or clearing it."
+msgstr "A key is saved. Changing the server URL requires re-entering or clearing it."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "No API key saved (unauthenticated local instance or enter your key)."
-msgstr "No API key saved (unauthenticated local instance or enter your key)."
+msgid "Optional for local instances without authentication."
+msgstr "Optional for local instances without authentication."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Clear saved API key"
 msgstr "Clear saved API key"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Request Timeout (seconds)"
-msgstr "Request Timeout (seconds)"
+msgid "Request Timeout"
+msgstr "Request Timeout"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "1–30 seconds; automatic SQL fallback triggers on timeout."
-msgstr "1–30 seconds; automatic SQL fallback triggers on timeout."
+msgid "s"
+msgstr "s"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "1–30 seconds. Falls back to built-in search on timeout."
+msgstr "1–30 seconds. Falls back to built-in search on timeout."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Save Settings"
@@ -126,44 +142,80 @@ msgid "Testing…"
 msgstr "Testing…"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Rebuild Meilisearch Index"
-msgstr "Rebuild Meilisearch Index"
+msgid "Maintenance"
+msgstr "Maintenance"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Rebuild Index"
+msgstr "Rebuild Index"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Sync all published site content to the current Meilisearch index."
+msgstr "Sync all published site content to the current Meilisearch index."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Rebuilding…"
 msgstr "Rebuilding…"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Clear & Revert to Built-in"
-msgstr "Clear & Revert to Built-in"
+msgid "Reset Configuration"
+msgstr "Reset Configuration"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Failed to load Meilisearch settings."
-msgstr "Failed to load Meilisearch settings."
+msgid "Remove saved connection details and revert to the built-in database."
+msgstr "Remove saved connection details and revert to the built-in database."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Failed to save settings. Check the highlighted fields."
-msgstr "Failed to save settings. Check the highlighted fields."
+msgid "Resetting…"
+msgstr "Resetting…"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch settings saved."
-msgstr "Meilisearch settings saved."
+msgid "Reset Meilisearch Configuration?"
+msgstr "Reset Meilisearch Configuration?"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch settings saved. Because the endpoint, index UID, or active state changed, run Rebuild Meilisearch Index to sync existing content."
-msgstr "Meilisearch settings saved. Because the endpoint, index UID, or active state changed, run Rebuild Meilisearch Index to sync existing content."
+msgid "Close"
+msgstr "Close"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch disabled. Switched back to the built-in database index and queued a background local rebuild."
-msgstr "Meilisearch disabled. Switched back to the built-in database index and queued a background local rebuild."
+msgid "This removes the saved server URL and API key, switches search back to the built-in database, and queues a local index rebuild."
+msgstr "This removes the saved server URL and API key, switches search back to the built-in database, and queues a local index rebuild."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch settings cleared; switched back to the built-in database search index and queued a local rebuild."
-msgstr "Meilisearch settings cleared; switched back to the built-in database search index and queued a local rebuild."
+msgid "Cancel"
+msgstr "Cancel"
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Connection succeeded (status: {0}, documents: {1})."
-msgstr "Connection succeeded (status: {0}, documents: {1})."
+msgid "Confirm Reset"
+msgstr "Confirm Reset"
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Could not load Meilisearch settings."
+msgstr "Could not load Meilisearch settings."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Could not save settings. Check the highlighted fields."
+msgstr "Could not save settings. Check the highlighted fields."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Settings saved."
+msgstr "Settings saved."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Settings saved. Rebuild the index to sync existing content."
+msgstr "Settings saved. Rebuild the index to sync existing content."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Meilisearch disabled. Switched back to the built-in database and queued a local rebuild."
+msgstr "Meilisearch disabled. Switched back to the built-in database and queued a local rebuild."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Configuration cleared. Switched back to the built-in database and queued a local rebuild."
+msgstr "Configuration cleared. Switched back to the built-in database and queued a local rebuild."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Connected ({0} indexed document(s))."
+msgstr "Connected ({0} indexed document(s))."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Connection failed: {0}"
@@ -174,5 +226,13 @@ msgid "Could not reach Meilisearch."
 msgstr "Could not reach Meilisearch."
 
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
-msgid "Meilisearch index rebuilt: {0} indexed, {1} skipped in {2} ms."
-msgstr "Meilisearch index rebuilt: {0} indexed, {1} skipped in {2} ms."
+msgid "Index rebuilt: {0} indexed, {1} skipped in {2} ms."
+msgstr "Index rebuilt: {0} indexed, {1} skipped in {2} ms."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Rebuild failed."
+msgstr "Rebuild failed."
+
+#: plugins/Meilisearch/wwwroot/admin/meilisearch.js
+msgid "Reset failed."
+msgstr "Reset failed."

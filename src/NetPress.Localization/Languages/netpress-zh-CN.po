@@ -29276,38 +29276,32 @@ msgstr "图片描述"
 
 #: src/NetPress.Sdk/Admin/AdminPages.cs
 msgid "AdminSettings.SearchEngines"
-msgstr "搜索引擎"
+msgstr "全文搜索"
 
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs
 msgid "AdminSettings.SearchIndex"
-msgstr "全文索引"
+msgstr "索引概览"
 
 #: src/NetPress.Admin/Services/SiteHealthService.cs
 msgid "SiteHealth.SearchEngineHealthy"
-msgstr "全文搜索引擎运行正常（{0}）"
+msgstr "全文搜索运行正常（{0}）"
 
 #: src/NetPress.Admin/Services/SiteHealthService.cs
 msgid "SiteHealth.SearchEngineHealthyDetail"
-msgstr "当前由「{0}」提供全文检索服务，已索引 {1} 篇公开或私有内容。"
+msgstr "当前使用 {0}，已索引 {1} 篇内容。"
 
 #: src/NetPress.Admin/Services/SiteHealthService.cs
 msgid "SiteHealth.SearchEngineUnhealthy"
-msgstr "全文搜索引擎异常（{0}）"
+msgstr "全文搜索异常（{0}）"
 
 #: src/NetPress.Admin/Services/SiteHealthService.cs
 msgid "SiteHealth.SearchEngineUnhealthyDetail"
-msgstr "搜索引擎健康检查失败：{0}。前台检索会自动回退至数据库查询，建议尽快检查连接或重建索引。"
-
+msgstr "健康检查失败：{0}。站点搜索已自动回退至内置数据库，请检查连接设置或重建索引。"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.OverviewTitle"
-msgstr "全文搜索引擎概览"
-
-#: src/NetPress.Admin/Services/SearchIndexMessages.cs
-#: src/NetPress.Admin/wwwroot/pages/search-index.js
-msgid "SearchIndex.OverviewHint"
-msgstr "所有主题的前台搜索页（/search、/?s=）与公开检索接口（/api/v1/search）均经由统一的 ISearchProvider 契约驱动。"
+msgstr "索引状态"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29316,8 +29310,23 @@ msgstr "当前引擎"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
-msgid "SearchIndex.HealthStatus"
-msgstr "健康状态"
+msgid "SearchIndex.ProviderDatabase"
+msgstr "内置数据库"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.ProviderMeilisearch"
+msgstr "Meilisearch"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.ProviderNativeSub"
+msgstr "原生倒排索引"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.ProviderExternalSub"
+msgstr "外部搜索服务"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29326,68 +29335,113 @@ msgstr "已索引文档"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.IndexedDocsSub"
+msgstr "全站可搜索内容"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.LastRebuildIndexedSub"
+msgstr "上次重建 {0} 篇"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.SyncMode"
+msgstr "同步方式"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.SyncRealtime"
+msgstr "实时同步"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.SyncAsync"
+msgstr "后台队列"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.SyncDefaultSub"
+msgstr "内容变更自动更新"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.LastRebuild"
 msgstr "最近重建"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.LastRebuildElapsed"
+msgstr "耗时 {0} ms"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.LastRebuildHint"
+msgstr "尚未执行全量重建"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.Healthy"
-msgstr "正常"
+msgstr "运行正常"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.Unhealthy"
-msgstr "异常"
+msgstr "连接异常"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.Loading"
+msgstr "加载中…"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.Never"
-msgstr "尚未记录"
+msgstr "未记录"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.Unknown"
-msgstr "未知"
+msgstr "—"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.RebuildNow"
-msgstr "立即重建索引"
+msgstr "重建索引"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.Rebuilding"
-msgstr "正在重建…"
+msgstr "重建中…"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.EnqueueRebuild"
-msgstr "入队后台重建"
+msgstr "后台重建"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.Queueing"
+msgstr "提交中…"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.Refresh"
-msgstr "刷新状态"
+msgstr "刷新"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
-msgid "SearchIndex.CapTransactional"
-msgstr "同事务同步"
-
-#: src/NetPress.Admin/Services/SearchIndexMessages.cs
-#: src/NetPress.Admin/wwwroot/pages/search-index.js
-msgid "SearchIndex.CapAsyncJobs"
-msgstr "异步任务队列"
+msgid "SearchIndex.Refreshing"
+msgstr "刷新中…"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.CapSnippets"
-msgstr "命中摘要片段"
+msgstr "摘要高亮"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.CapSuggestions"
-msgstr "联想建议"
+msgstr "搜索建议"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29397,52 +29451,47 @@ msgstr "拼写容错"
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.SandboxTitle"
-msgstr "全文检索沙盒"
-
-#: src/NetPress.Admin/Services/SearchIndexMessages.cs
-#: src/NetPress.Admin/wwwroot/pages/search-index.js
-msgid "SearchIndex.SandboxHint"
-msgstr "直接向当前生效的搜索引擎发起查询，检查中文分词、相关性排序与摘要提取结果。"
+msgstr "搜索预览"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.QueryPlaceholder"
-msgstr "输入关键词、\"精确短语\" 或 -排除词…"
+msgstr "输入关键词测试搜索效果…"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.RunSearch"
-msgstr "执行检索"
+msgstr "搜索"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.Searching"
-msgstr "检索中…"
+msgstr "搜索中…"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.EmptyHits"
-msgstr "未找到匹配文档。"
+msgstr "未找到匹配内容。"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.SummaryHits"
-msgstr "引擎 {0} 命中 {1} 条（耗时 {2} ms）"
+msgstr "共 {0} 条结果 · 耗时 {1} ms"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.RebuiltOk"
-msgstr "索引重建完成（{0}）：已索引 {1} 篇，跳过 {2} 篇，耗时 {3} ms。"
+msgstr "索引重建完成：已索引 {0} 篇，跳过 {1} 篇，耗时 {2} ms。"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.QueuedOk"
-msgstr "已将全量重建任务加入后台队列（当前引擎：{0}）。"
+msgstr "已提交后台重建任务。"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.LoadFailed"
-msgstr "读取全文搜索引擎状态失败。"
+msgstr "无法加载索引状态。"
 
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
@@ -29452,4 +29501,14 @@ msgstr "操作失败，请稍后重试。"
 #: src/NetPress.Admin/Services/SearchIndexMessages.cs
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.ScoreLabel"
-msgstr "相关性 {0}"
+msgstr "相关度 {0}"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.TypePost"
+msgstr "文章"
+
+#: src/NetPress.Admin/Services/SearchIndexMessages.cs
+#: src/NetPress.Admin/wwwroot/pages/search-index.js
+msgid "SearchIndex.TypePage"
+msgstr "页面"

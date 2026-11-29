@@ -6,7 +6,7 @@
   "description": "开发期浏览器端实时监控插件：在后台与前台交互时自动预警点击卡顿、裸原生控件、布局溢出、图片失真、JS 报错与异常接口。",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.822.59" },
+  "requires": { "netpress": ">=1.0.0-preview.0.822.56" },
   "assembly": "NetPress.Plugins.WebMonitor.dll",
   "category": "tools"
 }

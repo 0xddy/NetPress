@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>NetPress.Plugins.Meilisearch</RootNamespace>
-    <Description>可选的 Meilisearch 外部全文搜索引擎适配器插件。</Description>
+    <Description>官方 Meilisearch 全文搜索适配器插件。</Description>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />

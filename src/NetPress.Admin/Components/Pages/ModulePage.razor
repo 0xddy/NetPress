@@ -21,24 +21,50 @@
 }
 @if (_selected is { } selected)
 {
-  <NpTabs Id="settings-group" Label="@_title" Value="@selected.Url" class="@(IsCacheConnections ? "pg-cache-connections" : null)">
-    @foreach (var member in _members)
-    {
-      <NpTab Value="@member.Url" Label="@Admin.Localize(member.PluginId, member.Title)" Href="@member.Url">
-        @if (member == selected)
+  if (IsCacheConnections)
+  {
+    <NpTabs Id="settings-group" Label="@_title" Value="@selected.Url" class="pg-cache-connections">
+      @foreach (var member in _members)
+      {
+        <NpTab Value="@member.Url" Label="@Admin.Localize(member.PluginId, member.Title)" Href="@member.Url">
+          @if (member == selected)
+          {
+            if (member.Page is not null)
+            {
+              @Mount
+            }
+            else
+            {
+              <NpAlert>@T["AdminSettings.PluginInactive", member.InactivePluginName!].Value</NpAlert>
+            }
+          }
+        </NpTab>
+      }
+    </NpTabs>
+  }
+  else
+  {
+    <div class="np-admin-page pg-settings-group">
+      <NpTabs Id="settings-group" Label="@_title" Value="@selected.Url" class="np-tabs--line">
+        @foreach (var member in _members)
         {
-          if (member.Page is not null)
-          {
-            @Mount
-          }
-          else
-          {
-            <NpAlert>@T["AdminSettings.PluginInactive", member.InactivePluginName!].Value</NpAlert>
-          }
+          <NpTab Value="@member.Url" Label="@Admin.Localize(member.PluginId, member.Title)" Href="@member.Url">
+            @if (member == selected)
+            {
+              if (member.Page is not null)
+              {
+                @Mount
+              }
+              else
+              {
+                <NpAlert>@T["AdminSettings.PluginInactive", member.InactivePluginName!].Value</NpAlert>
+              }
+            }
+          </NpTab>
         }
-      </NpTab>
-    }
-  </NpTabs>
+      </NpTabs>
+    </div>
+  }
 }
 else
 {
