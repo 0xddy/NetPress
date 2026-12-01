@@ -52,10 +52,13 @@ jobs:
       - name: 读取公开市场目标仓并校验附注标签发布意图
         id: intent
         run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          # actions/checkout 默认可能把标签 ref 写成指向 commit 的轻量引用，显式强拉真实附注标签对象
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
           TARGET_REPO=$(python3 -c 'import json; print(json.load(open("plugins/marketplace.json", encoding="utf-8"))["repository"])')
           echo "target_repo=$TARGET_REPO" >> "$GITHUB_OUTPUT"
           python3 build/marketplace/marketplace.py parse-tag-intent \
-            --tag "${{ steps.meta.outputs.tag }}" \
+            --tag "${TAG}" \
             --output /tmp/release-intent.json
           cat /tmp/release-intent.json
 
