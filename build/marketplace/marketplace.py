@@ -1039,7 +1039,12 @@ def is_safe_http_url(url: str | None) -> bool:
 
 def cmd_export_public_catalog(args: argparse.Namespace) -> int:
     catalog = load_marketplace()
+    icons_dir = Path(args.icons_dir) if getattr(args, "icons_dir", None) else None
+    if icons_dir is not None:
+        icons_dir.mkdir(parents=True, exist_ok=True)
+
     public_plugins = []
+    exported_icons = 0
     for p in catalog["plugins"]:
         if p.get("channel") != "marketplace":
             continue
@@ -1050,7 +1055,15 @@ def cmd_export_public_catalog(args: argparse.Namespace) -> int:
             "featured": bool(p.get("featured", False)),
         }
         if p.get("icon"):
-            item["icon"] = p["icon"]
+            icon_src = REPO_ROOT / p["icon"]
+            if not icon_src.is_file():
+                raise SystemExit(f"ERROR: 插件 {p['id']} 声明的图标不存在：{p['icon']}")
+            png_bytes = validate_png_icon(icon_src)
+            # 公开市场仓内路径固定为相对 catalog/ 的 icons/{id}.png，不暴露私仓目录结构
+            item["icon"] = f"icons/{p['id']}.png"
+            if icons_dir is not None:
+                (icons_dir / f"{p['id']}.png").write_bytes(png_bytes)
+                exported_icons += 1
         public_plugins.append(item)
 
     doc = {
@@ -1065,7 +1078,8 @@ def cmd_export_public_catalog(args: argparse.Namespace) -> int:
         out = Path(args.output)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(rendered, encoding="utf-8")
-        print(f"已导出公开市场目录元数据（{len(public_plugins)} 个插件）-> {out}")
+        icon_note = f"，同时导出 {exported_icons} 张 PNG 图标 -> {icons_dir}" if icons_dir is not None else ""
+        print(f"已导出公开市场目录元数据（{len(public_plugins)} 个插件）-> {out}{icon_note}")
     else:
         print(rendered, end="")
     return 0
@@ -1284,6 +1298,7 @@ def main() -> int:
 
     p_export = sub.add_parser("export-public-catalog", help="导出不含私仓路径的公开市场展示元数据（供公开市场仓 Pages 构建使用）")
     p_export.add_argument("--output", help="输出 JSON 文件路径；省略输出到 stdout")
+    p_export.add_argument("--icons-dir", help="可选：同时导出并校验 PNG 图标到目标目录（对应公开仓 catalog/icons）")
     p_export.set_defaults(func=cmd_export_public_catalog)
 
     p_index = sub.add_parser("build-index", help="从不可变 Release 清单全量重建静态市场索引")

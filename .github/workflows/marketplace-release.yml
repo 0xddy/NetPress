@@ -201,29 +201,35 @@ jobs:
             -F draft=false \
             -f make_latest="false" >/dev/null
 
-          # 若公开目录展示元数据有变化，同步更新公开市场仓的 catalog/marketplace.json
-          python3 build/marketplace/marketplace.py export-public-catalog --output /tmp/public-catalog.json
+          # 若公开目录展示元数据或图标有变化，同步更新公开市场仓的 catalog/icons/*.png 与 catalog/marketplace.json
+          python3 build/marketplace/marketplace.py export-public-catalog \
+            --output /tmp/public-catalog.json \
+            --icons-dir /tmp/public-icons
           python3 - <<'PY'
           import base64, json, os, urllib.error, urllib.request
+          from pathlib import Path
+
           repo = os.environ["REPO"]
           tag = os.environ["TAG"]
           token = os.environ["GH_TOKEN"]
-          content_bytes = open("/tmp/public-catalog.json", "rb").read()
-          url = f"https://api.github.com/repos/{repo}/contents/catalog/marketplace.json"
           headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}", "User-Agent": "NetPress-Marketplace-CI"}
-          existing_sha = None
-          existing_bytes = None
-          try:
-              with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as resp:
-                  data = json.loads(resp.read().decode("utf-8"))
-                  existing_sha = data.get("sha")
-                  existing_bytes = base64.b64decode(data.get("content", ""))
-          except urllib.error.HTTPError as exc:
-              if exc.code != 404:
-                  raise
-          if existing_bytes != content_bytes:
+
+          def sync_file(repo_path: str, content_bytes: bytes, message: str) -> bool:
+              url = f"https://api.github.com/repos/{repo}/contents/{repo_path}"
+              existing_sha = None
+              existing_bytes = None
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as resp:
+                      data = json.loads(resp.read().decode("utf-8"))
+                      existing_sha = data.get("sha")
+                      existing_bytes = base64.b64decode(data.get("content", ""))
+              except urllib.error.HTTPError as exc:
+                  if exc.code != 404:
+                      raise
+              if existing_bytes == content_bytes:
+                  return False
               payload = {
-                  "message": f"同步公开市场目录元数据（{tag}）",
+                  "message": message,
                   "content": base64.b64encode(content_bytes).decode("ascii"),
                   "branch": "main",
               }
@@ -236,7 +242,16 @@ jobs:
                   headers={**headers, "Content-Type": "application/json"},
               )
               with urllib.request.urlopen(req, timeout=20):
-                  print("已同步更新公开市场仓 catalog/marketplace.json")
+                  return True
+
+          icons_dir = Path("/tmp/public-icons")
+          if icons_dir.is_dir():
+              for icon_file in sorted(icons_dir.glob("*.png")):
+                  if sync_file(f"catalog/icons/{icon_file.name}", icon_file.read_bytes(), f"同步插件图标 {icon_file.name}（{tag}）"):
+                      print(f"已同步更新公开市场仓 catalog/icons/{icon_file.name}")
+
+          if sync_file("catalog/marketplace.json", Path("/tmp/public-catalog.json").read_bytes(), f"同步公开市场目录元数据（{tag}）"):
+              print("已同步更新公开市场仓 catalog/marketplace.json")
           else:
               print("公开市场仓 catalog/marketplace.json 无变化，跳过写入")
           PY

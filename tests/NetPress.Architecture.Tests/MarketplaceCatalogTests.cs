@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
@@ -88,6 +89,23 @@ public sealed class MarketplaceCatalogTests
                 {
                     var fullWatch = Path.Combine(Root, watch.Replace('/', Path.DirectorySeparatorChar));
                     Assert.True(Directory.Exists(fullWatch) || File.Exists(fullWatch), $"插件 {id} 的 watchPaths 不存在：{watch}");
+                }
+
+                if (entry.TryGetProperty("icon", out var iconElement) && iconElement.ValueKind == JsonValueKind.String)
+                {
+                    var iconRel = iconElement.GetString() ?? "";
+                    Assert.False(string.IsNullOrWhiteSpace(iconRel), $"插件 {id} 的 icon 字段不能为空");
+                    var iconPath = Path.Combine(Root, iconRel.Replace('/', Path.DirectorySeparatorChar));
+                    Assert.True(File.Exists(iconPath), $"插件 {id} 声明的图标不存在：{iconRel}");
+                    var raw = File.ReadAllBytes(iconPath);
+                    Assert.True(raw.Length is >= 24 and <= 65536, $"插件 {id} 的 PNG 图标体积超出 64 KB 上限：{raw.Length} 字节");
+                    ReadOnlySpan<byte> pngSig = [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
+                    Assert.True(raw.AsSpan(0, 8).SequenceEqual(pngSig) && raw.AsSpan(12, 4).SequenceEqual("IHDR"u8),
+                        $"插件 {id} 的市场图标必须为合法 PNG：{iconRel}");
+                    var width = BinaryPrimitives.ReadUInt32BigEndian(raw.AsSpan(16, 4));
+                    var height = BinaryPrimitives.ReadUInt32BigEndian(raw.AsSpan(20, 4));
+                    Assert.True(width is > 0 and <= 512 && height is > 0 and <= 512,
+                        $"插件 {id} 的 PNG 图标尺寸超出 512x512 限制：{width}x{height}");
                 }
 
                 // 验证当前已编译的插件程序集内嵌 plugin.json 已注入对应独立版本号。

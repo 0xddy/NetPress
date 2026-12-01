@@ -46,6 +46,7 @@
       "featured": true,
       "version": "1.0.0-preview.0.822.62",
       "category": "security",
+      "icon": "plugins/marketplace-icons/netpress.antispam.png",
       "tags": [
         "antispam",
         "spam",
@@ -66,6 +67,7 @@
       "featured": true,
       "version": "1.0.0-preview.0.822.62",
       "category": "communication",
+      "icon": "plugins/marketplace-icons/netpress.mailer.png",
       "tags": [
         "mail",
         "smtp",
@@ -86,6 +88,7 @@
       "featured": false,
       "version": "1.0.0-preview.0.822.62",
       "category": "search",
+      "icon": "plugins/marketplace-icons/netpress.meilisearch.png",
       "tags": [
         "meilisearch",
         "search",
@@ -104,6 +107,7 @@
       "featured": false,
       "version": "1.0.0-preview.0.822.62",
       "category": "performance",
+      "icon": "plugins/marketplace-icons/netpress.memcached-cache.png",
       "tags": [
         "memcached",
         "cache",
@@ -122,6 +126,7 @@
       "featured": false,
       "version": "1.0.0-preview.0.822.62",
       "category": "developer",
+      "icon": "plugins/marketplace-icons/netpress.query-monitor.png",
       "tags": [
         "debug",
         "sql",
@@ -141,6 +146,7 @@
       "featured": true,
       "version": "1.0.0-preview.0.822.62",
       "category": "seo",
+      "icon": "plugins/marketplace-icons/netpress.redirection.png",
       "tags": [
         "redirect",
         "301",
@@ -160,6 +166,7 @@
       "featured": false,
       "version": "1.0.0-preview.0.822.62",
       "category": "performance",
+      "icon": "plugins/marketplace-icons/netpress.redis-cache.png",
       "tags": [
         "redis",
         "cache",
@@ -178,6 +185,7 @@
       "featured": true,
       "version": "1.0.0-preview.0.822.62",
       "category": "seo",
+      "icon": "plugins/marketplace-icons/netpress.seo-tools.png",
       "tags": [
         "seo",
         "sitemap",
@@ -197,6 +205,7 @@
       "featured": true,
       "version": "1.0.0-preview.0.822.62",
       "category": "performance",
+      "icon": "plugins/marketplace-icons/netpress.turbo-cache.png",
       "tags": [
         "cache",
         "performance",
