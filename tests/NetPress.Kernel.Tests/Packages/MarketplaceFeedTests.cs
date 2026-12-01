@@ -37,6 +37,7 @@ public sealed class MarketplaceFeedTests
             var pkg10 = TestFeed.Package("1.0.0", FeaturedId);
             var pkg11 = TestFeed.Package("1.1.0", FeaturedId);
             var pkg20 = TestFeed.Package("2.0.0", FeaturedId);
+            var seo09 = TestFeed.Package("0.9.0", OtherId);
             var seo10 = TestFeed.Package("1.0.0", OtherId);
             // 伪造身份包：索引声称 MismatchId 1.0.0，但包内 plugin.json 与 nuspec 实际是 acme.evil 1.0.0
             var forged = TestFeed.Package("1.0.0", "acme.evil");
@@ -397,6 +398,31 @@ public sealed class MarketplaceFeedTests
             Assert.Empty(updater.Available);
             Assert.Single(updater.Incompatible); // 2.0.0 依然高于 1.1.0 且不兼容
             pluginOptions.OfficialMarketplaceDownloadMirrorBaseUrl = null;
+
+            // —— 步骤 5b：本地上传安装的插件无需手工绑定源，CheckAsync 按插件 ID 自动匹配生效源并可一键更新 ——
+            var withoutFeatured = site.Shell.Descriptor with
+            {
+                Version = site.Shell.Descriptor.Version + 1,
+                Plugins = [.. site.Shell.Descriptor.Plugins.Where(static p => p.Id != FeaturedId)],
+            };
+            Assert.True((await site.ShellHost.ReloadAsync(withoutFeatured, Ct)).Succeeded);
+            await site.Store.SaveAsync(withoutFeatured, Ct);
+
+            using (var uploadStream = new MemoryStream(seo09))
+            {
+                var uploaded = await installer.InstallAsync(uploadStream, new PluginInstallOptions(), Ct);
+                Assert.True(uploaded.Succeeded, string.Join("；", uploaded.Findings.Select(static f => $"{f.Code}:{f.Message}")));
+            }
+
+            await TestFeed.EnableAsync(site, OtherId, "0.9.0");
+            var uploadAvailable = await updater.CheckAsync(Ct);
+            var uploadUpdate = Assert.Single(uploadAvailable);
+            Assert.Equal(OtherId, uploadUpdate.Id);
+            Assert.Equal("1.0.0", uploadUpdate.Latest.ToNormalizedString());
+            Assert.Equal(PluginOptions.OfficialMarketplaceSourceName, uploadUpdate.Source);
+            var uploadUpdated = await updater.UpdateAsync(OtherId, "1.0.0", Ct);
+            Assert.True(uploadUpdated.Succeeded, uploadUpdated.Message);
+            Assert.Equal("1.0.0", TestFeed.EnabledVersion(site, OtherId));
 
             // —— 步骤 6：安全硬门禁（即使 Force=true 也绝不可越过） ——
             // 6a. 伪造包内 plugin.json / nuspec 身份 -> package-mismatch

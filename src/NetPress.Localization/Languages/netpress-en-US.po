@@ -29591,16 +29591,6 @@ msgstr "Restore bundled version"
 msgid "PluginsPage.IncompatibleUpdateAvailable"
 msgstr "A newer version of {0} ({1}) is available, but it requires NetPress {2} and is not compatible with this host."
 
-#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
-msgid "PluginsPage.UnclaimedSourceNotice"
-msgstr "This plugin was installed from an upload or URL and is not bound to a plugin source for update checks."
-
-#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
-msgid "PluginsPage.ClaimSourceAction"
-msgstr "Claim to {0}"
-
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
 msgid "PluginDetailPage.SuppressedVersionNotice"
 msgstr "Version {0} was automatically rolled back during its observation window and is skipped by auto-updates. Use manual update if you want to retry it."
@@ -29608,14 +29598,6 @@ msgstr "Version {0} was automatically rolled back during its observation window 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
 msgid "PluginDetailPage.RestoreBundledDescription"
 msgstr "An installed override package is currently active. You can restore the bundled {0} version and remove the override while keeping activation state and data."
-
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
-msgid "PluginDetailPage.ClaimSourceHeading"
-msgstr "Bind plugin source"
-
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
-msgid "PluginDetailPage.ClaimSourceButton"
-msgstr "Claim source"
 
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs
 msgid "PluginAction.RestoredBundledVersion"

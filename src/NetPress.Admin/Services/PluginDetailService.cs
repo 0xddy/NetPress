@@ -101,12 +101,6 @@ public sealed record PluginDetailModel
     /// <summary>随附版本号。</summary>
     public string? BundledVersion { get; init; }
 
-    /// <summary>历史上传或无源安装包可显式认领到命名插件源。</summary>
-    public bool CanClaimSource { get; init; }
-
-    /// <summary>可供认领的已配置命名源名称。</summary>
-    public IReadOnlyList<string> ClaimableSources { get; init; } = [];
-
     /// <summary>作者。</summary>
     public IReadOnlyList<string> Authors { get; init; } = [];
 
@@ -201,18 +195,6 @@ public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStor
         var previous = observation?.From ?? state?.PreviousVersion;
         var installed = installer.Installed().Where(p => p.Id == id).OrderByDescending(static p => p.InstalledAt).ToList();
         var bundled = candidates.FirstOrDefault(static c => c.Origin == PluginOrigin.Bundled);
-        var effectiveSources = options.Value.ResolveEffectiveSources();
-        var claimableSources = effectiveSources
-            .OrderByDescending(static s => s.IsMarketplace)
-            .Select(static s => s.Name)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-        var namedSources = claimableSources.ToHashSet(StringComparer.Ordinal);
-        var activeInstalled = installed.FirstOrDefault(p => isEnabled && p.Version == enabledVersion) ?? (installed.Count > 0 ? installed[0] : null);
-        var canClaimSource = options.Value.AllowRuntimeInstall
-            && activeInstalled is not null
-            && claimableSources.Count > 0
-            && !namedSources.Contains(activeInstalled.Source);
         var settingsUrl = isEnabled
             ? PluginSettingsLinks.Resolve(settingsPages, modulePages, await admin.GetCapabilitiesAsync(cancellationToken)).GetValueOrDefault(id)
             : null;
@@ -241,8 +223,6 @@ public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStor
             RollbackTarget = isEnabled && previous is not null && previous != enabledRef.Version && candidates.Any(p => p.Version == previous) ? previous.ToNormalizedString() : null,
             CanRestoreBundled = options.Value.AllowRuntimeInstall && bundled is not null && installed.Count > 0,
             BundledVersion = bundled?.Version.ToNormalizedString(),
-            CanClaimSource = canClaimSource,
-            ClaimableSources = claimableSources,
             Authors = manifest.Authors,
             License = manifest.License,
             Homepage = PluginInstallService.SafeExternalUrl(manifest.Homepage),

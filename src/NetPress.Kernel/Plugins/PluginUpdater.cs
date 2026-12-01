@@ -287,6 +287,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
                 .Select(static v => (Info: v, Version: SemanticVersion.TryParse(v.Version, out var parsed) ? parsed : null))
                 .Where(c => c.Version is not null && c.Version > currentVersion && (currentVersion.IsPrerelease || !c.Version.IsPrerelease))
                 .OrderByDescending(static c => c.Version)
+                .ThenByDescending(c => SourcePriority(c.Info.Source))
                 .ToList();
 
             var compatible = higher
@@ -487,6 +488,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             {
                 var matches = allVersions
                     .Where(v => SemanticVersion.TryParse(v.Version, out var parsedLive) && parsedLive == parsedRequested)
+                    .OrderByDescending(v => SourcePriority(v.Source))
                     .ToList();
                 var chosen = matches.FirstOrDefault(static v => v.HostCompatible && MarketplaceFeed.IsHostCompatible(v.RequiresNetPress))
                     ?? matches.FirstOrDefault();
@@ -508,6 +510,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
                     .Select(static v => (Info: v, Version: SemanticVersion.TryParse(v.Version, out var parsedLive) ? parsedLive : null))
                     .Where(c => c.Version is not null && c.Version > currentVersion && (currentVersion.IsPrerelease || !c.Version.IsPrerelease))
                     .OrderByDescending(static c => c.Version)
+                    .ThenByDescending(c => SourcePriority(c.Info.Source))
                     .ToList();
                 var compatible = higher.FirstOrDefault(static c => c.Info.HostCompatible && MarketplaceFeed.IsHostCompatible(c.Info.RequiresNetPress));
                 if (compatible.Version is not null)
@@ -786,22 +789,23 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
         return states.SetAutoUpdateAsync(pluginId, enabled, cancellationToken);
     }
 
-    /// <summary>按运行来源决定该插件绑定查询的源列表；<paramref name="hasBoundPolicy"/> 为 <see langword="true"/> 且列表为空时表示该包无绑定源（例如历史上传包未认领），跳过自动更新检查。</summary>
+    /// <summary>按运行来源决定该插件优先查询的源列表；上传包、URL 安装包或原源已移除时不阻塞更新检查，按插件 ID 在全部生效源中自动匹配。</summary>
     private List<string> ResolveBoundSources(string pluginId, SemanticVersion version, PluginOrigin origin, IReadOnlyList<InstalledPackageInfo> installedRecords, out bool hasBoundPolicy)
     {
         var effective = options.Value.ResolveEffectiveSources();
         if (origin == PluginOrigin.Bundled)
         {
-            hasBoundPolicy = true;
             var official = effective.FirstOrDefault(static s => string.Equals(s.Name, PluginOptions.OfficialMarketplaceSourceName, StringComparison.OrdinalIgnoreCase));
             if (official is not null)
             {
+                hasBoundPolicy = true;
                 return [official.Name];
             }
 
             var marketplaces = effective.Where(static s => s.IsMarketplace).Select(static s => s.Name).ToList();
             if (marketplaces.Count > 0)
             {
+                hasBoundPolicy = true;
                 return marketplaces;
             }
 
@@ -812,23 +816,35 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
 
         var record = installedRecords.FirstOrDefault(p => p.Id == pluginId && string.Equals(p.Version, version.ToNormalizedString(), StringComparison.OrdinalIgnoreCase))
             ?? installedRecords.FirstOrDefault(p => p.Id == pluginId);
-        if (record is null)
+        if (record is null
+            || string.Equals(record.Source, PackagePipeline.UploadSource, StringComparison.OrdinalIgnoreCase)
+            || PackagePipeline.IsUrlSource(record.Source))
         {
+            // 上传包、URL 安装包或无来源记录：按插件 ID 在全部生效插件源中自动匹配（哪个源有就用哪个）。
             hasBoundPolicy = false;
             return [];
         }
 
-        if (string.Equals(record.Source, PackagePipeline.UploadSource, StringComparison.OrdinalIgnoreCase)
-            || PackagePipeline.IsUrlSource(record.Source))
+        var bound = effective.FirstOrDefault(s => string.Equals(s.Name, record.Source, StringComparison.OrdinalIgnoreCase));
+        if (bound is not null)
         {
-            // 上传包与 URL 安装包默认不绑定任意源，须管理员显式认领命名源后才进入更新队列。
             hasBoundPolicy = true;
-            return [];
+            return [bound.Name];
         }
 
-        var bound = effective.FirstOrDefault(s => string.Equals(s.Name, record.Source, StringComparison.OrdinalIgnoreCase));
-        hasBoundPolicy = true;
-        return bound is not null ? [bound.Name] : [];
+        hasBoundPolicy = false;
+        return [];
+    }
+
+    /// <summary>多源存在相同最高版本时的确定性优先级：官方应用市场优先，其次其他市场源，最后普通源。</summary>
+    private int SourcePriority(string sourceName)
+    {
+        if (string.Equals(sourceName, PluginOptions.OfficialMarketplaceSourceName, StringComparison.OrdinalIgnoreCase))
+        {
+            return 2;
+        }
+
+        return options.Value.ResolveEffectiveSources().Any(s => string.Equals(s.Name, sourceName, StringComparison.OrdinalIgnoreCase) && s.IsMarketplace) ? 1 : 0;
     }
 
     /// <summary>已安装记录里的包 ID（nuspec 的 id）；没记录就当作与插件 ID 相同。</summary>

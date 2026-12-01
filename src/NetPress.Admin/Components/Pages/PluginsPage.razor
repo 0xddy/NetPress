@@ -43,15 +43,6 @@
     <input type="hidden" name="returnUrl" value="@returnUrl" />
   </form>
 }
-@foreach (var row in m.Rows.Where(static r => r.ClaimSourceTarget is not null))
-{
-  <form method="post" action="@Endpoints.PluginActionEndpoints.PluginsPath" id="@ClaimFormId(row)" class="np-sr">
-    <AntiforgeryToken />
-    <input type="hidden" name="action" value="@("claim-source:" + row.Plugin.Id)" />
-    <input type="hidden" name="source" value="@row.ClaimSourceTarget" />
-    <input type="hidden" name="returnUrl" value="@returnUrl" />
-  </form>
-}
 </div>
 
 <NpPageHeader Title="@T["PluginsPanel.Plugins"].Value">
@@ -229,8 +220,6 @@
 
     private static string AutoFormId(PluginListRow row) => "np-auto-" + row.Plugin.Id.Replace('.', '-');
 
-    private static string ClaimFormId(PluginListRow row) => "np-claim-" + row.Plugin.Id.Replace('.', '-');
-
     /// <summary>这一行算进了哪些视图（脚本删掉这一行后把它们的计数各减一；「全部」另算）。</summary>
     private static string ViewKeys(PluginListRow row) => string.Join(' ', new[]
     {
@@ -377,7 +366,7 @@
         <span><a href="@AdminPaths.PluginDetail(row.Plugin.Id)" aria-label="@T["PluginInstallPage.MoreInformationAbout", manifest.Name].Value" data-np-plugin-modal data-title="@manifest.Name">@T["PluginsPage.ViewDetails"].Value</a></span>
     };
 
-    /// <summary>行下面要跟的提示（WordPress .plugin-update-tr）：被暂停、有更新、不兼容更高版本、观察期、未绑定源。</summary>
+    /// <summary>行下面要跟的提示（WordPress .plugin-update-tr）：被暂停、有更新、不兼容更高版本、观察期。</summary>
     private static List<string> Notices(PluginListRow row)
     {
         var list = new List<string>();
@@ -399,11 +388,6 @@
         if (row.Observation is not null)
         {
             list.Add("observation");
-        }
-
-        if (row.ClaimSourceTarget is not null)
-        {
-            list.Add("claim");
         }
 
         return list;
@@ -437,9 +421,6 @@
             case "incompatible":
                 var inc = row.IncompatibleUpdate!;
                 <p>@T["PluginsPage.IncompatibleUpdateAvailable", name, inc.Latest.ToNormalizedString(), inc.RequiredNetPress].Value</p>
-                break;
-            case "claim":
-                <p>@T["PluginsPage.UnclaimedSourceNotice"].Value <button type="submit" class="pg-plugins__inline-btn" form="@ClaimFormId(row)">@T["PluginsPage.ClaimSourceAction", row.ClaimSourceTarget!].Value</button></p>
                 break;
             default:
                 <p>@T["Plugins.JustUpdatedUnderObservationUntilIfErrorsOccurDuringThat", Clock.Local(row.Observation!.Until).ToString("HH:mm", CultureInfo.InvariantCulture)].Value</p>

@@ -29591,16 +29591,6 @@ msgstr "恢复随附版本"
 msgid "PluginsPage.IncompatibleUpdateAvailable"
 msgstr "{0} 已有更新版本 {1}，需要 NetPress {2}（当前版本暂不兼容）。"
 
-#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
-msgid "PluginsPage.UnclaimedSourceNotice"
-msgstr "该插件来自本地上传或链接安装，尚未绑定插件源，不会自动检查更新。"
-
-#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
-msgid "PluginsPage.ClaimSourceAction"
-msgstr "认领到 {0}"
-
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
 msgid "PluginDetailPage.SuppressedVersionNotice"
 msgstr "版本 {0} 曾因观察期故障自动回滚，自动更新已跳过该版本；如需重试请手动更新。"
@@ -29608,14 +29598,6 @@ msgstr "版本 {0} 曾因观察期故障自动回滚，自动更新已跳过该�
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
 msgid "PluginDetailPage.RestoreBundledDescription"
 msgstr "当前运行的是已安装的覆盖包，您可以切回随宿主分发的 {0} 版本并移除覆盖包（保留启用状态与数据）。"
-
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
-msgid "PluginDetailPage.ClaimSourceHeading"
-msgstr "绑定插件源"
-
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
-msgid "PluginDetailPage.ClaimSourceButton"
-msgstr "认领插件源"
 
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs
 msgid "PluginAction.RestoredBundledVersion"

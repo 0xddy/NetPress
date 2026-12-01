@@ -47,9 +47,6 @@ public sealed record PluginListRow
     /// <summary>随附版本号（用于按钮文案）。</summary>
     public string? BundledVersion { get; init; }
 
-    /// <summary>历史上传/无源安装包可认领的推荐命名源名称；无需认领为 <see langword="null"/>。</summary>
-    public string? ClaimSourceTarget { get; init; }
-
     /// <summary>经安全清洗的主页链接；不合法或未声明为 <see langword="null"/>。</summary>
     public string? SafeHomepage { get; init; }
 
@@ -171,10 +168,6 @@ public sealed class PluginListService(
         var installedByPlugin = installer.Installed()
             .GroupBy(static p => p.Id, StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.OrderByDescending(static p => p.InstalledAt).ToList(), StringComparer.Ordinal);
-        var effectiveSources = options.Value.ResolveEffectiveSources();
-        var namedSources = effectiveSources.Select(static s => s.Name).ToHashSet(StringComparer.Ordinal);
-        var defaultClaimSource = effectiveSources.FirstOrDefault(static s => s.IsMarketplace)?.Name
-            ?? (effectiveSources.Count > 0 ? effectiveSources[0].Name : null);
         var capabilities = await admin.GetCapabilitiesAsync(cancellationToken);
         var settingsByPlugin = PluginSettingsLinks.Resolve(settingsPages, modulePages, capabilities);
         var immutable = !options.Value.AllowRuntimeInstall;
@@ -198,13 +191,6 @@ public sealed class PluginListService(
             var previous = observation?.From ?? state?.PreviousVersion;
             var bundled = candidates.FirstOrDefault(static c => c.Origin == PluginOrigin.Bundled);
             var installedList = installedByPlugin.GetValueOrDefault(id);
-            var activeInstalled = installedList?.FirstOrDefault(p => string.Equals(p.Version, plugin.Version.ToNormalizedString(), StringComparison.Ordinal))
-                ?? (installedList is { Count: > 0 } ? installedList[0] : null);
-            var canClaim = !immutable
-                && plugin.Origin == PluginOrigin.Installed
-                && defaultClaimSource is not null
-                && activeInstalled is not null
-                && !namedSources.Contains(activeInstalled.Source);
             rows.Add(new PluginListRow
             {
                 Plugin = plugin,
@@ -225,7 +211,6 @@ public sealed class PluginListService(
                 RollbackTarget = enabled && previous is not null && previous != plugin.Version && candidates.Any(p => p.Version == previous) ? previous.ToNormalizedString() : null,
                 CanRestoreBundled = !immutable && bundled is not null && installedList is { Count: > 0 },
                 BundledVersion = bundled?.Version.ToNormalizedString(),
-                ClaimSourceTarget = canClaim ? defaultClaimSource : null,
                 SafeHomepage = PluginInstallService.SafeExternalUrl(plugin.Manifest.Homepage),
                 SettingsUrl = enabled ? settingsByPlugin.GetValueOrDefault(id) : null,
             });

@@ -276,6 +276,7 @@ public sealed partial class PluginsTests
         Assert.Contains("/admin/plugins/marketplace/official/netpress.plugins.seotools?version=1.2.0", addPage.Body, StringComparison.Ordinal);
         // Acme 已随附启用：不能暴露绕过更新器的「立即安装」，有更新时直接提供「马上更新」就地更新按钮
         Assert.DoesNotContain($"data-np-plugin-install=\"{AcmeId}\"", addPage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("pg-card__id", addPage.Body, StringComparison.Ordinal);
         Assert.Contains($"data-np-plugin-card-update=\"{AcmeId}\"", addPage.Body, StringComparison.Ordinal);
         Assert.Contains($"value=\"update:{AcmeId}\"", addPage.Body, StringComparison.Ordinal);
         Assert.Contains("马上更新", addPage.Body, StringComparison.Ordinal);
@@ -307,16 +308,17 @@ public sealed partial class PluginsTests
         var missingMarketDetail = await site.GetAsync("/admin/plugins/marketplace/official/netpress.plugins.unknown", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status404NotFound, missingMarketDetail.StatusCode);
 
-        // —— 步骤 5：插件列表/详情展示不兼容提示与恢复随附/认领源动作 ——
+        // —— 步骤 5：插件列表/详情展示不兼容提示与恢复随附动作（不再展示打扰性的「尚未绑定插件源」横幅） ——
         var listPage = await site.GetAsync(Path, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, listPage.StatusCode);
         Assert.Contains("需要 NetPress &gt;=2.0.0", listPage.Body, StringComparison.Ordinal);
         Assert.Contains($"value=\"restore-bundled:{AcmeId}\"", listPage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("尚未绑定插件源", listPage.Body, StringComparison.Ordinal);
 
         var detailPage = await site.GetAsync($"/admin/plugins/{AcmeId}?section=versions", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, detailPage.StatusCode);
         Assert.Contains("恢复随附版本", detailPage.Body, StringComparison.Ordinal);
-        Assert.Contains("认领到 official", detailPage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("尚未绑定插件源", detailPage.Body, StringComparison.Ordinal);
 
         var (token, cookie) = await CsrfAsync(site, site.Admin);
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };

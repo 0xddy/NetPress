@@ -165,45 +165,59 @@
                 : null;
         var title = package.Title is { Length: > 0 } t ? t : package.Id;
         var nameVersion = title + " " + package.Version;
-        <div class="pg-card" data-np-card>
+        <div class="pg-card" data-np-card data-plugin-id="@package.Id">
           <div class="pg-card__top">
             <span class="pg-card__icon" aria-hidden="true">
               @if (package.IconUrl is { Length: > 0 } iconUrl)
               {
-                <img src="@iconUrl" alt="" width="128" height="128" loading="lazy" />
+                <img src="@iconUrl" alt="" width="80" height="80" loading="lazy" />
               }
               else
               {
-                <NpIcon Name="plugins" Filled Size="60" />
+                <NpIcon Name="plugins" Filled Size="40" />
               }
             </span>
-            <h3 class="pg-card__name">
-              @if (detailUrl is not null)
-              {
-                <a href="@detailUrl" data-np-plugin-modal data-title="@title">@title</a>
-              }
-              else
-              {
-                @title
-              }
-            </h3>
-            @if (package.Verified || package.Featured || !package.HostCompatible)
-            {
-              <div class="pg-card__badges">
-                @if (package.Verified)
+            <div class="pg-card__body">
+              <div class="pg-card__head">
+                <h3 class="pg-card__name">
+                  @if (detailUrl is not null)
+                  {
+                    <a href="@detailUrl" data-np-plugin-modal data-title="@title">@title</a>
+                  }
+                  else
+                  {
+                    @title
+                  }
+                </h3>
+                @if (package.Verified || package.Featured || !package.HostCompatible)
                 {
-                  <NpBadge Tone="NpTone.Info">@T["PluginMarketplace.Verified"].Value</NpBadge>
-                }
-                @if (package.Featured)
-                {
-                  <NpBadge Tone="NpTone.Success">@T["PluginMarketplace.Featured"].Value</NpBadge>
-                }
-                @if (!package.HostCompatible)
-                {
-                  <NpBadge Tone="NpTone.Warning">@T["PluginMarketplace.RequiresNewerHost"].Value</NpBadge>
+                  <div class="pg-card__badges">
+                    @if (package.Verified)
+                    {
+                      <NpBadge Tone="NpTone.Info">@T["PluginMarketplace.Verified"].Value</NpBadge>
+                    }
+                    @if (package.Featured)
+                    {
+                      <NpBadge Tone="NpTone.Success">@T["PluginMarketplace.Featured"].Value</NpBadge>
+                    }
+                    @if (!package.HostCompatible)
+                    {
+                      <NpBadge Tone="NpTone.Warning">@T["PluginMarketplace.RequiresNewerHost"].Value</NpBadge>
+                    }
+                  </div>
                 }
               </div>
-            }
+              <div class="pg-card__desc">
+                @if (package.Description is { Length: > 0 } description)
+                {
+                  <p>@description</p>
+                }
+                @if (package.Authors is { Length: > 0 } authors)
+                {
+                  <p class="pg-card__authors"><cite>@T["NotificationMail.Author", authors].Value</cite></p>
+                }
+              </div>
+            </div>
             <ul class="pg-card__actions">
               @if (!local.HasLocal)
               {
@@ -250,21 +264,12 @@
                 <li><a href="@AdminPaths.PluginDetail(package.Id)" aria-label="@T["PluginInstallPage.MoreInformationAbout", nameVersion].Value" data-np-plugin-modal data-title="@title">@T["PluginInstallPage.MoreDetails"].Value</a></li>
               }
             </ul>
-            <div class="pg-card__desc">
-              @if (package.Description is { Length: > 0 } description)
-              {
-                <p>@description</p>
-              }
-              @if (package.Authors is { Length: > 0 } authors)
-              {
-                <p class="pg-card__authors"><cite>@T["NotificationMail.Author", authors].Value</cite></p>
-              }
-            </div>
           </div>
           <div class="pg-card__bottom">
-            <div class="pg-card__version"><strong>@T["Plugins.VersionLabel"].Value</strong>@package.Version</div>
-            <div class="pg-card__source"><strong>@T["PluginInstallPage.PluginSource"].Value</strong>@package.Source</div>
-            <div class="pg-card__id"><code>@package.Id</code></div>
+            <div class="pg-card__meta">
+              <span class="pg-card__version"><strong>@T["Plugins.VersionLabel"].Value</strong>@package.Version</span>
+              <span class="pg-card__source"><strong>@T["PluginInstallPage.PluginSource"].Value</strong>@package.Source</span>
+            </div>
             <div class="pg-card__state" data-np-installed-label="@T["PluginInstallPage.InstalledVersion", "{0}"].Value">
               @if (local.HasLocal && local.LocalVersion is { Length: > 0 } localVersion)
               {
