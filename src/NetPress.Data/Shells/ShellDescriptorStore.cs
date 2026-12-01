@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Data.Entities;
+using NetPress.Data.Plugins;
+using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Shells;
 using NuGet.Versioning;
@@ -15,8 +17,12 @@ namespace NetPress.Data.Shells;
 /// 站点描述存在 <c>shell_descriptors</c> 单行里；插件列表是 JSON 数组。宿主级单例，每次调用开一个作用域取 <see cref="NetPressDbContext"/>。
 /// 数据库还没迁移过（尚未安装）时读取返回 <see langword="null"/>，不让 EF 对着不存在的表报错。
 /// </summary>
-public sealed class ShellDescriptorStore(IServiceScopeFactory scopes) : IShellDescriptorStore
+public sealed class ShellDescriptorStore(IServiceScopeFactory scopes, TimeProvider? time = null) : IShellDescriptorStore
 {
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    /// <inheritdoc />
+    public bool SupportsAtomicPluginStateMutation => true;
     /// <inheritdoc />
     public async Task<ShellDescriptor?> LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -45,11 +51,19 @@ public sealed class ShellDescriptorStore(IServiceScopeFactory scopes) : IShellDe
     }
 
     /// <inheritdoc />
-    public async Task SaveAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default)
+    public Task SaveAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
+        SaveAsync(descriptor, updateMutation: null, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task SaveAsync(ShellDescriptor descriptor, PluginUpdateStateMutation? updateMutation, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        await using var transaction = updateMutation is not null
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
         var row = await db.ShellDescriptors.SingleOrDefaultAsync(cancellationToken);
         var current = row?.Version;
         if (descriptor.Version != (current ?? 0) + 1)
@@ -69,9 +83,37 @@ public sealed class ShellDescriptorStore(IServiceScopeFactory scopes) : IShellDe
             row.Theme = descriptor.Theme;
         }
 
+        if (updateMutation is not null)
+        {
+            var stateRow = await db.PluginStates.FindAsync([updateMutation.PluginId], cancellationToken);
+            if (stateRow is null)
+            {
+                var now = _time.GetUtcNow().UtcDateTime;
+                var activeRef = descriptor.Plugins.FirstOrDefault(p => p.Id == updateMutation.PluginId);
+                var version = activeRef.Version?.ToNormalizedString()
+                    ?? updateMutation.ObservationTo?.ToNormalizedString()
+                    ?? "0.0.0";
+                stateRow = new PluginStateRecord
+                {
+                    Id = updateMutation.PluginId,
+                    Version = version,
+                    FirstActivatedAt = now,
+                    ActivatedAt = now,
+                    IsActive = activeRef.Id is not null,
+                };
+                db.PluginStates.Add(stateRow);
+            }
+
+            PluginStateStore.ApplyMutation(stateRow, updateMutation);
+        }
+
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
         }
         catch (DbUpdateConcurrencyException ex)
         {

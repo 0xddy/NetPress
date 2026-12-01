@@ -162,6 +162,39 @@ public static class PluginActionEndpoints
                 break;
             }
 
+            case "restore-bundled":
+            {
+                var result = await updater.RestoreBundledAsync(id, CancellationToken.None);
+                var successText = translator["PluginAction.RestoredBundledVersion", result.To?.ToNormalizedString() ?? string.Empty].Value;
+                if (ajax)
+                {
+                    await ReplyAsync(http, result.Succeeded
+                        ? new PluginActionResponse(true, successText) { Plugin = id, PluginName = name, OldVersion = result.From?.ToNormalizedString(), NewVersion = result.To?.ToNormalizedString() }
+                        : new PluginActionResponse(false, Error: result.Message ?? translator["Comments.ThatDidNotWork"].Value) { Plugin = id, PluginName = name }, cancellationToken);
+                    return;
+                }
+
+                Report(http, result.Succeeded, successText, result.Message, translator);
+                break;
+            }
+
+            case "claim-source":
+            {
+                var source = form["source"].ToString().Trim();
+                var result = await installer.ClaimSourceAsync(id, source, CancellationToken.None);
+                var successText = translator["PluginAction.ClaimedPluginSource", result.Source ?? source].Value;
+                if (ajax)
+                {
+                    await ReplyAsync(http, result.Succeeded
+                        ? new PluginActionResponse(true, successText) { Plugin = id, PluginName = name }
+                        : new PluginActionResponse(false, Error: result.Message ?? translator["Comments.ThatDidNotWork"].Value) { Plugin = id, PluginName = name }, cancellationToken);
+                    return;
+                }
+
+                Report(http, result.Succeeded, successText, result.Message, translator);
+                break;
+            }
+
             case "resume":
             {
                 var result = await breaker.ResumeAsync(id, CancellationToken.None);

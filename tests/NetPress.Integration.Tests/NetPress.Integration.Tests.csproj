@@ -34,6 +34,7 @@
     <ProjectReference Include="../../plugins/Mailer/NetPress.Plugins.Mailer.csproj" />
     <ProjectReference Include="../../plugins/QueryMonitor/NetPress.Plugins.QueryMonitor.csproj" />
     <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" />
+    <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>

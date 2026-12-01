@@ -66,6 +66,17 @@ public sealed class MySqlTests : IAsyncLifetime
             new MySqlDatabaseProvider(), _database.GetConnectionString(), Ct, verifyLegacyUpgrade: false);
 
     [Fact]
+    public async Task 双节点随附升级_持久观察期熔断抑制_恢复随附与共享库回滚()
+    {
+        await using var dedicated = new MySqlTestDatabase();
+        await dedicated.InitializeAsync(Ct);
+        await PluginMarketplaceDualNodeAssertions.双节点随附升级_持久观察期熔断抑制_恢复随附与共享库回滚(
+            new MySqlDatabaseProvider(),
+            dedicated.GetConnectionString(),
+            Ct);
+    }
+
+    [Fact]
     public async Task 并发编辑与事务回滚_大JSON与精准键_跨连接缓存_主题重装与分布式锁()
     {
         var provider = new MySqlDatabaseProvider();

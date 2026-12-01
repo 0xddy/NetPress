@@ -1,0 +1,217 @@
+{
+  "schema": "netpress-official-plugins/v1",
+  "repository": "0xddy/NetPress",
+  "marketplaceBaseUrl": "https://0xddy.github.io/NetPress/marketplace/v1/",
+  "categories": [
+    {
+      "id": "performance",
+      "name": "性能优化",
+      "nameEn": "Performance"
+    },
+    {
+      "id": "seo",
+      "name": "SEO 与流量",
+      "nameEn": "SEO & Traffic"
+    },
+    {
+      "id": "security",
+      "name": "安全与反垃圾",
+      "nameEn": "Security & Anti-Spam"
+    },
+    {
+      "id": "search",
+      "name": "搜索增强",
+      "nameEn": "Search"
+    },
+    {
+      "id": "communication",
+      "name": "邮件与通知",
+      "nameEn": "Mail & Messaging"
+    },
+    {
+      "id": "developer",
+      "name": "开发与诊断",
+      "nameEn": "Developer Tools"
+    }
+  ],
+  "plugins": [
+    {
+      "id": "netpress.antispam",
+      "project": "plugins/AntiSpam/NetPress.Plugins.AntiSpam.csproj",
+      "watchPaths": [
+        "plugins/AntiSpam/"
+      ],
+      "channel": "marketplace",
+      "bundled": false,
+      "featured": true,
+      "version": "1.0.0-preview.0.822.62",
+      "category": "security",
+      "tags": [
+        "antispam",
+        "spam",
+        "comments",
+        "akismet",
+        "反垃圾",
+        "评论安全"
+      ]
+    },
+    {
+      "id": "netpress.mailer",
+      "project": "plugins/Mailer/NetPress.Plugins.Mailer.csproj",
+      "watchPaths": [
+        "plugins/Mailer/"
+      ],
+      "channel": "marketplace",
+      "bundled": false,
+      "featured": true,
+      "version": "1.0.0-preview.0.822.62",
+      "category": "communication",
+      "tags": [
+        "mail",
+        "smtp",
+        "resend",
+        "sendgrid",
+        "邮件",
+        "发信"
+      ]
+    },
+    {
+      "id": "netpress.meilisearch",
+      "project": "plugins/Meilisearch/NetPress.Plugins.Meilisearch.csproj",
+      "watchPaths": [
+        "plugins/Meilisearch/"
+      ],
+      "channel": "marketplace",
+      "bundled": false,
+      "featured": false,
+      "version": "1.0.0-preview.0.822.62",
+      "category": "search",
+      "tags": [
+        "meilisearch",
+        "search",
+        "全文搜索",
+        "分词"
+      ]
+    },
+    {
+      "id": "netpress.memcached-cache",
+      "project": "plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj",
+      "watchPaths": [
+        "plugins/MemcachedCache/"
+      ],
+      "channel": "marketplace",
+      "bundled": true,
+      "featured": false,
+      "version": "1.0.0-preview.0.822.62",
+      "category": "performance",
+      "tags": [
+        "memcached",
+        "cache",
+        "对象缓存",
+        "输出缓存"
+      ]
+    },
+    {
+      "id": "netpress.query-monitor",
+      "project": "plugins/QueryMonitor/NetPress.Plugins.QueryMonitor.csproj",
+      "watchPaths": [
+        "plugins/QueryMonitor/"
+      ],
+      "channel": "marketplace",
+      "bundled": false,
+      "featured": false,
+      "version": "1.0.0-preview.0.822.62",
+      "category": "developer",
+      "tags": [
+        "debug",
+        "sql",
+        "profiler",
+        "诊断",
+        "性能分析"
+      ]
+    },
+    {
+      "id": "netpress.redirection",
+      "project": "plugins/Redirection/NetPress.Plugins.Redirection.csproj",
+      "watchPaths": [
+        "plugins/Redirection/"
+      ],
+      "channel": "marketplace",
+      "bundled": false,
+      "featured": true,
+      "version": "1.0.0-preview.0.822.62",
+      "category": "seo",
+      "tags": [
+        "redirect",
+        "301",
+        "404",
+        "重定向",
+        "迁移"
+      ]
+    },
+    {
+      "id": "netpress.redis-cache",
+      "project": "plugins/RedisCache/NetPress.Plugins.RedisCache.csproj",
+      "watchPaths": [
+        "plugins/RedisCache/"
+      ],
+      "channel": "marketplace",
+      "bundled": true,
+      "featured": false,
+      "version": "1.0.0-preview.0.822.62",
+      "category": "performance",
+      "tags": [
+        "redis",
+        "cache",
+        "对象缓存",
+        "输出缓存"
+      ]
+    },
+    {
+      "id": "netpress.seo-tools",
+      "project": "plugins/SeoTools/NetPress.Plugins.SeoTools.csproj",
+      "watchPaths": [
+        "plugins/SeoTools/"
+      ],
+      "channel": "marketplace",
+      "bundled": false,
+      "featured": true,
+      "version": "1.0.0-preview.0.822.62",
+      "category": "seo",
+      "tags": [
+        "seo",
+        "sitemap",
+        "schema",
+        "搜索引擎优化",
+        "站点地图"
+      ]
+    },
+    {
+      "id": "netpress.turbo-cache",
+      "project": "plugins/TurboCache/NetPress.Plugins.TurboCache.csproj",
+      "watchPaths": [
+        "plugins/TurboCache/"
+      ],
+      "channel": "marketplace",
+      "bundled": false,
+      "featured": true,
+      "version": "1.0.0-preview.0.822.62",
+      "category": "performance",
+      "tags": [
+        "cache",
+        "performance",
+        "lcp",
+        "缓存",
+        "静态化",
+        "加速"
+      ]
+    },
+    {
+      "id": "netpress.web-monitor",
+      "project": "plugins/WebMonitor/NetPress.Plugins.WebMonitor.csproj",
+      "channel": "internal-dev",
+      "bundled": false,
+      "reason": "开发期浏览器端实时监控探针，仅用于本地与巡检调试，不上架正式应用市场。"
+    }
+  ]
+}

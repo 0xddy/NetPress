@@ -26,9 +26,11 @@ internal static class PluginCommands
         plugin.Subcommands.Add(PluginInstallCommands.Search(context));
         plugin.Subcommands.Add(PluginInstallCommands.Installed(context));
         plugin.Subcommands.Add(PluginInstallCommands.Sources(context));
+        plugin.Subcommands.Add(PluginInstallCommands.ClaimSource(context));
         plugin.Subcommands.Add(PluginUpdateCommands.Updates(context));
         plugin.Subcommands.Add(PluginUpdateCommands.Update(context));
         plugin.Subcommands.Add(PluginUpdateCommands.Rollback(context));
+        plugin.Subcommands.Add(PluginUpdateCommands.RestoreBundled(context));
         plugin.Subcommands.Add(PluginUpdateCommands.Resume(context));
         plugin.Subcommands.Add(PluginUpdateCommands.Suspend(context));
         plugin.Subcommands.Add(PluginUpdateCommands.AutoUpdate(context));

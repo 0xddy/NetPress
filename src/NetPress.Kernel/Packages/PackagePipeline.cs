@@ -28,6 +28,11 @@ namespace NetPress.Kernel.Packages;
 /// <param name="Tags">标签（空格或逗号分隔拆开）。</param>
 public sealed record PackageNuspec(string Id, string Version, IReadOnlyList<string> PackageTypes, IReadOnlyList<string> Tags);
 
+/// <summary>跨源查询包版本的结果（区分「源返回无更新」与「源请求失败」）。</summary>
+/// <param name="Versions">全部可用源返回的版本条目。</param>
+/// <param name="FailedSources">本次查询中请求失败的源名称。</param>
+public sealed record PackageVersionsResult(IReadOnlyList<PluginPackageInfo> Versions, IReadOnlyList<string> FailedSources);
+
 /// <summary>
 /// 落到本地临时文件的包（上传的，或从源下载的）：带 SHA-256 与大小，释放时删掉临时文件。
 /// 拿不到或校验不过时 <see cref="Error"/> 不为空，临时文件已经删了，不要再读。
@@ -59,11 +64,23 @@ public sealed class SpooledPackage : IDisposable
     /// <summary>从源取时选中的版本（规范化）；上传与从地址下载为 <see langword="null"/>。</summary>
     public string? Version { get; }
 
-    /// <summary>失败原因（码 <c>too-large</c>、<c>hash</c>、<c>source</c>、<c>not-found</c>；从地址下载还有 <c>url</c>、<c>private-address</c>、<c>download</c>）；成功为 <see langword="null"/>。</summary>
+    /// <summary>失败原因（码 <c>too-large</c>、<c>hash</c>、<c>source</c>、<c>not-found</c>、<c>host-version</c>、<c>package-mismatch</c>；从地址下载还有 <c>url</c>、<c>private-address</c>、<c>download</c>）；成功为 <see langword="null"/>。</summary>
     public PluginAuditFinding? Error { get; }
 
     /// <summary>是否拿到了、并通过了大小与哈希校验。</summary>
     public bool Succeeded => Error is null;
+
+    /// <summary>市场源声明的期望包 ID（强校验模式下非空）。</summary>
+    internal string? ExpectedId { get; init; }
+
+    /// <summary>市场源声明的期望规范化版本号（强校验模式下非空）。</summary>
+    internal string? ExpectedVersion { get; init; }
+
+    /// <summary>市场源声明的期望包字节数（强校验模式下 &gt; 0）。</summary>
+    internal long? ExpectedSize { get; init; }
+
+    /// <summary>是否为市场源强制身份核验模式（要求包内 nuspec 与 plugin.json 的 id/version/size 与索引完全一致，且不可被 Force 越过）。</summary>
+    internal bool StrictIdentity { get; init; }
 
     /// <summary>打开临时文件读。</summary>
     /// <returns>只读流。</returns>
@@ -121,7 +138,8 @@ public sealed record PackageExtractResult(bool Succeeded, string Directory, bool
 /// </summary>
 /// <param name="options">插件选项（信任、源、大小、同步共用）。</param>
 /// <param name="logger">日志。</param>
-public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<PackagePipeline> logger) : IDisposable
+/// <param name="time">时钟（缺省为 <see cref="TimeProvider.System"/>，供市场索引缓存使用）。</param>
+public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<PackagePipeline> logger, TimeProvider? time = null) : IDisposable
 {
     /// <summary>安装元数据的文件名。</summary>
     public const string MetadataFileName = "install.json";
@@ -157,16 +175,29 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     private static readonly HashSet<string> SkippedRootSegments = new(StringComparer.OrdinalIgnoreCase) { "_rels", "package", "__MACOSX" };
     private static readonly HashSet<string> SkippedRootFiles = new(StringComparer.OrdinalIgnoreCase) { "[Content_Types].xml", SignatureEntry };
 
+    /// <summary>多节点插件包共享同步标记文件名（记录确认过的共享代次与摘要）。</summary>
+    internal const string SyncedMarkerFileName = ".netpress-synced";
+
     // 解包目录根上由管线自己写的文件：包里带的同名条目不解，免得冒充安装元数据
-    private static readonly HashSet<string> ReservedRootFiles = new(StringComparer.OrdinalIgnoreCase) { MetadataFileName, PackageCopyFileName };
+    private static readonly HashSet<string> ReservedRootFiles = new(StringComparer.OrdinalIgnoreCase) { MetadataFileName, PackageCopyFileName, SyncedMarkerFileName };
 
     // 从地址下载的 HTTP 客户端：第一次用到时建，管线释放时一起释放
     private readonly Lock _httpGate = new();
+    private readonly MarketplaceFeed _marketplace = new(options, time ?? TimeProvider.System, logger);
+    private Func<IPEndPoint, bool>? _treatAsPublic;
     private HttpClient? _http;
     private bool _disposed;
 
     /// <summary>测试用：返回 <see langword="true"/> 的端点当作公网地址（本机起的测试服务器冒充外网，好测跳转到内网被拒）。</summary>
-    internal Func<IPEndPoint, bool>? TreatAsPublic { get; set; }
+    internal Func<IPEndPoint, bool>? TreatAsPublic
+    {
+        get => _treatAsPublic;
+        set
+        {
+            _treatAsPublic = value;
+            _marketplace.TreatAsPublic = value;
+        }
+    }
 
     /// <summary>包文件大小上限（<c>Plugins:MaxPackageSize</c>）。</summary>
     public long MaxPackageSize => options.Value.MaxPackageSize;
@@ -177,14 +208,17 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     /// <summary>解开后的总大小上限（<c>Plugins:MaxExtractedSize</c>，缺省为包大小上限的 10 倍）。</summary>
     public long MaxExtractedSize => options.Value.MaxExtractedSize > 0 ? options.Value.MaxExtractedSize : options.Value.MaxPackageSize * 10;
 
-    /// <summary>配置的源（<c>Plugins:Sources</c>，地址为空的不算）。</summary>
+    /// <summary>生效的插件源（包含显式配置的 <c>Plugins:Sources</c> 以及启用开关时的官方市场源）。</summary>
     /// <param name="name">只要这个名字的（大小写不限）；<see langword="null"/> 为全部。</param>
-    /// <returns>源。</returns>
-    public IReadOnlyList<PluginSourceOptions> Sources(string? name = null)
-    {
-        var all = options.Value.Sources.Where(static s => !string.IsNullOrWhiteSpace(s.Url)).ToList();
-        return name is null ? all : all.Where(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)).ToList();
-    }
+    /// <returns>生效源。</returns>
+    public IReadOnlyList<PluginSourceOptions> Sources(string? name = null) =>
+        options.Value.ResolveEffectiveSources(name);
+
+    /// <summary>是否存在支持无关键词目录浏览的生效插件源（静态应用市场源）。</summary>
+    /// <param name="name">只看这个名字的源；<see langword="null"/> 为全部。</param>
+    /// <returns>存在可浏览源时为 <see langword="true"/>。</returns>
+    public bool HasBrowseableSources(string? name = null) =>
+        Sources(name).Any(static s => s.IsMarketplace);
 
     /// <summary>把包内容落到临时文件：边写边算 SHA-256、限大小；给了期望哈希就比对。</summary>
     /// <param name="content">包内容。</param>
@@ -266,8 +300,31 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
         }
 
         using var cache = new SourceCacheContext();
+        var anyCheckedCleanly = false;
+        MarketplaceFeedException? lastMarketplaceError = null;
         foreach (var source in sources)
         {
+            if (source.IsMarketplace)
+            {
+                try
+                {
+                    var fetched = await _marketplace.FetchAsync(source, packageId, version, expectedSha256, cancellationToken);
+                    if (fetched is not null)
+                    {
+                        return fetched;
+                    }
+
+                    anyCheckedCleanly = true;
+                }
+                catch (MarketplaceFeedException ex)
+                {
+                    PluginLog.PluginSourceFailed(logger, source.Name, ex.Message);
+                    lastMarketplaceError = ex;
+                }
+
+                continue;
+            }
+
             string? temp = null;
             try
             {
@@ -281,6 +338,7 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                 var versions = (await finder.GetAllVersionsAsync(packageId, cache, NullLogger.Instance, cancellationToken)).ToList();
                 if (versions.Count == 0)
                 {
+                    anyCheckedCleanly = true;
                     continue;
                 }
 
@@ -289,6 +347,7 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                 {
                     if (!NuGetVersion.TryParse(version, out var wanted) || !versions.Contains(wanted))
                     {
+                        anyCheckedCleanly = true;
                         continue;
                     }
 
@@ -346,6 +405,11 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                     TryDeleteFile(temp);
                 }
             }
+        }
+
+        if (!anyCheckedCleanly && lastMarketplaceError is not null)
+        {
+            return SpooledPackage.Failed(lastMarketplaceError.ErrorCode, lastMarketplaceError.Message, sourceName ?? lastMarketplaceError.SourceName ?? "");
         }
 
         return SpooledPackage.Failed("not-found", version is null ? $"插件源里没有 {packageId}" : $"插件源里没有 {packageId} {version}", sourceName ?? "");
@@ -507,7 +571,7 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     /// <returns>是本机或内网地址为 <see langword="true"/>。</returns>
     public static bool IsPrivateAddress(IPAddress address) => DownloadConnection.IsPrivateAddress(address);
 
-    /// <summary>释放从地址下载用的 HTTP 客户端。宿主容器释放单例时调用，可重入。</summary>
+    /// <summary>释放从地址下载与市场访问用的 HTTP 客户端。宿主容器释放单例时调用，可重入。</summary>
     public void Dispose()
     {
         lock (_httpGate)
@@ -521,6 +585,8 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
             _http?.Dispose();
             _http = null;
         }
+
+        _marketplace.Dispose();
     }
 
     /// <summary>
@@ -1151,12 +1217,45 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
     /// <param name="tag">标签（如 <see cref="ThemeTag"/>）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>包；源不可用的跳过（记日志）。</returns>
-    public async Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(string query, int take = 20, string? packageType = null, string? tag = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(string query, int take = 20, string? packageType = null, string? tag = null, CancellationToken cancellationToken = default) =>
+        SearchAsync(query, take, packageType, tag, sourceName: null, category: null, cancellationToken);
+
+    /// <summary>按指定源与可选分类搜索或浏览包（先按 <paramref name="sourceName"/> 过滤源再发起请求）。</summary>
+    /// <param name="query">关键词（市场源允许为空串以浏览精选目录）。</param>
+    /// <param name="take">每个源最多几条（1–100）。</param>
+    /// <param name="packageType">NuGet packageType（如 <see cref="ThemePackageType"/>）。</param>
+    /// <param name="tag">标签（如 <see cref="ThemeTag"/>）。</param>
+    /// <param name="sourceName">只查询这个名字的源；空为全部生效源。</param>
+    /// <param name="category">只保留指定分类（市场源按分类匹配，NuGet 源按标签回退匹配）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>包列表；源不可用的跳过（记日志）。</returns>
+    public async Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(
+        string query,
+        int take,
+        string? packageType,
+        string? tag,
+        string? sourceName,
+        string? category,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
         var results = new List<PluginPackageInfo>();
-        foreach (var source in Sources())
+        foreach (var source in Sources(string.IsNullOrWhiteSpace(sourceName) ? null : sourceName.Trim()))
         {
+            if (source.IsMarketplace)
+            {
+                try
+                {
+                    results.AddRange(await _marketplace.SearchAsync(source, query, take, packageType, tag, category, cancellationToken));
+                }
+                catch (MarketplaceFeedException ex)
+                {
+                    PluginLog.PluginSourceFailed(logger, source.Name, ex.Message);
+                }
+
+                continue;
+            }
+
             try
             {
                 var repository = Repository.Factory.GetCoreV3(source.Url);
@@ -1181,6 +1280,11 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                         continue;
                     }
 
+                    if (!string.IsNullOrWhiteSpace(category) && !HasTag(package.Tags, category.Trim()))
+                    {
+                        continue;
+                    }
+
                     results.Add(new PluginPackageInfo(package.Identity.Id, package.Identity.Version.ToNormalizedString(), package.Title, package.Description, package.Authors, source.Name));
                 }
             }
@@ -1193,17 +1297,96 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
         return results;
     }
 
+    /// <summary>获取市场源声明的分类清单（按分类 ID 去重保序）。</summary>
+    /// <param name="sourceName">只查询这个名字的源；空为全部生效市场源。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>分类列表。</returns>
+    public async Task<IReadOnlyList<MarketplaceCategoryInfo>> GetCategoriesAsync(string? sourceName = null, CancellationToken cancellationToken = default)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var categories = new List<MarketplaceCategoryInfo>();
+        foreach (var source in Sources(string.IsNullOrWhiteSpace(sourceName) ? null : sourceName.Trim()).Where(static s => s.IsMarketplace))
+        {
+            try
+            {
+                foreach (var category in await _marketplace.GetCategoriesAsync(source, cancellationToken))
+                {
+                    if (seen.Add(category.Id))
+                    {
+                        categories.Add(category);
+                    }
+                }
+            }
+            catch (MarketplaceFeedException ex)
+            {
+                PluginLog.PluginSourceFailed(logger, source.Name, ex.Message);
+            }
+        }
+
+        return categories;
+    }
+
+    /// <summary>获取单个插件在指定市场源中的完整详情。</summary>
+    /// <param name="sourceName">已注册的市场源名称。</param>
+    /// <param name="packageId">插件 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>市场详情；源不是已注册市场源、源不可用或包不存在返回 <see langword="null"/>。</returns>
+    public async Task<MarketplacePluginDetail?> GetMarketplaceDetailAsync(string sourceName, string packageId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
+        var source = Sources(sourceName.Trim()).FirstOrDefault(static s => s.IsMarketplace);
+        if (source is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await _marketplace.GetDetailAsync(source, packageId.Trim(), cancellationToken);
+        }
+        catch (MarketplaceFeedException ex)
+        {
+            PluginLog.PluginSourceFailed(logger, source.Name, ex.Message);
+            return null;
+        }
+    }
+
     /// <summary>列出源上某个包的全部版本（每个源每个版本一条，带源名）。</summary>
     /// <param name="packageId">包 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>版本列表；源不可用的跳过。</returns>
-    public async Task<IReadOnlyList<PluginPackageInfo>> VersionsAsync(string packageId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<PluginPackageInfo>> VersionsAsync(string packageId, CancellationToken cancellationToken = default) =>
+        (await VersionsWithStatusAsync(packageId, cancellationToken: cancellationToken)).Versions;
+
+    /// <summary>列出源上某个包的全部版本，并报告本次请求失败的源名。</summary>
+    /// <param name="packageId">包 ID。</param>
+    /// <param name="sourceName">只查询指定源；空为全部生效源。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>版本列表与失败源名列表。</returns>
+    public async Task<PackageVersionsResult> VersionsWithStatusAsync(string packageId, string? sourceName = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
         var results = new List<PluginPackageInfo>();
+        var failed = new List<string>();
         using var cache = new SourceCacheContext();
-        foreach (var source in Sources())
+        foreach (var source in Sources(string.IsNullOrWhiteSpace(sourceName) ? null : sourceName.Trim()))
         {
+            if (source.IsMarketplace)
+            {
+                try
+                {
+                    results.AddRange(await _marketplace.VersionsAsync(source, packageId, cancellationToken));
+                }
+                catch (MarketplaceFeedException ex)
+                {
+                    PluginLog.PluginSourceFailed(logger, source.Name, ex.Message);
+                    failed.Add(source.Name);
+                }
+
+                continue;
+            }
+
             try
             {
                 var repository = Repository.Factory.GetCoreV3(source.Url);
@@ -1221,10 +1404,11 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
             catch (Exception ex) when (ex is NuGetProtocolException or HttpRequestException or IOException or InvalidOperationException)
             {
                 PluginLog.PluginSourceFailed(logger, source.Name, ex.Message);
+                failed.Add(source.Name);
             }
         }
 
-        return results;
+        return new PackageVersionsResult(results, failed);
     }
 
     /// <summary>尽力删一个目录（被占用就留着并记日志）。</summary>
@@ -1466,7 +1650,7 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
 
         var checkedAny = false;
         using var cache = new SourceCacheContext();
-        foreach (var source in sources)
+        foreach (var source in sources.Where(static s => !s.IsMarketplace))
         {
             try
             {

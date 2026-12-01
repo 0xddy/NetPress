@@ -1,9 +1,12 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Modules.Posts;
+using NuGet.Versioning;
 
 namespace NetPress.Admin.Tests;
 
@@ -227,6 +230,314 @@ public sealed partial class PluginsTests
         {
             Assert.Contains(scope.ServiceProvider.GetRequiredService<ShellBuildContext>().Descriptor.Plugins, static p => p.Id == AcmeId);
         }
+    }
+
+    [Fact]
+    public async Task 应用市场浏览详情认领与恢复随附闭环()
+    {
+        var marketplace = new StubMarketplaceInstaller(AcmeId);
+        var updater = new StubMarketplaceUpdater(AcmeId);
+        await using var site = await AdminSite.CreateAsync(
+            [typeof(PostsPlugin), new TypePluginSource.Entry(typeof(AcmePlugin), Origin: PluginOrigin.Bundled)],
+            services =>
+            {
+                services.Configure<PluginOptions>(options =>
+                {
+                    options.AllowRuntimeInstall = true;
+                    options.EnableOfficialMarketplace = false;
+                    options.Sources.Clear();
+                    options.Sources.Add(new PluginSourceOptions
+                    {
+                        Name = "official",
+                        Type = PluginSourceTypes.Marketplace,
+                        Url = "https://marketplace.example.test/v1/index.json",
+                    });
+                });
+                services.Replace(ServiceDescriptor.Singleton<IPluginInstaller>(marketplace));
+                services.Replace(ServiceDescriptor.Singleton<IPluginUpdater>(updater));
+            },
+            Ct);
+
+        // —— 步骤 1：tab=upload 不触发默认市场浏览 ——
+        var uploadTab = await site.GetAsync("/admin/plugins/add?tab=upload", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, uploadTab.StatusCode);
+        Assert.Equal(0, marketplace.SearchCalls);
+
+        // —— 步骤 2：默认浏览 /admin/plugins/add 展示分类、卡片元信息，且已启用的随附插件不提供「立即安装」 ——
+        var addPage = await site.GetAsync("/admin/plugins/add", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, addPage.StatusCode);
+        Assert.Equal(1, marketplace.SearchCalls);
+        Assert.Contains("SEO 与分发", addPage.Body, StringComparison.Ordinal);
+        Assert.Contains("官方认证", addPage.Body, StringComparison.Ordinal);
+        Assert.Contains("精选", addPage.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-plugin-install=\"netpress.plugins.seotools\"", addPage.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-version=\"1.2.0\"", addPage.Body, StringComparison.Ordinal);
+        Assert.Contains($"data-np-sha256=\"{StubMarketplaceInstaller.SeoSha256}\"", addPage.Body, StringComparison.Ordinal);
+        Assert.Contains("/admin/plugins/marketplace/official/netpress.plugins.seotools?version=1.2.0", addPage.Body, StringComparison.Ordinal);
+        // Acme 已随附启用：不能暴露绕过更新器的「立即安装」，应引导至详情/更新
+        Assert.DoesNotContain($"data-np-plugin-install=\"{AcmeId}\"", addPage.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/admin/plugins/{AcmeId}\"", addPage.Body, StringComparison.Ordinal);
+
+        // —— 步骤 3：分类筛选透传 source/category，且 ?install= 对话框绑定真实包源与 SHA-256 ——
+        var filtered = await site.GetAsync("/admin/plugins/add?tab=source&source=official&category=seo", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, filtered.StatusCode);
+        Assert.Equal("official", marketplace.LastSource);
+        Assert.Equal("seo", marketplace.LastCategory);
+
+        var confirmDialog = await site.GetAsync($"/admin/plugins/add?tab=source&install=netpress.plugins.seotools&pkgSource=official&version=1.2.0&sha256={StubMarketplaceInstaller.SeoSha256}", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, confirmDialog.StatusCode);
+        Assert.Contains("name=\"source\" value=\"official\"", confirmDialog.Body, StringComparison.Ordinal);
+        Assert.Contains($"value=\"{StubMarketplaceInstaller.SeoSha256}\"", confirmDialog.Body, StringComparison.Ordinal);
+
+        // —— 步骤 4：未安装插件的市场详情路由返回 200 且含厚窗标记；原 /admin/plugins/{id} 维持 404 ——
+        var marketDetail = await site.GetAsync("/admin/plugins/marketplace/official/netpress.plugins.seotools", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, marketDetail.StatusCode);
+        Assert.Contains("data-np-modal-content", marketDetail.Body, StringComparison.Ordinal);
+        Assert.Contains("更新日志", marketDetail.Body, StringComparison.Ordinal);
+        Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt;", marketDetail.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script>alert(1)</script>", marketDetail.Body, StringComparison.Ordinal);
+        Assert.Contains("https://example.test/seotools", marketDetail.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript:", marketDetail.Body, StringComparison.OrdinalIgnoreCase);
+
+        var missingInstalledDetail = await site.GetAsync("/admin/plugins/netpress.plugins.seotools", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status404NotFound, missingInstalledDetail.StatusCode);
+        var missingMarketDetail = await site.GetAsync("/admin/plugins/marketplace/official/netpress.plugins.unknown", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status404NotFound, missingMarketDetail.StatusCode);
+
+        // —— 步骤 5：插件列表/详情展示不兼容提示与恢复随附/认领源动作 ——
+        var listPage = await site.GetAsync(Path, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, listPage.StatusCode);
+        Assert.Contains("需要 NetPress &gt;=2.0.0", listPage.Body, StringComparison.Ordinal);
+        Assert.Contains($"value=\"restore-bundled:{AcmeId}\"", listPage.Body, StringComparison.Ordinal);
+
+        var detailPage = await site.GetAsync($"/admin/plugins/{AcmeId}?section=versions", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, detailPage.StatusCode);
+        Assert.Contains("恢复随附版本", detailPage.Body, StringComparison.Ordinal);
+        Assert.Contains("认领到 official", detailPage.Body, StringComparison.Ordinal);
+
+        var (token, cookie) = await CsrfAsync(site, site.Admin);
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+        var claimed = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            Fields(("action", $"claim-source:{AcmeId}"), ("source", "official"), ("ajax", "1"), ("__RequestVerificationToken", token)),
+            site.Admin,
+            headers,
+            Ct);
+        Assert.Equal(StatusCodes.Status200OK, claimed.StatusCode);
+        Assert.Equal((AcmeId, "official"), marketplace.LastClaim);
+
+        var restored = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            Fields(("action", $"restore-bundled:{AcmeId}"), ("ajax", "1"), ("__RequestVerificationToken", token)),
+            site.Admin,
+            headers,
+            Ct);
+        Assert.Equal(StatusCodes.Status200OK, restored.StatusCode);
+        Assert.Equal(AcmeId, updater.LastRestoredBundledId);
+
+        // —— 步骤 6：REST API 搜索、更新不兼容提示、恢复随附与认领源 ——
+        var restSearch = await site.GetAsync("/api/v1/admin/plugins/search?source=official&category=seo", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, restSearch.StatusCode);
+        using (var doc = System.Text.Json.JsonDocument.Parse(restSearch.Body))
+        {
+            var first = doc.RootElement[0];
+            Assert.Equal("netpress.plugins.seotools", first.GetProperty("id").GetString());
+            Assert.Equal("seo", first.GetProperty("category").GetString());
+            Assert.True(first.GetProperty("verified").GetBoolean());
+            Assert.True(first.GetProperty("featured").GetBoolean());
+            Assert.Equal(StubMarketplaceInstaller.SeoSha256, first.GetProperty("sha256").GetString());
+        }
+
+        var restUpdates = await site.GetAsync("/api/v1/admin/plugins/updates", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, restUpdates.StatusCode);
+        using (var doc = System.Text.Json.JsonDocument.Parse(restUpdates.Body))
+        {
+            Assert.Equal("2.0.0", doc.RootElement.GetProperty("incompatible")[0].GetProperty("latest").GetString());
+            Assert.True(doc.RootElement.TryGetProperty("lastCheckedAt", out _));
+        }
+
+        var restClaim = await site.Site.SendAsync(new Testing.TestRequest($"/api/v1/admin/plugins/{AcmeId}/claim-source")
+        {
+            Method = HttpMethods.Post,
+            User = site.Admin,
+            ContentType = "application/json",
+            Body = "{\"source\":\"official\"}",
+        }, Ct);
+        Assert.Equal(StatusCodes.Status200OK, restClaim.StatusCode);
+
+        var restRestore = await site.Site.SendAsync(new Testing.TestRequest($"/api/v1/admin/plugins/{AcmeId}/restore-bundled")
+        {
+            Method = HttpMethods.Post,
+            User = site.Admin,
+        }, Ct);
+        Assert.Equal(StatusCodes.Status200OK, restRestore.StatusCode);
+    }
+
+    private sealed class StubMarketplaceInstaller(string acmeId) : IPluginInstaller
+    {
+        public const string SeoSha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+        public int SearchCalls { get; private set; }
+        public string? LastSource { get; private set; }
+        public string? LastCategory { get; private set; }
+        public (string Id, string Source)? LastClaim { get; private set; }
+
+        public bool HasBrowseableSources(string? source = null) =>
+            string.IsNullOrEmpty(source) || string.Equals(source, "official", StringComparison.OrdinalIgnoreCase);
+
+        public Task<IReadOnlyList<MarketplaceCategoryInfo>> GetCategoriesAsync(string? source = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<MarketplaceCategoryInfo>>([new("seo", "SEO 与分发", "SEO")]);
+
+        public Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(string query, int take = 20, CancellationToken cancellationToken = default) =>
+            SearchAsync(query, take, null, null, cancellationToken);
+
+        public Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(string query, int take, string? source, string? category = null, CancellationToken cancellationToken = default)
+        {
+            SearchCalls++;
+            LastSource = source;
+            LastCategory = category;
+            var seo = new PluginPackageInfo("netpress.plugins.seotools", "1.2.0", "SEO 工具", "站点 SEO 增强", "NetPress", "official")
+            {
+                Kind = "plugin",
+                Category = "seo",
+                Tags = ["seo", "sitemap"],
+                Verified = true,
+                Featured = true,
+                HostCompatible = true,
+                Sha256 = SeoSha256,
+                Size = 12345,
+            };
+            var acme = new PluginPackageInfo(acmeId, "2.0.0", "Acme 插件", "随附插件的新版本", "NetPress", "official")
+            {
+                Kind = "plugin",
+                Category = "tools",
+                Verified = true,
+                HostCompatible = true,
+            };
+
+            IReadOnlyList<PluginPackageInfo> all = [seo, acme];
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                all = [.. all.Where(p => string.Equals(p.Category, category, StringComparison.OrdinalIgnoreCase))];
+            }
+
+            return Task.FromResult(all);
+        }
+
+        public Task<MarketplacePluginDetail?> GetMarketplaceDetailAsync(string source, string packageId, CancellationToken cancellationToken = default)
+        {
+            if (!string.Equals(source, "official", StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(packageId, "netpress.plugins.seotools", StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult<MarketplacePluginDetail?>(null);
+            }
+
+            return Task.FromResult<MarketplacePluginDetail?>(new MarketplacePluginDetail
+            {
+                Source = "official",
+                Id = "netpress.plugins.seotools",
+                Kind = "plugin",
+                Name = "SEO 工具",
+                Description = "站点 SEO 增强",
+                Authors = ["NetPress"],
+                License = "MIT",
+                Homepage = "https://example.test/seotools",
+                Repository = "javascript:alert(1)",
+                Category = "seo",
+                Tags = ["seo"],
+                Verified = true,
+                Featured = true,
+                Versions =
+                [
+                    new MarketplacePluginVersionInfo
+                    {
+                        Version = "1.2.0",
+                        RequiresNetPress = ">=0.1.0",
+                        HostCompatible = true,
+                        DownloadUrl = "https://example.test/seotools.1.2.0.nupkg",
+                        Sha256 = SeoSha256,
+                        Size = 12345,
+                        ReleaseNotes = "修复问题 <script>alert(1)</script>",
+                        Permissions = ["sdk:hooks"],
+                    },
+                ],
+            });
+        }
+
+        public IReadOnlyList<InstalledPackageInfo> Installed() =>
+        [
+            new InstalledPackageInfo
+            {
+                Id = acmeId,
+                Version = "1.0.0",
+                Sha256 = SeoSha256,
+                InstalledAt = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
+                Source = "upload",
+            },
+        ];
+
+        public Task<PluginClaimSourceResult> ClaimSourceAsync(string pluginId, string sourceName, CancellationToken cancellationToken = default)
+        {
+            LastClaim = (pluginId, sourceName);
+            return Task.FromResult(new PluginClaimSourceResult(true, null, sourceName, "claimed"));
+        }
+
+        public Task<PluginInstallResult> InstallAsync(Stream package, PluginInstallOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<PluginInstallResult> InstallAsync(string packageId, string? version = null, PluginInstallOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<PluginInstallResult> InstallFromUrlAsync(Uri url, PluginInstallOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<PluginUninstallResult> UninstallAsync(string pluginId, SemanticVersion? version, bool deleteData, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PluginPackageInfo>> VersionsAsync(string packageId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<PluginPackageInfo>>([]);
+
+        public Task<IReadOnlyList<string>> SyncAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>>([]);
+    }
+
+    private sealed class StubMarketplaceUpdater(string acmeId) : IPluginUpdater
+    {
+        public string? LastRestoredBundledId { get; private set; }
+
+        public IReadOnlyList<PluginUpdateInfo> Available => [];
+
+        public IReadOnlyList<PluginIncompatibleUpdateInfo> Incompatible =>
+        [
+            new(acmeId, new SemanticVersion(1, 0, 0), new SemanticVersion(2, 0, 0), ">=2.0.0", "official", new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero)),
+        ];
+
+        public DateTimeOffset? LastCheckedAt => new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public IReadOnlyList<PluginUpdateObservation> Observations => [];
+
+        public Task<IReadOnlyList<PluginUpdateInfo>> CheckAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<PluginUpdateInfo>>([]);
+
+        public Task<PluginUpdateResult> UpdateAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PluginUpdateResult(false, "unsupported"));
+
+        public Task<PluginUpdateResult> RollbackAsync(string pluginId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PluginUpdateResult(false, "unsupported"));
+
+        public Task<PluginUpdateResult> RestoreBundledAsync(string pluginId, CancellationToken cancellationToken = default)
+        {
+            LastRestoredBundledId = pluginId;
+            return Task.FromResult(new PluginUpdateResult(true, null, new SemanticVersion(1, 0, 1), new SemanticVersion(1, 0, 0), "restored-bundled"));
+        }
+
+        public Task<bool> SetAutoUpdateAsync(string pluginId, bool enabled, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+
+        public PluginUpdateObservation? FindObservation(string pluginId) => null;
     }
 
     private static async Task<(string Token, string Cookie)> CsrfAsync(AdminSite site, System.Security.Claims.ClaimsPrincipal user, string path = Path)

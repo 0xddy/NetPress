@@ -29512,3 +29512,127 @@ msgstr "文章"
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.TypePage"
 msgstr "页面"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.Verified"
+msgstr "官方认证"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.Featured"
+msgstr "精选"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.IncompatibleSuffix"
+msgstr "（不兼容）"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.PublishedAt"
+msgstr "发布时间："
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.PackageSize"
+msgstr "包大小："
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.SourceRepository"
+msgstr "查看源码仓库"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.NoReleaseNotes"
+msgstr "暂无更新日志。"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.Tags"
+msgstr "标签"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.IncompatibleWithCurrentHost"
+msgstr "需要 NetPress {0}，当前版本 {1} 暂不兼容。"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.Changelog"
+msgstr "更新日志"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.SourceTemporarilyUnavailable"
+msgstr "应用市场源暂不可用"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.SourceUnavailableHint"
+msgstr "暂时无法拉取在线插件列表，您可以稍后重试，或点击 <a href=\"{0}\">上传插件</a> 进行离线安装。"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.RequiresNewerHost"
+msgstr "需更新宿主"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.IncompatibleShort"
+msgstr "不兼容"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginInstallPage.BundledVersion"
+msgstr "随附 {0}"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginInstallPage.GoToUpdate"
+msgstr "前往更新"
+
+#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginsPage.RestoreBundled"
+msgstr "恢复随附版本"
+
+#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginsPage.IncompatibleUpdateAvailable"
+msgstr "{0} 已有更新版本 {1}，需要 NetPress {2}（当前版本暂不兼容）。"
+
+#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginsPage.UnclaimedSourceNotice"
+msgstr "该插件来自本地上传或链接安装，尚未绑定插件源，不会自动检查更新。"
+
+#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginsPage.ClaimSourceAction"
+msgstr "认领到 {0}"
+
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginDetailPage.SuppressedVersionNotice"
+msgstr "版本 {0} 曾因观察期故障自动回滚，自动更新已跳过该版本；如需重试请手动更新。"
+
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginDetailPage.RestoreBundledDescription"
+msgstr "当前运行的是已安装的覆盖包，您可以切回随宿主分发的 {0} 版本并移除覆盖包（保留启用状态与数据）。"
+
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginDetailPage.ClaimSourceHeading"
+msgstr "绑定插件源"
+
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginDetailPage.ClaimSourceButton"
+msgstr "认领插件源"
+
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs
+msgid "PluginAction.RestoredBundledVersion"
+msgstr "已恢复随附版本 {0}。"
+
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs
+msgid "PluginAction.ClaimedPluginSource"
+msgstr "已绑定插件源：{0}。"
+
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs
+msgid "Admin.CannotRestoreBundled"
+msgstr "无法恢复随附版本"
+
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs
+msgid "Admin.CannotClaimSource"
+msgstr "无法认领插件源"
+
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs
+msgid "Admin.ThePluginSourceNameIsRequired"
+msgstr "必须提供插件源名称。"

@@ -1,0 +1,407 @@
+@* 应用市场单包详情（未安装插件的独立只读详情与厚窗）：
+   路由 /admin/plugins/marketplace/{Source}/{Id}，与已安装插件详情 /admin/plugins/{Id} 严格分离（保持未安装插件访问 /admin/plugins/{Id} 仍 404）。
+   支持版本切换（?version=）、描述 / 依赖关系 / 权限 / 更新日志四标签切换、右侧信息栏与绑定候选（source + version + sha256）的一键安装。
+   包在 [data-np-modal-content] 里，供 npui plugin-modal.ts 直接装入 772 宽详情窗。 *@
+@page "/admin/plugins/marketplace/{Source}/{Id}"
+@inherits AdminPage
+@using NetPress.Kernel
+@using NetPress.Kernel.Packages
+@using NetPress.Kernel.Plugins
+@using NetPress.Plugins
+@inject PluginInstallService Install
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+<PageTitle>@(_detail?.Name ?? Id) · @T["PluginInstallPage.InstallPlugins"].Value · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@T["PluginInstallPage.InstallPlugins"].Value" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_detail is null || _selected is null)
+{
+  return;
+}
+@{
+  var detail = _detail;
+  var selected = _selected;
+  var local = _local!;
+  var authors = selected.Authors.Count > 0 ? selected.Authors : detail.Authors;
+  var description = selected.Description is { Length: > 0 } versionDesc ? versionDesc : detail.Description;
+  var license = selected.License ?? detail.License;
+  var homepage = PluginInstallService.SafeExternalUrl(selected.Homepage) ?? PluginInstallService.SafeExternalUrl(detail.Homepage);
+  var repository = PluginInstallService.SafeExternalUrl(detail.Repository);
+}
+
+<div data-np-modal-content>
+<form method="post" action="@ActionsPath" id="np-marketplace-actions" class="np-sr">
+  <AntiforgeryToken />
+  <input type="hidden" name="returnUrl" value="@AdminPaths.PluginDetail(detail.Id)" />
+  <input type="hidden" name="source" value="@detail.Source" />
+  <input type="hidden" name="version" value="@selected.Version" />
+  <input type="hidden" name="sha256" value="@selected.Sha256" />
+  <input type="hidden" name="audit" value="1" />
+  <input type="hidden" name="enable" value="1" />
+</form>
+
+<p class="pg-pinfo__back"><a href="@AdminPaths.PluginsAdd">← @T["PluginInstallPage.BrowsePlugins"].Value</a></p>
+
+<div class="pg-pinfo">
+  <div class="pg-pinfo__title">
+    @if (detail.IconUrl is { Length: > 0 } iconUrl)
+    {
+      <img class="pg-pinfo__icon" src="@iconUrl" alt="" width="36" height="36" loading="lazy" />
+    }
+    <h1 class="np-h1">@detail.Name</h1>
+    @if (detail.Verified)
+    {
+      <NpBadge Tone="NpTone.Info">@T["PluginMarketplace.Verified"].Value</NpBadge>
+    }
+    @if (detail.Featured)
+    {
+      <NpBadge Tone="NpTone.Success">@T["PluginMarketplace.Featured"].Value</NpBadge>
+    }
+  </div>
+  <nav class="pg-pinfo__tabs" aria-label="@T["PluginDetailPage.PluginDetails"].Value" data-np-tabs="@DefaultSection">
+    @foreach (var (key, label) in Sections)
+    {
+      <a href="@SectionUrl(key)" class="@(key == _section ? "is-current" : null)" aria-current="@(key == _section ? "page" : null)" data-np-tab="@key">@T[label].Value</a>
+    }
+  </nav>
+  <div class="pg-pinfo__content">
+    <div class="@NpClasses.Join("pg-pinfo__fyi", _section != DefaultSection ? "is-narrow-hidden" : null)" data-np-fyi>
+      <ul>
+        <li>
+          <strong>@T["Plugins.VersionLabel"].Value</strong>
+          @if (detail.Versions.Count > 1)
+          {
+            <form method="get" action="@AdminPaths.PluginMarketplaceDetail(Source, Id)" class="pg-pinfo__ver">
+              @if (_section != DefaultSection)
+              {
+                <input type="hidden" name="section" value="@_section" />
+              }
+              <label class="np-sr" for="np-marketplace-ver">@T["PluginDetailPage.VersionViewed"].Value</label>
+              <select class="np-select np-select--sm np-select--auto" id="np-marketplace-ver" name="version" data-np-autosubmit>
+                @foreach (var ver in detail.Versions)
+                {
+                  <option value="@ver.Version" selected="@(ver.Version == selected.Version)">@ver.Version@(ver.HostCompatible ? "" : T["PluginMarketplace.IncompatibleSuffix"].Value)</option>
+                }
+              </select>
+            </form>
+          }
+          else
+          {
+            @selected.Version
+          }
+        </li>
+        <li><strong>@T["PluginInstallPage.PluginSource"].Value</strong>@detail.Source</li>
+        @if (authors.Count > 0)
+        {
+          <li><strong>@T["ExportPage.Author"].Value</strong>@string.Join(T["InserterLibrary.Label"].Value, authors)</li>
+        }
+        @if (selected.RequiresNetPress is { Length: > 0 } requires)
+        {
+          <li>
+            <strong>@T["PluginDetailPage.RequiresNetPressVersion"].Value</strong>@requires
+            @if (!selected.HostCompatible)
+            {
+              <span class="pg-pinfo__bad">@T["PluginDetailPage.CurrentlyNotSatisfied", _hostVersion].Value</span>
+            }
+          </li>
+        }
+        @if (selected.PublishedAt is { } publishedAt)
+        {
+          <li><strong>@T["PluginMarketplace.PublishedAt"].Value</strong><time datetime="@publishedAt.ToString("O")" title="@Clock.Full(publishedAt)">@Clock.Brief(publishedAt)</time></li>
+        }
+        @if (selected.Size > 0)
+        {
+          <li><strong>@T["PluginMarketplace.PackageSize"].Value</strong>@FormatSize(selected.Size)</li>
+        }
+        @if (selected.Sha256 is { Length: > 0 } sha256)
+        {
+          <li><strong>SHA-256</strong> <code title="@sha256">@Short(sha256)</code></li>
+        }
+        @if (license is { Length: > 0 })
+        {
+          <li><strong>@T["PluginDetailPage.License"].Value</strong>@license</li>
+        }
+        @if (detail.Category is { Length: > 0 } category)
+        {
+          <li><strong>@T["PluginDetailPage.Category"].Value</strong>@category</li>
+        }
+        <li><strong>@T["PluginDetailPage.PluginID"].Value</strong><code>@detail.Id</code></li>
+        @if (homepage is not null)
+        {
+          <li><a href="@homepage" target="_blank" rel="noopener noreferrer">@T["PluginDetailPage.VisitPluginSite"].Value</a></li>
+        }
+        @if (repository is not null && !string.Equals(repository, homepage, StringComparison.Ordinal))
+        {
+          <li><a href="@repository" target="_blank" rel="noopener noreferrer">@T["PluginMarketplace.SourceRepository"].Value</a></li>
+        }
+      </ul>
+    </div>
+
+    @foreach (var (key, _) in Sections)
+    {
+      <div class="pg-pinfo__section" id="@("section-" + key)" data-np-section="@key" hidden="@(key != _section)">
+        @switch (key)
+        {
+          case "deps":
+            @Dependencies(selected)
+            break;
+          case "permissions":
+            @if (selected.Permissions.Count == 0)
+            {
+              <p>@T["PluginDetailPage.NoPermissionsDeclared"].Value</p>
+            }
+            else
+            {
+              <p>@T["PluginDetailPage.ItDeclaresThesePermissionsInItsManifest"].Value</p>
+              <ul>
+                @foreach (var permission in selected.Permissions)
+                {
+                  <li><code>@permission</code>@T["PluginDetailPage.Label", T[PermissionText(permission)].Value].Value</li>
+                }
+              </ul>
+            }
+            break;
+          case "changelog":
+            @if (selected.ReleaseNotes is { Length: > 0 } notes)
+            {
+              <pre class="pg-pinfo__notes">@notes</pre>
+            }
+            else
+            {
+              <p>@T["PluginMarketplace.NoReleaseNotes"].Value</p>
+            }
+            break;
+          default:
+            @if (description is { Length: > 0 })
+            {
+              <p>@description</p>
+            }
+            else
+            {
+              <p>@T["PluginDetailPage.NoDescription"].Value</p>
+            }
+            @if (detail.Tags.Count > 0)
+            {
+              <h3>@T["PluginMarketplace.Tags"].Value</h3>
+              <div class="pg-pinfo__tags">
+                @foreach (var tag in detail.Tags)
+                {
+                  <NpBadge Tone="NpTone.Neutral">@tag</NpBadge>
+                }
+              </div>
+            }
+            break;
+        }
+      </div>
+    }
+  </div>
+  <div class="pg-pinfo__footer">
+    <div class="pg-pinfo__footer-start">
+      @if (_immutable)
+      {
+        <span class="pg-pinfo__note">@T["PluginInstallPage.PluginsCannotBeInstalledHereChangesShipWithTheDeployment"].Value</span>
+      }
+      else if (!selected.HostCompatible)
+      {
+        <span class="pg-pinfo__bad">@T["PluginMarketplace.IncompatibleWithCurrentHost", selected.RequiresNetPress ?? "", _hostVersion].Value</span>
+      }
+      else if (local.HasLocal && local.LocalVersion is { Length: > 0 } localVersion)
+      {
+        <span class="pg-pinfo__note">@(local.Origin == PluginOrigin.Bundled ? T["PluginInstallPage.BundledVersion", localVersion].Value : T["PluginInstallPage.InstalledVersion", localVersion].Value)</span>
+      }
+    </div>
+    @if (local.Enabled)
+    {
+      <a class="np-btn @(local.HasUpdate ? "np-btn--primary" : null)" href="@AdminPaths.PluginDetail(detail.Id)">@(local.HasUpdate ? T["PluginInstallPage.GoToUpdate"].Value : T["PluginsPage.ViewDetails"].Value)</a>
+    }
+    else if (local.HasLocal)
+    {
+      <a class="np-btn" href="@AdminPaths.PluginDetail(detail.Id)">@T["PluginsPage.ViewDetails"].Value</a>
+      <button type="submit" form="np-marketplace-actions" name="action" value="@("enable:" + detail.Id)" class="np-btn np-btn--primary" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["DiscussionSettingsPage.Activate"].Value</button>
+    }
+    else if (!_immutable && selected.HostCompatible)
+    {
+      <button type="submit" form="np-marketplace-actions" name="action" value="@("install:" + detail.Id)" class="np-btn np-btn--primary" data-np-long="@T["PluginInstallPage.InstallingAndRebuildingTheSiteRuntime"].Value">@T["PluginInstallPage.InstallNow"].Value</button>
+    }
+  </div>
+</div>
+</div>
+
+@code {
+    private const string ActionsPath = Endpoints.PluginActionEndpoints.PluginsPath;
+    private const string DefaultSection = "description";
+
+    private static readonly (string Key, string Label)[] Sections =
+    [
+        (DefaultSection, I18n.Mark("MenuEditor.Description")),
+        ("deps", I18n.Mark("PluginDetailPage.DependencyRelationships")),
+        ("permissions", I18n.Mark("PluginDetailPage.Permissions")),
+        ("changelog", I18n.Mark("PluginMarketplace.Changelog")),
+    ];
+
+    private static readonly Dictionary<string, string> KnownPermissions = new(StringComparer.Ordinal)
+    {
+        ["sdk:content-types"] = I18n.Mark("PluginDetailPage.RegistersContentTypesFieldsAndTaxonomies"),
+        ["sdk:content.types"] = I18n.Mark("PluginDetailPage.RegistersContentTypesFieldsAndTaxonomies"),
+        ["sdk:taxonomies"] = I18n.Mark("PluginDetailPage.RegistersTaxonomies"),
+        ["sdk:blocks"] = I18n.Mark("PluginDetailPage.ProvidesBlockDefinitions"),
+        ["sdk:blocks.register"] = I18n.Mark("PluginDetailPage.ProvidesBlockDefinitions"),
+        ["sdk:jobs"] = I18n.Mark("PluginDetailPage.EnqueueAndProcessTheJobsInTheQueue"),
+        ["sdk:http.outbound"] = I18n.Mark("PluginDetailPage.MakeOutboundHTTPRequestsForExampleWebhookCallbacks"),
+        ["sdk:api"] = I18n.Mark("PluginDetailPage.ExposesItsOwnRESTAPIRoutes"),
+        ["sdk:forms"] = I18n.Mark("PluginDetailPage.RegistersHandlersForFrontEndFormActions"),
+        ["sdk:assets"] = I18n.Mark("PluginDetailPage.RegistersFrontEndStylesScriptsAndModuleAssets"),
+        ["sdk:liquid"] = I18n.Mark("PluginDetailPage.AddsTemplateFiltersAndTags"),
+        ["sdk:admin"] = I18n.Mark("PluginDetailPage.AddMenuItemsAndCommandsToTheAdmin"),
+        ["sdk:storage"] = I18n.Mark("PluginDetailPage.ReadsAndWritesItsOwnDocumentStore"),
+        ["sdk:storage.documents"] = I18n.Mark("PluginDetailPage.ReadsAndWritesItsOwnDocumentStore"),
+        ["sdk:capabilities"] = I18n.Mark("PluginDetailPage.RegistersNewCapabilitiesThatRolesCanBeGranted"),
+        ["sdk:image-sizes"] = I18n.Mark("PluginDetailPage.RegistersDerivedMediaSizes"),
+        ["sdk:hooks"] = I18n.Mark("PluginDetailPage.HooksIntoTheKernelAndOtherPlugins"),
+        ["sdk:routes.public"] = I18n.Mark("PluginDetailPage.PublicFrontEndRoutes"),
+    };
+
+    private MarketplacePluginDetail? _detail;
+    private MarketplacePluginVersionInfo? _selected;
+    private PluginCardLocalState? _local;
+    private bool _immutable;
+    private string _section = DefaultSection;
+    private string _hostVersion = "";
+
+    /// <summary>市场源名称。</summary>
+    [Parameter]
+    public string Source { get; set; } = "";
+
+    /// <summary>插件 ID。</summary>
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    /// <summary>可选指定查看的版本。</summary>
+    [SupplyParameterFromQuery(Name = "version")]
+    public string? Version { get; set; }
+
+    /// <summary>当前标签。</summary>
+    [SupplyParameterFromQuery(Name = "section")]
+    public string? Section { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        if (!await RequireAsync(Capabilities.SitePlugins))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(Source) || !PluginId.IsValid(Id))
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        _detail = await Install.GetMarketplaceDetailAsync(Source, Id, cancellationToken);
+        if (_detail is null || _detail.Versions.Count == 0)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        _selected = (Version is { Length: > 0 } wanted ? _detail.Versions.FirstOrDefault(v => string.Equals(v.Version, wanted, StringComparison.OrdinalIgnoreCase)) : null)
+            ?? _detail.Versions.FirstOrDefault(static v => v.HostCompatible)
+            ?? _detail.Versions[0];
+        _local = Install.DescribeLocalState(_detail.Id, _selected.Version);
+        _immutable = Install.Immutable;
+        _hostVersion = NetPressVersion.Current.ToNormalizedString();
+        _section = Array.Exists(Sections, s => s.Key == Section) ? Section! : DefaultSection;
+    }
+
+    private string SectionUrl(string section)
+    {
+        var parts = new List<string>();
+        if (section != DefaultSection)
+        {
+            parts.Add("section=" + section);
+        }
+
+        if (_selected is { Version.Length: > 0 } selected)
+        {
+            parts.Add("version=" + Uri.EscapeDataString(selected.Version));
+        }
+
+        return AdminPaths.PluginMarketplaceDetail(Source, Id) + (parts.Count > 0 ? "?" + string.Join('&', parts) : "");
+    }
+
+    private static string PermissionText(string permission) => KnownPermissions.GetValueOrDefault(permission, permission);
+
+    private static string Short(string sha256) => sha256.Length <= 16 ? sha256 : sha256[..8] + "…" + sha256[^4..];
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return bytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " B";
+        }
+
+        var kb = bytes / 1024.0;
+        if (kb < 1024)
+        {
+            return kb.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " KB";
+        }
+
+        return (kb / 1024.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " MB";
+    }
+
+    private RenderFragment Dependencies(MarketplacePluginVersionInfo version) => __builder =>
+    {
+        <table class="pg-pinfo__table">
+          <thead>
+            <tr><th scope="col">@T["DiagnosticsPage.Kind"].Value</th><th scope="col">@T["PluginDetailPage.TargetAndVersion"].Value</th><th scope="col">@T["PluginDetailPage.CurrentState"].Value</th></tr>
+          </thead>
+          <tbody>
+            @if (version.RequiresNetPress is { Length: > 0 } requires)
+            {
+              <tr>
+                <td>@T["PluginDetailPage.RequiresHost"].Value</td>
+                <td>NetPress <code>@requires</code></td>
+                <td><span class="@(version.HostCompatible ? "pg-pinfo__ok" : "pg-pinfo__bad")">@(version.HostCompatible ? T["PluginDetailPage.Satisfied"].Value : T["PluginDetailPage.NotSatisfied"].Value)</span>@T["PluginDetailPage.Currently", _hostVersion].Value</td>
+              </tr>
+            }
+            @foreach (var dep in version.Dependencies)
+            {
+              <tr>
+                <td>@T["PluginDetailPage.Dependencies"].Value</td>
+                <td><code>@dep.Key @dep.Value</code></td>
+                <td>—</td>
+              </tr>
+            }
+            @foreach (var opt in version.OptionalDependencies)
+            {
+              <tr>
+                <td>@T["PluginDetailPage.OptionalDependencies"].Value</td>
+                <td><code>@opt.Key @opt.Value</code></td>
+                <td>—</td>
+              </tr>
+            }
+            @foreach (var conflict in version.Conflicts)
+            {
+              <tr>
+                <td>@T["Errors.Conflict"].Value</td>
+                <td><code>@conflict.Key @conflict.Value</code></td>
+                <td>—</td>
+              </tr>
+            }
+            @if (version.RequiresNetPress is null && version.Dependencies.Count == 0 && version.OptionalDependencies.Count == 0 && version.Conflicts.Count == 0)
+            {
+              <tr><td colspan="3">@T["PluginDetailPage.NoDependenciesOptionalDependenciesOrConflictsDeclared"].Value</td></tr>
+            }
+          </tbody>
+        </table>
+        <h3>@T["PluginDetailPage.ExportedContracts"].Value</h3>
+        <p>@(version.Exports.Count > 0 ? string.Join(T["InserterLibrary.Label"].Value, version.Exports) : T["ColorControl.None"].Value)</p>
+        <h3>@T["PluginDetailPage.ReplacedCoreServices"].Value</h3>
+        <p>@(version.Replaces.Count > 0 ? string.Join(T["InserterLibrary.Label"].Value, version.Replaces) : T["ColorControl.None"].Value)</p>
+    };
+}

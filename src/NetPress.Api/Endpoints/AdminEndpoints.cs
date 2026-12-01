@@ -34,7 +34,7 @@ public static class AdminEndpoints
         plugins.MapGet("/", ListPluginsAsync).WithName("ListPlugins");
         PluginDetailEndpoints.Map(plugins);
         plugins.MapGet("/installed", ListInstalledPackages).WithName("ListInstalledPluginPackages").WithSummary("已安装的插件包：来源、哈希、签名者（装了不等于启用）");  // i18n: ignore
-        plugins.MapGet("/search", SearchPackagesAsync).WithName("SearchPluginPackages").WithSummary("在配置的插件源里搜索包：q、take");  // i18n: ignore
+        plugins.MapGet("/search", SearchPackagesAsync).WithName("SearchPluginPackages").WithSummary("在配置的插件源里搜索或浏览包：q、source、category、take");  // i18n: ignore
         plugins.MapPost("/install", InstallUploadAsync).WithName("InstallPluginPackage").WithSummary("上传安装（multipart/form-data：file、sha256、force、enable、audit）").DisableAntiforgery().WithPackageUploadLimit();  // i18n: ignore
         plugins.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallPluginPackageFromSource").WithSummary("从插件源安装（id、version、source、sha256、force、enable、audit）");  // i18n: ignore
         plugins.MapPost("/install-from-url", InstallFromUrlAsync)
@@ -42,9 +42,11 @@ public static class AdminEndpoints
             .WithSummary("从地址安装（url 为 .nupkg 静态文件的 http / https 地址，sha256、force、enable、audit）：地址不合法 400（code url）；缺省不从本机与内网地址下载（Plugins:AllowPrivatePackageUrls），被拒（private-address）、下载失败（download）、超限、哈希不符与审计不过都是 422，体里带发现");  // i18n: ignore
         plugins.MapDelete("/{id}/package", UninstallPackageAsync).WithName("UninstallPluginPackage").WithSummary("删除已安装的包（version 指定版本，省略为全部版本）；已启用的先停用。deleteData=true 时先让插件自己收拾（卸载回调删自己的表），再删它的文档存储、设置与激活状态");  // i18n: ignore
         plugins.MapGet("/updates", ListUpdates).WithName("ListPluginUpdates").WithSummary("上次检查到的可用更新与更新后的观察期（不查源）");  // i18n: ignore
-        plugins.MapPost("/updates/check", CheckUpdatesAsync).WithName("CheckPluginUpdates").WithSummary("对已启用的已安装插件查一遍插件源，返回可用更新");  // i18n: ignore
+        plugins.MapPost("/updates/check", CheckUpdatesAsync).WithName("CheckPluginUpdates").WithSummary("对已启用的已安装与随附插件查一遍插件源，返回可用更新");  // i18n: ignore
         plugins.MapPost("/{id}/update", UpdatePluginAsync).WithName("UpdatePlugin").WithSummary("更新到某个版本（查询串或体里的 version，省略为源上最新）：装包 → 切站点描述 → 重建 Shell；不可变部署模式 403，没启用 404，构建失败 422（站点仍在旧版本）");  // i18n: ignore
         plugins.MapPost("/{id}/rollback", RollbackPluginAsync).WithName("RollbackPlugin").WithSummary("回滚到激活状态里记的上一版本（包必须还在）；回滚不触发升级回调");  // i18n: ignore
+        plugins.MapPost("/{id}/restore-bundled", RestoreBundledPluginAsync).WithName("RestoreBundledPlugin").WithSummary("恢复随附版本：切换回随附插件并移除覆盖包，保留启用状态与数据");  // i18n: ignore
+        plugins.MapPost("/{id}/claim-source", ClaimPluginSourceAsync).WithName("ClaimPluginSource").WithSummary("将历史上传或无源安装的插件包显式认领到命名插件源");  // i18n: ignore
         plugins.MapPost("/{id}/resume", ResumePluginAsync).WithName("ResumePlugin").WithSummary("恢复被熔断暂停的插件：清暂停标记、加回站点描述并重建 Shell；没被熔断 404");  // i18n: ignore
         plugins.MapPut("/{id}/auto-update", SetAutoUpdateAsync).WithName("SetPluginAutoUpdate").WithSummary("开关自动更新（体 enabled）：定时检查到新版本就更新；插件没有激活记录 404");  // i18n: ignore
         plugins.MapPost("/{id}/suspend", SuspendPluginAsync).WithName("SuspendPlugin").WithSummary("手动熔断（体 reason）：从站点描述里拿掉它与依赖它的插件并记下原因；内置模块或没启用 409");  // i18n: ignore
@@ -151,6 +153,32 @@ public static class AdminEndpoints
     private static async Task<IResult> RollbackPluginAsync(string id, IPluginUpdater updater, IStringLocalizer translator, CancellationToken cancellationToken) =>
         Switched(id, await updater.RollbackAsync(id, cancellationToken), I18n.Mark("Admin.CannotRollBack"), translator);
 
+    private static async Task<IResult> RestoreBundledPluginAsync(string id, IPluginUpdater updater, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        Switched(id, await updater.RestoreBundledAsync(id, cancellationToken), I18n.Mark("Admin.CannotRestoreBundled"), translator);
+
+    private static async Task<IResult> ClaimPluginSourceAsync(string id, PluginClaimSourceRequest body, IPluginInstaller installer, IStringLocalizer translator, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.Source))
+        {
+            return Problems.BadRequest("Admin.ThePluginSourceNameIsRequired");
+        }
+
+        var result = await installer.ClaimSourceAsync(id, body.Source, cancellationToken);
+        if (result.Succeeded)
+        {
+            return Results.Ok(new PluginSwitchResponse(id, null, null, result.Source));
+        }
+
+        var message = result.Message ?? translator["Admin.CannotClaimSource"].Value;
+        return result.Code switch
+        {
+            "immutable" => Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", message),
+            "not-installed" or "source-not-found" or "not-found" => Problems.NotFoundDetail(message),
+            "source-unavailable" => Problems.Detail(StatusCodes.Status503ServiceUnavailable, "Admin.CannotClaimSource", message),
+            _ => Problems.Detail(StatusCodes.Status422UnprocessableEntity, "Admin.CannotClaimSource", message),
+        };
+    }
+
     private static async Task<IResult> ResumePluginAsync(string id, PluginCircuitBreaker breaker, IStringLocalizer translator, CancellationToken cancellationToken) =>
         Switched(id, await breaker.ResumeAsync(id, cancellationToken), I18n.Mark("Admin.CannotRestore"), translator);
 
@@ -170,7 +198,13 @@ public static class AdminEndpoints
 
     private static PluginUpdatesResponse Describe(IPluginUpdater updater) => new(
         [.. updater.Available.Select(DiagnosticsEndpoints.DescribeUpdate)],
-        [.. updater.Observations.Select(DiagnosticsEndpoints.DescribeObservation)]);
+        [.. updater.Observations.Select(DiagnosticsEndpoints.DescribeObservation)])
+    {
+        Incompatible = updater.Incompatible.Count > 0
+            ? [.. updater.Incompatible.Select(static u => new PluginIncompatibleUpdateResponse(u.Id, u.Current.ToNormalizedString(), u.Latest.ToNormalizedString(), u.RequiredNetPress, u.Source, u.CheckedAt))]
+            : null,
+        LastCheckedAt = updater.LastCheckedAt,
+    };
 
     /// <summary>目标版本：查询串 <c>?version=</c> 优先，其次 JSON 体里的 <c>version</c>；都没有为 <see langword="null"/>（取源上最新）。</summary>
     private static async Task<string?> ReadVersionAsync(HttpContext http, CancellationToken cancellationToken)
@@ -201,8 +235,9 @@ public static class AdminEndpoints
         return result.Code switch
         {
             "immutable" => Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", message),
-            "not-enabled" or "not-suspended" or "not-installed" => Problems.NotFoundDetail(message),
-            "built-in" or "auto-suspend-disabled" or "same-version" => Problems.ConflictDetail(message),
+            "not-enabled" or "not-suspended" or "not-installed" or "no-bundled" => Problems.NotFoundDetail(message),
+            "built-in" or "auto-suspend-disabled" or "same-version" or "not-overridden" => Problems.ConflictDetail(message),
+            "source-unavailable" => Problems.Detail(StatusCodes.Status503ServiceUnavailable, title, message),
             _ => Problems.Detail(StatusCodes.Status422UnprocessableEntity, title, message),
         };
     }
@@ -236,9 +271,25 @@ public static class AdminEndpoints
     private static async Task<IResult> SearchPackagesAsync(HttpContext http, IPluginInstaller installer, CancellationToken cancellationToken)
     {
         var query = ContentEndpoints.Value(http.Request.Query["q"]) ?? "";
+        var source = ContentEndpoints.Value(http.Request.Query["source"]);
+        var category = ContentEndpoints.Value(http.Request.Query["category"]);
         var take = Math.Clamp(Paging.ReadInt(http.Request.Query["take"], 20), 1, 100);
-        var packages = await installer.SearchAsync(query, take, cancellationToken);
-        return Results.Ok(packages.Select(static p => new PluginPackageResponse(p.Id, p.Version, p.Title, p.Description, p.Authors, p.Source)).ToArray());
+        var packages = await installer.SearchAsync(query, take, source, category, cancellationToken);
+        return Results.Ok(packages.Select(static p => new PluginPackageResponse(p.Id, p.Version, p.Title, p.Description, p.Authors, p.Source)
+        {
+            Category = p.Category,
+            Tags = p.Tags.Count > 0 ? p.Tags : null,
+            IconUrl = p.IconUrl,
+            Homepage = p.Homepage,
+            License = p.License,
+            Verified = p.Verified,
+            Featured = p.Featured,
+            RequiresNetPress = p.RequiresNetPress,
+            HostCompatible = p.Kind is not null ? p.HostCompatible : null,
+            Sha256 = p.Sha256,
+            Size = p.Size,
+            PublishedAt = p.PublishedAt,
+        }).ToArray());
     }
 
     /// <summary>上传一个 nupkg 安装：审计不过 422（体里带发现），不可变部署模式 403。<paramref name="enable"/> 为真时顺带写进站点描述并重建 Shell。</summary>

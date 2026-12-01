@@ -51,7 +51,7 @@ public static class PluginDetailEndpoints
         var all = await states.LoadAsync(cancellationToken);
         var state = all.GetValueOrDefault(id);
         var update = updater.Available.FirstOrDefault(u => u.Id == id);
-        var observation = updater.FindObservation(id);
+        var observation = await updater.FindObservationAsync(id, cancellationToken);
 
         return Results.Ok(new PluginDetailResponse(
             id,

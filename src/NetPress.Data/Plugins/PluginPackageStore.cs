@@ -1,15 +1,20 @@
 using System.Data;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Data.Entities;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Themes;
+using NetPress.Plugins;
 using NetPress.Themes;
 
 namespace NetPress.Data.Plugins;
 
 /// <summary><see cref="IPluginPackageStore"/> 的 EF 实现：包内容存 <c>plugin_packages</c> 表（多实例共享一份）。宿主级，自己开作用域。</summary>
-public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPackageStore, IThemePackageSyncHistory
+public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPackageStore, IThemePackageSyncHistory, IPluginPackageSyncHistory
 {
     /// <summary><c>plugin_packages.source</c> 的长度上限（同 <see cref="NetPressDbContext"/> 里的配置）。</summary>
     private const int SourceMaxLength = 100;
@@ -51,6 +56,11 @@ public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPac
 
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var isPlugin = PluginId.IsValid(info.Id);
+        await using var transaction = isPlugin
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            : null;
+
         var row = await db.PluginPackages.FirstOrDefaultAsync(p => p.PluginId == info.Id && p.Version == info.Version, cancellationToken);
         if (row is null)
         {
@@ -65,7 +75,42 @@ public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPac
         row.InstalledAt = info.InstalledAt.UtcDateTime;
         row.Length = bytes.LongLength;
         row.Content = bytes;
+
+        if (isPlugin)
+        {
+            var active = await db.PluginPackageGenerations
+                .SingleOrDefaultAsync(g => g.PluginId == info.Id && g.Version == info.Version && !g.Removed, cancellationToken);
+            if (active is null)
+            {
+                db.PluginPackageGenerations.Add(new PluginPackageGenerationRecord
+                {
+                    Id = Guid.NewGuid(),
+                    PluginId = info.Id,
+                    Version = info.Version,
+                    Sha256 = info.Sha256,
+                    Removed = false,
+                });
+            }
+            else if (!string.Equals(active.Sha256, info.Sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                active.Removed = true;
+                await db.SaveChangesAsync(cancellationToken);
+                db.PluginPackageGenerations.Add(new PluginPackageGenerationRecord
+                {
+                    Id = Guid.NewGuid(),
+                    PluginId = info.Id,
+                    Version = info.Version,
+                    Sha256 = info.Sha256,
+                    Removed = false,
+                });
+            }
+        }
+
         await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
     }
 
     /// <inheritdoc />
@@ -78,6 +123,21 @@ public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPac
         if (version is not null)
         {
             rows = rows.Where(p => p.Version == version);
+        }
+
+        if (PluginId.IsValid(pluginId))
+        {
+            await using var pluginTx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var pluginRemoved = await rows.ExecuteDeleteAsync(cancellationToken) > 0;
+            var gens = db.PluginPackageGenerations.Where(g => g.PluginId == pluginId && !g.Removed);
+            if (version is not null)
+            {
+                gens = gens.Where(g => g.Version == version);
+            }
+
+            await gens.ExecuteUpdateAsync(static s => s.SetProperty(static g => g.Removed, true), cancellationToken);
+            await pluginTx.CommitAsync(cancellationToken);
+            return pluginRemoved;
         }
 
         if (version is not null || !ThemeManifest.IsValidId(pluginId))
@@ -96,6 +156,101 @@ public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPac
 
         await transaction.CommitAsync(cancellationToken);
         return removed;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> UpdateSourceAsync(string pluginId, string version, string source, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(version);
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var fitted = Fit(source);
+        return await db.PluginPackages.Where(p => p.PluginId == pluginId && p.Version == version)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(static p => p.Source, fitted), cancellationToken) > 0;
+    }
+
+    /// <inheritdoc />
+    public async Task<Guid?> ObservePluginAsync(string pluginId, string version, string sha256, CancellationToken cancellationToken = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var known = await db.PluginPackageGenerations.AsNoTracking()
+            .Where(g => g.PluginId == pluginId && g.Version == version && !g.Removed
+                && db.PluginPackages.Any(p => p.PluginId == pluginId && p.Version == version && p.Sha256 == sha256))
+            .Select(static g => (Guid?)g.Id).SingleOrDefaultAsync(cancellationToken);
+        if (known is not null)
+        {
+            return known;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        if (!await db.PluginPackages.AnyAsync(p => p.PluginId == pluginId && p.Version == version && p.Sha256 == sha256, cancellationToken))
+        {
+            return null;
+        }
+
+        var generation = await db.PluginPackageGenerations
+            .SingleOrDefaultAsync(g => g.PluginId == pluginId && g.Version == version && !g.Removed, cancellationToken);
+        if (generation is null)
+        {
+            generation = new PluginPackageGenerationRecord
+            {
+                Id = Guid.NewGuid(),
+                PluginId = pluginId,
+                Version = version,
+                Sha256 = sha256,
+                Removed = false,
+            };
+            db.PluginPackageGenerations.Add(generation);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return generation.Id;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> WasPluginRemovedAsync(string pluginId, string version, Guid generation, CancellationToken cancellationToken = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        return await db.PluginPackageGenerations.AnyAsync(g =>
+            g.Id == generation
+            && g.PluginId == pluginId
+            && g.Version == version
+            && g.Removed
+            && !db.PluginPackages.Any(p => p.PluginId == pluginId && p.Version == version), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> GetPluginGenerationTokenAsync(CancellationToken cancellationToken = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        if (!await db.GetService<IHistoryRepository>().ExistsAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        var rows = await db.PluginPackageGenerations.AsNoTracking()
+            .OrderBy(static g => g.Id)
+            .Select(static g => new { g.Id, g.Removed })
+            .ToListAsync(cancellationToken);
+        if (rows.Count == 0)
+        {
+            return "";
+        }
+
+        var builder = new StringBuilder(rows.Count * 36);
+        foreach (var row in rows)
+        {
+            builder.Append(row.Id.ToString("N"));
+            builder.Append(row.Removed ? ":1;" : ":0;");
+        }
+
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
     }
 
     /// <inheritdoc />

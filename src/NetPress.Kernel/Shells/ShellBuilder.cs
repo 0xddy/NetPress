@@ -25,6 +25,14 @@ public interface IShellContextBuilder
     /// <returns>构建好但还没有激活的 Shell。</returns>
     Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default);
 
+    /// <summary>按可选优先插件来源构建（用于恢复随附版本时同版本号下强制加载 <see cref="PluginOrigin.Bundled"/>）。</summary>
+    /// <param name="descriptor">站点描述。</param>
+    /// <param name="preferredOrigins">指定插件的优先来源映射。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>构建好但还没有激活的 Shell。</returns>
+    Task<ShellContext> BuildAsync(ShellDescriptor descriptor, IReadOnlyDictionary<string, PluginOrigin>? preferredOrigins, CancellationToken cancellationToken = default) =>
+        BuildAsync(descriptor, cancellationToken);
+
     /// <summary>构建启动回退的 Shell。自定义构建器默认沿用原有的描述构建入口。</summary>
     Task<ShellContext> BuildSafeModeAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) => BuildAsync(descriptor, cancellationToken);
 
@@ -120,17 +128,21 @@ public sealed class ShellBuilder : IShellContextBuilder
 
     /// <inheritdoc />
     public Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
-        BuildCoreAsync(descriptor, ShellBuildMode.Live, cancellationToken);
+        BuildCoreAsync(descriptor, ShellBuildMode.Live, null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ShellContext> BuildAsync(ShellDescriptor descriptor, IReadOnlyDictionary<string, PluginOrigin>? preferredOrigins, CancellationToken cancellationToken = default) =>
+        BuildCoreAsync(descriptor, ShellBuildMode.Live, preferredOrigins, cancellationToken);
 
     /// <inheritdoc />
     public Task<ShellContext> BuildSafeModeAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
-        BuildCoreAsync(descriptor, ShellBuildMode.SafeMode, cancellationToken);
+        BuildCoreAsync(descriptor, ShellBuildMode.SafeMode, null, cancellationToken);
 
     /// <inheritdoc />
     public Task<ShellContext> BuildPreviewAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
-        BuildCoreAsync(descriptor, ShellBuildMode.Preview, cancellationToken);
+        BuildCoreAsync(descriptor, ShellBuildMode.Preview, null, cancellationToken);
 
-    private async Task<ShellContext> BuildCoreAsync(ShellDescriptor descriptor, ShellBuildMode mode, CancellationToken cancellationToken)
+    private async Task<ShellContext> BuildCoreAsync(ShellDescriptor descriptor, ShellBuildMode mode, IReadOnlyDictionary<string, PluginOrigin>? preferredOrigins, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         var options = _options.Value;
@@ -141,7 +153,7 @@ public sealed class ShellBuilder : IShellContextBuilder
 
         // 1–2. 解析依赖与排序
         await _catalog.RefreshAsync(cancellationToken);
-        var resolved = PluginDependencyResolver.Resolve(descriptor, _catalog, NetPressVersion.Current, warnings);
+        var resolved = PluginDependencyResolver.Resolve(descriptor, _catalog, NetPressVersion.Current, warnings, preferredOrigins);
         timings.Add(new ShellBuildStepTiming(ShellBuildStep.Resolve, Stopwatch.GetElapsedTime(step)));
 
         // 3. 加载程序集、实例化入口类

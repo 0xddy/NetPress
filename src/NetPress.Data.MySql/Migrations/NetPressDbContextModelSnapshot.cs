@@ -1149,6 +1149,51 @@ namespace NetPress.Data.MySql.Migrations
                     b.ToTable("menus", (string)null);
                 });
 
+            modelBuilder.Entity("NetPress.Data.Entities.PluginPackageGenerationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActiveKey")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(165)
+                        .HasColumnType("varchar(165)")
+                        .HasColumnName("active_key")
+                        .HasComputedColumnSql("CASE WHEN `removed` = 0 THEN CONCAT(`plugin_id`, '@', `version`) ELSE NULL END", true);
+
+                    b.Property<string>("PluginId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("plugin_id");
+
+                    b.Property<bool>("Removed")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("removed");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plugin_package_generations");
+
+                    b.HasIndex("ActiveKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plugin_package_generations_active_key");
+
+                    b.ToTable("plugin_package_generations", (string)null);
+                });
+
             modelBuilder.Entity("NetPress.Data.Entities.PluginPackageRecord", b =>
                 {
                     b.Property<long>("Id")
@@ -1240,10 +1285,33 @@ namespace NetPress.Data.MySql.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("is_active");
 
+                    b.Property<long?>("ObservationDescriptorVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("observation_descriptor_version");
+
+                    b.Property<string>("ObservationFrom")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("observation_from");
+
+                    b.Property<string>("ObservationTo")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("observation_to");
+
+                    b.Property<DateTime?>("ObservationUntil")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("observation_until");
+
                     b.Property<string>("PreviousVersion")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)")
                         .HasColumnName("previous_version");
+
+                    b.Property<string>("SuppressedVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("suppressed_version");
 
                     b.Property<DateTime?>("SuspendedAt")
                         .HasColumnType("datetime(6)")

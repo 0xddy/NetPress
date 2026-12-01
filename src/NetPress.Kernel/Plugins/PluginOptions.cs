@@ -30,8 +30,53 @@ public sealed class PluginOptions
     /// <summary>安装目录：插件包解包到 <c>{InstallDirectory}/{id}/{version}/</c>。宿主与命令行默认指到数据目录下的 <c>plugins</c>；空则不能安装。</summary>
     public string? InstallDirectory { get; set; }
 
-    /// <summary>插件源（NuGet v3 源或本地目录）；后台搜索、按 ID 安装、漏洞库都用它们。</summary>
+    /// <summary>官方市场源的默认名称。</summary>
+    public const string OfficialMarketplaceSourceName = "official";
+
+    /// <summary>官方 GitHub 应用市场索引默认地址。</summary>
+    public const string DefaultOfficialMarketplaceUrl = "https://0xddy.github.io/NetPress/marketplace/v1/index.json";
+
+    /// <summary>插件源（NuGet v3 源、静态市场索引或本地目录）；后台搜索、按 ID 安装、漏洞库都用它们。</summary>
     public IList<PluginSourceOptions> Sources { get; } = [];
+
+    /// <summary>是否启用预置的官方 GitHub 应用市场源（离线或测试环境设为 <see langword="false"/> 即可彻底断网并保留本地源）。</summary>
+    public bool EnableOfficialMarketplace { get; set; }
+
+    /// <summary>预置官方 GitHub 应用市场的静态索引地址。</summary>
+    public string OfficialMarketplaceUrl { get; set; } = DefaultOfficialMarketplaceUrl;
+
+    /// <summary>可选：官方市场包体下载的 HTTPS 镜像基址（仅搬运字节，仍强制比对官方索引的 SHA-256）。</summary>
+    public string? OfficialMarketplaceDownloadMirrorBaseUrl { get; set; }
+
+    /// <summary>市场静态索引的缓存时长，默认 15 分钟；≤0 每次条件刷新。</summary>
+    public TimeSpan SourceIndexCacheDuration { get; set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>市场源临时不可用时允许降级复用的旧索引最长宽限期，默认 24 小时；≤0 不使用过期缓存。</summary>
+    public TimeSpan SourceIndexStaleGracePeriod { get; set; } = TimeSpan.FromHours(24);
+
+    /// <summary>解析最终生效的插件源列表（显式配置的私有/本地源优先；启用官方开关且未重名时追加官方市场源）。</summary>
+    /// <param name="name">只返回指定名字的源（大小写不限）；<see langword="null"/> 为全部。</param>
+    /// <returns>生效源列表。</returns>
+    public IReadOnlyList<PluginSourceOptions> ResolveEffectiveSources(string? name = null)
+    {
+        var all = Sources.Where(static s => !string.IsNullOrWhiteSpace(s.Url)).ToList();
+        if (EnableOfficialMarketplace
+            && !string.IsNullOrWhiteSpace(OfficialMarketplaceUrl)
+            && !all.Any(static s => string.Equals(s.Name, OfficialMarketplaceSourceName, StringComparison.OrdinalIgnoreCase)))
+        {
+            all.Add(new PluginSourceOptions
+            {
+                Name = OfficialMarketplaceSourceName,
+                Url = OfficialMarketplaceUrl,
+                Type = PluginSourceTypes.Marketplace,
+                DownloadMirrorBaseUrl = OfficialMarketplaceDownloadMirrorBaseUrl,
+            });
+        }
+
+        return name is null
+            ? all
+            : all.Where(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
 
     /// <summary>安装时要求包有签名（NuGet 作者 / 仓库签名）；默认不要求。</summary>
     public bool RequireSignedPackages { get; set; }
@@ -73,12 +118,31 @@ public sealed class PluginOptions
     public bool SyncPackages { get; set; } = true;
 }
 
+/// <summary>支持的插件源协议类型常量。</summary>
+public static class PluginSourceTypes
+{
+    /// <summary>标准 NuGet v3 源或本地目录。</summary>
+    public const string NuGet = "nuget";
+
+    /// <summary>NetPress 静态应用市场索引协议（<c>netpress-marketplace/v1</c>）。</summary>
+    public const string Marketplace = "marketplace";
+}
+
 /// <summary>一个插件源。</summary>
 public sealed class PluginSourceOptions
 {
     /// <summary>名字（命令行与 API 里引用它）。</summary>
     public string Name { get; set; } = "";
 
-    /// <summary>NuGet v3 索引地址（<c>https://…/index.json</c>）或本地目录。</summary>
+    /// <summary>NuGet v3 索引地址（<c>https://…/index.json</c>）、市场静态索引地址或本地目录。</summary>
     public string Url { get; set; } = "";
+
+    /// <summary>源协议类型：<c>nuget</c>（缺省）或 <c>marketplace</c>。</summary>
+    public string Type { get; set; } = PluginSourceTypes.NuGet;
+
+    /// <summary>可选：市场源包体下载的 HTTPS 镜像基址（仅搬运包字节，下载后强制比对官方索引的 SHA-256）。</summary>
+    public string? DownloadMirrorBaseUrl { get; set; }
+
+    /// <summary>是否为静态应用市场源。</summary>
+    public bool IsMarketplace => string.Equals(Type?.Trim(), PluginSourceTypes.Marketplace, StringComparison.OrdinalIgnoreCase);
 }

@@ -30,6 +30,21 @@ public sealed class PluginStateRecord : ITimestamped
     /// <summary>自动更新。</summary>
     public bool AutoUpdate { get; set; }
 
+    /// <summary>更新观察期的回滚目标版本。</summary>
+    public string? ObservationFrom { get; set; }
+
+    /// <summary>更新观察期内正在被观察的新版本。</summary>
+    public string? ObservationTo { get; set; }
+
+    /// <summary>更新观察期截止时间（UTC）。</summary>
+    public DateTime? ObservationUntil { get; set; }
+
+    /// <summary>发起本次升级时的站点描述版本。</summary>
+    public long? ObservationDescriptorVersion { get; set; }
+
+    /// <summary>曾因观察期熔断回滚而被自动更新抑制的坏版本。</summary>
+    public string? SuppressedVersion { get; set; }
+
     /// <inheritdoc />
     public DateTime CreatedAt { get; set; }
 
@@ -103,4 +118,23 @@ public sealed class PluginPackageRecord
 
     /// <summary>包内容。</summary>
     public required byte[] Content { get; set; }
+}
+
+/// <summary>多节点共享插件包的安装代次记录：用于区分「从当前共享库明确移除的覆盖包」与「恢复旧库/本地未同步包」。</summary>
+public sealed class PluginPackageGenerationRecord
+{
+    /// <summary>该次安装代次的唯一标识。</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>插件 ID。</summary>
+    public required string PluginId { get; set; }
+
+    /// <summary>规范化语义化版本号。</summary>
+    public required string Version { get; set; }
+
+    /// <summary>包文件的 SHA-256（小写十六进制）。</summary>
+    public required string Sha256 { get; set; }
+
+    /// <summary>该代次是否已被明确移除（即使后续重装同版本也保留此移除证据）。</summary>
+    public bool Removed { get; set; }
 }

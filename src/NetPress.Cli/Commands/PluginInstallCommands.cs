@@ -164,17 +164,26 @@ internal static class PluginInstallCommands
 
     public static Command Search(CommandContext context)
     {
-        var query = new Argument<string>("query") { Description = "关键词" };
+        var query = new Argument<string>("query") { Description = "关键词（市场源可省略以浏览目录）", DefaultValueFactory = static _ => "" };
         var take = new Option<int>("--take") { Description = "最多几条", DefaultValueFactory = static _ => 20 };
+        var source = new Option<string?>("--source") { Description = "只查指定插件源" };
+        var category = new Option<string?>("--category") { Description = "按分类筛选" };
 
-        var command = new Command("search", "在配置的插件源里搜索包");
+        var command = new Command("search", "在配置的插件源里搜索或浏览包");
         command.Arguments.Add(query);
         command.Options.Add(take);
+        command.Options.Add(source);
+        command.Options.Add(category);
         command.SetAction(async (parse, cancellationToken) =>
         {
             await using var runtime = context.CreateRuntime(parse);
             var installer = runtime.Services.GetRequiredService<IPluginInstaller>();
-            var packages = await installer.SearchAsync(parse.GetValue(query)!, parse.GetValue(take), cancellationToken);
+            var packages = await installer.SearchAsync(
+                parse.GetValue(query) ?? "",
+                parse.GetValue(take),
+                parse.GetValue(source),
+                parse.GetValue(category),
+                cancellationToken);
             if (packages.Count == 0)
             {
                 await runtime.Output.WriteLineAsync("没有找到");
@@ -215,11 +224,11 @@ internal static class PluginInstallCommands
 
     public static Command Sources(CommandContext context)
     {
-        var command = new Command("sources", "列出配置的插件源（Plugins:Sources）");
+        var command = new Command("sources", "列出配置的插件源（Plugins:Sources 与启用的官方应用市场）");
         command.SetAction(async (parse, _) =>
         {
             await using var runtime = context.CreateRuntime(parse);
-            var sources = runtime.Services.GetRequiredService<IOptions<PluginOptions>>().Value.Sources;
+            var sources = runtime.Services.GetRequiredService<IOptions<PluginOptions>>().Value.ResolveEffectiveSources();
             if (sources.Count == 0)
             {
                 await runtime.Output.WriteLineAsync("没有配置插件源（Plugins:Sources）");
@@ -233,9 +242,37 @@ internal static class PluginInstallCommands
                     && (sourceUri.Scheme == Uri.UriSchemeHttp || sourceUri.Scheme == Uri.UriSchemeHttps || !string.IsNullOrEmpty(sourceUri.UserInfo))
                     ? NetPress.Kernel.Packages.PackagePipeline.UrlSource(sourceUri)
                     : configured.Url;
-                await runtime.Output.WriteLineAsync($"  {configured.Name}  {displayUrl}");
+                var suffix = configured.IsMarketplace ? "  [marketplace]" : "";
+                await runtime.Output.WriteLineAsync($"  {configured.Name}  {displayUrl}{suffix}");
             }
 
+            return CliApp.Ok;
+        });
+        return command;
+    }
+
+    public static Command ClaimSource(CommandContext context)
+    {
+        var id = new Argument<string>("id") { Description = "插件 ID" };
+        var source = new Option<string>("--source") { Description = "目标命名插件源名称", Required = true };
+
+        var command = new Command("claim-source", "将历史上传或无源安装的插件包显式认领到命名插件源");
+        command.Arguments.Add(id);
+        command.Options.Add(source);
+        command.SetAction(async (parse, cancellationToken) =>
+        {
+            await using var runtime = context.CreateRuntime(parse);
+            var pluginId = parse.GetValue(id)!;
+            var sourceName = parse.GetValue(source)!;
+            var installer = runtime.Services.GetRequiredService<IPluginInstaller>();
+            var result = await installer.ClaimSourceAsync(pluginId, sourceName, cancellationToken);
+            if (!result.Succeeded)
+            {
+                await runtime.Error.WriteLineAsync(result.Message ?? $"认领插件源失败：{pluginId}");
+                return CliApp.Failed;
+            }
+
+            await runtime.Output.WriteLineAsync($"已将插件 {pluginId} 的来源绑定到 {result.Source}。");
             return CliApp.Ok;
         });
         return command;

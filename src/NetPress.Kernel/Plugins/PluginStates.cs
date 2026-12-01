@@ -24,8 +24,51 @@ public sealed record PluginState(string Id, SemanticVersion Version, DateTimeOff
     /// <summary>是否开了自动更新。</summary>
     public bool AutoUpdate { get; init; }
 
+    /// <summary>更新观察期的回滚目标版本；不在观察期时为 <see langword="null"/>。</summary>
+    public SemanticVersion? ObservationFrom { get; init; }
+
+    /// <summary>正在被观察的新版本；不在观察期时为 <see langword="null"/>。</summary>
+    public SemanticVersion? ObservationTo { get; init; }
+
+    /// <summary>观察期截止时间（UTC）；不在观察期时为 <see langword="null"/>。</summary>
+    public DateTimeOffset? ObservationUntil { get; init; }
+
+    /// <summary>发起本次升级时的站点描述版本（仅作记录，不因其他插件/主题推进描述版本而误清观察期）。</summary>
+    public long? ObservationDescriptorVersion { get; init; }
+
+    /// <summary>曾因观察期熔断回滚而被自动更新抑制的坏版本；手动重试成功或升级到更高兼容版本成功后清除。</summary>
+    public SemanticVersion? SuppressedVersion { get; init; }
+
     /// <summary>是否处于熔断暂停。</summary>
     public bool IsSuspended => SuspendedAt is not null;
+}
+
+/// <summary>随站点描述切换原子提交的插件更新状态变更（观察期建立、熔断回滚抑制坏版本或成功切换后解除抑制）。</summary>
+public sealed record PluginUpdateStateMutation
+{
+    /// <summary>目标插件 ID。</summary>
+    public required string PluginId { get; init; }
+
+    /// <summary>是否改写观察期四列。</summary>
+    public bool UpdateObservation { get; init; }
+
+    /// <summary>观察期回滚目标版本（清空时为 <see langword="null"/>）。</summary>
+    public SemanticVersion? ObservationFrom { get; init; }
+
+    /// <summary>被观察的目标版本（清空时为 <see langword="null"/>）。</summary>
+    public SemanticVersion? ObservationTo { get; init; }
+
+    /// <summary>观察期截止时间（清空时为 <see langword="null"/>）。</summary>
+    public DateTimeOffset? ObservationUntil { get; init; }
+
+    /// <summary>发起本次升级的站点描述版本（清空时为 <see langword="null"/>）。</summary>
+    public long? ObservationDescriptorVersion { get; init; }
+
+    /// <summary>是否改写坏版本抑制列。</summary>
+    public bool UpdateSuppression { get; init; }
+
+    /// <summary>被抑制的坏版本（解除抑制时为 <see langword="null"/>）。</summary>
+    public SemanticVersion? SuppressedVersion { get; init; }
 }
 
 /// <summary>插件状态存储（宿主级）。数据层给 EF 实现；没有数据层时用内存实现。</summary>
@@ -40,6 +83,72 @@ public interface IPluginStateStore
     /// <param name="state">状态。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     Task SaveAsync(PluginState state, CancellationToken cancellationToken = default);
+
+    /// <summary>只更新生命周期相关列（版本、启停与暂停清除），不覆盖并发写入的自动更新、观察期与坏版本抑制字段。</summary>
+    /// <param name="state">生命周期状态。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task SaveLifecycleAsync(PluginState state, CancellationToken cancellationToken = default) => SaveAsync(state, cancellationToken);
+
+    /// <summary>只更新指定插件的自动更新开关，不影响其他列。</summary>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <param name="enabled">是否开启自动更新。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>插件存在状态记录则为 <see langword="true"/>。</returns>
+    async Task<bool> SetAutoUpdateAsync(string pluginId, bool enabled, CancellationToken cancellationToken = default)
+    {
+        var state = (await LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
+        if (state is null)
+        {
+            return false;
+        }
+
+        await SaveAsync(state with { AutoUpdate = enabled }, cancellationToken);
+        return true;
+    }
+
+    /// <summary>只清除暂停标记列，不影响其他列。</summary>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    async Task ClearSuspensionAsync(string pluginId, CancellationToken cancellationToken = default)
+    {
+        var state = (await LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
+        if (state is not null)
+        {
+            await SaveAsync(state with { SuspendedAt = null, SuspendedReason = null }, cancellationToken);
+        }
+    }
+
+    /// <summary>只更新观察期与坏版本抑制列（供非关系型测试存储或非事务降级路径使用）。</summary>
+    /// <param name="mutation">状态变更。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    async Task ApplyUpdateMutationAsync(PluginUpdateStateMutation mutation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mutation);
+        var state = (await LoadAsync(cancellationToken)).GetValueOrDefault(mutation.PluginId);
+        if (state is null)
+        {
+            return;
+        }
+
+        var updated = state;
+        if (mutation.UpdateObservation)
+        {
+            updated = updated with
+            {
+                ObservationFrom = mutation.ObservationFrom,
+                ObservationTo = mutation.ObservationTo,
+                ObservationUntil = mutation.ObservationUntil,
+                ObservationDescriptorVersion = mutation.ObservationDescriptorVersion,
+            };
+        }
+
+        if (mutation.UpdateSuppression)
+        {
+            updated = updated with { SuppressedVersion = mutation.SuppressedVersion };
+        }
+
+        await SaveAsync(updated, cancellationToken);
+    }
 
     /// <summary>仅当记录仍等于指定的未启用状态时原子写入暂停原因；不能覆盖重新启用后的状态。</summary>
     /// <param name="expected">读取时的未启用状态。</param>
@@ -70,6 +179,88 @@ public sealed class MemoryPluginStateStore : IPluginStateStore
     {
         ArgumentNullException.ThrowIfNull(state);
         _states[state.Id] = state;
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task SaveLifecycleAsync(PluginState state, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        _states.AddOrUpdate(
+            state.Id,
+            state,
+            (_, existing) => existing with
+            {
+                Version = state.Version,
+                FirstActivatedAt = state.FirstActivatedAt,
+                ActivatedAt = state.ActivatedAt,
+                IsActive = state.IsActive,
+                PreviousVersion = state.PreviousVersion,
+                SuspendedAt = state.SuspendedAt,
+                SuspendedReason = state.SuspendedReason,
+            });
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<bool> SetAutoUpdateAsync(string pluginId, bool enabled, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        while (_states.TryGetValue(pluginId, out var existing))
+        {
+            if (_states.TryUpdate(pluginId, existing with { AutoUpdate = enabled }, existing))
+            {
+                return Task.FromResult(true);
+            }
+        }
+
+        return Task.FromResult(false);
+    }
+
+    /// <inheritdoc />
+    public Task ClearSuspensionAsync(string pluginId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        while (_states.TryGetValue(pluginId, out var existing))
+        {
+            if (_states.TryUpdate(pluginId, existing with { SuspendedAt = null, SuspendedReason = null }, existing))
+            {
+                break;
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task ApplyUpdateMutationAsync(PluginUpdateStateMutation mutation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mutation);
+        while (_states.TryGetValue(mutation.PluginId, out var existing))
+        {
+            var next = existing;
+            if (mutation.UpdateObservation)
+            {
+                next = next with
+                {
+                    ObservationFrom = mutation.ObservationFrom,
+                    ObservationTo = mutation.ObservationTo,
+                    ObservationUntil = mutation.ObservationUntil,
+                    ObservationDescriptorVersion = mutation.ObservationDescriptorVersion,
+                };
+            }
+
+            if (mutation.UpdateSuppression)
+            {
+                next = next with { SuppressedVersion = mutation.SuppressedVersion };
+            }
+
+            if (_states.TryUpdate(mutation.PluginId, next, existing))
+            {
+                break;
+            }
+        }
+
         return Task.CompletedTask;
     }
 

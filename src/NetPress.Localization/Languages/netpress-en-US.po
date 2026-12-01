@@ -29512,3 +29512,127 @@ msgstr "Post"
 #: src/NetPress.Admin/wwwroot/pages/search-index.js
 msgid "SearchIndex.TypePage"
 msgstr "Page"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.Verified"
+msgstr "Verified"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.Featured"
+msgstr "Featured"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.IncompatibleSuffix"
+msgstr " (incompatible)"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.PublishedAt"
+msgstr "Published: "
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.PackageSize"
+msgstr "Package size: "
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.SourceRepository"
+msgstr "View source repository"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.NoReleaseNotes"
+msgstr "No release notes available."
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.Tags"
+msgstr "Tags"
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.IncompatibleWithCurrentHost"
+msgstr "Requires NetPress {0}; current host version {1} is not compatible."
+
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginMarketplace.Changelog"
+msgstr "Changelog"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.SourceTemporarilyUnavailable"
+msgstr "Marketplace source temporarily unavailable"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.SourceUnavailableHint"
+msgstr "Could not load the online plugin catalog right now. You can try again later or <a href=\"{0}\">upload a plugin</a> to install offline."
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.RequiresNewerHost"
+msgstr "Requires newer host"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+msgid "PluginMarketplace.IncompatibleShort"
+msgstr "Incompatible"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginInstallPage.BundledVersion"
+msgstr "Bundled {0}"
+
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor
+msgid "PluginInstallPage.GoToUpdate"
+msgstr "Go to update"
+
+#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginsPage.RestoreBundled"
+msgstr "Restore bundled version"
+
+#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginsPage.IncompatibleUpdateAvailable"
+msgstr "A newer version of {0} ({1}) is available, but it requires NetPress {2} and is not compatible with this host."
+
+#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginsPage.UnclaimedSourceNotice"
+msgstr "This plugin was installed from an upload or URL and is not bound to a plugin source for update checks."
+
+#: src/NetPress.Admin/Components/Pages/PluginsPage.razor
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginsPage.ClaimSourceAction"
+msgstr "Claim to {0}"
+
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginDetailPage.SuppressedVersionNotice"
+msgstr "Version {0} was automatically rolled back during its observation window and is skipped by auto-updates. Use manual update if you want to retry it."
+
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginDetailPage.RestoreBundledDescription"
+msgstr "An installed override package is currently active. You can restore the bundled {0} version and remove the override while keeping activation state and data."
+
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginDetailPage.ClaimSourceHeading"
+msgstr "Bind plugin source"
+
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor
+msgid "PluginDetailPage.ClaimSourceButton"
+msgstr "Claim source"
+
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs
+msgid "PluginAction.RestoredBundledVersion"
+msgstr "Restored bundled version {0}."
+
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs
+msgid "PluginAction.ClaimedPluginSource"
+msgstr "Bound plugin source: {0}."
+
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs
+msgid "Admin.CannotRestoreBundled"
+msgstr "Cannot restore bundled version"
+
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs
+msgid "Admin.CannotClaimSource"
+msgstr "Cannot claim plugin source"
+
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs
+msgid "Admin.ThePluginSourceNameIsRequired"
+msgstr "The plugin source name is required."

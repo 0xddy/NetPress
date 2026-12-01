@@ -188,9 +188,14 @@ public sealed class ShellHost : IAsyncDisposable
         return ReloadCoreAsync(next, null, cancellationToken);
     }
 
-    /// <summary>候选构建成功后先保存描述，再发布运行时；保存失败时释放候选并保留当前 Shell。</summary>
-    internal Task<ShellReloadResult> ReloadAsync(ShellDescriptor next, IShellDescriptorStore? store, CancellationToken cancellationToken) =>
-        ReloadCoreAsync(next, null, cancellationToken, store);
+    /// <summary>候选构建成功后先保存描述（及可选原子插件更新状态），再发布运行时；保存失败时释放候选并保留当前 Shell。</summary>
+    internal Task<ShellReloadResult> ReloadAsync(
+        ShellDescriptor next,
+        IShellDescriptorStore? store,
+        CancellationToken cancellationToken,
+        PluginUpdateStateMutation? updateMutation = null,
+        IReadOnlyDictionary<string, PluginOrigin>? preferredOrigins = null) =>
+        ReloadCoreAsync(next, null, cancellationToken, store, onlyNewer: false, updateMutation: updateMutation, preferredOrigins: preferredOrigins);
 
     /// <summary>只接收更大的已持久化版本；在重建锁内判断，避免轮询或冲突恢复覆盖较新的运行时。</summary>
     internal Task<ShellReloadResult> RefreshAsync(ShellDescriptor next, CancellationToken cancellationToken) =>
@@ -423,7 +428,14 @@ public sealed class ShellHost : IAsyncDisposable
         _reload.Dispose();
     }
 
-    private async Task<ShellReloadResult> ReloadCoreAsync(ShellDescriptor next, SafeModeInfo? safeMode, CancellationToken cancellationToken, IShellDescriptorStore? store = null, bool onlyNewer = false)
+    private async Task<ShellReloadResult> ReloadCoreAsync(
+        ShellDescriptor next,
+        SafeModeInfo? safeMode,
+        CancellationToken cancellationToken,
+        IShellDescriptorStore? store = null,
+        bool onlyNewer = false,
+        PluginUpdateStateMutation? updateMutation = null,
+        IReadOnlyDictionary<string, PluginOrigin>? preferredOrigins = null)
     {
         await _reload.WaitAsync(cancellationToken);
         try
@@ -436,7 +448,9 @@ public sealed class ShellHost : IAsyncDisposable
             try
             {
                 candidate = safeMode is null
-                    ? await _builder.BuildAsync(next, cancellationToken)
+                    ? (preferredOrigins is null
+                        ? await _builder.BuildAsync(next, cancellationToken)
+                        : await _builder.BuildAsync(next, preferredOrigins, cancellationToken))
                     : await _builder.BuildSafeModeAsync(next, cancellationToken);
             }
             catch (ShellBuildException ex)
@@ -450,7 +464,16 @@ public sealed class ShellHost : IAsyncDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 // 描述写入是持久化切换的提交点；一旦开始，完成保存与发布，不再受请求取消影响。
                 if (store is not null)
-                    await store.SaveAsync(candidate.Descriptor, CancellationToken.None);
+                {
+                    if (updateMutation is not null)
+                    {
+                        await store.SaveAsync(candidate.Descriptor, updateMutation, CancellationToken.None);
+                    }
+                    else
+                    {
+                        await store.SaveAsync(candidate.Descriptor, CancellationToken.None);
+                    }
+                }
             }
             catch
             {
@@ -616,7 +639,8 @@ public sealed class ShellHost : IAsyncDisposable
     {
         try
         {
-            await _states.SaveAsync(state, cancellationToken);
+            // 仅更新生命周期所属列，避免覆盖并存的自动更新开关、观察期与坏版本抑制字段。
+            await _states.SaveLifecycleAsync(state, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

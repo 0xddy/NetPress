@@ -5,11 +5,21 @@ using Microsoft.Extensions.Options;
 namespace NetPress.Kernel.Shells;
 
 /// <summary>
-/// 轮询站点描述的版本号：命令行（<c>netpress plugin enable</c>）或其他实例改了描述后，本进程发现版本号变大就重建 Shell。
-/// 多实例部署的最小同步手段；Redis 发布订阅等推送方式以后补充。重建之前先跑一遍包同步器（插件在前、主题在后）。
+/// 轮询站点描述的版本号与共享插件包代次：命令行（<c>netpress plugin enable</c>）或其他实例改了描述或增删覆盖包后，
+/// 本进程先同步包再重建 Shell，保证双节点收敛到完全一致的运行来源与版本。
 /// </summary>
-public sealed class ShellDescriptorWatcher(ShellHost shellHost, IOptions<ShellOptions> options, ILogger<ShellDescriptorWatcher> logger, TimeProvider timeProvider, IShellDescriptorStore? store = null, Plugins.IPluginInstaller? installer = null, IEnumerable<Packages.IPackageSynchronizer>? synchronizers = null) : BackgroundService
+public sealed class ShellDescriptorWatcher(
+    ShellHost shellHost,
+    IOptions<ShellOptions> options,
+    ILogger<ShellDescriptorWatcher> logger,
+    TimeProvider timeProvider,
+    IShellDescriptorStore? store = null,
+    Plugins.IPluginInstaller? installer = null,
+    IEnumerable<Packages.IPackageSynchronizer>? synchronizers = null,
+    Plugins.IPluginPackageStore? packages = null) : BackgroundService
 {
+    private string? _lastPackageToken;
+
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -32,7 +42,7 @@ public sealed class ShellDescriptorWatcher(ShellHost shellHost, IOptions<ShellOp
         }
     }
 
-    /// <summary>检查一次：版本号变大就读取并重建。</summary>
+    /// <summary>检查一次：站点描述版本号变大或共享插件包代次变化时同步包并按需重建。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>是否触发了重建。</returns>
     public async Task<bool> CheckAsync(CancellationToken cancellationToken = default)
@@ -45,23 +55,59 @@ public sealed class ShellDescriptorWatcher(ShellHost shellHost, IOptions<ShellOp
         try
         {
             var version = await store.GetVersionAsync(cancellationToken);
-            if (version is not { } latest || latest <= shellHost.Current.Descriptor.Version)
+            var descriptorChanged = version is { } latest && latest > shellHost.Current.Descriptor.Version;
+
+            string? packageToken = null;
+            var packagesChanged = false;
+            if (packages is Plugins.IPluginPackageSyncHistory history)
+            {
+                packageToken = await history.GetPluginGenerationTokenAsync(cancellationToken);
+                packagesChanged = packageToken is not null && !string.Equals(packageToken, _lastPackageToken, StringComparison.Ordinal);
+            }
+
+            if (!descriptorChanged && !packagesChanged)
             {
                 return false;
             }
 
-            var descriptor = await store.LoadAsync(cancellationToken);
-            if (descriptor is null)
+            // 多实例：别的节点可能装了新包或移除了覆盖包，先把本地目录同步收敛再重建
+            var synced = await PackageSync.RunAsync(installer, synchronizers, logger, cancellationToken);
+            if (packageToken is not null)
             {
-                return false;
+                _lastPackageToken = packageToken;
             }
 
-            ShellLog.DescriptorChanged(logger, shellHost.Current.Descriptor.Version, descriptor.Version);
-            // 多实例：别的节点可能装了新包，先把缺的同步下来再重建
-            await PackageSync.RunAsync(installer, synchronizers, logger, cancellationToken);
+            if (descriptorChanged)
+            {
+                var descriptor = await store.LoadAsync(cancellationToken);
+                if (descriptor is null)
+                {
+                    return false;
+                }
 
-            var result = await shellHost.RefreshAsync(descriptor, cancellationToken);
-            return result.Succeeded;
+                ShellLog.DescriptorChanged(logger, shellHost.Current.Descriptor.Version, descriptor.Version);
+                var result = await shellHost.RefreshAsync(descriptor, cancellationToken);
+                return result.Succeeded;
+            }
+
+            // 站点描述版本未变，但活跃插件的本地覆盖包发生拉取/替换/移除（例如同版本覆盖被撤销回随附版）：刷新当前 Shell。
+            if (synced.Count > 0)
+            {
+                var activeIds = shellHost.Current.Descriptor.Plugins.Select(static p => p.Id).ToHashSet(StringComparer.Ordinal);
+                var affectsActive = synced.Any(item =>
+                {
+                    var trimmed = item.StartsWith('-') ? item[1..] : item;
+                    var at = trimmed.IndexOf('@', StringComparison.Ordinal);
+                    return at > 0 && activeIds.Contains(trimmed[..at]);
+                });
+                if (affectsActive)
+                {
+                    var result = await shellHost.ReloadAsync(shellHost.Current.Descriptor, cancellationToken);
+                    return result.Succeeded;
+                }
+            }
+
+            return false;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

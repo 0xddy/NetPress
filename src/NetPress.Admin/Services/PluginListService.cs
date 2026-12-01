@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.UI;
@@ -28,6 +29,9 @@ public sealed record PluginListRow
     /// <summary>可用更新的版本；没有为 <see langword="null"/>。</summary>
     public string? UpdateAvailable { get; init; }
 
+    /// <summary>源上存在但不兼容当前宿主版本的更高版本提示；没有为 <see langword="null"/>。</summary>
+    public PluginIncompatibleUpdateInfo? IncompatibleUpdate { get; init; }
+
     /// <summary>观察期（更新后的一段时间，出错自动回滚）。</summary>
     public PluginUpdateObservation? Observation { get; init; }
 
@@ -36,6 +40,18 @@ public sealed record PluginListRow
 
     /// <summary>能回滚到的上一版本。</summary>
     public string? RollbackTarget { get; init; }
+
+    /// <summary>已安装包覆盖了随附版本且允许恢复随附版本。</summary>
+    public bool CanRestoreBundled { get; init; }
+
+    /// <summary>随附版本号（用于按钮文案）。</summary>
+    public string? BundledVersion { get; init; }
+
+    /// <summary>历史上传/无源安装包可认领的推荐命名源名称；无需认领为 <see langword="null"/>。</summary>
+    public string? ClaimSourceTarget { get; init; }
+
+    /// <summary>经安全清洗的主页链接；不合法或未声明为 <see langword="null"/>。</summary>
+    public string? SafeHomepage { get; init; }
 
     /// <summary>它声明的设置页地址。</summary>
     public string? SettingsUrl { get; init; }
@@ -104,6 +120,7 @@ public sealed class PluginListService(
     IPluginCatalog catalog,
     IPluginStateStore states,
     IPluginUpdater updater,
+    IPluginInstaller installer,
     IAdminSettingsRegistry settingsPages,
     IAdminPageRegistry modulePages,
     AdminContext admin,
@@ -149,9 +166,18 @@ public sealed class PluginListService(
         var enabledVersions = descriptor.Plugins.ToDictionary(static p => p.Id, static p => p.Version, StringComparer.Ordinal);
         var all = await states.LoadAsync(cancellationToken);
         var updates = updater.Available.ToDictionary(static u => u.Id, StringComparer.Ordinal);
+        var incompatible = updater.Incompatible.ToDictionary(static u => u.Id, StringComparer.Ordinal);
         var observations = updater.Observations.Where(o => o.Until > clock.Now).ToDictionary(static o => o.Id, StringComparer.Ordinal);
+        var installedByPlugin = installer.Installed()
+            .GroupBy(static p => p.Id, StringComparer.Ordinal)
+            .ToDictionary(static g => g.Key, static g => g.OrderByDescending(static p => p.InstalledAt).ToList(), StringComparer.Ordinal);
+        var effectiveSources = options.Value.ResolveEffectiveSources();
+        var namedSources = effectiveSources.Select(static s => s.Name).ToHashSet(StringComparer.Ordinal);
+        var defaultClaimSource = effectiveSources.FirstOrDefault(static s => s.IsMarketplace)?.Name
+            ?? (effectiveSources.Count > 0 ? effectiveSources[0].Name : null);
         var capabilities = await admin.GetCapabilitiesAsync(cancellationToken);
         var settingsByPlugin = PluginSettingsLinks.Resolve(settingsPages, modulePages, capabilities);
+        var immutable = !options.Value.AllowRuntimeInstall;
 
         var rows = new List<PluginListRow>();
         foreach (var id in catalog.Plugins.Select(static p => p.Id).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
@@ -165,9 +191,20 @@ public sealed class PluginListService(
             var enabled = enabledVersions.TryGetValue(id, out var enabledVersion);
             var plugin = (enabled ? candidates.FirstOrDefault(p => p.Version == enabledVersion) : null) ?? candidates[0];
             var state = all.GetValueOrDefault(id);
-            var observation = enabled ? observations.GetValueOrDefault(id) : null;
+            var observation = enabled
+                ? observations.GetValueOrDefault(id) ?? PersistentObservation(id, plugin.Version, state, clock.Now)
+                : null;
             var suspended = state?.IsSuspended == true && !enabled;
             var previous = observation?.From ?? state?.PreviousVersion;
+            var bundled = candidates.FirstOrDefault(static c => c.Origin == PluginOrigin.Bundled);
+            var installedList = installedByPlugin.GetValueOrDefault(id);
+            var activeInstalled = installedList?.FirstOrDefault(p => string.Equals(p.Version, plugin.Version.ToNormalizedString(), StringComparison.Ordinal))
+                ?? (installedList is { Count: > 0 } ? installedList[0] : null);
+            var canClaim = !immutable
+                && plugin.Origin == PluginOrigin.Installed
+                && defaultClaimSource is not null
+                && activeInstalled is not null
+                && !namedSources.Contains(activeInstalled.Source);
             rows.Add(new PluginListRow
             {
                 Plugin = plugin,
@@ -182,9 +219,14 @@ public sealed class PluginListService(
                 Status = Status(enabled, suspended, state, observation),
                 State = state,
                 UpdateAvailable = enabled && updates.TryGetValue(id, out var update) ? update.Latest.ToNormalizedString() : null,
+                IncompatibleUpdate = enabled && incompatible.TryGetValue(id, out var inc) ? inc : null,
                 Observation = observation,
                 Dependents = enabled ? PluginDependents.Of(catalog, descriptor, id) : [],
                 RollbackTarget = enabled && previous is not null && previous != plugin.Version && candidates.Any(p => p.Version == previous) ? previous.ToNormalizedString() : null,
+                CanRestoreBundled = !immutable && bundled is not null && installedList is { Count: > 0 },
+                BundledVersion = bundled?.Version.ToNormalizedString(),
+                ClaimSourceTarget = canClaim ? defaultClaimSource : null,
+                SafeHomepage = PluginInstallService.SafeExternalUrl(plugin.Manifest.Homepage),
                 SettingsUrl = enabled ? settingsByPlugin.GetValueOrDefault(id) : null,
             });
         }
@@ -227,7 +269,6 @@ public sealed class PluginListService(
             disableBlocked = (blockedId, blockedRow.Plugin.Manifest.Name, blockedRow.Dependents);
         }
 
-        var immutable = !options.Value.AllowRuntimeInstall;
         (string, string)? uninstall = null;
         if (!immutable && query.Text("uninstall") is { } uninstallId && rows.FirstOrDefault(r => r.Plugin.Id == uninstallId && r.IsInstalled && !r.Enabled) is { } target)
         {
@@ -240,13 +281,20 @@ public sealed class PluginListService(
             Tabs = tabs,
             Rows = [.. shown],
             Problems = catalog.Problems,
-            CheckedAt = updater.Available.Count > 0 ? updater.Available.Max(static u => u.CheckedAt) : null,
+            CheckedAt = updater.LastCheckedAt ?? (updater.Available.Count > 0 ? updater.Available.Max(static u => u.CheckedAt) : null),
             Immutable = immutable,
             DescriptorVersion = descriptor.Version,
             DisableBlocked = disableBlocked,
             Uninstall = uninstall,
         };
     }
+
+    private static PluginUpdateObservation? PersistentObservation(string id, NuGet.Versioning.SemanticVersion runningVersion, PluginState? state, DateTimeOffset now) =>
+        state is { ObservationFrom: { } from, ObservationTo: { } to, ObservationUntil: { } until }
+        && to == runningVersion
+        && until > now
+            ? new PluginUpdateObservation(id, from, to, until)
+            : null;
 
     private (string Label, NpTone Tone, string? Title) Status(bool enabled, bool suspended, PluginState? state, PluginUpdateObservation? observation)
     {

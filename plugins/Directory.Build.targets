@@ -1,4 +1,93 @@
 <Project>
+  <PropertyGroup Condition="'$(IsPackable)' == 'false'">
+    <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
+  </PropertyGroup>
+
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
   <Import Project="$(MSBuildThisFileDirectory)../build/NetPress.Plugin.Sdk/Sdk/NetPress.Plugin.Common.targets" />
+
+  <!-- 未在 plugins/marketplace.json 登记的非契约插件在构建和打包阶段直接失败。 -->
+  <Target Name="NetPressEnforceMarketplaceRegistration"
+          BeforeTargets="BeforeBuild;GenerateNuspec"
+          Condition="'$(IsNetPressPlugin)' == 'true' And '$(NetPressMarketplaceRegistered)' != 'true'">
+    <Error Code="NP2001"
+           Text="插件项目 $(_NetPressPluginRelProject) 未在 plugins/marketplace.json 中登记（请先登记 channel 并运行 python3 build/marketplace/marketplace.py sync-props）。" />
+  </Target>
+
+  <!-- 受管 marketplace 插件禁止被外部 MinVerVersionOverride 覆盖为与台账不一致的版本。 -->
+  <Target Name="NetPressEnforceMarketplaceVersion"
+          BeforeTargets="MinVer;BeforeBuild;GenerateNuspec"
+          Condition="'$(IsNetPressPlugin)' == 'true' And '$(NetPressPluginChannel)' == 'marketplace' And '$(MinVerVersionOverride)' != '$(NetPressMarketplaceVersion)'">
+    <Error Code="NP2002"
+           Text="插件 $(_NetPressPluginRelProject) 的外部 MinVerVersionOverride（$(MinVerVersionOverride)）与 plugins/marketplace.json 登记版本（$(NetPressMarketplaceVersion)）冲突；修改宿主版本请使用 NetPressHostVersion，修改插件版本请通过 build/marketplace/marketplace.py bump。" />
+  </Target>
+
+  <!-- NoBuild 模式封包前核对现有主程序集内嵌 plugin.json 版本与本次打包版本一致，防止封出版本混合包。 -->
+  <UsingTask TaskName="NetPressVerifyEmbeddedManifestVersion" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <AssemblyPath ParameterType="System.String" Required="true" />
+      <SyncedManifestPath ParameterType="System.String" Required="true" />
+      <ExpectedVersion ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+if (!File.Exists(AssemblyPath))
+{
+    Log.LogError(null, "NP2003", null, AssemblyPath, 0, 0, 0, 0, "使用 --no-build 打包时找不到已编译的主程序集：" + AssemblyPath + "；请先重新编译。");
+    return false;
+}
+if (!File.Exists(SyncedManifestPath))
+{
+    Log.LogError(null, "NP2003", null, SyncedManifestPath, 0, 0, 0, 0, "使用 --no-build 打包时找不到同步清单：" + SyncedManifestPath);
+    return false;
+}
+var dllBytes = File.ReadAllBytes(AssemblyPath);
+var manifestBytes = File.ReadAllBytes(SyncedManifestPath);
+var needle = new byte[4 + manifestBytes.Length];
+var len = manifestBytes.Length;
+needle[0] = (byte)(len & 0xFF);
+needle[1] = (byte)((len >> 8) & 0xFF);
+needle[2] = (byte)((len >> 16) & 0xFF);
+needle[3] = (byte)((len >> 24) & 0xFF);
+Buffer.BlockCopy(manifestBytes, 0, needle, 4, manifestBytes.Length);
+var found = false;
+var limit = dllBytes.Length - needle.Length;
+for (var i = 0; i <= limit; i++)
+{
+    if (dllBytes[i] != needle[0] || dllBytes[i + 1] != needle[1] || dllBytes[i + 2] != needle[2] || dllBytes[i + 3] != needle[3])
+    {
+        continue;
+    }
+    var match = true;
+    for (var j = 4; j < needle.Length; j++)
+    {
+        if (dllBytes[i + j] != needle[j])
+        {
+            match = false;
+            break;
+        }
+    }
+    if (match)
+    {
+        found = true;
+        break;
+    }
+}
+if (!found)
+{
+    Log.LogError(null, "NP2003", null, AssemblyPath, 0, 0, 0, 0, "使用 --no-build 打包失败：已有程序集内嵌 plugin.json 与当前期望版本（" + ExpectedVersion + "）或清单内容不一致；请先重新编译再打包。");
+    return false;
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="NetPressVerifyNoBuildEmbeddedManifest"
+          BeforeTargets="GenerateNuspec"
+          DependsOnTargets="NetPressValidateManifest"
+          Condition="'$(NoBuild)' == 'true' And '$(IsNetPressPlugin)' == 'true' And '$(NetPressPluginChannel)' == 'marketplace'">
+    <NetPressVerifyEmbeddedManifestVersion AssemblyPath="$(TargetPath)" SyncedManifestPath="$(_NetPressSyncedManifest)" ExpectedVersion="$(PackageVersion)" />
+  </Target>
 </Project>

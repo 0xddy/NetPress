@@ -196,6 +196,8 @@ public sealed class HostFixture : IAsyncLifetime
         start.Environment["Transfer__AllowPrivateAddresses"] = "true";
         // 仅隔离测试站开启 SVG，覆盖真实上传后的清洗；默认拒绝由内容测试的默认站点验证。
         start.Environment["Media__AllowSvg"] = "true";
+        // E2E 宿主默认完全离线，避免在浏览器测试中依赖外网应用市场索引。
+        start.Environment["Plugins__EnableOfficialMarketplace"] = "false";
         start.Environment["Logging__LogLevel__Default"] = "Warning";
         start.Environment["Logging__LogLevel__Microsoft.AspNetCore"] = "Warning";
         start.Environment["Logging__LogLevel__Microsoft.EntityFrameworkCore"] = "Warning";

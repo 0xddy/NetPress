@@ -1760,10 +1760,34 @@ public sealed record PluginUpdateResponse(string Id, string Current, string Late
 /// <param name="Until">观察期截止。</param>
 public sealed record PluginObservationResponse(string Id, string From, string To, DateTimeOffset Until);
 
+/// <summary>存在更高版本但不兼容当前宿主版本的更新提示（不计入可执行更新队列）。</summary>
+/// <param name="Id">插件 ID。</param>
+/// <param name="Current">当前运行版本。</param>
+/// <param name="Latest">源上更高的不兼容版本。</param>
+/// <param name="RequiredNetPress">目标版本要求的 NetPress 约束。</param>
+/// <param name="Source">来源名称。</param>
+/// <param name="CheckedAt">检查时间。</param>
+public sealed record PluginIncompatibleUpdateResponse(
+    string Id,
+    string Current,
+    string Latest,
+    string RequiredNetPress,
+    string Source,
+    DateTimeOffset CheckedAt);
+
 /// <summary>可用更新与观察期。</summary>
 /// <param name="Available">可用更新。</param>
 /// <param name="Observations">观察期内的更新。</param>
-public sealed record PluginUpdatesResponse(IReadOnlyList<PluginUpdateResponse> Available, IReadOnlyList<PluginObservationResponse> Observations);
+public sealed record PluginUpdatesResponse(IReadOnlyList<PluginUpdateResponse> Available, IReadOnlyList<PluginObservationResponse> Observations)
+{
+    /// <summary>存在更高版本但不兼容当前宿主的提示（无时省略）。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<PluginIncompatibleUpdateResponse>? Incompatible { get; init; }
+
+    /// <summary>上次检查更新的时间（未检查过时省略）。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LastCheckedAt { get; init; }
+}
 
 /// <summary>更新 / 回滚 / 熔断恢复的结果：失败走 Problem Details，所以这个体只在成功时出现。</summary>
 /// <param name="Id">插件 ID。</param>
@@ -1864,8 +1888,64 @@ public sealed class PluginUrlInstallRequest
     public bool Audit { get; set; } = true;
 }
 
+/// <summary>为历史上传或无源安装包显式认领命名插件源。</summary>
+public sealed class PluginClaimSourceRequest
+{
+    /// <summary>目标命名源名称。</summary>
+    public string Source { get; set; } = "";
+}
+
 /// <summary>插件源里的一个包。</summary>
-public sealed record PluginPackageResponse(string Id, string Version, string? Title, string? Description, string? Authors, string Source);
+public sealed record PluginPackageResponse(string Id, string Version, string? Title, string? Description, string? Authors, string Source)
+{
+    /// <summary>市场分类。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Category { get; init; }
+
+    /// <summary>搜索标签。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Tags { get; init; }
+
+    /// <summary>图标地址。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? IconUrl { get; init; }
+
+    /// <summary>主页地址。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Homepage { get; init; }
+
+    /// <summary>许可证。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? License { get; init; }
+
+    /// <summary>是否官方认证。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Verified { get; init; }
+
+    /// <summary>是否精选。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Featured { get; init; }
+
+    /// <summary>对宿主版本的要求。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RequiresNetPress { get; init; }
+
+    /// <summary>是否兼容当前宿主版本。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? HostCompatible { get; init; }
+
+    /// <summary>包文件 SHA-256（市场源提供）。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Sha256 { get; init; }
+
+    /// <summary>包大小（字节）。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Size { get; init; }
+
+    /// <summary>发布时间。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? PublishedAt { get; init; }
+}
 
 /// <summary>已安装的插件包（装了不等于启用）。</summary>
 public sealed record InstalledPluginResponse(string Id, string Version, string Sha256, DateTimeOffset InstalledAt, string Source, string? Signer, string? Fingerprint);
@@ -2616,8 +2696,10 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(PluginPackageResponse[]))]
 [JsonSerializable(typeof(InstalledPluginResponse[]))]
 [JsonSerializable(typeof(PluginUpdatesResponse))]
+[JsonSerializable(typeof(PluginIncompatibleUpdateResponse))]
 [JsonSerializable(typeof(PluginSwitchResponse))]
 [JsonSerializable(typeof(PluginUpdateRequest))]
+[JsonSerializable(typeof(PluginClaimSourceRequest))]
 [JsonSerializable(typeof(PluginAutoUpdateRequest))]
 [JsonSerializable(typeof(PluginSuspendRequest))]
 [JsonSerializable(typeof(PluginDetailResponse))]

@@ -1,0 +1,250 @@
+name: Marketplace Release
+
+on:
+  push:
+    tags:
+      - "marketplace-*"
+      - "plugin-*"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "执行模式：仅重建并部署 GitHub Pages 市场索引（用于 Stage B 幂等恢复）"
+        required: true
+        default: "rebuild-index"
+        type: choice
+        options:
+          - rebuild-index
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  # Stage A：按附注标签中的冻结意图，构建、审计、创建 Draft Release、上传不可变 .nupkg 与 release-manifest.json 后正式发布
+  release:
+    name: Stage A · 构建审计并发布插件资产
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: 校验标签名称与检出目标提交
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" == */* ]] || [[ "$TAG" == v* ]]; then
+            echo "ERROR: 市场发布标签不得包含 '/' 或以 'v' 开头：$TAG" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 校验并解析附注标签发布意图
+        run: |
+          python3 build/marketplace/marketplace.py parse-tag-intent \
+            --tag "${{ steps.meta.outputs.tag }}" \
+            --output /tmp/release-intent.json
+          cat /tmp/release-intent.json
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: 仅构建并打包意图清单中的受管插件（保持独立语义化版本）
+        run: |
+          mkdir -p artifacts/marketplace-packages
+          python3 - <<'PY'
+          import json, subprocess, sys
+          intent = json.loads(open("/tmp/release-intent.json", encoding="utf-8").read())
+          for item in intent["items"]:
+              project = item["project"]
+              print(f"=== Restore & Pack {item['id']} ({item['version']}) [{project}] ===", flush=True)
+              subprocess.run(["dotnet", "restore", project], check=True)
+              subprocess.run(
+                  [
+                      "dotnet", "pack", project,
+                      "-c", "Release",
+                      "--no-restore",
+                      "-p:ContinuousIntegrationBuild=true",
+                      "-o", "artifacts/marketplace-packages",
+                  ],
+                  check=True,
+              )
+              # 依赖漏洞检查（仅日志留痕或发现高危即拦截）
+              vuln = subprocess.run(
+                  ["dotnet", "list", project, "package", "--vulnerable", "--include-transitive", "--format", "json"],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+              )
+              data = json.loads(vuln.stdout)
+              severe = []
+              for proj in data.get("projects", []):
+                  for fw in proj.get("frameworks", []):
+                      for group in ("topLevelPackages", "transitivePackages"):
+                          for pkg in fw.get(group, []) or []:
+                              for v in pkg.get("vulnerabilities", []) or []:
+                                  sev = str(v.get("severity", "")).lower()
+                                  if sev in ("high", "critical"):
+                                      severe.append(f"{pkg.get('id')}@{pkg.get('resolvedVersion')} ({sev}): {v.get('advisoryurl')}")
+              if severe:
+                  print("ERROR: 检测到高危/严重传递漏洞：\n" + "\n".join(severe), file=sys.stderr)
+                  sys.exit(1)
+          PY
+
+      - name: 预审计全部产物并校验与意图一致
+        run: |
+          python3 build/marketplace/marketplace.py audit artifacts/marketplace-packages
+          python3 build/marketplace/marketplace.py write-release-manifest \
+            --intent /tmp/release-intent.json \
+            --packages-dir artifacts/marketplace-packages \
+            --repo "${{ github.repository }}" \
+            --output /tmp/release-manifest.preview.json
+
+      - name: 创建 Draft Release、上传不可变 .nupkg 与清单并正式发布（不抢占 Latest）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          # 检查该 Tag 是否已正式发布（禁止覆写不可变资产），并清理历史失败遗留的同名 Draft
+          python3 - <<'PY'
+          import json, os, sys, urllib.request
+          repo = os.environ["REPO"]
+          tag = os.environ["TAG"]
+          token = os.environ["GH_TOKEN"]
+          headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}", "User-Agent": "NetPress-Marketplace-CI"}
+          page = 1
+          draft_ids = []
+          while True:
+              req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}", headers=headers)
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  batch = json.loads(resp.read().decode("utf-8"))
+              if not batch:
+                  break
+              for rel in batch:
+                  if rel.get("tag_name") == tag:
+                      if not rel.get("draft"):
+                          print(f"ERROR: Release {tag} 已正式发布，禁止覆写不可变资产！", file=sys.stderr)
+                          sys.exit(1)
+                      draft_ids.append(rel["id"])
+              if len(batch) < 100:
+                  break
+              page += 1
+          for did in draft_ids:
+              req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/{did}", method="DELETE", headers=headers)
+              with urllib.request.urlopen(req, timeout=20):
+                  pass
+          PY
+
+          IS_PRERELEASE=$(python3 -c 'import json; d=json.load(open("/tmp/release-intent.json")); print("true" if any("-" in i["version"] for i in d["items"]) else "false")')
+
+          # 创建 Draft Release（make_latest=false，避免抢占宿主 Latest）
+          RELEASE_JSON=$(gh api -X POST "repos/${REPO}/releases" \
+            -f tag_name="${TAG}" \
+            -f name="NetPress Marketplace ${TAG}" \
+            -f body="NetPress 官方应用市场插件发布批次 \`${TAG}\`。" \
+            -F draft=true \
+            -F prerelease="${IS_PRERELEASE}" \
+            -f make_latest="false")
+          RELEASE_ID=$(echo "$RELEASE_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+
+          # 按 RELEASE_ID 直接向 Draft Release 上传全部 .nupkg 资产（避免按 Tag 查 Draft 的歧义）
+          for pkg in artifacts/marketplace-packages/*.nupkg; do
+            NAME=$(basename "$pkg")
+            curl -fsSL -X POST \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary @"${pkg}" \
+              "https://uploads.github.com/repos/${REPO}/releases/${RELEASE_ID}/assets?name=${NAME}" >/dev/null
+          done
+
+          # 回读 Draft Release 的真实 assetId，写入权威 release-manifest.json 并上传
+          gh api "repos/${REPO}/releases/${RELEASE_ID}/assets" > /tmp/draft-assets.json
+          python3 build/marketplace/marketplace.py write-release-manifest \
+            --intent /tmp/release-intent.json \
+            --packages-dir artifacts/marketplace-packages \
+            --repo "${REPO}" \
+            --asset-ids /tmp/draft-assets.json \
+            --output /tmp/release-manifest.json
+          curl -fsSL -X POST \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/release-manifest.json \
+            "https://uploads.github.com/repos/${REPO}/releases/${RELEASE_ID}/assets?name=release-manifest.json" >/dev/null
+
+          # 原子发布 Release（draft=false, make_latest=false）
+          gh api -X PATCH "repos/${REPO}/releases/${RELEASE_ID}" \
+            -F draft=false \
+            -f make_latest="false" >/dev/null
+
+  # Stage B：全局串行全量重建并部署 GitHub Pages 静态市场索引（支持独立重跑恢复）
+  pages:
+    name: Stage B · 全量重建并部署应用市场索引（GitHub Pages）
+    needs: [release]
+    if: always() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: marketplace-pages-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 检出 main 分支（读取最新市场展示元信息与索引构建脚本）
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: 拉取全部已发布 Release 的 release-manifest.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 build/marketplace/marketplace.py fetch-manifests \
+            --repo "${{ github.repository }}" \
+            --output-dir _site_manifests
+
+      - name: 全量重建静态市场索引（含不可变冲突门禁）
+        run: |
+          mkdir -p _site/marketplace/v1
+          python3 build/marketplace/marketplace.py build-index \
+            --manifests-dir _site_manifests \
+            --output-dir _site/marketplace/v1 \
+            --generation "${{ github.run_id }}-${{ github.run_attempt }}"
+          touch _site/.nojekyll
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="zh-CN">
+          <head><meta charset="utf-8"><title>NetPress 官方应用市场索引</title></head>
+          <body>
+            <h1>NetPress 官方应用市场静态索引</h1>
+            <p>客户端索引入口：<a href="./marketplace/v1/index.json"><code>marketplace/v1/index.json</code></a></p>
+          </body>
+          </html>
+          HTML
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

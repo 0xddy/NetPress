@@ -88,12 +88,11 @@ function onClick(event: MouseEvent): void {
 
   const url = new URL(link.href, location.href);
   if (inside) {
-    // 窗里只接管别的插件详情；其余链接（删除、设置……）照常跟着走
-    if (
-      url.origin !== location.origin ||
-      !/^\/admin\/plugins\/(?!add$)[^/]+$/.test(url.pathname) ||
-      url.searchParams.has("uninstall")
-    ) {
+    // 窗里只接管别的插件详情（已安装详情或应用市场详情）；其余链接（删除、设置……）照常跟着走
+    const isPluginDetail =
+      /^\/admin\/plugins\/(?!add$)[^/]+$/.test(url.pathname) ||
+      /^\/admin\/plugins\/marketplace\/[^/]+\/[^/]+$/.test(url.pathname);
+    if (url.origin !== location.origin || !isPluginDetail || url.searchParams.has("uninstall")) {
       return;
     }
 

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Plugins;
@@ -76,6 +77,12 @@ public sealed record PluginDetailModel
     /// <summary>可用更新的版本号；没有为 <see langword="null"/>。</summary>
     public string? UpdateAvailable { get; init; }
 
+    /// <summary>源上存在但不兼容当前宿主版本的更高版本提示；没有为 <see langword="null"/>。</summary>
+    public PluginIncompatibleUpdateInfo? IncompatibleUpdate { get; init; }
+
+    /// <summary>因观察期故障回滚而被自动更新抑制的版本；没有为 <see langword="null"/>。</summary>
+    public string? SuppressedVersion { get; init; }
+
     /// <summary>上次检查更新的时间。</summary>
     public DateTimeOffset? UpdateCheckedAt { get; init; }
 
@@ -87,6 +94,18 @@ public sealed record PluginDetailModel
 
     /// <summary>回滚目标：观察期内取更新前的版本，否则取激活状态记的上一版本。</summary>
     public string? RollbackTarget { get; init; }
+
+    /// <summary>已安装包覆盖了随附版本且当前部署允许恢复随附版本。</summary>
+    public bool CanRestoreBundled { get; init; }
+
+    /// <summary>随附版本号。</summary>
+    public string? BundledVersion { get; init; }
+
+    /// <summary>历史上传或无源安装包可显式认领到命名插件源。</summary>
+    public bool CanClaimSource { get; init; }
+
+    /// <summary>可供认领的已配置命名源名称。</summary>
+    public IReadOnlyList<string> ClaimableSources { get; init; } = [];
 
     /// <summary>作者。</summary>
     public IReadOnlyList<string> Authors { get; init; } = [];
@@ -177,9 +196,23 @@ public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStor
         var all = await states.LoadAsync(cancellationToken);
         var state = all.GetValueOrDefault(id);
         var update = updater.Available.FirstOrDefault(u => u.Id == id);
-        var observation = updater.FindObservation(id);
+        var incompatible = updater.Incompatible.FirstOrDefault(u => u.Id == id);
+        var observation = await updater.FindObservationAsync(id, cancellationToken);
         var previous = observation?.From ?? state?.PreviousVersion;
         var installed = installer.Installed().Where(p => p.Id == id).OrderByDescending(static p => p.InstalledAt).ToList();
+        var bundled = candidates.FirstOrDefault(static c => c.Origin == PluginOrigin.Bundled);
+        var effectiveSources = options.Value.ResolveEffectiveSources();
+        var claimableSources = effectiveSources
+            .OrderByDescending(static s => s.IsMarketplace)
+            .Select(static s => s.Name)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var namedSources = claimableSources.ToHashSet(StringComparer.Ordinal);
+        var activeInstalled = installed.FirstOrDefault(p => isEnabled && p.Version == enabledVersion) ?? (installed.Count > 0 ? installed[0] : null);
+        var canClaimSource = options.Value.AllowRuntimeInstall
+            && activeInstalled is not null
+            && claimableSources.Count > 0
+            && !namedSources.Contains(activeInstalled.Source);
         var settingsUrl = isEnabled
             ? PluginSettingsLinks.Resolve(settingsPages, modulePages, await admin.GetCapabilitiesAsync(cancellationToken)).GetValueOrDefault(id)
             : null;
@@ -200,13 +233,19 @@ public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStor
             SuspendedAt = state?.SuspendedAt,
             AutoUpdate = state?.AutoUpdate ?? false,
             UpdateAvailable = update?.Latest.ToNormalizedString(),
-            UpdateCheckedAt = update?.CheckedAt,
+            IncompatibleUpdate = incompatible,
+            SuppressedVersion = state?.SuppressedVersion?.ToNormalizedString(),
+            UpdateCheckedAt = updater.LastCheckedAt ?? update?.CheckedAt ?? incompatible?.CheckedAt,
             ObservationUntil = observation?.Until,
             ObservationFrom = observation?.From.ToNormalizedString(),
             RollbackTarget = isEnabled && previous is not null && previous != enabledRef.Version && candidates.Any(p => p.Version == previous) ? previous.ToNormalizedString() : null,
+            CanRestoreBundled = options.Value.AllowRuntimeInstall && bundled is not null && installed.Count > 0,
+            BundledVersion = bundled?.Version.ToNormalizedString(),
+            CanClaimSource = canClaimSource,
+            ClaimableSources = claimableSources,
             Authors = manifest.Authors,
             License = manifest.License,
-            Homepage = manifest.Homepage,
+            Homepage = PluginInstallService.SafeExternalUrl(manifest.Homepage),
             Category = manifest.Category,
             TextDomain = manifest.TextDomain ?? id,
             HostRequirement = manifest.Requires.GetValueOrDefault("netpress"),

@@ -10,8 +10,10 @@ using NuGet.Versioning;
 namespace NetPress.Data.Plugins;
 
 /// <summary><see cref="IPluginStateStore"/> 的 EF 实现（宿主级，自己开作用域）。</summary>
-public sealed class PluginStateStore(IServiceScopeFactory scopes) : IPluginStateStore
+public sealed class PluginStateStore(IServiceScopeFactory scopes, TimeProvider? time = null) : IPluginStateStore
 {
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, PluginState>> LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -25,10 +27,15 @@ public sealed class PluginStateStore(IServiceScopeFactory scopes) : IPluginState
             {
                 states[row.Id] = new PluginState(row.Id, version, new DateTimeOffset(row.FirstActivatedAt, TimeSpan.Zero), new DateTimeOffset(row.ActivatedAt, TimeSpan.Zero), row.IsActive)
                 {
-                    PreviousVersion = row.PreviousVersion is { Length: > 0 } previous && SemanticVersion.TryParse(previous, out var parsedPrevious) ? parsedPrevious : null,
+                    PreviousVersion = ParseOptionalVersion(row.PreviousVersion),
                     SuspendedAt = row.SuspendedAt is { } suspended ? new DateTimeOffset(suspended, TimeSpan.Zero) : null,
                     SuspendedReason = row.SuspendedReason,
                     AutoUpdate = row.AutoUpdate,
+                    ObservationFrom = ParseOptionalVersion(row.ObservationFrom),
+                    ObservationTo = ParseOptionalVersion(row.ObservationTo),
+                    ObservationUntil = row.ObservationUntil is { } until ? new DateTimeOffset(until, TimeSpan.Zero) : null,
+                    ObservationDescriptorVersion = row.ObservationDescriptorVersion,
+                    SuppressedVersion = ParseOptionalVersion(row.SuppressedVersion),
                 };
             }
         }
@@ -57,8 +64,126 @@ public sealed class PluginStateStore(IServiceScopeFactory scopes) : IPluginState
         row.SuspendedAt = state.SuspendedAt?.UtcDateTime;
         row.SuspendedReason = state.SuspendedReason;
         row.AutoUpdate = state.AutoUpdate;
+        row.ObservationFrom = state.ObservationFrom?.ToNormalizedString();
+        row.ObservationTo = state.ObservationTo?.ToNormalizedString();
+        row.ObservationUntil = state.ObservationUntil?.UtcDateTime;
+        row.ObservationDescriptorVersion = state.ObservationDescriptorVersion;
+        row.SuppressedVersion = state.SuppressedVersion?.ToNormalizedString();
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <inheritdoc />
+    public async Task SaveLifecycleAsync(PluginState state, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var now = _time.GetUtcNow().UtcDateTime;
+        var version = state.Version.ToNormalizedString();
+        var firstActivated = state.FirstActivatedAt.UtcDateTime;
+        var activated = state.ActivatedAt.UtcDateTime;
+        var previous = state.PreviousVersion?.ToNormalizedString();
+        var suspendedAt = state.SuspendedAt?.UtcDateTime;
+        var suspendedReason = state.SuspendedReason;
+
+        // 仅更新生命周期所属列，绝不冲掉并发写入的 AutoUpdate、Observation* 与 SuppressedVersion。
+        var updated = await db.PluginStates.Where(row => row.Id == state.Id)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(static row => row.Version, version)
+                .SetProperty(static row => row.FirstActivatedAt, firstActivated)
+                .SetProperty(static row => row.ActivatedAt, activated)
+                .SetProperty(static row => row.IsActive, state.IsActive)
+                .SetProperty(static row => row.PreviousVersion, previous)
+                .SetProperty(static row => row.SuspendedAt, suspendedAt)
+                .SetProperty(static row => row.SuspendedReason, suspendedReason)
+                .SetProperty(static row => row.UpdatedAt, now), cancellationToken);
+        if (updated > 0)
+        {
+            return;
+        }
+
+        var row = new PluginStateRecord
+        {
+            Id = state.Id,
+            Version = version,
+            FirstActivatedAt = firstActivated,
+            ActivatedAt = activated,
+            IsActive = state.IsActive,
+            PreviousVersion = previous,
+            SuspendedAt = suspendedAt,
+            SuspendedReason = suspendedReason,
+            AutoUpdate = state.AutoUpdate,
+            ObservationFrom = state.ObservationFrom?.ToNormalizedString(),
+            ObservationTo = state.ObservationTo?.ToNormalizedString(),
+            ObservationUntil = state.ObservationUntil?.UtcDateTime,
+            ObservationDescriptorVersion = state.ObservationDescriptorVersion,
+            SuppressedVersion = state.SuppressedVersion?.ToNormalizedString(),
+        };
+        db.PluginStates.Add(row);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SetAutoUpdateAsync(string pluginId, bool enabled, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var now = _time.GetUtcNow().UtcDateTime;
+        return await db.PluginStates.Where(row => row.Id == pluginId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(static row => row.AutoUpdate, enabled)
+                .SetProperty(static row => row.UpdatedAt, now), cancellationToken) > 0;
+    }
+
+    /// <inheritdoc />
+    public async Task ClearSuspensionAsync(string pluginId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var now = _time.GetUtcNow().UtcDateTime;
+        await db.PluginStates.Where(row => row.Id == pluginId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(static row => row.SuspendedAt, (DateTime?)null)
+                .SetProperty(static row => row.SuspendedReason, (string?)null)
+                .SetProperty(static row => row.UpdatedAt, now), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task ApplyUpdateMutationAsync(PluginUpdateStateMutation mutation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mutation);
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var row = await db.PluginStates.FindAsync([mutation.PluginId], cancellationToken);
+        if (row is null)
+        {
+            return;
+        }
+
+        ApplyMutation(row, mutation);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    internal static void ApplyMutation(PluginStateRecord row, PluginUpdateStateMutation mutation)
+    {
+        if (mutation.UpdateObservation)
+        {
+            row.ObservationFrom = mutation.ObservationFrom?.ToNormalizedString();
+            row.ObservationTo = mutation.ObservationTo?.ToNormalizedString();
+            row.ObservationUntil = mutation.ObservationUntil?.UtcDateTime;
+            row.ObservationDescriptorVersion = mutation.ObservationDescriptorVersion;
+        }
+
+        if (mutation.UpdateSuppression)
+        {
+            row.SuppressedVersion = mutation.SuppressedVersion?.ToNormalizedString();
+        }
+    }
+
+    private static SemanticVersion? ParseOptionalVersion(string? raw) =>
+        raw is { Length: > 0 } && SemanticVersion.TryParse(raw, out var parsed) ? parsed : null;
 
     /// <inheritdoc />
     public async Task<bool> TrySuspendAsync(PluginState expected, DateTimeOffset suspendedAt, string reason, CancellationToken cancellationToken = default)

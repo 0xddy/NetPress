@@ -1146,6 +1146,45 @@ namespace NetPress.Data.Sqlite.Migrations
                     b.ToTable("menus", (string)null);
                 });
 
+            modelBuilder.Entity("NetPress.Data.Entities.PluginPackageGenerationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("PluginId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("plugin_id");
+
+                    b.Property<bool>("Removed")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("removed");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sha256");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plugin_package_generations");
+
+                    b.HasIndex("PluginId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plugin_package_generations_plugin_id_version")
+                        .HasFilter("removed = FALSE");
+
+                    b.ToTable("plugin_package_generations", (string)null);
+                });
+
             modelBuilder.Entity("NetPress.Data.Entities.PluginPackageRecord", b =>
                 {
                     b.Property<long>("Id")
@@ -1237,10 +1276,33 @@ namespace NetPress.Data.Sqlite.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_active");
 
+                    b.Property<long?>("ObservationDescriptorVersion")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("observation_descriptor_version");
+
+                    b.Property<string>("ObservationFrom")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("observation_from");
+
+                    b.Property<string>("ObservationTo")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("observation_to");
+
+                    b.Property<DateTime?>("ObservationUntil")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("observation_until");
+
                     b.Property<string>("PreviousVersion")
                         .HasMaxLength(64)
                         .HasColumnType("TEXT")
                         .HasColumnName("previous_version");
+
+                    b.Property<string>("SuppressedVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("suppressed_version");
 
                     b.Property<DateTime?>("SuspendedAt")
                         .HasColumnType("TEXT")

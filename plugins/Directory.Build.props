@@ -1,10 +1,10 @@
 <Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <Import Project="$(MSBuildThisFileDirectory)Marketplace.Versions.g.props" />
   <PropertyGroup>
     <NetPressSdkProjectPath>$(MSBuildThisFileDirectory)../src/NetPress.Sdk/NetPress.Sdk.csproj</NetPressSdkProjectPath>
     <NetPressSdkGeneratorsProjectPath>$(MSBuildThisFileDirectory)../src/NetPress.Sdk.Generators/NetPress.Sdk.Generators.csproj</NetPressSdkGeneratorsProjectPath>
     <NetPressManifestDependsOn>MinVer</NetPressManifestDependsOn>
-    <IsPackable>true</IsPackable>
   </PropertyGroup>
   <Import Project="$(MSBuildThisFileDirectory)../build/NetPress.Plugin.Sdk/Sdk/NetPress.Plugin.Common.props" />
 </Project>

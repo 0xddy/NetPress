@@ -200,7 +200,7 @@ async function run(host: HTMLElement, force: boolean): Promise<void> {
   const min = Number(host.dataset["npLiveMin"] ?? "2");
   const length = input.value.length;
   // 少于最少字数不搜；刚删到少于它时（上一次够长）再搜一次，回到全部
-  const should = force || length >= min || state.previousLength > min;
+  const should = force || length >= min || state.previousLength >= min;
   state.previousLength = length;
   input.setAttribute("autocomplete", should ? "off" : "on");
   const currentTerm = new URLSearchParams(location.search).get(input.name) ?? "";

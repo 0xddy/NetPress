@@ -47,6 +47,11 @@ internal static class PluginUpdateCommands
                 }
             }
 
+            foreach (var incompatible in updater.Incompatible)
+            {
+                await runtime.Output.WriteLineAsync($"  [不兼容] {incompatible.Id} {incompatible.Current.ToNormalizedString()} → {incompatible.Latest.ToNormalizedString()}（需要 NetPress {incompatible.RequiredNetPress}，来源 {incompatible.Source}）");
+            }
+
             foreach (var observation in updater.Observations)
             {
                 var until = observation.Until.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
@@ -103,6 +108,26 @@ internal static class PluginUpdateCommands
 
             var updater = runtime.Services.GetRequiredService<IPluginUpdater>();
             return await ReportAsync(runtime, pluginId, await updater.RollbackAsync(pluginId, cancellationToken), "已回滚");
+        });
+        return command;
+    }
+
+    public static Command RestoreBundled(CommandContext context)
+    {
+        var id = new Argument<string>("id") { Description = "插件 ID" };
+        var command = new Command("restore-bundled", "恢复随附版本（切换回随附插件并移除已安装覆盖包，保留启用状态与数据）");
+        command.Arguments.Add(id);
+        command.SetAction(async (parse, cancellationToken) =>
+        {
+            await using var runtime = context.CreateRuntime(parse);
+            var pluginId = parse.GetValue(id)!;
+            if (!await runtime.EnsureShellAsync(cancellationToken))
+            {
+                return CliApp.Failed;
+            }
+
+            var updater = runtime.Services.GetRequiredService<IPluginUpdater>();
+            return await ReportAsync(runtime, pluginId, await updater.RestoreBundledAsync(pluginId, cancellationToken), "已恢复随附版本");
         });
         return command;
     }

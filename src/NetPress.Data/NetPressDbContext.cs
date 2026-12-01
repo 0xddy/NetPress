@@ -171,6 +171,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>多节点主题同步所需的共享安装记录。</summary>
     public DbSet<ThemePackageGenerationRecord> ThemePackageGenerations => Set<ThemePackageGenerationRecord>();
 
+    /// <summary>多节点插件覆盖包同步与移除收敛所需的代次记录。</summary>
+    public DbSet<PluginPackageGenerationRecord> PluginPackageGenerations => Set<PluginPackageGenerationRecord>();
+
     /// <summary>审计日志。</summary>
     public DbSet<AuditRecord> AuditLog => Set<AuditRecord>();
 
@@ -247,6 +250,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             state.Property(static s => s.Version).HasMaxLength(64).IsRequired();
             state.Property(static s => s.PreviousVersion).HasMaxLength(64);
             state.Property(static s => s.SuspendedReason).HasMaxLength(500);
+            state.Property(static s => s.ObservationFrom).HasMaxLength(64);
+            state.Property(static s => s.ObservationTo).HasMaxLength(64);
+            state.Property(static s => s.SuppressedVersion).HasMaxLength(64);
         });
 
         builder.Entity<PluginPackageRecord>(package =>
@@ -260,6 +266,26 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             package.Property(static p => p.Signer).HasMaxLength(500);
             package.Property(static p => p.Fingerprint).HasMaxLength(128);
             package.HasIndex(static p => new { p.PluginId, p.Version }).IsUnique();
+        });
+
+        builder.Entity<PluginPackageGenerationRecord>(generation =>
+        {
+            generation.ToTable("plugin_package_generations");
+            generation.HasKey(static g => g.Id);
+            generation.Property(static g => g.Id).ValueGeneratedNever();
+            generation.Property(static g => g.PluginId).HasMaxLength(100).IsRequired();
+            generation.Property(static g => g.Version).HasMaxLength(64).IsRequired();
+            generation.Property(static g => g.Sha256).HasMaxLength(64).IsRequired();
+            if (mysql)
+            {
+                generation.Property<string>("ActiveKey").HasMaxLength(165)
+                    .HasComputedColumnSql("CASE WHEN `removed` = 0 THEN CONCAT(`plugin_id`, '@', `version`) ELSE NULL END", stored: true);
+                generation.HasIndex("ActiveKey").IsUnique();
+            }
+            else
+            {
+                generation.HasIndex(static g => new { g.PluginId, g.Version }).IsUnique().HasFilter("removed = FALSE");
+            }
         });
 
         builder.Entity<ThemePackageGenerationRecord>(generation =>

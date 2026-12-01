@@ -116,7 +116,7 @@
         }
         @if (m.Homepage is { } homepage)
         {
-          <li><a href="@homepage" target="_blank" rel="noopener">@T["PluginDetailPage.VisitPluginSite"].Value</a></li>
+          <li><a href="@homepage" target="_blank" rel="noopener noreferrer">@T["PluginDetailPage.VisitPluginSite"].Value</a></li>
         }
       </ul>
       <h3>@T["PluginDetailPage.AutoUpdates"].Value</h3>
@@ -499,6 +499,52 @@
         else
         {
           <p>@T["PluginDetailPage.NoUpdatesAvailable"].Value</p>
+        }
+        @if (model.IncompatibleUpdate is { } incompatible)
+        {
+          <div class="pg-pinfo__notice">
+            <p>@T["PluginsPage.IncompatibleUpdateAvailable", model.Name, incompatible.Latest.ToNormalizedString(), incompatible.RequiredNetPress].Value</p>
+          </div>
+        }
+        @if (model.SuppressedVersion is { Length: > 0 } suppressed)
+        {
+          <div class="pg-pinfo__notice pg-pinfo__notice--error">
+            <p>@T["PluginDetailPage.SuppressedVersionNotice", suppressed].Value</p>
+          </div>
+        }
+        @if (model.CanRestoreBundled)
+        {
+          <h3>@T["PluginsPage.RestoreBundled"].Value</h3>
+          <p>
+            @T["PluginDetailPage.RestoreBundledDescription", model.BundledVersion ?? ""].Value
+            <button type="submit" form="np-plugin-actions" name="action" value="@("restore-bundled:" + Id)" class="np-btn np-btn--sm" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["PluginsPage.RestoreBundled"].Value</button>
+          </p>
+        }
+        @if (model.CanClaimSource)
+        {
+          <h3>@T["PluginDetailPage.ClaimSourceHeading"].Value</h3>
+          <p>@T["PluginsPage.UnclaimedSourceNotice"].Value</p>
+          <form method="post" action="@ActionsPath" class="pg-pinfo__claim">
+            <AntiforgeryToken />
+            <input type="hidden" name="action" value="@("claim-source:" + Id)" />
+            <input type="hidden" name="returnUrl" value="@SectionUrl("versions")" data-np-tab-return />
+            @if (model.ClaimableSources.Count == 1)
+            {
+              <input type="hidden" name="source" value="@model.ClaimableSources[0]" />
+              <button type="submit" class="np-btn np-btn--sm">@T["PluginsPage.ClaimSourceAction", model.ClaimableSources[0]].Value</button>
+            }
+            else
+            {
+              <label class="np-sr" for="np-plugin-claim-source">@T["PluginInstallPage.PluginSource"].Value</label>
+              <select class="np-select np-select--sm np-select--auto" id="np-plugin-claim-source" name="source">
+                @foreach (var source in model.ClaimableSources)
+                {
+                  <option value="@source">@source</option>
+                }
+              </select>
+              <button type="submit" class="np-btn np-btn--sm">@T["PluginDetailPage.ClaimSourceButton"].Value</button>
+            }
+          </form>
         }
         <h3>@T["PluginDetailPage.ObservationPeriod"].Value</h3>
         @if (model.ObservationUntil is { } until)

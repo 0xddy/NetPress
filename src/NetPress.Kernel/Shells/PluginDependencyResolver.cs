@@ -21,9 +21,10 @@ public static class PluginDependencyResolver
     /// <param name="catalog">已刷新的插件目录。</param>
     /// <param name="hostVersion">宿主版本。</param>
     /// <param name="warnings">告警写到这里。</param>
+    /// <param name="preferredOrigins">可选：为指定插件显式指定优先来源（如恢复随附版本时在同版本号下强制命中 <see cref="PluginOrigin.Bundled"/>）。</param>
     /// <returns>按加载顺序排列的插件。</returns>
     /// <exception cref="ShellBuildException">插件不存在、版本不满足、依赖缺失、冲突或成环。</exception>
-    public static IReadOnlyList<ResolvedPlugin> Resolve(ShellDescriptor descriptor, IPluginCatalog catalog, SemanticVersion hostVersion, ICollection<string> warnings)
+    public static IReadOnlyList<ResolvedPlugin> Resolve(ShellDescriptor descriptor, IPluginCatalog catalog, SemanticVersion hostVersion, ICollection<string> warnings, IReadOnlyDictionary<string, PluginOrigin>? preferredOrigins = null)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -38,7 +39,8 @@ public static class PluginDependencyResolver
                 throw Fail(reference.Id, $"站点描述里插件 {reference.Id} 出现了两次");
             }
 
-            selected[reference.Id] = Select(reference, catalog, warnings);
+            PluginOrigin? preferred = preferredOrigins is not null && preferredOrigins.TryGetValue(reference.Id, out var origin) ? origin : null;
+            selected[reference.Id] = Select(reference, catalog, warnings, preferred);
         }
 
         foreach (var plugin in selected.Values)
@@ -159,7 +161,7 @@ public static class PluginDependencyResolver
         (int Layer, string Id) Key(int i) => (selected[ids[i]].IsBuiltIn ? 0 : 1, ids[i]);
     }
 
-    private static PluginDescriptor Select(PluginRef reference, IPluginCatalog catalog, ICollection<string> warnings)
+    private static PluginDescriptor Select(PluginRef reference, IPluginCatalog catalog, ICollection<string> warnings, PluginOrigin? preferredOrigin = null)
     {
         var candidates = catalog.Find(reference.Id);
         if (candidates.Count == 0)
@@ -167,6 +169,24 @@ public static class PluginDependencyResolver
             var problems = catalog.Problems.Where(p => p.Message.Contains(reference.Id, StringComparison.Ordinal)).Select(static p => $"{p.Path}：{p.Message}").ToArray();
             var hint = problems.Length == 0 ? "" : $"。发现时的问题：{string.Join("；", problems)}";
             throw Fail(reference.Id, $"站点描述启用了插件 {reference}，但它没有安装{hint}");
+        }
+
+        if (preferredOrigin is { } wanted)
+        {
+            var preferredExact = candidates.FirstOrDefault(c => c.Origin == wanted && c.Version == reference.Version);
+            if (preferredExact is not null)
+            {
+                return preferredExact;
+            }
+
+            var preferredAny = candidates.FirstOrDefault(c => c.Origin == wanted);
+            if (preferredAny is not null)
+            {
+                warnings.Add($"站点描述里的插件 {reference} 按指定来源加载了 {preferredAny.Version}（{preferredAny.Origin}）");
+                return preferredAny;
+            }
+
+            throw Fail(reference.Id, $"站点描述要求按来源 {wanted} 加载插件 {reference}，但目录里没有该来源的版本");
         }
 
         var exact = candidates.FirstOrDefault(c => c.Version == reference.Version);

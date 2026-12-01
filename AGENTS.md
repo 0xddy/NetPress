@@ -41,6 +41,10 @@
   - 界面文案源语言为简体中文，禁止在代码中写死未本地化的中文；改文案后执行 `netpress i18n extract` 更新 `netpress.pot` 并补齐 `src/NetPress.Localization/Languages/netpress-en-US.po`（`LocalizationTests` 会校验）。
   - 改动 SDK 钩子或 XML 注释后执行 `netpress docs reference` 同步 `docs/reference/`。
 - **插件开发与 WordPress 移植**：优先复用现有 SDK，公共钩子表达通用宿主行为，业务与供应商细节留在插件内部（见 [公共钩子设计](docs/design/14-hooks.html#public-hook-design)、[插件开发标准](docs/design/15-plugins.html#plugin-development-standard)）。从 WordPress 复刻或移植插件按 [WordPress 插件复刻与移植手册](docs/guide/wordpress-plugin-porting.md) 执行勘察、台账与验收。
+- **官方插件市场与独立发布强约束（`plugins/marketplace.json`）**：
+  - **单一事实来源**：`plugins/` 下全部非契约插件必须在 [plugins/marketplace.json](plugins/marketplace.json) 中登记 `channel`（`marketplace` 或 `internal-dev`）与 `bundled` 标记，并同步生成 [plugins/Marketplace.Versions.g.props](plugins/Marketplace.Versions.g.props)（`python3 build/marketplace/marketplace.py sync-props`）；由 MSBuild（`NP2001`/`NP2002`/`NP2003`）与 `MarketplaceCatalogTests` 强制把关。
+  - **版本与宿主隔离**：`marketplace` 插件使用独立语义化版本（仅改 `plugins/marketplace.json` 后 `sync-props` 或直接 `bump`），禁止脱离台账在 `.csproj` / `plugin.json` 硬编码不一致版本；外部传入宿主版本统一使用 `-p:NetPressHostVersion=...`（禁止用全局 `MinVerVersionOverride` 覆写受管插件）。涉及宿主新 SDK/UI 能力时，必须同步提升对应插件 `plugin.json` 的 `requires.netpress`。
+  - **一句话检查与发布标准流程**：当用户要求「检查哪些插件需要发版」或「发布插件新版本到应用市场」时，必须先运行 `python3 build/marketplace/marketplace.py status [--online]` 依据确定性输入指纹（含插件源码、契约、引用的中央包版本与公共打包规则）输出精确清单（严禁凭记忆猜插件）；经用户确认后执行 `bump` → 容器内干净 `build + pack` 与 `build/marketplace/marketplace.py audit` → 经用户明确授权后提交 `main` 并推送无斜线、非 `v` 前缀的附注发布标签（如 `marketplace-YYYY.MM.DD.N`）触发两阶段 GitHub 发布流水线。
 - **多域名与站点 URL 契约（主题与插件）**：系统默认开启「多域名模式：跟随请求 Host」（`GeneralSettings.UrlFromRequest = true`，可在后台常规设置切换，见 [20-crosscutting.html](docs/design/20-crosscutting.html)）：
   - **主题与前端区块**：站内导航、Logo、站点标题与静态资源链接优先输出相对路径（如 `/`、`/_themes/*`、`/media/*`）；需要绝对基址时在模板使用 `site.url`，禁止硬编码数据库主域名。
   - **插件与模块公开输出**（前台页面、SEO / `canonical` / `og:url`、Sitemap、Feed、公开站点 API）：必须使用 `ISiteInfo.Current.ForPublic()`、`PublicUrl` 或 `PublicAbsolute(path)`；缓存含绝对 URL 的公开输出时，必须实时读取 `ISiteInfo.Current.UrlFromRequest`（禁止构造时一次性缓存）并按协议 + Host（`Scheme://Host`）隔离缓存键，避免跨域名串缓存。

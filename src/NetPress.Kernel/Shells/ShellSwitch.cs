@@ -19,14 +19,24 @@ public static class ShellSwitch
     /// <see cref="ShellChangeKind.BuildFailed"/>（版本为仍在服务的描述版本，带步骤与插件）、
     /// <see cref="ShellChangeKind.Conflict"/>（<see cref="ShellChangeResult.Descriptor"/> 为本节点最终生效的描述）。
     /// </returns>
-    public static async Task<ShellChangeResult> ApplyAsync(ShellHost shells, IShellDescriptorStore? store, ShellDescriptor next, CancellationToken cancellationToken = default)
+    public static Task<ShellChangeResult> ApplyAsync(ShellHost shells, IShellDescriptorStore? store, ShellDescriptor next, CancellationToken cancellationToken = default) =>
+        ApplyWithStateAsync(shells, store, next, updateMutation: null, preferredOrigins: null, cancellationToken);
+
+    /// <summary>用一份新描述重建 Shell 并保存，支持在同事务提交插件观察期/坏版本抑制状态变更以及指定优先插件来源。</summary>
+    internal static async Task<ShellChangeResult> ApplyWithStateAsync(
+        ShellHost shells,
+        IShellDescriptorStore? store,
+        ShellDescriptor next,
+        Plugins.PluginUpdateStateMutation? updateMutation,
+        IReadOnlyDictionary<string, Plugins.PluginOrigin>? preferredOrigins,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(shells);
         ArgumentNullException.ThrowIfNull(next);
         ShellReloadResult result;
         try
         {
-            result = await shells.ReloadAsync(next, store, cancellationToken);
+            result = await shells.ReloadAsync(next, store, cancellationToken, updateMutation, preferredOrigins);
         }
         catch (ShellDescriptorConflictException exception) when (store is not null)
         {

@@ -12,8 +12,8 @@ internal static class PackageSync
     /// <param name="synchronizers">宿主容器里登记的全部同步器（可能也含插件安装器）。</param>
     /// <param name="logger">日志。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>完成。</returns>
-    public static async Task RunAsync(IPluginInstaller? installer, IEnumerable<IPackageSynchronizer>? synchronizers, ILogger logger, CancellationToken cancellationToken)
+    /// <returns>各同步器本次实际拉取或清理的条目。</returns>
+    public static async Task<IReadOnlyList<string>> RunAsync(IPluginInstaller? installer, IEnumerable<IPackageSynchronizer>? synchronizers, ILogger logger, CancellationToken cancellationToken)
     {
         var ordered = new List<IPackageSynchronizer>();
         if (installer is not null)
@@ -30,16 +30,19 @@ internal static class PackageSync
             }
         }
 
+        var changed = new List<string>();
         foreach (var synchronizer in ordered)
         {
             try
             {
-                await synchronizer.SyncAsync(cancellationToken);
+                changed.AddRange(await synchronizer.SyncAsync(cancellationToken));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 ShellLog.PackageSyncFailed(logger, synchronizer.GetType().Name, ex.Message);
             }
         }
+
+        return changed;
     }
 }

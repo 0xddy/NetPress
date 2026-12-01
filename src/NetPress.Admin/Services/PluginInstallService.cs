@@ -1,13 +1,28 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Http;
 using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
 using NetPress.UI;
+using NuGet.Versioning;
 
 namespace NetPress.Admin.Services;
+
+/// <summary>浏览卡片对应的本地安装与启用状态。</summary>
+/// <param name="HasLocal">本地已存在（已安装包或随附/开发副本）。</param>
+/// <param name="Enabled">当前站点已启用。</param>
+/// <param name="Origin">本地来源；未在本地目录时为 <see langword="null"/>。</param>
+/// <param name="LocalVersion">本地版本；不存在时为 <see langword="null"/>。</param>
+/// <param name="HasUpdate">已启用且候选版本或已检出更新高于当前运行版本。</param>
+public sealed record PluginCardLocalState(
+    bool HasLocal,
+    bool Enabled,
+    PluginOrigin? Origin,
+    string? LocalVersion,
+    bool HasUpdate);
 
 /// <summary>「添加插件」页（35 P20）三种装法（从插件源、上传、从地址）共用的一套选项：版本、装完启用、查漏洞库、强制、期望哈希。</summary>
 public sealed class PluginInstallInput
@@ -82,9 +97,17 @@ public sealed class PluginInstallOutcome
 /// 整理成页面要展示的东西；勾了「装完启用」就接着调 <see cref="ShellChanges.EnablePluginAsync"/> 重建站点运行时。
 /// 判定与 <c>POST /admin/plugins/install</c>、<c>install-from-source</c>、<c>install-from-url</c> 一致。装上了写一条审计（<see cref="AdminAuditTrail"/>，审计模块没启用就跳过）。
 /// </summary>
-public sealed class PluginInstallService(IPluginInstaller installer, IOptions<PluginOptions> options, ShellChanges changes, AdminContext admin, AdminAuditTrail audit, IStringLocalizer translator)
+public sealed class PluginInstallService(
+    IPluginInstaller installer,
+    IPluginCatalog catalog,
+    IPluginUpdater updater,
+    IOptions<PluginOptions> options,
+    ShellChanges changes,
+    AdminContext admin,
+    AdminAuditTrail audit,
+    IStringLocalizer translator)
 {
-    /// <summary>审计里能被「强制」越过的发现代码；签名、哈希与包结构类不在其中。</summary>
+    /// <summary>审计里能被「强制」越过的发现代码；签名、哈希、包身份不匹配与包结构类不在其中。</summary>
     private static readonly HashSet<string> Forceable = new(StringComparer.Ordinal)
     {
         "host-version", "dependency-missing", "dependency-version", "conflict", "sdk-version", "vulnerability",
@@ -96,30 +119,63 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
     /// <summary>不可变部署模式：不能在运行期安装插件。</summary>
     public bool Immutable => !options.Value.AllowRuntimeInstall;
 
-    /// <summary>配置了插件源。</summary>
-    public bool HasSources => options.Value.Sources.Count > 0;
+    /// <summary>存在生效的插件源（含默认官方应用市场源）。</summary>
+    public bool HasSources => options.Value.ResolveEffectiveSources().Count > 0;
 
-    /// <summary>源下拉的选项：「全部源」加每个源。</summary>
+    /// <summary>是否存在支持无关键词默认浏览的应用市场源。</summary>
+    /// <param name="source">可选源名；空为全部生效源。</param>
+    /// <returns>存在可浏览源时为 <see langword="true"/>。</returns>
+    public bool HasBrowseableSources(string? source = null) => installer.HasBrowseableSources(Trimmed(source ?? ""));
+
+    /// <summary>指定源是否为应用市场源。</summary>
+    /// <param name="source">源名。</param>
+    /// <returns>是市场源返回 <see langword="true"/>。</returns>
+    public bool IsMarketplaceSource(string? source) =>
+        !string.IsNullOrWhiteSpace(source)
+        && options.Value.ResolveEffectiveSources().Any(s => string.Equals(s.Name, source, StringComparison.Ordinal) && s.IsMarketplace);
+
+    /// <summary>源下拉的选项：「全部源」加每个生效源。</summary>
     /// <returns>选项。</returns>
     public IReadOnlyList<NpOption> Sources() =>
-        [new NpOption("", translator["PluginInstall.AllSources"].Value), .. options.Value.Sources.Select(static s => new NpOption(s.Name, s.Name))];
+        [new NpOption("", translator["PluginInstall.AllSources"].Value), .. options.Value.ResolveEffectiveSources().Select(static s => new NpOption(s.Name, s.Name))];
 
-    /// <summary>在插件源里搜索；给了源名只留这个源的结果。</summary>
+    /// <summary>获取市场源声明的分类清单。</summary>
+    /// <param name="source">源名；空为全部生效市场源。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>分类列表。</returns>
+    public Task<IReadOnlyList<MarketplaceCategoryInfo>> GetCategoriesAsync(string? source, CancellationToken cancellationToken) =>
+        HasSources ? installer.GetCategoriesAsync(Trimmed(source ?? ""), cancellationToken) : Task.FromResult<IReadOnlyList<MarketplaceCategoryInfo>>([]);
+
+    /// <summary>获取单个插件在指定市场源中的完整详情。</summary>
+    /// <param name="source">市场源名称。</param>
+    /// <param name="id">插件 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>市场详情；不存在或非市场源返回 <see langword="null"/>。</returns>
+    public Task<MarketplacePluginDetail?> GetMarketplaceDetailAsync(string source, string id, CancellationToken cancellationToken) =>
+        installer.GetMarketplaceDetailAsync(source, id, cancellationToken);
+
+    /// <summary>在插件源里搜索；给了源名先按源过滤再发网络请求。</summary>
     /// <param name="query">关键词。</param>
     /// <param name="source">源名；空为全部。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>包列表。</returns>
-    public async Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(string query, string? source, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(string query, string? source, CancellationToken cancellationToken) =>
+        SearchAsync(query, source, category: null, cancellationToken);
+
+    /// <summary>在插件源里按源与分类搜索或浏览。</summary>
+    /// <param name="query">关键词（市场源允许空串）。</param>
+    /// <param name="source">源名；空为全部生效源。</param>
+    /// <param name="category">分类标识；空为全部分类。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>包列表。</returns>
+    public async Task<IReadOnlyList<PluginPackageInfo>> SearchAsync(string query, string? source, string? category, CancellationToken cancellationToken)
     {
         if (!HasSources)
         {
             return [];
         }
 
-        var packages = await installer.SearchAsync(query ?? "", 24, cancellationToken);
-        return source is { Length: > 0 }
-            ? [.. packages.Where(p => string.Equals(p.Source, source, StringComparison.Ordinal))]
-            : packages;
+        return await installer.SearchAsync(query ?? "", 24, Trimmed(source ?? ""), Trimmed(category ?? ""), cancellationToken);
     }
 
     /// <summary>已安装的某个包的版本；没装为 <see langword="null"/>。</summary>
@@ -132,6 +188,53 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
     /// <param name="id">插件 ID。</param>
     /// <returns>启用了为 <see langword="true"/>。</returns>
     public bool IsEnabled(string id) => admin.Descriptor.Plugins.Any(p => string.Equals(p.Id, id, StringComparison.Ordinal));
+
+    /// <summary>综合已安装包、随附插件与当前站点描述判断浏览卡片对应的本地状态，避免已启用的随附插件显示「立即安装」绕过更新器。</summary>
+    /// <param name="id">插件 ID。</param>
+    /// <param name="candidateVersion">源上候选版本号。</param>
+    /// <returns>本地状态。</returns>
+    public PluginCardLocalState DescribeLocalState(string id, string? candidateVersion)
+    {
+        var enabledRef = admin.Descriptor.Plugins.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.Ordinal));
+        var candidates = catalog.Find(id);
+        var installed = installer.Installed().FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+
+        if (enabledRef.Id is not null)
+        {
+            var matched = candidates.FirstOrDefault(c => c.Version == enabledRef.Version) ?? (candidates.Count > 0 ? candidates[0] : null);
+            var hasUpdate = updater.Available.Any(u => string.Equals(u.Id, id, StringComparison.Ordinal))
+                || (candidateVersion is { Length: > 0 }
+                    && SemanticVersion.TryParse(candidateVersion, out var candidate)
+                    && candidate > enabledRef.Version);
+            return new PluginCardLocalState(
+                HasLocal: true,
+                Enabled: true,
+                Origin: matched?.Origin ?? (installed is not null ? PluginOrigin.Installed : null),
+                LocalVersion: enabledRef.Version.ToNormalizedString(),
+                HasUpdate: hasUpdate);
+        }
+
+        if (installed is not null)
+        {
+            return new PluginCardLocalState(true, false, PluginOrigin.Installed, installed.Version, false);
+        }
+
+        if (candidates.Count > 0)
+        {
+            return new PluginCardLocalState(true, false, candidates[0].Origin, candidates[0].Version.ToNormalizedString(), false);
+        }
+
+        return new PluginCardLocalState(false, false, null, null, false);
+    }
+
+    /// <summary>清洗外部展示链接：仅放行不含用户信息的 <c>http://</c> / <c>https://</c> 绝对地址。</summary>
+    /// <param name="value">原始地址。</param>
+    /// <returns>安全地址；非法为 <see langword="null"/>。</returns>
+    public static string? SafeExternalUrl(string? value)
+    {
+        var safe = UrlSafety.TrySafeLink(value, allowRelative: false, allowMailtoTel: false);
+        return safe is not null && Uri.TryCreate(safe, UriKind.Absolute, out var uri) && string.IsNullOrEmpty(uri.UserInfo) ? safe : null;
+    }
 
     /// <summary>从表单读一套选项（复选框没勾就不提交，所以缺省是关）。</summary>
     /// <param name="form">表单。</param>

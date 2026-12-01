@@ -95,6 +95,42 @@ public sealed class SqliteTests : IAsyncDisposable
         await 文章形式的真实接口与并发首次分配();
     }
 
+    [Fact]
+    public Task 双节点随附升级_持久观察期熔断抑制_恢复随附与共享库回滚()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"netpress-dualnode-{Guid.NewGuid():N}.db");
+        return RunAsync(dbPath, Ct);
+
+        static async Task RunAsync(string path, CancellationToken ct)
+        {
+            try
+            {
+                await PluginMarketplaceDualNodeAssertions.双节点随附升级_持久观察期熔断抑制_恢复随附与共享库回滚(
+                    new SqliteDatabaseProvider(),
+                    $"Data Source={path}",
+                    ct);
+            }
+            finally
+            {
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                foreach (var suffix in new[] { "", "-wal", "-shm" })
+                {
+                    var file = path + suffix;
+                    if (File.Exists(file))
+                    {
+                        try
+                        {
+                            File.Delete(file);
+                        }
+                        catch (IOException)
+                        {
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static async Task 文章形式的真实接口与并发首次分配()
     {
         await using var fixture = new ShellFixture();

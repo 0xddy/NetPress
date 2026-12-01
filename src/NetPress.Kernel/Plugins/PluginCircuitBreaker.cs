@@ -149,7 +149,7 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
             var descriptor = shells.Current.Descriptor;
             if (descriptor.Plugins.Any(p => p.Id == pluginId))
             {
-                await states.SaveAsync(state with { SuspendedAt = null, SuspendedReason = null }, cancellationToken);
+                await states.ClearSuspensionAsync(pluginId, cancellationToken);
                 return new PluginUpdateResult(true, "已经在站点描述里，只清掉了暂停标记", state.Version, state.Version, "resumed");
             }
 
@@ -307,13 +307,13 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
             return new PluginUpdateResult(false, $"自动暂停已关闭（Plugins:AutoSuspend=false），{pluginId} 只记告警（原因：{reason}）", plugin.Context.Version, Code: "auto-suspend-disabled");
         }
 
-        // 更新后的观察期内：回滚而不是停用
-        if (updater.FindObservation(pluginId) is { } observation && (expectedShell is null || updater is PluginUpdater))
+        // 更新后的观察期内（从持久化状态读取权威观察记录，跨重启与双节点一致）：回滚并抑制坏版本而不是停用
+        if (await updater.FindObservationAsync(pluginId, cancellationToken) is { } observation && (expectedShell is null || updater is PluginUpdater))
         {
             PluginLog.RollingBackAfterFault(logger, pluginId, observation.To, observation.From, reason);
             var rolled = expectedShell is null
                 ? await updater.RollbackAsync(pluginId, cancellationToken)
-                : await ((PluginUpdater)updater).RollbackAsync(pluginId, expectedShell, cancellationToken);
+                : await ((PluginUpdater)updater).RollbackAsync(pluginId, expectedShell, cancellationToken, suppressFaultyVersion: true);
             if (rolled.Code == "superseded")
                 return rolled;
             if (rolled.Succeeded)

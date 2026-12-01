@@ -75,6 +75,29 @@ public sealed class PostgreSqlTests : IAsyncLifetime
     public Task 并发入队保留唯一任务并释放终态占位() =>
         JobDeduplicationAssertions.并发入队保留唯一任务并释放终态占位(new PostgreSqlDatabaseProvider(), GetConnectionString(), Ct);
 
+    [Fact]
+    public async Task 双节点随附升级_持久观察期熔断抑制_恢复随附与共享库回滚()
+    {
+        var baseConn = GetConnectionString();
+        var builder = new NpgsqlConnectionStringBuilder(baseConn) { Pooling = false };
+        var dbName = $"np_dual_{Guid.NewGuid():N}";
+        var adminConn = _admin ?? new NpgsqlConnectionStringBuilder(baseConn) { Database = "postgres", Pooling = false }.ConnectionString;
+        await ExecuteAsync(adminConn, $"CREATE DATABASE \"{dbName}\"", Ct);
+        try
+        {
+            builder.Database = dbName;
+            await PluginMarketplaceDualNodeAssertions.双节点随附升级_持久观察期熔断抑制_恢复随附与共享库回滚(
+                new PostgreSqlDatabaseProvider(),
+                builder.ConnectionString,
+                Ct);
+        }
+        finally
+        {
+            NpgsqlConnection.ClearAllPools();
+            await ExecuteAsync(adminConn, $"DROP DATABASE IF EXISTS \"{dbName}\" WITH (FORCE)", CancellationToken.None);
+        }
+    }
+
     private string GetConnectionString()
     {
         if (_connectionString is null)

@@ -198,6 +198,17 @@ public static class AdminPaths
     /// <returns>地址。</returns>
     public static string PluginDetail(string id) => "/admin/plugins/" + id;
 
+    /// <summary>应用市场插件详情（未安装插件独立只读详情与厚窗）。</summary>
+    /// <param name="source">插件源名。</param>
+    /// <param name="id">插件 ID。</param>
+    /// <param name="version">可选目标版本。</param>
+    /// <returns>地址。</returns>
+    public static string PluginMarketplaceDetail(string source, string id, string? version = null)
+    {
+        var path = $"/admin/plugins/marketplace/{Uri.EscapeDataString(source)}/{Uri.EscapeDataString(id)}";
+        return string.IsNullOrWhiteSpace(version) ? path : path + "?version=" + Uri.EscapeDataString(version);
+    }
+
     /// <summary>主题列表。</summary>
     public const string Themes = "/admin/themes";
 

@@ -127,7 +127,8 @@ async function install(button: HTMLElement): Promise<void> {
       {
         action: `install:${id}`,
         source: button.dataset["npSource"] ?? "",
-        version: "",
+        version: button.dataset["npVersion"] ?? "",
+        sha256: button.dataset["npSha256"] ?? "",
         audit: "1",
       },
       button.dataset["npForm"] ?? "np-plugin-actions",

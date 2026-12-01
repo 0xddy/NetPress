@@ -39,4 +39,37 @@ public interface IPluginPackageStore
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>是否删掉了至少一个。</returns>
     Task<bool> RemoveAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default);
+
+    /// <summary>更新已存包的来源字段（用于管理员将历史 <c>upload</c> 包显式认领到命名源）。</summary>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <param name="version">版本。</param>
+    /// <param name="source">新的命名源名称。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>是否更新到对应行。</returns>
+    Task<bool> UpdateSourceAsync(string pluginId, string version, string source, CancellationToken cancellationToken = default) => Task.FromResult(false);
+}
+
+/// <summary>多节点共享插件包的代次历史（防止备份恢复误删本地包，并在覆盖包明确移除后触发其他节点清理收敛）。</summary>
+public interface IPluginPackageSyncHistory
+{
+    /// <summary>确认共享库当前存在指定插件版本及摘要，返回其活动代次标识；不存在返回 <see langword="null"/>。</summary>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <param name="version">规范化版本号。</param>
+    /// <param name="sha256">包文件 SHA-256。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>活动代次标识。</returns>
+    Task<Guid?> ObservePluginAsync(string pluginId, string version, string sha256, CancellationToken cancellationToken = default);
+
+    /// <summary>确认指定代次已在当前共享库被明确移除，且该版本当前已不再存在于共享库中。</summary>
+    /// <param name="pluginId">插件 ID。</param>
+    /// <param name="version">规范化版本号。</param>
+    /// <param name="generation">本地标记记录的代次标识。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>确认已移除时为 <see langword="true"/>。</returns>
+    Task<bool> WasPluginRemovedAsync(string pluginId, string version, Guid generation, CancellationToken cancellationToken = default);
+
+    /// <summary>返回共享插件包代次表的确定性变更令牌（用于 <c>ShellDescriptorWatcher</c> 独立检测包增删变化）；尚未建表时返回 <see langword="null"/>。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>确定性令牌。</returns>
+    Task<string?> GetPluginGenerationTokenAsync(CancellationToken cancellationToken = default);
 }

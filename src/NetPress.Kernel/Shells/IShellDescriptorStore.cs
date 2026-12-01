@@ -21,6 +21,16 @@ public interface IShellDescriptorStore
     /// <returns>完成任务。</returns>
     /// <exception cref="ShellDescriptorConflictException">版本号不连续：别人先改了。</exception>
     Task SaveAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default);
+
+    /// <summary>是否支持在同一数据库事务内原子提交站点描述与插件更新状态变更（观察期/坏版本抑制）。</summary>
+    bool SupportsAtomicPluginStateMutation => false;
+
+    /// <summary>保存站点描述并（在支持时）同事务提交插件观察期/坏版本抑制状态变更。</summary>
+    /// <param name="descriptor">描述。</param>
+    /// <param name="updateMutation">可选的插件更新状态变更。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task SaveAsync(ShellDescriptor descriptor, Plugins.PluginUpdateStateMutation? updateMutation, CancellationToken cancellationToken = default) =>
+        SaveAsync(descriptor, cancellationToken);
 }
 
 /// <summary>保存站点描述时版本号不连续：另一个进程或实例先改了，调用方应重新读取再改。</summary>

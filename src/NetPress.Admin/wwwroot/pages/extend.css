@@ -88,8 +88,16 @@
 .pg-cards { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 10px; }
 .pg-card { display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; width: calc(50% - 8px); overflow: hidden; border: 1px solid var(--npa-black-a10); border-radius: var(--npa-r-lg); background: var(--npa-surface); }
 .pg-card__top { position: relative; min-height: 135px; padding: 16px; }
-.pg-card__icon { position: absolute; top: 20px; left: 20px; width: 128px; height: 128px; display: flex; align-items: center; justify-content: center; background: var(--npa-gray-75); box-shadow: inset 0 0 10px rgba(167, 170, 173, 0.15); color: var(--npa-border); }
-.pg-card__name { margin: 0 140px 16px 148px; color: var(--npa-text-heading); font-size: 18px; line-height: 1.3; font-weight: var(--npa-fw-semibold); }
+.pg-card__icon { position: absolute; top: 20px; left: 20px; width: 128px; height: 128px; display: flex; align-items: center; justify-content: center; background: var(--npa-gray-75); box-shadow: inset 0 0 10px rgba(167, 170, 173, 0.15); color: var(--npa-border); overflow: hidden; }
+.pg-card__icon > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pg-card__name { margin: 0 140px 8px 148px; color: var(--npa-text-heading); font-size: 18px; line-height: 1.3; font-weight: var(--npa-fw-semibold); }
+.pg-card__badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 140px 10px 148px; }
+.pg-filter__cats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; padding: 0; list-style: none; }
+.pg-filter__cats a { display: inline-flex; align-items: center; padding: 4px 10px; border: 1px solid var(--npa-border); border-radius: var(--npa-r-md); background: var(--npa-surface); color: var(--npa-text-2); font-size: var(--npa-fs-sm); text-decoration: none; }
+:where(.np-app) .pg-filter__cats a { color: var(--npa-text-2); text-decoration: none; }
+:where(.np-app) .pg-filter__cats a:hover, :where(.np-app) .pg-filter__cats a:focus-visible { border-color: var(--npa-accent); color: var(--npa-accent); }
+:where(.np-app) .pg-filter__cats a.is-current { border-color: var(--npa-accent); background: var(--npa-accent-soft-2); color: var(--npa-accent); font-weight: var(--npa-fw-semibold); }
+.pg-install__banner { margin-top: 12px; }
 .pg-card__actions { position: absolute; top: 20px; right: 20px; width: 120px; margin: 0; padding: 0; list-style: none; text-align: right; }
 .pg-card__actions > li { margin-bottom: 10px; }
 .pg-card__installed { cursor: default; }
@@ -167,7 +175,11 @@
 .pg-pinfo__back { margin: 9px 0 10px; }
 :where(.np-app) .pg-pinfo__back a { text-decoration: none; }
 .pg-pinfo { margin-top: 4px; border: 1px solid var(--npa-border); background: var(--npa-surface); box-shadow: var(--npa-shadow-1); }
-.pg-pinfo__title { display: flex; align-items: center; min-height: 56px; padding: 0 26px; background: var(--npa-surface-subtle); }
+.pg-pinfo__title { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 26px; background: var(--npa-surface-subtle); }
+.pg-pinfo__icon { width: 36px; height: 36px; border-radius: var(--npa-r-sm); object-fit: cover; flex: 0 0 auto; }
+.pg-pinfo__notes { margin: 1em 0; padding: 12px 14px; border: 1px solid var(--npa-gray-150); border-radius: var(--npa-r-sm); background: var(--npa-surface-subtle); color: var(--npa-text); font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.pg-pinfo__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pg-pinfo__claim { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .pg-pinfo__title .np-h1 { margin: 0; padding: 0; overflow: hidden; color: var(--npa-text-heading); font-size: 22px; line-height: 2.4; font-weight: var(--npa-fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
 .pg-pinfo__tabs { min-height: 36px; padding: 0 16px; border-bottom: 1px solid var(--npa-gray-150); background: var(--npa-surface-subtle); font-size: 0; }
 .pg-pinfo__tabs > a { position: relative; display: inline-block; height: 18px; margin: 0; padding: 9px 10px; font-size: var(--npa-fs-lg); line-height: 1.3; text-decoration: none; }

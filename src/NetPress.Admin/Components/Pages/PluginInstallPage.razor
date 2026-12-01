@@ -9,6 +9,7 @@
    （正在安装… → 已安装！→ 启用），「更多详情」开详情窗。没有脚本时 ?tab=、?install= 的链接与对话框照常。 *@
 @page "/admin/plugins/add"
 @inherits AdminPage
+@using NetPress.Kernel.Packages
 @using NetPress.Kernel.Plugins
 @inject PluginInstallService Install
 <PageTitle>@T["PluginInstallPage.InstallPlugins"].Value · @Admin.Site.Name</PageTitle>
@@ -108,14 +109,29 @@
       {
         <input type="hidden" name="source" value="@_source" />
       }
+      @if (_category.Length > 0)
+      {
+        <input type="hidden" name="category" value="@_category" />
+      }
       <label for="np-install-q">@T["PluginInstallPage.SearchPlugins"].Value</label>
       <input class="np-input" id="np-install-q" type="search" name="q" value="@_query"
              data-np-live-search data-np-live-delay="1000" data-np-live-min="2"
-             data-np-live-target=".pg-install__intro|.pg-filter__links|.pg-install__results" data-np-live-loading=".pg-install__results"
+             data-np-live-target=".pg-install__intro|.pg-filter__links|.pg-filter__cats|.pg-install__results" data-np-live-loading=".pg-install__results"
              data-np-live-found="@T["PluginInstallPage.PluginsFoundD"].Value" data-np-live-none="@T["PluginInstallPage.YouDoNotHaveAnyPluginsYet"].Value" />
       <button type="submit" class="np-btn np-btn--sm">@T["PluginInstallPage.SearchPlugins"].Value</button>
     </form>
   </div>
+  @if (_categories.Count > 0)
+  {
+    <ul class="pg-filter__cats" aria-label="@T["PluginDetailPage.Category"].Value">
+      <li><a href="@CategoryUrl("")" class="@(_category.Length == 0 ? "is-current" : null)" aria-current="@(_category.Length == 0 ? "page" : null)">@T["PatternsPanel.All"].Value</a></li>
+      @foreach (var category in _categories)
+      {
+        var currentCategory = string.Equals(category.Id, _category, StringComparison.OrdinalIgnoreCase);
+        <li><a href="@CategoryUrl(category.Id)" class="@(currentCategory ? "is-current" : null)" aria-current="@(currentCategory ? "page" : null)">@category.Name</a></li>
+      }
+    </ul>
+  }
 
   @* 结果区：即时搜索整块换掉它；搜索中（is-loading）藏起卡片、露出转圈（WordPress 的 .loading-content） *@
   <div class="pg-install__results" data-np-live-count="@_results.Count">
@@ -123,6 +139,12 @@
   @if (!Install.HasSources)
   {
     <p class="pg-install__none">@((MarkupString)T["PluginInstallPage.NoPluginSourcesConfiguredYouCanAlsoAHrefUpload", WebUtility.HtmlEncode(TabUrl("upload"))].Value)</p>
+  }
+  else if (_browseUnavailable)
+  {
+    <NpBanner Tone="NpTone.Warning" Title="@T["PluginMarketplace.SourceTemporarilyUnavailable"].Value" class="pg-install__banner">
+      @((MarkupString)T["PluginMarketplace.SourceUnavailableHint", WebUtility.HtmlEncode(TabUrl("upload"))].Value)
+    </NpBanner>
   }
   else if (_searched && _results.Count == 0)
   {
@@ -134,34 +156,83 @@
     <div class="pg-cards">
       @foreach (var package in _results)
       {
-        var installed = Install.InstalledVersion(package.Id);
-        var enabled = installed is not null && Install.IsEnabled(package.Id);
+        var local = Install.DescribeLocalState(package.Id, package.Version);
+        var isMarketplace = Install.IsMarketplaceSource(package.Source);
+        var detailUrl = local.HasLocal
+            ? AdminPaths.PluginDetail(package.Id)
+            : isMarketplace
+                ? AdminPaths.PluginMarketplaceDetail(package.Source, package.Id, package.Version)
+                : null;
         var title = package.Title is { Length: > 0 } t ? t : package.Id;
         var nameVersion = title + " " + package.Version;
         <div class="pg-card" data-np-card>
           <div class="pg-card__top">
-            <span class="pg-card__icon" aria-hidden="true"><NpIcon Name="plugins" Filled Size="60" /></span>
-            <h3 class="pg-card__name">
-              @if (installed is not null)
+            <span class="pg-card__icon" aria-hidden="true">
+              @if (package.IconUrl is { Length: > 0 } iconUrl)
               {
-                <a href="@AdminPaths.PluginDetail(package.Id)" data-np-plugin-modal data-title="@title">@title</a>
+                <img src="@iconUrl" alt="" width="128" height="128" loading="lazy" />
+              }
+              else
+              {
+                <NpIcon Name="plugins" Filled Size="60" />
+              }
+            </span>
+            <h3 class="pg-card__name">
+              @if (detailUrl is not null)
+              {
+                <a href="@detailUrl" data-np-plugin-modal data-title="@title">@title</a>
               }
               else
               {
                 @title
               }
             </h3>
+            @if (package.Verified || package.Featured || !package.HostCompatible)
+            {
+              <div class="pg-card__badges">
+                @if (package.Verified)
+                {
+                  <NpBadge Tone="NpTone.Info">@T["PluginMarketplace.Verified"].Value</NpBadge>
+                }
+                @if (package.Featured)
+                {
+                  <NpBadge Tone="NpTone.Success">@T["PluginMarketplace.Featured"].Value</NpBadge>
+                }
+                @if (!package.HostCompatible)
+                {
+                  <NpBadge Tone="NpTone.Warning">@T["PluginMarketplace.RequiresNewerHost"].Value</NpBadge>
+                }
+              </div>
+            }
             <ul class="pg-card__actions">
-              @if (installed is null)
+              @if (!local.HasLocal)
               {
-                @* 照 WordPress .install-now：有脚本时 Ajax 装（缺省选项），装完换成下面藏着的「启用」；没有脚本时去带选项的安装对话框 *@
-                <li><a class="np-btn np-btn--sm pg-card__btn" href="@InstallUrl(package.Id)" role="button" aria-label="@T["Plugins.InstallNowNamed", nameVersion].Value"
-                       data-np-plugin-install="@package.Id" data-name="@nameVersion" data-np-source="@package.Source"><span class="pg-card__btn-icon" aria-hidden="true"><NpIcon Name="refresh" Size="16" Filled class="pg-card__icon-update" /><NpIcon Name="check" Size="16" class="pg-card__icon-done" /></span><span data-np-button-text>@T["PluginInstallPage.InstallNow"].Value</span></a></li>
-                <li hidden="@true" data-np-plugin-activate-item><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + package.Id)" class="np-btn np-btn--sm np-btn--primary" aria-label="@T["PluginInstallPage.Activate", title].Value" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value" data-np-plugin-activate>@T["DiscussionSettingsPage.Activate"].Value</button></li>
+                @if (package.HostCompatible)
+                {
+                  @* 照 WordPress .install-now：有脚本时 Ajax 装（绑定 source + version + sha256），装完换成下面藏着的「启用」；没有脚本时去带选项的安装对话框 *@
+                  <li><a class="np-btn np-btn--sm pg-card__btn" href="@InstallUrl(package)" role="button" aria-label="@T["Plugins.InstallNowNamed", nameVersion].Value"
+                         data-np-plugin-install="@package.Id" data-name="@nameVersion" data-np-source="@package.Source" data-np-version="@package.Version" data-np-sha256="@(package.Sha256 ?? "")"><span class="pg-card__btn-icon" aria-hidden="true"><NpIcon Name="refresh" Size="16" Filled class="pg-card__icon-update" /><NpIcon Name="check" Size="16" class="pg-card__icon-done" /></span><span data-np-button-text>@T["PluginInstallPage.InstallNow"].Value</span></a></li>
+                  <li hidden="@true" data-np-plugin-activate-item><button type="submit" form="np-plugin-actions" name="action" value="@("enable:" + package.Id)" class="np-btn np-btn--sm np-btn--primary" aria-label="@T["PluginInstallPage.Activate", title].Value" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value" data-np-plugin-activate>@T["DiscussionSettingsPage.Activate"].Value</button></li>
+                }
+                else
+                {
+                  <li><span class="np-btn np-btn--sm pg-card__installed" aria-disabled="true">@T["PluginMarketplace.IncompatibleShort"].Value</span></li>
+                }
+                @if (detailUrl is not null)
+                {
+                  <li><a href="@detailUrl" aria-label="@T["PluginInstallPage.MoreInformationAbout", nameVersion].Value" data-np-plugin-modal data-title="@title">@T["PluginInstallPage.MoreDetails"].Value</a></li>
+                }
               }
-              else if (enabled)
+              else if (local.Enabled)
               {
-                <li><span class="np-btn np-btn--sm pg-card__installed" aria-disabled="true">@T["PluginDetailPage.Active"].Value</span></li>
+                @if (local.HasUpdate)
+                {
+                  <li><a class="np-btn np-btn--sm np-btn--primary" href="@AdminPaths.PluginDetail(package.Id)">@T["PluginInstallPage.GoToUpdate"].Value</a></li>
+                }
+                else
+                {
+                  <li><span class="np-btn np-btn--sm pg-card__installed" aria-disabled="true">@T["PluginDetailPage.Active"].Value</span></li>
+                }
                 <li><a href="@AdminPaths.PluginDetail(package.Id)" aria-label="@T["PluginInstallPage.MoreInformationAbout", nameVersion].Value" data-np-plugin-modal data-title="@title">@T["PluginInstallPage.MoreDetails"].Value</a></li>
               }
               else
@@ -186,9 +257,9 @@
             <div class="pg-card__source"><strong>@T["PluginInstallPage.PluginSource"].Value</strong>@package.Source</div>
             <div class="pg-card__id"><code>@package.Id</code></div>
             <div class="pg-card__state">
-              @if (installed is not null)
+              @if (local.HasLocal && local.LocalVersion is { Length: > 0 } localVersion)
               {
-                <span class="pg-card__ok">@T["PluginInstallPage.InstalledVersion", installed].Value</span>
+                <span class="pg-card__ok">@(local.Origin == PluginOrigin.Bundled ? T["PluginInstallPage.BundledVersion", localVersion].Value : T["PluginInstallPage.InstalledVersion", localVersion].Value)</span>
               }
             </div>
           </div>
@@ -204,14 +275,21 @@
   @if (_outcome is null && _installing is { } picked)
   {
     var pickedName = picked.Title is { Length: > 0 } name ? name : picked.Id;
+    var pickedSource = Install.Sources().Any(s => s.Value.Length > 0 && string.Equals(s.Value, picked.Source, StringComparison.Ordinal))
+        ? picked.Source
+        : _source;
     <div class="pg-scrim">
       <NpDialog Id="np-install-pick" Open Title="@T["PluginInstallPage.Install", pickedName].Value" Sub="@(picked.Id + " · " + picked.Source)">
         <ChildContent>
           <input type="hidden" name="id" value="@picked.Id" />
-          <input type="hidden" name="source" value="@_source" />
+          <input type="hidden" name="source" value="@pickedSource" />
           <input type="hidden" name="q" value="@_query" />
+          @if (_category.Length > 0)
+          {
+            <input type="hidden" name="category" value="@_category" />
+          }
           <NpInput Id="np-install-version" Name="version" Label="@T["PluginDetailPage.Version"].Value" Value="@picked.Version" Mono Help="@T["PluginInstallPage.LeaveEmptyToInstallTheLatestStableVersion"].Value" />
-          <NpInput Id="np-install-sha" Name="sha256" Label="@T["PluginInstallPage.ExpectedSHA"].Value" Mono Placeholder="@T["PluginInstallPage.CanBeLeftEmpty"].Value" />
+          <NpInput Id="np-install-sha" Name="sha256" Label="@T["PluginInstallPage.ExpectedSHA"].Value" Value="@(picked.Sha256 ?? "")" Mono Placeholder="@T["PluginInstallPage.CanBeLeftEmpty"].Value" />
           <div class="np-choice-list">
             <NpCheckbox Name="enable" SubmitValue="1" Value="true" Text="@T["PluginInstallPage.ActivateAfterInstall"].Value" />
             <NpCheckbox Name="audit" SubmitValue="1" Value="true" Text="@T["PluginInstallPage.CheckTheVulnerabilityDatabase"].Value" />
@@ -351,14 +429,19 @@
 }
 
 @code {
+    private static readonly TimeSpan DefaultBrowseBudget = TimeSpan.FromSeconds(5);
+
     private readonly List<PluginPackageInfo> _results = [];
+    private readonly List<MarketplaceCategoryInfo> _categories = [];
 
     private bool _immutable;
     private bool _searched;
+    private bool _browseUnavailable;
     private bool _forced;
     private string _tab = "source";
     private string _query = "";
     private string _source = "";
+    private string _category = "";
     private string? _posted;
     private PluginPackageInfo? _installing;
     private PluginInstallOutcome? _outcome;
@@ -374,11 +457,13 @@
 
         _immutable = Install.Immutable;
         var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        var isGet = !string.Equals(HttpContext?.Request.Method, "POST", StringComparison.OrdinalIgnoreCase);
         // POST 也要先把两张表单渲染出来（Blazor 按 @formname 找表单再派发提交）；查询串没了就从表单里把搜索上下文读回来
         var form = HttpContext is { Request: { Method: "POST", HasFormContentType: true } request } ? await request.ReadFormAsync(cancellationToken) : null;
         var query = HttpContext?.Request.Query;
         _query = Pick(form, query, "q");
         _source = Pick(form, query, "source");
+        _category = Pick(form, query, "category");
         _forced = Pick(null, query, "force") == "1";
         _tab = Pick(null, query, "tab") == "upload" ? "upload" : "source";
         if (_immutable)
@@ -386,16 +471,70 @@
             return;
         }
 
-        if (_tab == "source" && _query.Length > 0)
+        var wanted = Pick(null, query, "install");
+        if (_tab == "source")
         {
-            _searched = true;
-            _results.AddRange(await Install.SearchAsync(_query, _source, cancellationToken));
+            var hasBrowseable = Install.HasBrowseableSources(_source);
+            if (_query.Length > 0 || _category.Length > 0)
+            {
+                _searched = true;
+                if (hasBrowseable)
+                {
+                    await TryLoadCategoriesAsync(cancellationToken);
+                }
+
+                _results.AddRange(await Install.SearchAsync(_query, _source, _category, cancellationToken));
+            }
+            else if (isGet && wanted.Length == 0 && hasBrowseable)
+            {
+                // 仅在授权 GET 且处于浏览视图时做短超时预算的默认市场目录浏览，不拖死离线上传/URL 安装
+                using var browseCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                browseCts.CancelAfter(DefaultBrowseBudget);
+                try
+                {
+                    await TryLoadCategoriesAsync(browseCts.Token);
+                    _results.AddRange(await Install.SearchAsync("", _source, null, browseCts.Token));
+                    if (_results.Count == 0 && _categories.Count == 0)
+                    {
+                        _browseUnavailable = true;
+                    }
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    _browseUnavailable = true;
+                }
+            }
         }
 
-        if (Pick(null, query, "install") is { Length: > 0 } wanted)
+        if (wanted.Length > 0)
         {
-            _installing = _results.Find(p => string.Equals(p.Id, wanted, StringComparison.OrdinalIgnoreCase))
-                ?? new PluginPackageInfo(wanted, "", null, null, null, _source.Length > 0 ? _source : T["PluginInstallPage.PluginSources"].Value);
+            var wantedSource = Pick(null, query, "pkgSource");
+            var wantedVersion = Pick(null, query, "version");
+            var wantedSha256 = Pick(null, query, "sha256");
+            _installing = _results.Find(p => string.Equals(p.Id, wanted, StringComparison.OrdinalIgnoreCase)
+                    && (wantedSource.Length == 0 || string.Equals(p.Source, wantedSource, StringComparison.Ordinal)))
+                ?? new PluginPackageInfo(
+                    wanted,
+                    wantedVersion,
+                    null,
+                    null,
+                    null,
+                    wantedSource.Length > 0 ? wantedSource : _source.Length > 0 ? _source : T["PluginInstallPage.PluginSources"].Value)
+                {
+                    Sha256 = wantedSha256.Length > 0 ? wantedSha256 : null,
+                };
+        }
+    }
+
+    private async Task TryLoadCategoriesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _categories.AddRange(await Install.GetCategoriesAsync(_source, cancellationToken));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // 分类加载失败不影响主列表
         }
     }
 
@@ -490,6 +629,11 @@
             parts.Add("source=" + Uri.EscapeDataString(_source));
         }
 
+        if (_category.Length > 0)
+        {
+            parts.Add("category=" + Uri.EscapeDataString(_category));
+        }
+
         if (force)
         {
             parts.Add("force=1");
@@ -510,7 +654,42 @@
         return source.Length > 0 ? url + "&source=" + Uri.EscapeDataString(source) : url;
     }
 
-    private string InstallUrl(string id) => TabUrl("source") + "&install=" + Uri.EscapeDataString(id);
+    private string CategoryUrl(string category)
+    {
+        var url = AdminPaths.PluginsAdd + "?tab=source";
+        if (_source.Length > 0)
+        {
+            url += "&source=" + Uri.EscapeDataString(_source);
+        }
+
+        if (_query.Length > 0)
+        {
+            url += "&q=" + Uri.EscapeDataString(_query);
+        }
+
+        return category.Length > 0 ? url + "&category=" + Uri.EscapeDataString(category) : url;
+    }
+
+    private string InstallUrl(PluginPackageInfo package)
+    {
+        var url = TabUrl("source") + "&install=" + Uri.EscapeDataString(package.Id);
+        if (package.Source.Length > 0)
+        {
+            url += "&pkgSource=" + Uri.EscapeDataString(package.Source);
+        }
+
+        if (package.Version.Length > 0)
+        {
+            url += "&version=" + Uri.EscapeDataString(package.Version);
+        }
+
+        if (package.Sha256 is { Length: > 0 } sha256)
+        {
+            url += "&sha256=" + Uri.EscapeDataString(sha256);
+        }
+
+        return url;
+    }
 
     /// <summary>审计发现表：级别、代码、消息、能否强制。</summary>
     private RenderFragment<PluginInstallOutcome> FindingsTable => outcome =>

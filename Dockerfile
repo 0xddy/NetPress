@@ -20,7 +20,7 @@ COPY --from=client /src/src/NetPress.UI/wwwroot/ src/NetPress.UI/wwwroot/
 COPY --from=client /src/src/NetPress.Admin/wwwroot/ src/NetPress.Admin/wwwroot/
 RUN dotnet publish src/NetPress.Host/NetPress.Host.csproj \
       -c Release --use-current-runtime --self-contained false -o /app/publish \
-      -p:MinVerVersionOverride=${VERSION} -p:UseAppHost=false -p:PublishReadyToRun=true \
+      -p:NetPressHostVersion=${VERSION} -p:UseAppHost=false -p:PublishReadyToRun=true \
  && cp -r themes /app/publish/themes \
  && mkdir -p /app/data
 
