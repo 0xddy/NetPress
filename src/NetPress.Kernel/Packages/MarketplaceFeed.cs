@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -576,8 +577,16 @@ internal sealed class MarketplaceFeed(IOptions<PluginOptions> options, TimeProvi
                     AllowAutoRedirect = false,
                     UseProxy = false,
                     UseCookies = false,
-                    // 市场源永远不服从全局 AllowPrivatePackageUrls；仅在测试钩子显式允许时才连本机回环。
-                    ConnectCallback = (context, ct) => DownloadConnection.ConnectAsync(context, allowPrivate: false, TreatAsPublic, rejectMixed: true, ct),
+                    // 市场源永远不服从全局 AllowPrivatePackageUrls；仅放行测试钩子，以及透明代理 TUN Fake-IP（198.18.0.0/15）下的公网 HTTPS 域名（字面量 IP、本机、内网与云元数据一律拒绝）。
+                    ConnectCallback = (context, ct) =>
+                    {
+                        var host = context.DnsEndPoint.Host.Trim('[', ']');
+                        var allowFakeIpDomain = !IPAddress.TryParse(host, out _) && DownloadConnection.IsPublicHost(host);
+                        Func<IPEndPoint, bool> allowEndpoint = ep =>
+                            TreatAsPublic?.Invoke(ep) == true
+                            || (allowFakeIpDomain && IsFakeIpProxyAddress(ep.Address));
+                        return DownloadConnection.ConnectAsync(context, allowPrivate: false, allowEndpoint, rejectMixed: true, ct);
+                    },
                     PooledConnectionLifetime = TimeSpan.FromMinutes(2),
                 };
                 var http = new HttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
@@ -1084,6 +1093,22 @@ internal sealed class MarketplaceFeed(IOptions<PluginOptions> options, TimeProvi
             && string.IsNullOrEmpty(parsed.UserInfo)
             ? parsed.AbsoluteUri
             : null;
+    }
+
+    private static bool IsFakeIpProxyAddress(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        if (address.AddressFamily != AddressFamily.InterNetwork)
+        {
+            return false;
+        }
+
+        Span<byte> v4 = stackalloc byte[4];
+        return address.TryWriteBytes(v4, out _) && v4[0] == 198 && v4[1] is 18 or 19;
     }
 
     private static bool IsRedirect(HttpStatusCode status) =>
