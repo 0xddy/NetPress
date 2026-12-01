@@ -134,6 +134,7 @@
 .pg-card__btn-icon { display: none; width: 16px; height: 16px; margin: 0 5px 0 -2px; color: var(--npa-update-icon); }
 .pg-card__btn-icon > svg { display: none; }
 .pg-card__btn.is-updating .pg-card__btn-icon, .pg-card__btn.is-installed .pg-card__btn-icon { display: inline-block; }
+.pg-card__btn.np-btn--primary.is-updating .pg-card__btn-icon { color: currentColor; }
 .pg-card__btn.is-updating .pg-card__icon-update { display: block; animation: pg-rotation 2s infinite linear; }
 .pg-card__btn.is-installed .pg-card__btn-icon { color: var(--npa-updated-icon); }
 .pg-card__btn.is-installed .pg-card__icon-done { display: block; }

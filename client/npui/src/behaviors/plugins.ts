@@ -234,8 +234,22 @@ function adminBarUpdates(): HTMLElement | null {
   return document.querySelector<HTMLElement>(".np-ab__item--updates");
 }
 
+/** 标记一次进行中的插件更新（用于驱动顶部管理栏更新图标旋转）。 */
+export function beginUpdating(): void {
+  updating++;
+  adminBarUpdates()?.classList.add("is-spinning");
+}
+
+/** 结束一次进行中的插件更新。 */
+export function endUpdating(): void {
+  updating = Math.max(0, updating - 1);
+  if (updating === 0) {
+    adminBarUpdates()?.classList.remove("is-spinning");
+  }
+}
+
 /** 更新数减一（管理栏、视图「有更新」；同 wp.updates.decrementCount）。 */
-function decrementUpdates(): void {
+export function decrementUpdates(): void {
   const bar = adminBarUpdates();
   const label = bar?.querySelector(".np-ab__label");
   if (bar !== null && label !== null && label !== undefined) {

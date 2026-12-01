@@ -80,8 +80,10 @@
 
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'WebMonitor/NetPress.Plugins.WebMonitor.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
-    <NetPressPluginChannel>internal-dev</NetPressPluginChannel>
-    <IsPackable>false</IsPackable>
+    <NetPressPluginChannel>marketplace</NetPressPluginChannel>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <IsPackable>true</IsPackable>
+    <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
 
 </Project>

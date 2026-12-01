@@ -4,10 +4,12 @@
 // - [data-np-plugin-install="id"]（卡片上的「立即安装」）：Ajax 装（缺省选项：最新稳定版、查漏洞库、不启用），按钮依次是
 //   「正在安装…」（转圈）→「已安装！」（对勾，灰掉）→ 1 秒后换成主按钮「启用」（卡片里预先放好的 [data-np-plugin-activate] 提交按钮，长操作）；
 //   失败时按钮写「安装失败」并灰掉，卡片底部出一条可关闭的错误提示（审计能强制越过的，提示里给「安装选项」链接去带选项的对话框）。读屏逐步播报。
+// - [data-np-plugin-card-update="id"]（卡片上的「马上更新」）：点击即刻通过 Ajax 下载并更新到卡片对应的最新版本，按钮依次是
+//   「正在更新…」（转圈）→「已更新！」（对勾，灰掉，同时刷新底部已安装版本号与顶部更新角标）；失败时在卡片底部出可关闭错误提示并允许重试。
 
 import { __, sprintf } from "@netpress/i18n";
 
-import { enqueue, post } from "./plugins";
+import { beginUpdating, decrementUpdates, endUpdating, enqueue, post } from "./plugins";
 import { speak } from "./speak";
 import { closestFrom, make } from "./util";
 
@@ -84,6 +86,16 @@ function onClick(event: MouseEvent): void {
     if (button.getAttribute("aria-disabled") !== "true") {
       void install(button);
     }
+
+    return;
+  }
+
+  const updateButton = closestFrom(event.target, "[data-np-plugin-card-update]");
+  if (updateButton !== null) {
+    event.preventDefault();
+    if (updateButton.getAttribute("aria-disabled") !== "true") {
+      void updateCard(updateButton);
+    }
   }
 }
 
@@ -92,6 +104,7 @@ function setButton(
   state: "installing" | "installed" | "failed",
   text: string,
   label: string,
+  disableOnFailed = true,
 ): void {
   button.classList.remove("is-updating", "is-installed", "is-failed");
   button.classList.add(
@@ -100,7 +113,7 @@ function setButton(
   const slot = button.querySelector<HTMLElement>("[data-np-button-text]") ?? button;
   slot.textContent = text;
   button.setAttribute("aria-label", label);
-  if (state !== "installing") {
+  if (state === "installed" || (state === "failed" && disableOnFailed)) {
     button.setAttribute("aria-disabled", "true");
   }
 }
@@ -176,6 +189,80 @@ async function install(button: HTMLElement): Promise<void> {
       activate.focus();
     }
   }, 1000);
+}
+
+/** 卡片上的「马上更新」：就地通过 Ajax 下载并切换到新版本，刷新卡片版本标记与更新计数。 */
+async function updateCard(button: HTMLElement): Promise<void> {
+  if (button.classList.contains("is-updating")) {
+    return;
+  }
+
+  const id = button.dataset["npPluginCardUpdate"] ?? "";
+  if (id.length === 0) {
+    return;
+  }
+
+  const name = button.dataset["name"] ?? id;
+  const card = button.closest<HTMLElement>("[data-np-card]");
+  card?.querySelector("[data-np-card-error]")?.remove();
+  card?.classList.remove("is-failed");
+  setButton(
+    button,
+    "installing",
+    __("Plugins.Updating"),
+    sprintf(__("Plugins.UpdatingNamed"), name),
+    false,
+  );
+  speak(sprintf(__("Plugins.UpdatingNamed"), name));
+  beginUpdating();
+  const body = await enqueue(() =>
+    post(
+      {
+        action: `update:${id}`,
+        version: button.dataset["npVersion"] ?? "",
+      },
+      button.dataset["npForm"] ?? "np-plugin-actions",
+    ),
+  );
+  endUpdating();
+  if (!body.success) {
+    const message = sprintf(
+      __("Errors.UpdateFailedWithReason"),
+      body.error ?? __("Plugininstall.TheRequestCouldNotBeCompleted"),
+    );
+    setButton(
+      button,
+      "failed",
+      __("Plugins.UpdateFailed"),
+      sprintf(__("Plugins.UpdateFailedFor"), body.pluginName ?? name),
+      false,
+    );
+    card?.classList.add("is-failed");
+    card?.append(errorNotice(message, null));
+    speak(message, "assertive");
+    document.dispatchEvent(new CustomEvent("np:plugin-update", { detail: { ...body, plugin: id } }));
+    return;
+  }
+
+  button.classList.remove("np-btn--primary");
+  setButton(
+    button,
+    "installed",
+    __("Plugins.Updated"),
+    sprintf(__("Plugins.UpdatedSuccessfully"), body.pluginName ?? name),
+  );
+  if (body.newVersion !== undefined) {
+    const stateHost = card?.querySelector<HTMLElement>(".pg-card__state");
+    const stateBadge = card?.querySelector<HTMLElement>("[data-np-card-state]");
+    const template = stateHost?.dataset["npInstalledLabel"];
+    if (stateBadge !== null && stateBadge !== undefined && template !== undefined) {
+      stateBadge.textContent = template.replace("{0}", body.newVersion);
+    }
+  }
+
+  decrementUpdates();
+  speak(__("Plugins.UpdateCompletedSuccessfully"));
+  document.dispatchEvent(new CustomEvent("np:plugin-update", { detail: { ...body, plugin: id } }));
 }
 
 /** 卡片底部的错误提示（.notice.notice-error.notice-alt.is-dismissible），关闭照 common.js 先淡出再收起。 */

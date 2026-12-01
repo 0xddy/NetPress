@@ -274,8 +274,11 @@ public sealed partial class PluginsTests
         Assert.Contains("data-np-version=\"1.2.0\"", addPage.Body, StringComparison.Ordinal);
         Assert.Contains($"data-np-sha256=\"{StubMarketplaceInstaller.SeoSha256}\"", addPage.Body, StringComparison.Ordinal);
         Assert.Contains("/admin/plugins/marketplace/official/netpress.plugins.seotools?version=1.2.0", addPage.Body, StringComparison.Ordinal);
-        // Acme 已随附启用：不能暴露绕过更新器的「立即安装」，应引导至详情/更新
+        // Acme 已随附启用：不能暴露绕过更新器的「立即安装」，有更新时直接提供「马上更新」就地更新按钮
         Assert.DoesNotContain($"data-np-plugin-install=\"{AcmeId}\"", addPage.Body, StringComparison.Ordinal);
+        Assert.Contains($"data-np-plugin-card-update=\"{AcmeId}\"", addPage.Body, StringComparison.Ordinal);
+        Assert.Contains($"value=\"update:{AcmeId}\"", addPage.Body, StringComparison.Ordinal);
+        Assert.Contains("马上更新", addPage.Body, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/plugins/{AcmeId}\"", addPage.Body, StringComparison.Ordinal);
 
         // —— 步骤 3：分类筛选透传 source/category，且 ?install= 对话框绑定真实包源与 SHA-256 ——
@@ -325,6 +328,15 @@ public sealed partial class PluginsTests
             Ct);
         Assert.Equal(StatusCodes.Status200OK, claimed.StatusCode);
         Assert.Equal((AcmeId, "official"), marketplace.LastClaim);
+
+        var updated = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            Fields(("action", $"update:{AcmeId}"), ("version", "2.0.0"), ("ajax", "1"), ("__RequestVerificationToken", token)),
+            site.Admin,
+            headers,
+            Ct);
+        Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
+        Assert.Equal((AcmeId, "2.0.0"), updater.LastUpdated);
 
         var restored = await site.FormAsync(
             Endpoints.PluginActionEndpoints.PluginsPath,
@@ -507,6 +519,7 @@ public sealed partial class PluginsTests
     private sealed class StubMarketplaceUpdater(string acmeId) : IPluginUpdater
     {
         public string? LastRestoredBundledId { get; private set; }
+        public (string Id, string? Version)? LastUpdated { get; private set; }
 
         public IReadOnlyList<PluginUpdateInfo> Available => [];
 
@@ -522,8 +535,11 @@ public sealed partial class PluginsTests
         public Task<IReadOnlyList<PluginUpdateInfo>> CheckAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PluginUpdateInfo>>([]);
 
-        public Task<PluginUpdateResult> UpdateAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new PluginUpdateResult(false, "unsupported"));
+        public Task<PluginUpdateResult> UpdateAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default)
+        {
+            LastUpdated = (pluginId, version);
+            return Task.FromResult(new PluginUpdateResult(true, null, new SemanticVersion(1, 0, 0), new SemanticVersion(2, 0, 0), "updated"));
+        }
 
         public Task<PluginUpdateResult> RollbackAsync(string pluginId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new PluginUpdateResult(false, "unsupported"));

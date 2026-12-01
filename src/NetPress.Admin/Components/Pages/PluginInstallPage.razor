@@ -227,7 +227,16 @@
               {
                 @if (local.HasUpdate)
                 {
-                  <li><a class="np-btn np-btn--sm np-btn--primary" href="@AdminPaths.PluginDetail(package.Id)">@T["PluginInstallPage.GoToUpdate"].Value</a></li>
+                  @if (package.HostCompatible)
+                  {
+                    <li><button type="submit" form="np-plugin-actions" name="action" value="@("update:" + package.Id)" class="np-btn np-btn--sm np-btn--primary pg-card__btn" aria-label="@T["PluginsPage.UpdateNow", nameVersion].Value"
+                                data-np-long="@T["PluginsPage.UpdatingAndRebuildingTheSiteRuntime"].Value"
+                                data-np-plugin-card-update="@package.Id" data-name="@nameVersion" data-np-source="@package.Source" data-np-version="@package.Version" data-np-sha256="@(package.Sha256 ?? "")"><span class="pg-card__btn-icon" aria-hidden="true"><NpIcon Name="refresh" Size="16" Filled class="pg-card__icon-update" /><NpIcon Name="check" Size="16" class="pg-card__icon-done" /></span><span data-np-button-text>@T["PluginInstallPage.UpdateNow"].Value</span></button></li>
+                  }
+                  else
+                  {
+                    <li><span class="np-btn np-btn--sm pg-card__installed" aria-disabled="true">@T["PluginMarketplace.IncompatibleShort"].Value</span></li>
+                  }
                 }
                 else
                 {
@@ -256,10 +265,10 @@
             <div class="pg-card__version"><strong>@T["Plugins.VersionLabel"].Value</strong>@package.Version</div>
             <div class="pg-card__source"><strong>@T["PluginInstallPage.PluginSource"].Value</strong>@package.Source</div>
             <div class="pg-card__id"><code>@package.Id</code></div>
-            <div class="pg-card__state">
+            <div class="pg-card__state" data-np-installed-label="@T["PluginInstallPage.InstalledVersion", "{0}"].Value">
               @if (local.HasLocal && local.LocalVersion is { Length: > 0 } localVersion)
               {
-                <span class="pg-card__ok">@(local.Origin == PluginOrigin.Bundled ? T["PluginInstallPage.BundledVersion", localVersion].Value : T["PluginInstallPage.InstalledVersion", localVersion].Value)</span>
+                <span class="pg-card__ok" data-np-card-state>@(local.Origin == PluginOrigin.Bundled ? T["PluginInstallPage.BundledVersion", localVersion].Value : T["PluginInstallPage.InstalledVersion", localVersion].Value)</span>
               }
             </div>
           </div>

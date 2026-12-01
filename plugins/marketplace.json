@@ -218,9 +218,24 @@
     {
       "id": "netpress.web-monitor",
       "project": "plugins/WebMonitor/NetPress.Plugins.WebMonitor.csproj",
-      "channel": "internal-dev",
+      "watchPaths": [
+        "plugins/WebMonitor/"
+      ],
+      "channel": "marketplace",
       "bundled": false,
-      "reason": "开发期浏览器端实时监控探针，仅用于本地与巡检调试，不上架正式应用市场。"
+      "featured": false,
+      "version": "1.0.0-preview.0.822.62",
+      "category": "developer",
+      "icon": "plugins/marketplace-icons/netpress.web-monitor.png",
+      "tags": [
+        "monitor",
+        "debug",
+        "ui",
+        "performance",
+        "浏览器监控",
+        "巡检",
+        "诊断"
+      ]
     }
   ]
 }

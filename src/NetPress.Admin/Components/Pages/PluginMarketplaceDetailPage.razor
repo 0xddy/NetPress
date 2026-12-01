@@ -216,7 +216,11 @@
     </div>
     @if (local.Enabled)
     {
-      <a class="np-btn @(local.HasUpdate ? "np-btn--primary" : null)" href="@AdminPaths.PluginDetail(detail.Id)">@(local.HasUpdate ? T["PluginInstallPage.GoToUpdate"].Value : T["PluginsPage.ViewDetails"].Value)</a>
+      <a class="np-btn" href="@AdminPaths.PluginDetail(detail.Id)">@T["PluginsPage.ViewDetails"].Value</a>
+      @if (local.HasUpdate && !_immutable && selected.HostCompatible)
+      {
+        <button type="submit" form="np-marketplace-actions" name="action" value="@("update:" + detail.Id)" class="np-btn np-btn--primary" data-np-long="@T["PluginsPage.UpdatingAndRebuildingTheSiteRuntime"].Value">@T["PluginInstallPage.UpdateNow"].Value</button>
+      }
     }
     else if (local.HasLocal)
     {
