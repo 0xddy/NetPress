@@ -1,7 +1,7 @@
 {
   "schema": "netpress-official-plugins/v1",
-  "repository": "0xddy/NetPress",
-  "marketplaceBaseUrl": "https://0xddy.github.io/NetPress/marketplace/v1/",
+  "repository": "0xddy/NetPress-Marketplace",
+  "marketplaceBaseUrl": "https://0xddy.github.io/NetPress-Marketplace/marketplace/v1/",
   "categories": [
     {
       "id": "performance",

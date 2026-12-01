@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "执行模式：仅重建并部署 GitHub Pages 市场索引（用于 Stage B 幂等恢复）"
+        description: "执行模式：触发公开市场仓重建并部署 GitHub Pages 静态索引（Stage B 幂等恢复）"
         required: true
         default: "rebuild-index"
         type: choice
@@ -25,17 +25,17 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
 
 jobs:
-  # Stage A：按附注标签中的冻结意图，构建、审计、创建 Draft Release、上传不可变 .nupkg 与 release-manifest.json 后正式发布
+  # Stage A：在私仓构建、漏洞扫描、审计指定插件，将不可变 .nupkg 与 release-manifest.json 发布到公开市场仓（0xddy/NetPress-Marketplace），
+  # 同步公开展示元数据并触发公开市场仓的 Stage B（GitHub Pages 全量重建部署）。
   release:
-    name: Stage A · 构建审计并发布插件资产
+    name: Stage A · 构建审计并发布到公开市场仓
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
+      target_repo: ${{ steps.meta.outputs.target_repo }}
     steps:
-      - name: 校验标签名称与检出目标提交
+      - name: 校验标签名称
         id: meta
         run: |
           TAG="${GITHUB_REF_NAME}"
@@ -49,8 +49,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 校验并解析附注标签发布意图
+      - name: 读取公开市场目标仓并校验附注标签发布意图
+        id: intent
         run: |
+          TARGET_REPO=$(python3 -c 'import json; print(json.load(open("plugins/marketplace.json", encoding="utf-8"))["repository"])')
+          echo "target_repo=$TARGET_REPO" >> "$GITHUB_OUTPUT"
           python3 build/marketplace/marketplace.py parse-tag-intent \
             --tag "${{ steps.meta.outputs.tag }}" \
             --output /tmp/release-intent.json
@@ -80,7 +83,6 @@ jobs:
                   ],
                   check=True,
               )
-              # 依赖漏洞检查（仅日志留痕或发现高危即拦截）
               vuln = subprocess.run(
                   ["dotnet", "list", project, "package", "--vulnerable", "--include-transitive", "--format", "json"],
                   check=True,
@@ -108,16 +110,21 @@ jobs:
           python3 build/marketplace/marketplace.py write-release-manifest \
             --intent /tmp/release-intent.json \
             --packages-dir artifacts/marketplace-packages \
-            --repo "${{ github.repository }}" \
+            --repo "${{ steps.intent.outputs.target_repo }}" \
             --output /tmp/release-manifest.preview.json
 
-      - name: 创建 Draft Release、上传不可变 .nupkg 与清单并正式发布（不抢占 Latest）
+      - name: 发布不可变 Release 资产到公开市场仓并同步公开目录元数据
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MARKETPLACE_RELEASE_TOKEN }}
           TAG: ${{ steps.meta.outputs.tag }}
-          REPO: ${{ github.repository }}
+          REPO: ${{ steps.intent.outputs.target_repo }}
         run: |
-          # 检查该 Tag 是否已正式发布（禁止覆写不可变资产），并清理历史失败遗留的同名 Draft
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "ERROR: 缺少仓库密钥 MARKETPLACE_RELEASE_TOKEN（用于向公开市场仓 ${REPO} 发布资产并触发 Pages 部署）。" >&2
+            exit 1
+          fi
+
+          # 检查公开市场仓是否已存在同名正式 Release（禁止覆写不可变资产），并清理历史失败遗留的同名 Draft
           python3 - <<'PY'
           import json, os, sys, urllib.request
           repo = os.environ["REPO"]
@@ -135,7 +142,7 @@ jobs:
               for rel in batch:
                   if rel.get("tag_name") == tag:
                       if not rel.get("draft"):
-                          print(f"ERROR: Release {tag} 已正式发布，禁止覆写不可变资产！", file=sys.stderr)
+                          print(f"ERROR: 公开市场仓 {repo} 的 Release {tag} 已正式发布，禁止覆写不可变资产！", file=sys.stderr)
                           sys.exit(1)
                       draft_ids.append(rel["id"])
               if len(batch) < 100:
@@ -149,9 +156,10 @@ jobs:
 
           IS_PRERELEASE=$(python3 -c 'import json; d=json.load(open("/tmp/release-intent.json")); print("true" if any("-" in i["version"] for i in d["items"]) else "false")')
 
-          # 创建 Draft Release（make_latest=false，避免抢占宿主 Latest）
+          # 创建 Draft Release（基于公开市场仓 main 分支，make_latest=false）
           RELEASE_JSON=$(gh api -X POST "repos/${REPO}/releases" \
             -f tag_name="${TAG}" \
+            -f target_commitish="main" \
             -f name="NetPress Marketplace ${TAG}" \
             -f body="NetPress 官方应用市场插件发布批次 \`${TAG}\`。" \
             -F draft=true \
@@ -159,7 +167,7 @@ jobs:
             -f make_latest="false")
           RELEASE_ID=$(echo "$RELEASE_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
 
-          # 按 RELEASE_ID 直接向 Draft Release 上传全部 .nupkg 资产（避免按 Tag 查 Draft 的歧义）
+          # 按 RELEASE_ID 直接向 Draft Release 上传全部 .nupkg 资产
           for pkg in artifacts/marketplace-packages/*.nupkg; do
             NAME=$(basename "$pkg")
             curl -fsSL -X POST \
@@ -190,61 +198,68 @@ jobs:
             -F draft=false \
             -f make_latest="false" >/dev/null
 
-  # Stage B：全局串行全量重建并部署 GitHub Pages 静态市场索引（支持独立重跑恢复）
-  pages:
-    name: Stage B · 全量重建并部署应用市场索引（GitHub Pages）
+          # 若公开目录展示元数据有变化，同步更新公开市场仓的 catalog/marketplace.json
+          python3 build/marketplace/marketplace.py export-public-catalog --output /tmp/public-catalog.json
+          python3 - <<'PY'
+          import base64, json, os, urllib.error, urllib.request
+          repo = os.environ["REPO"]
+          tag = os.environ["TAG"]
+          token = os.environ["GH_TOKEN"]
+          content_bytes = open("/tmp/public-catalog.json", "rb").read()
+          url = f"https://api.github.com/repos/{repo}/contents/catalog/marketplace.json"
+          headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}", "User-Agent": "NetPress-Marketplace-CI"}
+          existing_sha = None
+          existing_bytes = None
+          try:
+              with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as resp:
+                  data = json.loads(resp.read().decode("utf-8"))
+                  existing_sha = data.get("sha")
+                  existing_bytes = base64.b64decode(data.get("content", ""))
+          except urllib.error.HTTPError as exc:
+              if exc.code != 404:
+                  raise
+          if existing_bytes != content_bytes:
+              payload = {
+                  "message": f"同步公开市场目录元数据（{tag}）",
+                  "content": base64.b64encode(content_bytes).decode("ascii"),
+                  "branch": "main",
+              }
+              if existing_sha:
+                  payload["sha"] = existing_sha
+              req = urllib.request.Request(
+                  url,
+                  data=json.dumps(payload).encode("utf-8"),
+                  method="PUT",
+                  headers={**headers, "Content-Type": "application/json"},
+              )
+              with urllib.request.urlopen(req, timeout=20):
+                  print("已同步更新公开市场仓 catalog/marketplace.json")
+          else:
+              print("公开市场仓 catalog/marketplace.json 无变化，跳过写入")
+          PY
+
+  # Stage B 调度：触发公开市场仓的 deploy-pages.yml 全量重建并部署 GitHub Pages 静态索引
+  trigger-pages:
+    name: Stage B · 触发公开市场仓重建 GitHub Pages 索引
     needs: [release]
     if: always() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    concurrency:
-      group: marketplace-pages-deploy
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: 检出 main 分支（读取最新市场展示元信息与索引构建脚本）
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: main
 
-      - name: 拉取全部已发布 Release 的 release-manifest.json
+      - name: 触发公开市场仓 deploy-pages.yml
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MARKETPLACE_RELEASE_TOKEN }}
         run: |
-          python3 build/marketplace/marketplace.py fetch-manifests \
-            --repo "${{ github.repository }}" \
-            --output-dir _site_manifests
-
-      - name: 全量重建静态市场索引（含不可变冲突门禁）
-        run: |
-          mkdir -p _site/marketplace/v1
-          python3 build/marketplace/marketplace.py build-index \
-            --manifests-dir _site_manifests \
-            --output-dir _site/marketplace/v1 \
-            --generation "${{ github.run_id }}-${{ github.run_attempt }}"
-          touch _site/.nojekyll
-          cat > _site/index.html <<'HTML'
-          <!doctype html>
-          <html lang="zh-CN">
-          <head><meta charset="utf-8"><title>NetPress 官方应用市场索引</title></head>
-          <body>
-            <h1>NetPress 官方应用市场静态索引</h1>
-            <p>客户端索引入口：<a href="./marketplace/v1/index.json"><code>marketplace/v1/index.json</code></a></p>
-          </body>
-          </html>
-          HTML
-
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-      - name: 部署到 GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "ERROR: 缺少仓库密钥 MARKETPLACE_RELEASE_TOKEN。" >&2
+            exit 1
+          fi
+          TARGET_REPO=$(python3 -c 'import json; print(json.load(open("plugins/marketplace.json", encoding="utf-8"))["repository"])')
+          GENERATION="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh api -X POST "repos/${TARGET_REPO}/actions/workflows/deploy-pages.yml/dispatches" \
+            -f ref="main" \
+            -f "inputs[generation]=${GENERATION}"
+          echo "已触发 ${TARGET_REPO} 的 deploy-pages.yml（generation=${GENERATION}）"

@@ -33,8 +33,8 @@ public sealed class PluginOptions
     /// <summary>官方市场源的默认名称。</summary>
     public const string OfficialMarketplaceSourceName = "official";
 
-    /// <summary>官方 GitHub 应用市场索引默认地址。</summary>
-    public const string DefaultOfficialMarketplaceUrl = "https://0xddy.github.io/NetPress/marketplace/v1/index.json";
+    /// <summary>官方 GitHub 应用市场索引默认地址（托管于公开市场仓 <c>0xddy/NetPress-Marketplace</c>）。</summary>
+    public const string DefaultOfficialMarketplaceUrl = "https://0xddy.github.io/NetPress-Marketplace/marketplace/v1/index.json";
 
     /// <summary>插件源（NuGet v3 源、静态市场索引或本地目录）；后台搜索、按 ID 安装、漏洞库都用它们。</summary>
     public IList<PluginSourceOptions> Sources { get; } = [];

@@ -1037,9 +1037,43 @@ def is_safe_http_url(url: str | None) -> bool:
     return lower.startswith("https://") or lower.startswith("http://")
 
 
-def cmd_build_index(args: argparse.Namespace) -> int:
+def cmd_export_public_catalog(args: argparse.Namespace) -> int:
     catalog = load_marketplace()
-    meta_by_id = {p["id"]: p for p in catalog["plugins"] if p["channel"] == "marketplace"}
+    public_plugins = []
+    for p in catalog["plugins"]:
+        if p.get("channel") != "marketplace":
+            continue
+        item: dict[str, Any] = {
+            "id": p["id"],
+            "category": p["category"],
+            "tags": p.get("tags") or [],
+            "featured": bool(p.get("featured", False)),
+        }
+        if p.get("icon"):
+            item["icon"] = p["icon"]
+        public_plugins.append(item)
+
+    doc = {
+        "schema": "netpress-marketplace-public-catalog/v1",
+        "repository": catalog["repository"],
+        "marketplaceBaseUrl": catalog["marketplaceBaseUrl"],
+        "categories": catalog["categories"],
+        "plugins": public_plugins,
+    }
+    rendered = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
+    if args.output:
+        out = Path(args.output)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(rendered, encoding="utf-8")
+        print(f"已导出公开市场目录元数据（{len(public_plugins)} 个插件）-> {out}")
+    else:
+        print(rendered, end="")
+    return 0
+
+
+def cmd_build_index(args: argparse.Namespace) -> int:
+    catalog = json.loads(Path(args.catalog).read_text(encoding="utf-8")) if getattr(args, "catalog", None) else load_marketplace()
+    meta_by_id = {p["id"]: p for p in catalog["plugins"] if p.get("channel", "marketplace") == "marketplace"}
     manifests_dir = Path(args.manifests_dir)
     out_dir = Path(args.output_dir)
     plugins_out = out_dir / "plugins"
@@ -1086,7 +1120,7 @@ def cmd_build_index(args: argparse.Namespace) -> int:
         latest_item = versions_raw[0]
         latest_manifest = latest_item["manifest"]
 
-        homepage = latest_manifest.get("homepage") or f"https://github.com/{catalog['repository']}/tree/main/{Path(meta['project']).parent.as_posix()}"
+        homepage = latest_manifest.get("homepage") or f"https://github.com/{catalog['repository']}"
         if not is_safe_http_url(homepage):
             raise SystemExit(f"ERROR: 不安全的 homepage 地址 ({pid}): {homepage}")
 
@@ -1248,7 +1282,12 @@ def main() -> int:
     p_audit.add_argument("--json", action="store_true", help="输出 JSON 格式")
     p_audit.set_defaults(func=cmd_audit)
 
+    p_export = sub.add_parser("export-public-catalog", help="导出不含私仓路径的公开市场展示元数据（供公开市场仓 Pages 构建使用）")
+    p_export.add_argument("--output", help="输出 JSON 文件路径；省略输出到 stdout")
+    p_export.set_defaults(func=cmd_export_public_catalog)
+
     p_index = sub.add_parser("build-index", help="从不可变 Release 清单全量重建静态市场索引")
+    p_index.add_argument("--catalog", help="覆盖市场元数据文件（默认读取 plugins/marketplace.json）")
     p_index.add_argument("--manifests-dir", required=True, help="包含所有正式 Release release-manifest.json 的目录")
     p_index.add_argument("--output-dir", required=True, help="输出目录（marketplace/v1）")
     p_index.add_argument("--generation", help="索引代次标识")
