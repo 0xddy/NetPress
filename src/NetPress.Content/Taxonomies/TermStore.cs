@@ -360,10 +360,7 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
                 query.Unpaged ? Math.Max(ordered.Length, 1) : size, ordered.Length);
         }
 
-        var total = query.Unpaged ? 0 : await source.CountAsync(cancellationToken);
-        if (!query.Unpaged && (long)(page - 1) * size >= total)
-            return new TermPage([], page, size, total);
-        source = query.Order switch
+        var sorted = query.Order switch
         {
             TermOrder.Id => source.OrderBy(static term => term.Id),
             TermOrder.IdDescending => source.OrderByDescending(static term => term.Id),
@@ -376,8 +373,28 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
             TermOrder.DescriptionDescending => source.OrderByDescending(t => t.Description).ThenBy(t => t.Name).ThenBy(t => t.Id),
             _ => source.OrderBy(t => t.Name).ThenBy(t => t.Id),
         };
-        var rows = await (query.Unpaged ? source : source.Skip((page - 1) * size).Take(size)).ToListAsync(cancellationToken);
-        return new TermPage([.. rows.Select(Map)], query.Unpaged ? 1 : page, query.Unpaged ? Math.Max(rows.Count, 1) : size, query.Unpaged ? rows.Count : total);
+        if (query.Unpaged)
+        {
+            var allRows = await sorted.ToListAsync(cancellationToken);
+            return new TermPage([.. allRows.Select(Map)], 1, Math.Max(allRows.Count, 1), allRows.Count);
+        }
+
+        // 第 1 页直接取前 size 条：未满一页即总数已确定，免去一次多余的 COUNT(*) 往返。
+        if (page == 1)
+        {
+            var firstRows = await sorted.Take(size).ToListAsync(cancellationToken);
+            var firstTotal = firstRows.Count < size ? firstRows.Count : await source.CountAsync(cancellationToken);
+            return new TermPage([.. firstRows.Select(Map)], 1, size, firstTotal);
+        }
+
+        var total = await source.CountAsync(cancellationToken);
+        if ((long)(page - 1) * size >= total)
+        {
+            return new TermPage([], page, size, total);
+        }
+
+        var rows = await sorted.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
+        return new TermPage([.. rows.Select(Map)], page, size, total);
     }
 
     /// <inheritdoc />

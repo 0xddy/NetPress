@@ -378,22 +378,42 @@ public sealed class ContentListService(
         };
         var page = await contents.QueryAsync(pageQuery, cancellationToken);
 
+        // 提前读取作者下拉与当前用户，供行作者展示与筛选芯片复用，避免 BuildRowsAsync 再次 ForIdsAsync 查同一批用户与角色
+        IReadOnlyList<User> authorOptions = [];
+        if (editOthers)
+        {
+            authorOptions = (await users.QueryAsync(new UserQuery { PageSize = 100, Order = UserOrder.DisplayName }, cancellationToken)).Items;
+        }
+
+        var knownAuthors = new Dictionary<long, User>(authorOptions.Count + 1);
+        foreach (var authorOption in authorOptions)
+        {
+            knownAuthors[authorOption.Id] = authorOption;
+        }
+
+        if (await admin.GetUserAsync(cancellationToken) is { } currentUser)
+        {
+            knownAuthors.TryAdd(currentUser.Id, currentUser);
+        }
+
         // 行：术语、作者、地址、能力、单元格
         var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
         var expanded = await services.GetRequiredService<PostListMode>().ExpandedAsync(cancellationToken);
-        var rows = await BuildRowsAsync(type, page.Items, columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), expanded, cancellationToken);
+        var rows = await BuildRowsAsync(type, page.Items, columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), expanded, knownAuthors, cancellationToken);
         if (sitePages)
         {
             await LoadSitePagePropertiesAsync(type, query, rows, cancellationToken);
         }
 
-        // 芯片与分类法下拉
+        // 芯片与分类法下拉（分层分类术语一并留给快速编辑复用，避免重复查同一分类法）
         var chips = new List<ContentListChip>();
         var filterKeys = new List<string>();
         var taxonomyFilters = new List<ContentTaxonomyFilter>(attached.Count);
+        var termsByTaxonomy = new Dictionary<string, IReadOnlyList<Term>>(attached.Count, StringComparer.Ordinal);
         foreach (var taxonomy in attached)
         {
             var options = await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken);
+            termsByTaxonomy[taxonomy.Name] = options.Items;
             var selected = query.Term(taxonomy.Name);
             taxonomyFilters.Add(new ContentTaxonomyFilter(taxonomy, Flatten(options.Items, taxonomy.Hierarchical), selected));
             filterKeys.Add("term." + taxonomy.Name);
@@ -405,15 +425,12 @@ public sealed class ContentListService(
         }
 
         filterKeys.Add("author");
-        IReadOnlyList<User> authorOptions = [];
-        if (editOthers)
-        {
-            authorOptions = (await users.QueryAsync(new UserQuery { PageSize = 100, Order = UserOrder.DisplayName }, cancellationToken)).Items;
-        }
-
         if (!sitePages && editOthers && query.Author is { } selectedAuthor)
         {
-            var name = rows.FirstOrDefault(r => r.Content.AuthorId == selectedAuthor)?.AuthorName ?? (await users.ForIdsAsync([selectedAuthor], cancellationToken)).Values.FirstOrDefault()?.DisplayName ?? selectedAuthor.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var name = rows.FirstOrDefault(r => r.Content.AuthorId == selectedAuthor)?.AuthorName
+                ?? knownAuthors.GetValueOrDefault(selectedAuthor)?.DisplayName
+                ?? (await users.ForIdsAsync([selectedAuthor], cancellationToken)).Values.FirstOrDefault()?.DisplayName
+                ?? selectedAuthor.ToString(System.Globalization.CultureInfo.InvariantCulture);
             chips.Add(new ContentListChip(translator["Rows.Author"].Value, name, query.With("author", null)));
         }
 
@@ -426,7 +443,7 @@ public sealed class ContentListService(
         // 快速编辑 / 批量编辑：本页有能编辑的行、不在回收站（同 WordPress：回收站里没有「快速编辑」与「编辑」）
         var canPublish = owned.Contains(Capabilities.Content(group, Capabilities.Publish));
         var quick = !inTrash && rows.Any(static r => r.CanEdit)
-            ? await QuickEditOptionsAsync(type, attached, canPublish, editOthers ? authorOptions : [], cancellationToken)
+            ? await QuickEditOptionsAsync(type, attached, canPublish, editOthers ? authorOptions : [], termsByTaxonomy, cancellationToken)
             : null;
 
         var bulk = new List<(string Id, string Label, bool Danger)>();
@@ -592,19 +609,25 @@ public sealed class ContentListService(
         var (_, _, _, sortKey, descending) = ParseOrder(query.Order, definition, type);
         var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
         var expanded = await services.GetRequiredService<PostListMode>().ExpandedAsync(cancellationToken);
-        var rows = await BuildRowsAsync(type, [content], columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), expanded, cancellationToken);
+        var knownAuthors = new Dictionary<long, User>(1);
+        if (await admin.GetUserAsync(cancellationToken) is { } currentUser)
+        {
+            knownAuthors[currentUser.Id] = currentUser;
+        }
+
+        var rows = await BuildRowsAsync(type, [content], columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), expanded, knownAuthors, cancellationToken);
         return (columns, rows[0]);
     }
 
-    private async Task<List<ContentListRow>> BuildRowsAsync(ContentTypeDefinition type, IReadOnlyList<Content> items, IReadOnlyList<ContentListColumn> columns, ListQuery query, bool editOthers, bool canModerateComments, bool expanded, CancellationToken cancellationToken)
+    private async Task<List<ContentListRow>> BuildRowsAsync(ContentTypeDefinition type, IReadOnlyList<Content> items, IReadOnlyList<ContentListColumn> columns, ListQuery query, bool editOthers, bool canModerateComments, bool expanded, Dictionary<long, User> preloadedAuthors, CancellationToken cancellationToken)
     {
         var ids = items.Select(static c => c.Id).ToList();
         var commentCounts = comments is not null && ids.Count > 0 && columns.Any(static c => c.Kind == ContentColumnKind.Comments)
             ? await comments.CountsAsync(ids, cancellationToken)
             : null;
         var termsByContent = ids.Count == 0 ? new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>() : await terms.ForContentsAsync(ids, cancellationToken);
-        var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList();
-        var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await users.ForIdsAsync(authorIds, cancellationToken);
+        var missingAuthorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().Where(id => !preloadedAuthors.ContainsKey(id)).ToList();
+        var fetchedAuthors = missingAuthorIds.Count == 0 ? null : await users.ForIdsAsync(missingAuthorIds, cancellationToken);
         var rows = new List<ContentListRow>(items.Count);
         foreach (var content in items)
         {
@@ -621,7 +644,14 @@ public sealed class ContentListService(
                 }
             }
 
-            var author = content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var user) ? user : null;
+            User? author = null;
+            if (content.AuthorId is { } authorId)
+            {
+                if (!preloadedAuthors.TryGetValue(authorId, out author) && fetchedAuthors is not null)
+                {
+                    fetchedAuthors.TryGetValue(authorId, out author);
+                }
+            }
             var rowTerms = termsByContent.GetValueOrDefault(content.Id) ?? new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal);
             var canEdit = await authorizer.CanAsync(admin.Principal, ContentOperation.Edit, content, cancellationToken);
             var locked = content.IsProtected && (services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? true);
@@ -707,7 +737,7 @@ public sealed class ContentListService(
         return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
     }
 
-    private async Task<ContentQuickEditOptions> QuickEditOptionsAsync(ContentTypeDefinition type, List<TaxonomyDefinition> attached, bool canPublish, IReadOnlyList<User> authors, CancellationToken cancellationToken)
+    private async Task<ContentQuickEditOptions> QuickEditOptionsAsync(ContentTypeDefinition type, List<TaxonomyDefinition> attached, bool canPublish, IReadOnlyList<User> authors, Dictionary<string, IReadOnlyList<Term>> preloadedTerms, CancellationToken cancellationToken)
     {
         var owned = await admin.GetCapabilitiesAsync(cancellationToken);
         var panels = new List<ContentQuickEditTaxonomy>(attached.Count);
@@ -717,8 +747,10 @@ public sealed class ContentListService(
             IReadOnlyList<(Term, int)> tree = [];
             if (taxonomy.Hierarchical)
             {
-                var all = await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken);
-                tree = TermListService.Arrange(all.Items, hierarchical: true);
+                var all = preloadedTerms.TryGetValue(taxonomy.Name, out var preloaded)
+                    ? preloaded
+                    : (await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken)).Items;
+                tree = TermListService.Arrange(all, hierarchical: true);
             }
 
             panels.Add(new ContentQuickEditTaxonomy(taxonomy, canAssign, tree));

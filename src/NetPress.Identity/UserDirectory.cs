@@ -357,14 +357,39 @@ public sealed class UserDirectory : IUserDirectory
             source = source.Where(x => _db.UserRoles.Any(ur => ur.UserId == x.Account.Id && roleIds.Contains(ur.RoleId)));
         }
 
-        var total = await source.CountAsync(cancellationToken);
-        source = query.Order switch
+        var ordered = query.Order switch
         {
             UserOrder.UserName => source.OrderBy(static x => x.Account.UserName).ThenBy(static x => x.Account.Id),
             UserOrder.CreatedDescending => source.OrderByDescending(static x => x.Profile.CreatedAt).ThenByDescending(static x => x.Account.Id),
             _ => source.OrderBy(static x => x.Profile.DisplayName).ThenBy(static x => x.Account.Id),
         };
-        var rows = await source.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
+
+        if (page == 1)
+        {
+            // 第 1 页未满页时总数即行数，免去一次多余的 COUNT(*) 往返。
+            var firstRows = await ordered.Take(size).ToListAsync(cancellationToken);
+            if (firstRows.Count == 0)
+            {
+                return new UserPage([], page, size, 0);
+            }
+
+            var firstTotal = firstRows.Count < size ? firstRows.Count : await source.CountAsync(cancellationToken);
+            var firstRoles = await RolesForAsync([.. firstRows.Select(static r => r.Account.Id)], cancellationToken);
+            return new UserPage([.. firstRows.Select(r => Map(r.Account, r.Profile, firstRoles.GetValueOrDefault(r.Account.Id) ?? []))], page, size, firstTotal);
+        }
+
+        var total = await source.CountAsync(cancellationToken);
+        if ((long)(page - 1) * size >= total)
+        {
+            return new UserPage([], page, size, total);
+        }
+
+        var rows = await ordered.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
+        if (rows.Count == 0)
+        {
+            return new UserPage([], page, size, total);
+        }
+
         var roles = await RolesForAsync([.. rows.Select(static r => r.Account.Id)], cancellationToken);
         return new UserPage([.. rows.Select(r => Map(r.Account, r.Profile, roles.GetValueOrDefault(r.Account.Id) ?? []))], page, size, total);
     }

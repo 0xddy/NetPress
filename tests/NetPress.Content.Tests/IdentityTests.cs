@@ -194,7 +194,21 @@ public sealed class IdentityTests
         Assert.Empty((await users.SetRolesAsync(alice.Id, [], Ct)).User!.Roles);
 
         // 查询
-        Assert.Equal(["Alice Liddell", "爱丽丝"], (await users.QueryAsync(new UserQuery(), Ct)).Items.Select(static u => u.DisplayName));
+        var allUsers = await users.QueryAsync(new UserQuery(), Ct);
+        Assert.Equal(["Alice Liddell", "爱丽丝"], allUsers.Items.Select(static u => u.DisplayName));
+        Assert.Equal(2, allUsers.Total);
+        var usersPage1 = await users.QueryAsync(new UserQuery().Paged(1, 1), Ct);
+        Assert.Single(usersPage1.Items);
+        Assert.Equal(2, usersPage1.Total);
+        var usersPage2 = await users.QueryAsync(new UserQuery().Paged(2, 1), Ct);
+        Assert.Single(usersPage2.Items);
+        Assert.Equal(2, usersPage2.Total);
+        var usersBeyond = await users.QueryAsync(new UserQuery().Paged(5, 1), Ct);
+        Assert.Empty(usersBeyond.Items);
+        Assert.Equal(2, usersBeyond.Total);
+        var usersEmpty = await users.QueryAsync(new UserQuery { Search = "no-such-user" }, Ct);
+        Assert.Empty(usersEmpty.Items);
+        Assert.Equal(0, usersEmpty.Total);
         Assert.Equal(["alice-two"], (await users.QueryAsync(new UserQuery { Role = "editor" }, Ct)).Items.Select(static u => u.UserName));
         var eligible = await users.QueryAsync(new UserQuery { Ids = [alice.Id, alice2.Id], ExcludeIds = [alice.Id], Search = "alice" }.Paged(1, 1), Ct);
         Assert.Equal(1, eligible.Total);

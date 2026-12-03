@@ -134,7 +134,21 @@ public sealed class TermStoreAndRevisionTests
         Assert.Equal(["dotnet"], (await store.QueryAsync(TermQuery.For("category") with { ParentId = tech.Id }, Ct)).Items.Select(static t => t.Slug));
         Assert.Equal(["ef-core"], (await store.QueryAsync(new TermQuery { Search = "ef" }, Ct)).Items.Select(static t => t.Slug));
         Assert.Equal(5, (await store.QueryAsync(TermQuery.For("category"), Ct)).Total);
-        Assert.Equal(2, (await store.QueryAsync(TermQuery.For("category").Paged(1, 2), Ct)).Items.Count);
+        var pagedFirst = await store.QueryAsync(TermQuery.For("category").Paged(1, 2), Ct);
+        Assert.Equal(2, pagedFirst.Items.Count);
+        Assert.Equal(5, pagedFirst.Total);
+        var pagedExact = await store.QueryAsync(TermQuery.For("category").Paged(1, 5), Ct);
+        Assert.Equal(5, pagedExact.Items.Count);
+        Assert.Equal(5, pagedExact.Total);
+        var pagedSecond = await store.QueryAsync(TermQuery.For("category").Paged(2, 2), Ct);
+        Assert.Equal(2, pagedSecond.Items.Count);
+        Assert.Equal(5, pagedSecond.Total);
+        var pagedBeyond = await store.QueryAsync(TermQuery.For("category").Paged(9, 2), Ct);
+        Assert.Empty(pagedBeyond.Items);
+        Assert.Equal(5, pagedBeyond.Total);
+        var pagedEmpty = await store.QueryAsync(TermQuery.For("category") with { Search = "no-such-term" }, Ct);
+        Assert.Empty(pagedEmpty.Items);
+        Assert.Equal(0, pagedEmpty.Total);
         Assert.Equal(["dotnet", "ef-core"], (await store.DescendantsAsync(tech.Id, Ct)).Select(static t => t.Slug));
         Assert.Empty(await store.DescendantsAsync(efcore.Id, Ct));
 
