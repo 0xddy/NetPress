@@ -46,6 +46,7 @@ public static class ServiceCollectionExtensions
             registry.AddRecurring<CleanupTrashJob>(CoreJobs.CleanupTrash, "0 3 * * *");
             registry.AddRecurring<PruneJobsJob>(CoreJobs.Prune, "15 3 * * *");
             registry.Add<ReindexFieldsHandler, ReindexFields>(CoreJobs.ReindexFields, maxAttempts: 3);
+            registry.Add<ReindexTermFieldsHandler, ReindexTermFields>(CoreJobs.ReindexTermFields, maxAttempts: 3);
             registry.Add<SearchIndexJobHandler, SearchIndexJobPayload>(SearchJobs.Index, maxAttempts: 5);
             registry.Add<SearchDeleteJobHandler, SearchDeleteJobPayload>(SearchJobs.Delete, maxAttempts: 5);
             registry.Add<SearchRebuildJobHandler, SearchRebuildJobPayload>(SearchJobs.Rebuild, maxAttempts: 3);

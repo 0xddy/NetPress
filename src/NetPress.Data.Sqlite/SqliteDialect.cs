@@ -9,6 +9,8 @@ internal sealed class SqliteDialect : DatabaseDialect
 {
     public override FormattableString? LockContentForUpdate(long id, string type) => null;
 
+    public override FormattableString? LockTermForUpdate(long id, string taxonomy) => null;
+
     public override FormattableString MatchingContentBodies(string pattern) => $"""
         SELECT c.id AS "Value" FROM contents AS c
         WHERE EXISTS (

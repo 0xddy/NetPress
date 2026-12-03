@@ -34,6 +34,11 @@ public sealed class JobsPlugin : Plugin
             .Fields(f => f
                 .Boolean("members_only", "仅会员", indexed: true, defaultValue: false)
                 .Integer("capacity", "名额", indexed: true)));
+        shell.Taxonomies.Add("event-region", t => t
+            .Label("活动地区")
+            .Public("event-region")
+            .For("event")
+            .Fields(f => f.Integer("rank", "排序权重", indexed: true)));
         shell.Hooks.Filter(ContentQueryHooks.Expression, static (rows, e) =>
             e.Query.Types.Contains("event", StringComparer.Ordinal) && !e.User.IsInRole("member") ? rows.WhereField("members_only", FieldOp.NotEqual, true) : rows, id: "members-only");
         shell.Hooks.Filter(ContentQueryHooks.Expression, static (rows, _) => rows.Where(r => !r.Title.Contains("秘密")), id: "no-secrets");
@@ -192,9 +197,31 @@ public sealed class JobQueueTests
             await Assert.ThrowsAsync<ContentException>(() => scope.ServiceProvider.GetRequiredService<IContentIndexer>().ReindexAsync("nope", Ct));
         }
 
+        // 术语字段索引回填任务：删除索引行后查不到，执行 term.reindex-fields 任务后恢复
+        Term regionTerm;
+        var byTermField = TermQuery.For("event-region").WhereField("rank", FieldOp.GreaterOrEqual, 5);
+        await using (var scope = site.CreateScope())
+        {
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            regionTerm = (await terms.SaveAsync(new TermDraft("event-region") { Name = "华东", Slug = "east", Fields = FieldTypeTests.Fields(("rank", "10")) }, Ct)).Term!;
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            Assert.Equal(1, await db.TermFieldIndex.Where(i => i.TermId == regionTerm.Id).ExecuteDeleteAsync(Ct));
+            Assert.Equal(0, (await terms.QueryAsync(byTermField, Ct)).Total);
+        }
+
+        await RunCoreAsync(CoreJobs.ReindexTermFields, new ReindexTermFields("event-region"));
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            Assert.Equal(1, await db.TermFieldIndex.CountAsync(i => i.TermId == regionTerm.Id, Ct));
+            Assert.Equal(1, (await scope.ServiceProvider.GetRequiredService<ITermStore>().QueryAsync(byTermField, Ct)).Total);
+            Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ITermIndexer>().ReindexAsync("event-region", Ct));
+            await Assert.ThrowsAsync<ContentException>(() => scope.ServiceProvider.GetRequiredService<ITermIndexer>().ReindexAsync("nope", Ct));
+        }
+
         // —— 步骤：任务登记、入队、执行、重试与死信 ——
         var start = clock.GetUtcNow();
-        Assert.Equal([CoreJobs.PublishScheduled, CoreJobs.CleanupTrash, CoreJobs.Prune, CoreJobs.ReindexFields, SearchJobs.Index, SearchJobs.Delete, SearchJobs.Rebuild, Media.MediaJobs.Regenerate, MailJobs.Send, "acme.ping", "acme.tick"], registry.All.Select(static d => d.Type));
+        Assert.Equal([CoreJobs.PublishScheduled, CoreJobs.CleanupTrash, CoreJobs.Prune, CoreJobs.ReindexFields, CoreJobs.ReindexTermFields, SearchJobs.Index, SearchJobs.Delete, SearchJobs.Rebuild, Media.MediaJobs.Regenerate, MailJobs.Send, "acme.ping", "acme.tick"], registry.All.Select(static d => d.Type));
         Assert.Equal(RegistrySet.CorePluginId, registry.Find(CoreJobs.PublishScheduled)!.PluginId);
         Assert.NotEqual(RegistrySet.CorePluginId, registry.Find("acme.ping")!.PluginId);
         Assert.True(registry.Find("acme.tick")!.IsRecurring);

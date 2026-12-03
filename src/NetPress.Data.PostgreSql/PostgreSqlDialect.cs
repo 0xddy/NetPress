@@ -8,6 +8,8 @@ internal sealed class PostgreSqlDialect : DatabaseDialect
 {
     public override FormattableString LockContentForUpdate(long id, string type) => $"SELECT id AS \"Value\" FROM contents WHERE id = {id} AND type = {type} FOR NO KEY UPDATE";
 
+    public override FormattableString LockTermForUpdate(long id, string taxonomy) => $"SELECT version AS \"Value\" FROM terms WHERE id = {id} AND taxonomy = {taxonomy} FOR NO KEY UPDATE";
+
     public override FormattableString MatchingContentBodies(string pattern) => $"""
         SELECT c.id AS "Value" FROM contents AS c
         WHERE EXISTS (

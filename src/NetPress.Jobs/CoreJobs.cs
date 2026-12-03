@@ -170,6 +170,33 @@ public sealed class ReindexFieldsHandler : IJobHandler<ReindexFields>
     }
 }
 
+/// <summary>按需：回填某个分类法的术语字段索引。</summary>
+public sealed class ReindexTermFieldsHandler : IJobHandler<ReindexTermFields>
+{
+    private readonly NetPress.Contents.Taxonomies.ITermIndexer _indexer;
+    private readonly ILogger<ReindexTermFieldsHandler> _logger;
+
+    /// <summary>创建处理器。</summary>
+    /// <param name="indexer">术语索引回填。</param>
+    /// <param name="logger">日志。</param>
+    public ReindexTermFieldsHandler(NetPress.Contents.Taxonomies.ITermIndexer indexer, ILogger<ReindexTermFieldsHandler> logger)
+    {
+        ArgumentNullException.ThrowIfNull(indexer);
+        ArgumentNullException.ThrowIfNull(logger);
+        _indexer = indexer;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public async Task HandleAsync(ReindexTermFields payload, JobContext context)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        ArgumentNullException.ThrowIfNull(context);
+        var count = await _indexer.ReindexAsync(payload.Taxonomy, context.CancellationToken);
+        JobLog.TermReindexed(_logger, payload.Taxonomy, count);
+    }
+}
+
 /// <summary>每天：分批清理超过保留期的已完成（7 天）与死信（30 天）任务历史记录。</summary>
 public sealed class PruneJobsJob : IJob
 {

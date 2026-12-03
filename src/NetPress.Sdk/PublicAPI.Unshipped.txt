@@ -4965,3 +4965,24 @@ static NetPress.Search.SearchFieldValue.operator !=(NetPress.Search.SearchFieldV
 static NetPress.Search.SearchFieldValue.operator ==(NetPress.Search.SearchFieldValue? left, NetPress.Search.SearchFieldValue? right) -> bool
 static NetPress.Search.SearchTokenizeContext.operator !=(NetPress.Search.SearchTokenizeContext? left, NetPress.Search.SearchTokenizeContext? right) -> bool
 static NetPress.Search.SearchTokenizeContext.operator ==(NetPress.Search.SearchTokenizeContext? left, NetPress.Search.SearchTokenizeContext? right) -> bool
+const NetPress.Jobs.CoreJobs.ReindexTermFields = "term.reindex-fields" -> string!
+NetPress.Contents.Taxonomies.ITermIndexer
+NetPress.Contents.Taxonomies.ITermIndexer.ReindexAsync(string! taxonomy, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+NetPress.Contents.Taxonomies.TermQuery.FieldFilters.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.FieldFilter!>!
+NetPress.Contents.Taxonomies.TermQuery.FieldFilters.init -> void
+NetPress.Contents.Taxonomies.TermQuery.OrderByField.get -> NetPress.Contents.FieldOrder?
+NetPress.Contents.Taxonomies.TermQuery.OrderByField.init -> void
+NetPress.Contents.Taxonomies.TermQuery.OrderByFieldValue(string! field, bool descending = false) -> NetPress.Contents.Taxonomies.TermQuery!
+NetPress.Contents.Taxonomies.TermQuery.WhereField(string! field, NetPress.Contents.FieldOp op, object! value) -> NetPress.Contents.Taxonomies.TermQuery!
+NetPress.Jobs.ReindexTermFields
+NetPress.Jobs.ReindexTermFields.<Clone>$() -> NetPress.Jobs.ReindexTermFields!
+NetPress.Jobs.ReindexTermFields.Deconstruct(out string! Taxonomy) -> void
+NetPress.Jobs.ReindexTermFields.Equals(NetPress.Jobs.ReindexTermFields? other) -> bool
+NetPress.Jobs.ReindexTermFields.ReindexTermFields(string! Taxonomy) -> void
+NetPress.Jobs.ReindexTermFields.Taxonomy.get -> string!
+NetPress.Jobs.ReindexTermFields.Taxonomy.init -> void
+override NetPress.Jobs.ReindexTermFields.Equals(object? obj) -> bool
+override NetPress.Jobs.ReindexTermFields.GetHashCode() -> int
+override NetPress.Jobs.ReindexTermFields.ToString() -> string!
+static NetPress.Jobs.ReindexTermFields.operator !=(NetPress.Jobs.ReindexTermFields? left, NetPress.Jobs.ReindexTermFields? right) -> bool
+static NetPress.Jobs.ReindexTermFields.operator ==(NetPress.Jobs.ReindexTermFields? left, NetPress.Jobs.ReindexTermFields? right) -> bool

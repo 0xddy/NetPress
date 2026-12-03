@@ -1,6 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
 using NetPress.Caching;
@@ -81,9 +85,21 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
 
         TermRecord? row = null;
         Term? before = null;
+        TrackedTermSnapshot? trackedSnapshot = null;
         if (draft.Id is { } id)
         {
+            var existingEntry = _db.ChangeTracker.Entries<TermRecord>().FirstOrDefault(e => e.Entity.Id == id);
+            if (existingEntry is { State: EntityState.Deleted })
+            {
+                throw new ContentNotFoundException($"术语 {id} 已在当前上下文中标记删除");
+            }
+
             row = await _db.Terms.SingleOrDefaultAsync(t => t.Id == id, cancellationToken) ?? throw new ContentNotFoundException($"术语 {id} 不存在");
+            if (existingEntry is not null)
+            {
+                trackedSnapshot = TrackedTermSnapshot.Capture(existingEntry);
+            }
+
             if (row.Taxonomy != draft.Taxonomy)
             {
                 throw new ContentException($"术语 {id} 属于分类法 {row.Taxonomy}，不能改成 {draft.Taxonomy}");
@@ -181,64 +197,185 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         draft = saving.Draft;
         if (format && draft.Slug != slug)
             return TermSaveResult.Rejected(["文章形式的术语别名不可修改。"]);
-        if (row is null)
-        {
-            row = new TermRecord
-            {
-                Uid = Guid.CreateVersion7(),
-                Taxonomy = taxonomy.Name,
-                Name = draft.Name,
-                Slug = draft.Slug!,
-                Fields = SerializeFields(draft.Fields),
-            };
-            _db.Terms.Add(row);
-        }
-        else
-        {
-            row.Name = draft.Name;
-            row.Slug = draft.Slug!;
-            row.Fields = SerializeFields(draft.Fields);
-        }
 
-        row.Description = draft.Description;
-        row.ParentId = draft.ParentId;
+        // 在修改或跟踪实体之前先计算索引投影，避免插件字段类型抛错时把脏实体留在当前作用域 ChangeTracker。
+        var hasIndexedFields = taxonomy.Fields.Any(static f => f.Indexed);
+        List<(string Field, FieldIndexValue Value)>? indexRows = hasIndexedFields ? _fields.IndexValues(taxonomy, draft.Fields).ToList() : null;
+        var syncIndex = hasIndexedFields && (before is not null || indexRows!.Count > 0);
+        var needsTx = syncIndex || (draft.ParentId is not null && draft.Id is not null);
+        List<TermFieldIndexRecord>? addedIndexRecords = null;
 
-        await using var tx = draft.ParentId is not null && draft.Id is not null && _db.Database.CurrentTransaction is null
-            ? await _db.Database.BeginTransactionAsync(cancellationToken)
-            : null;
-        if (tx is not null && taxonomy.Hierarchical && draft.ParentId is { } targetParentId && draft.Id is { } selfId)
-        {
-            var latestParent = await _db.Terms.AsNoTracking().SingleOrDefaultAsync(t => t.Id == targetParentId, cancellationToken);
-            if (latestParent is null || latestParent.Taxonomy != taxonomy.Name || await IsDescendantAsync(taxonomy.Name, targetParentId, selfId, cancellationToken))
-            {
-                _db.Entry(row).State = EntityState.Detached;
-                return TermSaveResult.Rejected([$"父术语 {targetParentId} 已变更或会成环"]);
-            }
-        }
-
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? ownedTx = null;
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? ambientTx = null;
+        string? savepoint = null;
+        NetPressDbContext.VersionStampSnapshot? versionStamps = null;
         try
         {
-            await _db.SaveChangesAsync(cancellationToken);
-            if (tx is not null)
+            if (needsTx)
             {
-                await tx.CommitAsync(cancellationToken);
+                if (_db.Database.CurrentTransaction is { } current)
+                {
+                    ambientTx = current;
+                    if (current.SupportsSavepoints)
+                    {
+                        var candidate = $"np_term_{Guid.NewGuid():N}";
+                        await current.CreateSavepointAsync(candidate, cancellationToken);
+                        savepoint = candidate;
+                    }
+                }
+                else
+                {
+                    ownedTx = await _db.Database.BeginTransactionAsync(cancellationToken);
+                }
             }
+
+            if (needsTx && taxonomy.Hierarchical && draft.ParentId is { } targetParentId && draft.Id is { } selfId)
+            {
+                var latestParent = await _db.Terms.AsNoTracking().SingleOrDefaultAsync(t => t.Id == targetParentId, cancellationToken);
+                if (latestParent is null || latestParent.Taxonomy != taxonomy.Name || await IsDescendantAsync(taxonomy.Name, targetParentId, selfId, cancellationToken))
+                {
+                    if (savepoint is not null)
+                    {
+                        await ambientTx!.ReleaseSavepointAsync(savepoint, cancellationToken);
+                        savepoint = null;
+                    }
+
+                    if (row is not null && trackedSnapshot is null)
+                    {
+                        _db.Entry(row).State = EntityState.Detached;
+                    }
+
+                    return TermSaveResult.Rejected([$"父术语 {targetParentId} 已变更或会成环"]);
+                }
+            }
+
+            if (before is not null && syncIndex)
+            {
+                // 更新带索引字段的分类法时先锁术语主行并直接读最新已提交版本，再以写锁删除旧索引行，
+                // 避免 MySQL REPEATABLE READ 快照读漏删并发回填的新索引，也避免 SQLite 数值转换比较误跳过重写。
+                var currentVersion = await _db.LockTermForUpdateAsync(row!.Id, taxonomy.Name, cancellationToken)
+                    ?? throw new ContentNotFoundException($"术语 {row.Id} 不存在");
+                if (currentVersion != before.Version)
+                {
+                    throw new ContentConflictException($"术语 {row.Id} 已被别人修改，请重新读取后再改");
+                }
+
+                await _db.TermFieldIndex.Where(i => i.TermId == row.Id).ExecuteDeleteAsync(cancellationToken);
+            }
+
+            if (row is null)
+            {
+                row = new TermRecord
+                {
+                    Uid = Guid.CreateVersion7(),
+                    Taxonomy = taxonomy.Name,
+                    Name = draft.Name,
+                    Slug = draft.Slug!,
+                    Fields = SerializeFields(draft.Fields),
+                    Description = draft.Description,
+                    ParentId = draft.ParentId,
+                };
+                _db.Terms.Add(row);
+            }
+            else
+            {
+                row.Name = draft.Name;
+                row.Slug = draft.Slug!;
+                row.Fields = SerializeFields(draft.Fields);
+                row.Description = draft.Description;
+                row.ParentId = draft.ParentId;
+            }
+
+            if (syncIndex && indexRows!.Count > 0)
+            {
+                addedIndexRecords = new List<TermFieldIndexRecord>(indexRows.Count);
+                foreach (var (field, value) in indexRows)
+                {
+                    var record = new TermFieldIndexRecord
+                    {
+                        TermId = before is null ? 0 : row.Id,
+                        Term = before is null ? row : null,
+                        Taxonomy = taxonomy.Name,
+                        Field = field,
+                        ValueText = NormalizeIndexText(value.Text),
+                        ValueNumber = value.Number,
+                        ValueTime = value.Time?.UtcDateTime,
+                        ValueRef = value.Reference,
+                    };
+                    addedIndexRecords.Add(record);
+                    _db.TermFieldIndex.Add(record);
+                }
+            }
+
+            // 术语与索引行合并为单次延迟保存，提交或释放保存点成功后再 AcceptAllChanges；
+            // 若提交或保存点释放失败，按本次加戳的精确三元组回退版本号，不污染外层调用方在同一 DbContext 上尚未提交的实体。
+            versionStamps = await _db.SaveChangesDeferredAsync(cancellationToken);
+
+            if (ownedTx is not null)
+            {
+                await ownedTx.CommitAsync(cancellationToken);
+            }
+            else if (savepoint is not null)
+            {
+                await ambientTx!.ReleaseSavepointAsync(savepoint, cancellationToken);
+                savepoint = null;
+            }
+
+            _db.ChangeTracker.AcceptAllChanges();
+            DetachRecords(addedIndexRecords);
         }
         catch (DbUpdateConcurrencyException ex)
         {
-            _db.Entry(row).State = EntityState.Detached;
-            throw new ContentConflictException($"术语 {row.Id} 已被别人修改，请重新读取后再改", ex);
+            try
+            {
+                await RollbackAsync(ownedTx, ambientTx, savepoint);
+            }
+            finally
+            {
+                DetachFailedSave(row, trackedSnapshot, addedIndexRecords, versionStamps);
+            }
+
+            throw new ContentConflictException($"术语 {row?.Id ?? draft.Id} 已被别人修改，请重新读取后再改", ex);
         }
         catch (DbUpdateException ex)
         {
-            _db.Entry(row).State = EntityState.Detached;
-            // 两个作者同时第一次选择同一形式，共用数据库唯一约束决定的那一条术语。
+            try
+            {
+                await RollbackAsync(ownedTx, ambientTx, savepoint);
+            }
+            finally
+            {
+                DetachFailedSave(row, trackedSnapshot, addedIndexRecords, versionStamps);
+            }
+
+            // 已回滚本次写入后再查并发创建的 post-format，绝不会返回本次未提交/已回滚的行。
             if (format && before is null)
             {
                 if (await FindAsync(taxonomy.Name, slug, cancellationToken) is { } winner)
                     return TermSaveResult.Saved(winner);
             }
+
             throw new ContentException($"保存术语失败：{ex.GetBaseException().Message}", ex);
+        }
+        catch
+        {
+            try
+            {
+                await RollbackAsync(ownedTx, ambientTx, savepoint);
+            }
+            finally
+            {
+                DetachFailedSave(row, trackedSnapshot, addedIndexRecords, versionStamps);
+            }
+
+            throw;
+        }
+        finally
+        {
+            if (ownedTx is not null)
+            {
+                await ownedTx.DisposeAsync();
+            }
         }
 
         var term = Map(row);
@@ -268,6 +405,23 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
     public async Task<TermPage> QueryAsync(TermQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
+        if (query.Order == TermOrder.Include && query.OrderByField is not null)
+        {
+            throw new ContentException("按字段排序不能与 TermOrder.Include 同时使用");
+        }
+
+        TaxonomyDefinition? taxonomyDefinition = null;
+        if (query.FieldFilters.Count > 0 || query.OrderByField is not null)
+        {
+            var fieldName = query.FieldFilters.Count > 0 ? query.FieldFilters[0].Field : query.OrderByField!.Field;
+            if (string.IsNullOrWhiteSpace(query.Taxonomy))
+            {
+                throw new ContentException($"按字段「{fieldName}」过滤或排序必须先指定分类法");
+            }
+
+            taxonomyDefinition = _taxonomies.Find(query.Taxonomy) ?? throw new ContentException($"分类法 {query.Taxonomy} 没有注册");
+        }
+
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, TermQuery.MaxPageSize);
         var source = _db.Terms.AsNoTracking().AsQueryable();
@@ -348,6 +502,14 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
             source = source.Where(t => t.Count > 0);
         }
 
+        if (taxonomyDefinition is not null && query.FieldFilters.Count > 0)
+        {
+            foreach (var filter in query.FieldFilters)
+            {
+                source = source.Where(TermFieldPredicate(taxonomyDefinition, filter));
+            }
+        }
+
         if (query.Order == TermOrder.Include && query.Ids.Count > 0)
         {
             // 使用标量候选集求顺序再查当前页；避免不可移植的 SQL 数组排序或巨型 CASE 表达式。
@@ -360,19 +522,21 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
                 query.Unpaged ? Math.Max(ordered.Length, 1) : size, ordered.Length);
         }
 
-        var sorted = query.Order switch
-        {
-            TermOrder.Id => source.OrderBy(static term => term.Id),
-            TermOrder.IdDescending => source.OrderByDescending(static term => term.Id),
-            TermOrder.CountDescending => source.OrderByDescending(t => t.Count).ThenBy(t => t.Name).ThenBy(t => t.Id),
-            TermOrder.Count => source.OrderBy(t => t.Count).ThenBy(t => t.Name).ThenBy(t => t.Id),
-            TermOrder.NameDescending => source.OrderByDescending(t => t.Name).ThenByDescending(t => t.Id),
-            TermOrder.Slug => source.OrderBy(t => t.Slug).ThenBy(t => t.Id),
-            TermOrder.SlugDescending => source.OrderByDescending(t => t.Slug).ThenByDescending(t => t.Id),
-            TermOrder.Description => source.OrderBy(t => t.Description).ThenBy(t => t.Name).ThenBy(t => t.Id),
-            TermOrder.DescriptionDescending => source.OrderByDescending(t => t.Description).ThenBy(t => t.Name).ThenBy(t => t.Id),
-            _ => source.OrderBy(t => t.Name).ThenBy(t => t.Id),
-        };
+        var sorted = query.OrderByField is { } fieldOrder
+            ? OrderByField(source, taxonomyDefinition!, fieldOrder)
+            : query.Order switch
+            {
+                TermOrder.Id => source.OrderBy(static term => term.Id),
+                TermOrder.IdDescending => source.OrderByDescending(static term => term.Id),
+                TermOrder.CountDescending => source.OrderByDescending(t => t.Count).ThenBy(t => t.Name).ThenBy(t => t.Id),
+                TermOrder.Count => source.OrderBy(t => t.Count).ThenBy(t => t.Name).ThenBy(t => t.Id),
+                TermOrder.NameDescending => source.OrderByDescending(t => t.Name).ThenByDescending(t => t.Id),
+                TermOrder.Slug => source.OrderBy(t => t.Slug).ThenBy(t => t.Id),
+                TermOrder.SlugDescending => source.OrderByDescending(t => t.Slug).ThenByDescending(t => t.Id),
+                TermOrder.Description => source.OrderBy(t => t.Description).ThenBy(t => t.Name).ThenBy(t => t.Id),
+                TermOrder.DescriptionDescending => source.OrderByDescending(t => t.Description).ThenBy(t => t.Name).ThenBy(t => t.Id),
+                _ => source.OrderBy(t => t.Name).ThenBy(t => t.Id),
+            };
         if (query.Unpaged)
         {
             var allRows = await sorted.ToListAsync(cancellationToken);
@@ -801,10 +965,274 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
     private static string SerializeFields(IReadOnlyDictionary<string, JsonElement> fields) =>
         fields.Count == 0 ? "{}" : JsonSerializer.Serialize(new Dictionary<string, JsonElement>(fields), BlockTreeJsonContext.Default.DictionaryStringJsonElement);
 
-    private static Dictionary<string, JsonElement> DeserializeFields(string json) =>
+    internal static Dictionary<string, JsonElement> DeserializeFields(string json) =>
         string.IsNullOrWhiteSpace(json) || json == "{}"
             ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    internal static string? NormalizeIndexText(string? value) =>
+        value is { Length: > 500 } ? value[..500] : value;
+
+    private static async Task RollbackAsync(
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? ownedTx,
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? ambientTx,
+        string? savepoint)
+    {
+        if (ownedTx is not null)
+        {
+            await ownedTx.RollbackAsync(CancellationToken.None);
+        }
+        else if (savepoint is not null && ambientTx is not null)
+        {
+            await ambientTx.RollbackToSavepointAsync(savepoint, CancellationToken.None);
+            await ambientTx.ReleaseSavepointAsync(savepoint, CancellationToken.None);
+        }
+    }
+
+    private void DetachFailedSave(
+        TermRecord? row,
+        TrackedTermSnapshot? trackedSnapshot,
+        List<TermFieldIndexRecord>? addedIndexRecords,
+        NetPressDbContext.VersionStampSnapshot? versionStamps)
+    {
+        // 先按本次实际加戳的条目精准恢复版本三元组，再恢复目标术语字段与清理本次新增的索引行。
+        versionStamps?.Revert();
+
+        if (row is not null)
+        {
+            var entry = _db.Entry(row);
+            if (trackedSnapshot is { } snapshot)
+            {
+                // 目标术语进入 SaveAsync 前已由调用方跟踪：恢复本次写入前状态，保留调用方在该行上的其他挂起改动。
+                snapshot.Restore(entry);
+            }
+            else
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
+
+        DetachRecords(addedIndexRecords);
+    }
+
+    private readonly record struct TrackedTermSnapshot(
+        EntityState State,
+        string Name,
+        bool NameModified,
+        string Slug,
+        bool SlugModified,
+        string Fields,
+        bool FieldsModified,
+        string? Description,
+        bool DescriptionModified,
+        long? ParentId,
+        bool ParentIdModified,
+        DateTime UpdatedAt,
+        bool UpdatedAtModified,
+        int Version,
+        int VersionOriginal,
+        bool VersionModified)
+    {
+        public static TrackedTermSnapshot Capture(EntityEntry<TermRecord> entry)
+        {
+            var entity = entry.Entity;
+            var versionProp = entry.Property(nameof(TermRecord.Version));
+            return new TrackedTermSnapshot(
+                entry.State,
+                entity.Name,
+                entry.Property(nameof(TermRecord.Name)).IsModified,
+                entity.Slug,
+                entry.Property(nameof(TermRecord.Slug)).IsModified,
+                entity.Fields,
+                entry.Property(nameof(TermRecord.Fields)).IsModified,
+                entity.Description,
+                entry.Property(nameof(TermRecord.Description)).IsModified,
+                entity.ParentId,
+                entry.Property(nameof(TermRecord.ParentId)).IsModified,
+                entity.UpdatedAt,
+                entry.Property(nameof(TermRecord.UpdatedAt)).IsModified,
+                entity.Version,
+                versionProp.OriginalValue is int original ? original : entity.Version,
+                versionProp.IsModified);
+        }
+
+        public void Restore(EntityEntry<TermRecord> entry)
+        {
+            var entity = entry.Entity;
+            entity.Name = Name;
+            entity.Slug = Slug;
+            entity.Fields = Fields;
+            entity.Description = Description;
+            entity.ParentId = ParentId;
+            entity.UpdatedAt = UpdatedAt;
+            entity.Version = Version;
+            entry.Property(nameof(TermRecord.Version)).OriginalValue = VersionOriginal;
+
+            if (State == EntityState.Modified)
+            {
+                entry.Property(nameof(TermRecord.Name)).IsModified = NameModified;
+                entry.Property(nameof(TermRecord.Slug)).IsModified = SlugModified;
+                entry.Property(nameof(TermRecord.Fields)).IsModified = FieldsModified;
+                entry.Property(nameof(TermRecord.Description)).IsModified = DescriptionModified;
+                entry.Property(nameof(TermRecord.ParentId)).IsModified = ParentIdModified;
+                entry.Property(nameof(TermRecord.UpdatedAt)).IsModified = UpdatedAtModified;
+                entry.Property(nameof(TermRecord.Version)).IsModified = VersionModified;
+            }
+            else
+            {
+                entry.State = State;
+            }
+        }
+    }
+
+    private void DetachRecords(List<TermFieldIndexRecord>? records)
+    {
+        if (records is null)
+        {
+            return;
+        }
+
+        foreach (var record in records)
+        {
+            _db.Entry(record).State = EntityState.Detached;
+        }
+    }
+
+    /// <summary>按术语字段索引表过滤：按匹配术语 ID 集合过滤，避免多值字段产生重复行或影响计数。</summary>
+    [SuppressMessage("Globalization", "CA1309:使用序数字符串比较", Justification = "string.Compare 由 EF 翻译成 SQL 的比较，排序规则由数据库列决定")]
+    private Expression<Func<TermRecord, bool>> TermFieldPredicate(TaxonomyDefinition taxonomy, FieldFilter filter)
+    {
+        var field = filter.Field;
+        var taxonomyName = taxonomy.Name;
+        var kind = _fields.IndexKindOf(taxonomy, field);
+        var index = _db.TermFieldIndex.Where(i => i.Taxonomy == taxonomyName && i.Field == field);
+        Expression<Func<TermFieldIndexRecord, bool>> matches;
+        switch (kind)
+        {
+            case FieldIndexKind.Text:
+            {
+                var value = filter.Value;
+                var pattern = filter.Op switch
+                {
+                    FieldOp.Contains => "%" + DatabaseDialect.EscapeLike(value) + "%",
+                    FieldOp.StartsWith => DatabaseDialect.EscapeLike(value) + "%",
+                    _ => "",
+                };
+                matches = filter.Op switch
+                {
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueText == value,
+                    FieldOp.Contains or FieldOp.StartsWith => i => i.ValueText != null && EF.Functions.Like(i.ValueText, pattern, DatabaseDialect.LikeEscape),
+                    FieldOp.Greater => i => string.Compare(i.ValueText, value) > 0,
+                    FieldOp.GreaterOrEqual => i => string.Compare(i.ValueText, value) >= 0,
+                    FieldOp.Less => i => string.Compare(i.ValueText, value) < 0,
+                    FieldOp.LessOrEqual => i => string.Compare(i.ValueText, value) <= 0,
+                    _ => throw new ContentException($"字段「{field}」不支持比较符 {filter.Op}"),
+                };
+                break;
+            }
+
+            case FieldIndexKind.Number:
+            {
+                if (!decimal.TryParse(filter.Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
+                {
+                    throw new ContentException($"字段「{field}」按数字索引，「{filter.Value}」不是数字");
+                }
+
+                matches = filter.Op switch
+                {
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueNumber == value,
+                    FieldOp.Greater => i => i.ValueNumber > value,
+                    FieldOp.GreaterOrEqual => i => i.ValueNumber >= value,
+                    FieldOp.Less => i => i.ValueNumber < value,
+                    FieldOp.LessOrEqual => i => i.ValueNumber <= value,
+                    _ => throw new ContentException($"字段「{field}」按数字索引，不支持比较符 {filter.Op}"),
+                };
+                break;
+            }
+
+            case FieldIndexKind.Time:
+            {
+                if (!DateTimeOffset.TryParse(filter.Value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AllowWhiteSpaces, out var parsed))
+                {
+                    throw new ContentException($"字段「{field}」按时间索引，「{filter.Value}」不是 ISO 8601 时间");
+                }
+
+                var value = parsed.UtcDateTime;
+                matches = filter.Op switch
+                {
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueTime == value,
+                    FieldOp.Greater => i => i.ValueTime > value,
+                    FieldOp.GreaterOrEqual => i => i.ValueTime >= value,
+                    FieldOp.Less => i => i.ValueTime < value,
+                    FieldOp.LessOrEqual => i => i.ValueTime <= value,
+                    _ => throw new ContentException($"字段「{field}」按时间索引，不支持比较符 {filter.Op}"),
+                };
+                break;
+            }
+
+            case FieldIndexKind.Reference:
+            {
+                if (!long.TryParse(filter.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+                {
+                    throw new ContentException($"字段「{field}」按引用索引，「{filter.Value}」不是 ID");
+                }
+
+                matches = filter.Op switch
+                {
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueRef == value,
+                    _ => throw new ContentException($"字段「{field}」按引用索引，只支持等于与不等于"),
+                };
+                break;
+            }
+
+            default:
+                throw new ContentException($"字段「{field}」不可查询：没有在分类法 {taxonomy.Name} 上声明为可索引，或字段类型不可索引");
+        }
+
+        var ids = index.Where(matches).Select(static i => i.TermId);
+        return filter.Op == FieldOp.NotEqual ? row => !ids.Contains(row.Id) : row => ids.Contains(row.Id);
+    }
+
+    /// <summary>按术语字段排序：多值取最小值，升降序均缺失值排在末尾，同值按术语 ID 升序稳定排序。</summary>
+    private IOrderedQueryable<TermRecord> OrderByField(IQueryable<TermRecord> rows, TaxonomyDefinition taxonomy, FieldOrder order)
+    {
+        var taxonomyName = taxonomy.Name;
+        var field = order.Field;
+        var index = _db.TermFieldIndex;
+        return _fields.IndexKindOf(taxonomy, field) switch
+        {
+            FieldIndexKind.Text => OrderByIndexed(
+                rows,
+                t => index.Any(i => i.TermId == t.Id && i.Taxonomy == taxonomyName && i.Field == field && i.ValueText != null) ? 0 : 1,
+                t => index.Where(i => i.TermId == t.Id && i.Taxonomy == taxonomyName && i.Field == field).Min(i => i.ValueText),
+                order.Descending),
+            FieldIndexKind.Number => OrderByIndexed(
+                rows,
+                t => index.Any(i => i.TermId == t.Id && i.Taxonomy == taxonomyName && i.Field == field && i.ValueNumber != null) ? 0 : 1,
+                t => index.Where(i => i.TermId == t.Id && i.Taxonomy == taxonomyName && i.Field == field).Min(i => i.ValueNumber),
+                order.Descending),
+            FieldIndexKind.Time => OrderByIndexed(
+                rows,
+                t => index.Any(i => i.TermId == t.Id && i.Taxonomy == taxonomyName && i.Field == field && i.ValueTime != null) ? 0 : 1,
+                t => index.Where(i => i.TermId == t.Id && i.Taxonomy == taxonomyName && i.Field == field).Min(i => i.ValueTime),
+                order.Descending),
+            FieldIndexKind.Reference => OrderByIndexed(
+                rows,
+                t => index.Any(i => i.TermId == t.Id && i.Taxonomy == taxonomyName && i.Field == field && i.ValueRef != null) ? 0 : 1,
+                t => index.Where(i => i.TermId == t.Id && i.Taxonomy == taxonomyName && i.Field == field).Min(i => i.ValueRef),
+                order.Descending),
+            _ => throw new ContentException($"字段「{field}」不可排序：没有在分类法 {taxonomy.Name} 上声明为可索引，或字段类型不可索引"),
+        };
+    }
+
+    private static IOrderedQueryable<TermRecord> OrderByIndexed<TKey>(
+        IQueryable<TermRecord> rows,
+        Expression<Func<TermRecord, int>> missingFlag,
+        Expression<Func<TermRecord, TKey>> key,
+        bool descending) =>
+        descending
+            ? rows.OrderBy(missingFlag).ThenByDescending(key).ThenBy(static t => t.Id)
+            : rows.OrderBy(missingFlag).ThenBy(key).ThenBy(static t => t.Id);
 
     /// <summary><paramref name="candidate"/> 是否是 <paramref name="ancestor"/> 的后代（沿父链往上走）。</summary>
     private async Task<bool> IsDescendantAsync(string taxonomy, long candidate, long ancestor, CancellationToken cancellationToken)

@@ -10,6 +10,8 @@ internal sealed class MySqlDialect : DatabaseDialect
 
     public override FormattableString LockContentForUpdate(long id, string type) => $"SELECT id AS \"Value\" FROM contents WHERE id = {id} AND type = {type} FOR UPDATE";
 
+    public override FormattableString LockTermForUpdate(long id, string taxonomy) => $"SELECT version AS \"Value\" FROM terms WHERE id = {id} AND taxonomy = {taxonomy} FOR UPDATE";
+
     public override Task<IQueryable<int>> LocalDatesAsync(NetPressDbContext database, IQueryable<NetPress.Contents.IContentRow> rows, string timeZone, CancellationToken cancellationToken) =>
         _dates.LocalDatesAsync(database, rows, timeZone, cancellationToken);
 

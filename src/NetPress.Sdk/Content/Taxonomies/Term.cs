@@ -202,6 +202,12 @@ public sealed record TermQuery
     /// <summary>排序。</summary>
     public TermOrder Order { get; init; } = TermOrder.Name;
 
+    /// <summary>按可查询字段过滤（全部满足）。必须指定已注册的 <see cref="Taxonomy"/>。</summary>
+    public IReadOnlyList<FieldFilter> FieldFilters { get; init; } = [];
+
+    /// <summary>按可查询字段排序；多值取最小值，升降序均缺失值排在末尾，同值按术语 ID 升序。不能与 <see cref="TermOrder.Include"/> 同时使用。</summary>
+    public FieldOrder? OrderByField { get; init; }
+
     /// <summary>某个分类法的术语。</summary>
     /// <param name="taxonomy">分类法。</param>
     /// <returns>查询。</returns>
@@ -220,6 +226,24 @@ public sealed record TermQuery
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(size, 1);
         return this with { Page = page, PageSize = Math.Min(size, MaxPageSize) };
+    }
+
+    /// <summary>按可查询字段过滤。</summary>
+    /// <param name="field">字段名。</param>
+    /// <param name="op">比较符。</param>
+    /// <param name="value">比较值。</param>
+    /// <returns>查询。</returns>
+    public TermQuery WhereField(string field, FieldOp op, object value) =>
+        this with { FieldFilters = [.. FieldFilters, FieldFilter.Of(field, op, value)] };
+
+    /// <summary>按可查询字段排序；多值取最小值，升降序均缺失值排在末尾，同值按术语 ID 升序。</summary>
+    /// <param name="field">字段名。</param>
+    /// <param name="descending">是否倒序。</param>
+    /// <returns>查询。</returns>
+    public TermQuery OrderByFieldValue(string field, bool descending = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(field);
+        return this with { OrderByField = new FieldOrder(field, descending) };
     }
 }
 
@@ -386,6 +410,16 @@ public interface ITermStore
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>内容 ID → 分类法 → 术语；没挂术语的内容不在结果里。</returns>
     Task<IReadOnlyDictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>> ForContentsAsync(IReadOnlyList<long> contentIds, CancellationToken cancellationToken = default);
+}
+
+/// <summary>回填某个分类法的术语字段索引（已有术语后才把字段标成可查询时用）。</summary>
+public interface ITermIndexer
+{
+    /// <summary>分批重算某个分类法全部术语的索引行。幂等。</summary>
+    /// <param name="taxonomy">分类法。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>处理的术语数。</returns>
+    Task<int> ReindexAsync(string taxonomy, CancellationToken cancellationToken = default);
 }
 
 /// <summary>内容的术语关联（分类法 → 术语 ID）的比较。</summary>

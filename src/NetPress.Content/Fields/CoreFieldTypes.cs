@@ -289,7 +289,7 @@ public sealed class SelectFieldType() : FieldTypeBase(FieldTypes.Select, FieldIn
     {
         if (value.ValueKind == JsonValueKind.String && value.GetString() is { } single)
         {
-            yield return FieldIndexValue.OfText(single);
+            yield return FieldIndexValue.OfText(single.Length > 500 ? single[..500] : single);
         }
         else if (value.ValueKind == JsonValueKind.Array)
         {
@@ -297,7 +297,7 @@ public sealed class SelectFieldType() : FieldTypeBase(FieldTypes.Select, FieldIn
             {
                 if (item.ValueKind == JsonValueKind.String && item.GetString() is { } text)
                 {
-                    yield return FieldIndexValue.OfText(text);
+                    yield return FieldIndexValue.OfText(text.Length > 500 ? text[..500] : text);
                 }
             }
         }

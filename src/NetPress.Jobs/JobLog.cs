@@ -44,6 +44,9 @@ internal static partial class JobLog
     [LoggerMessage(EventId = 633, Level = LogLevel.Information, Message = "已回填内容类型 {Type} 的字段索引，共 {Count} 条")]
     public static partial void Reindexed(ILogger logger, string type, int count);
 
+    [LoggerMessage(EventId = 635, Level = LogLevel.Information, Message = "已回填分类法 {Taxonomy} 的术语字段索引，共 {Count} 条")]
+    public static partial void TermReindexed(ILogger logger, string taxonomy, int count);
+
     [LoggerMessage(EventId = 634, Level = LogLevel.Information, Message = "清理了 {Count} 条过期的任务历史记录")]
     public static partial void JobsPruned(ILogger logger, int count);
 }

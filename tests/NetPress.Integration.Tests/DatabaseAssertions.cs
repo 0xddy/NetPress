@@ -1,18 +1,24 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Api;
 using NetPress.Blocks;
 using NetPress.Caching;
 using NetPress.Comments;
 using NetPress.Contents;
+using NetPress.Contents.Fields;
+using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
+using NetPress.Hooks;
 using NetPress.Identity;
 using NetPress.Jobs;
 using NetPress.Kernel.Plugins;
@@ -32,6 +38,7 @@ using NetPress.Routing;
 using NetPress.Samples.Events;
 using NetPress.Samples.Events.Contracts;
 using NetPress.Samples.Events.Data;
+using NetPress.Settings;
 using NetPress.Shells;
 using NetPress.Testing;
 using NetPress.Theming;
@@ -51,7 +58,7 @@ internal static class DatabaseAssertions
         }).Build();
         var hookProbe = new HookContractAssertions.Probe();
         await using var site = await fixture.CreateSiteAsync(
-            plugins: [typeof(PostsPlugin), typeof(HookContractAssertions.ContractPlugin)],
+            plugins: [typeof(PostsPlugin), typeof(HookContractAssertions.ContractPlugin), typeof(TermFieldIndexPlugin)],
             configure: static kernel => kernel.ConfigureShell(static options => options.ForwardedServices.Add(typeof(HookContractAssertions.Probe))),
             hostServices: services => services.AddSingleton(hookProbe).AddNetPressData(provider, connectionString, configuration).AddNetPressLocalization().AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressMedia(),
             cancellationToken: cancellationToken);
@@ -144,6 +151,7 @@ internal static class DatabaseAssertions
         Assert.True(await history.WasRemovedAsync(theme, generation.Value, cancellationToken));
 
         await 独立连接提交后版本与对象缓存共同更新(site, provider, slug, cancellationToken);
+        await 术语字段索引跨库筛选排序与回填(site, provider, connectionString, slug, cancellationToken);
         await HookContractAssertions.VerifyAsync(site, hookProbe, cancellationToken);
     }
 
@@ -898,7 +906,7 @@ internal static class DatabaseAssertions
 
                 Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
-                string[] coreTables = ["access_tokens", "audit_log", "comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "jobs", "media_files", "menu_items", "menus", "oauth_applications", "oauth_authorizations", "oauth_scopes", "oauth_tokens", "plugin_documents", "plugin_package_generations", "plugin_packages", "plugin_states", "role_claims", "roles", "search_documents", "settings", "shell_descriptors", "sites", "terms", "theme_package_generations", "theme_regions", "theme_templates", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"];
+                string[] coreTables = ["access_tokens", "audit_log", "comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "jobs", "media_files", "menu_items", "menus", "oauth_applications", "oauth_authorizations", "oauth_scopes", "oauth_tokens", "plugin_documents", "plugin_package_generations", "plugin_packages", "plugin_states", "role_claims", "roles", "search_documents", "settings", "shell_descriptors", "sites", "term_field_index", "terms", "theme_package_generations", "theme_regions", "theme_templates", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"];
                 string[] expectedTables = provider.Name == "mysql" ? ["__netpress_time_zone_intervals", .. coreTables] : coreTables;
                 Assert.Equal(expectedTables, db.Model.GetEntityTypes().Where(static e => !e.IsOwned()).Select(static e => e.GetTableName()).Distinct().Order(StringComparer.Ordinal));
                 Assert.Equal("primary_url", db.Model.FindEntityType(typeof(SiteRecord))!.FindProperty(nameof(SiteRecord.PrimaryUrl))!.GetColumnName());
@@ -966,6 +974,335 @@ internal static class DatabaseAssertions
                 await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db2.SaveChangesAsync(cancellationToken));
                 Assert.Equal(2, s1.Version);
             }
+        }
+    }
+
+    private sealed class TermFieldIndexPlugin : Plugin
+    {
+        public override void Configure(IShellBuilder shell)
+        {
+            shell.Taxonomies.Add("catalog", t => t
+                .Label("目录维度")
+                .Public("catalog")
+                .For("post")
+                .Fields(f => f
+                    .Decimal("weight", "权重", indexed: true)
+                    .Text("region", "地区", indexed: true)
+                    .Boolean("featured", "精选", indexed: true)
+                    .DateTime("launched_at", "上线时间", indexed: true)
+                    .Select("tags", "标记", ["a", "b", "c"], indexed: true, multiple: true)
+                    .Media("cover", "封面", indexed: true)
+                    .Text("note", "备注", indexed: false)));
+            shell.Hooks.On(TermHooks.Saving.For("catalog"), static async (args, context) =>
+            {
+                if (args.Draft.Name == "trigger-savepoint-fail" && args.Draft.Description is { } rawTargetId
+                    && long.TryParse(rawTargetId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var targetId)
+                    && args.Draft.Slug is { Length: > 0 } collidingSlug)
+                {
+                    // 在保存点建立前抢占同名 slug，令 SaveAsync 在删除旧索引之后、单次 SaveChanges 时触发唯一键冲突。
+                    var database = context.Services.GetRequiredService<NetPressDbContext>();
+                    await database.Terms.Where(t => t.Id == targetId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(static t => t.Slug, collidingSlug), context.CancellationToken);
+                }
+            }, id: "catalog-savepoint-collision");
+        }
+    }
+
+    private sealed class FailOnceReleaseSavepointInterceptor : DbTransactionInterceptor
+    {
+        private int _savepointDepth;
+
+        public bool FailNextRelease { get; set; }
+
+        public override ValueTask<InterceptionResult> CreatingSavepointAsync(
+            DbTransaction transaction,
+            TransactionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default)
+        {
+            if (FailNextRelease)
+            {
+                _savepointDepth++;
+            }
+
+            return base.CreatingSavepointAsync(transaction, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult> ReleasingSavepointAsync(
+            DbTransaction transaction,
+            TransactionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default)
+        {
+            if (FailNextRelease && _savepointDepth > 0 && --_savepointDepth == 0)
+            {
+                FailNextRelease = false;
+                throw new InvalidOperationException("injected savepoint release failure");
+            }
+
+            return base.ReleasingSavepointAsync(transaction, eventData, result, cancellationToken);
+        }
+    }
+
+    private static async Task 术语字段索引跨库筛选排序与回填(TestSite site, IDatabaseProvider provider, string connectionString, string slug, CancellationToken cancellationToken)
+    {
+        static IReadOnlyDictionary<string, JsonElement> JsonFields(params (string Key, string Json)[] pairs)
+        {
+            var map = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            foreach (var (key, json) in pairs)
+            {
+                using var doc = JsonDocument.Parse(json);
+                map[key] = doc.RootElement.Clone();
+            }
+
+            return map;
+        }
+
+        await using var scope = site.CreateScope();
+        var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+        var indexer = scope.ServiceProvider.GetRequiredService<ITermIndexer>();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+
+        var neg = (await terms.SaveAsync(new TermDraft("catalog")
+        {
+            Name = "负权",
+            Slug = $"{slug}-neg",
+            Fields = JsonFields(("weight", "-1.5"), ("region", "\"jp-west\""), ("featured", "true"), ("launched_at", "\"2026-10-01T00:00:00Z\""), ("tags", "[\"b\",\"a\"]"), ("cover", "101"), ("note", "\"n1\"")),
+        }, cancellationToken)).Term!;
+        var zero = (await terms.SaveAsync(new TermDraft("catalog")
+        {
+            Name = "零权",
+            Slug = $"{slug}-zero",
+            Fields = JsonFields(("weight", "0"), ("region", "\"jp\""), ("featured", "false"), ("launched_at", "\"2026-10-02T00:00:00Z\""), ("tags", "[\"b\",\"c\"]"), ("cover", "102")),
+        }, cancellationToken)).Term!;
+        var tie1 = (await terms.SaveAsync(new TermDraft("catalog")
+        {
+            Name = "同权一",
+            Slug = $"{slug}-tie1",
+            Fields = JsonFields(("weight", "10.25"), ("region", "\"cn\""), ("featured", "true"), ("launched_at", "\"2026-10-03T00:00:00Z\""), ("cover", "101")),
+        }, cancellationToken)).Term!;
+        var tie2 = (await terms.SaveAsync(new TermDraft("catalog")
+        {
+            Name = "同权二",
+            Slug = $"{slug}-tie2",
+            Fields = JsonFields(("weight", "10.25"), ("region", "\"kr\""), ("featured", "false"), ("launched_at", "\"2026-10-04T00:00:00Z\"")),
+        }, cancellationToken)).Term!;
+        var miss1 = (await terms.SaveAsync(new TermDraft("catalog") { Name = "缺省一", Slug = $"{slug}-miss1", Fields = JsonFields(("note", "\"only-note\"")) }, cancellationToken)).Term!;
+        var miss2 = (await terms.SaveAsync(new TermDraft("catalog") { Name = "缺省二", Slug = $"{slug}-miss2" }, cancellationToken)).Term!;
+
+        var baseQuery = TermQuery.For("catalog");
+        // 跨三库契约：升降序均缺失值排末尾，0 视为有效值，同值按术语 ID 升序
+        Assert.Equal(new[] { neg.Id, zero.Id, tie1.Id, tie2.Id, miss1.Id, miss2.Id },
+            (await terms.QueryAsync(baseQuery.OrderByFieldValue("weight"), cancellationToken)).Items.Select(static t => t.Id));
+        Assert.Equal(new[] { tie1.Id, tie2.Id, zero.Id, neg.Id, miss1.Id, miss2.Id },
+            (await terms.QueryAsync(baseQuery.OrderByFieldValue("weight", descending: true), cancellationToken)).Items.Select(static t => t.Id));
+        // 分页跨页稳定且 Total 精确
+        var page1 = await terms.QueryAsync(baseQuery.OrderByFieldValue("weight", descending: true).Paged(1, 2), cancellationToken);
+        var page2 = await terms.QueryAsync(baseQuery.OrderByFieldValue("weight", descending: true).Paged(2, 2), cancellationToken);
+        var page3 = await terms.QueryAsync(baseQuery.OrderByFieldValue("weight", descending: true).Paged(3, 2), cancellationToken);
+        Assert.Equal(6, page1.Total);
+        Assert.Equal(6, page2.Total);
+        Assert.Equal(6, page3.Total);
+        Assert.Equal(new[] { tie1.Id, tie2.Id }, page1.Items.Select(static t => t.Id));
+        Assert.Equal(new[] { zero.Id, neg.Id }, page2.Items.Select(static t => t.Id));
+        Assert.Equal(new[] { miss1.Id, miss2.Id }, page3.Items.Select(static t => t.Id));
+
+        // 多值字段按 MIN 排序（缺失在后），筛选不产生重复行
+        Assert.Equal(new[] { neg.Id, zero.Id, tie1.Id, tie2.Id, miss1.Id, miss2.Id },
+            (await terms.QueryAsync(baseQuery.OrderByFieldValue("tags"), cancellationToken)).Items.Select(static t => t.Id));
+        Assert.Equal(new[] { zero.Id, neg.Id, tie1.Id, tie2.Id, miss1.Id, miss2.Id },
+            (await terms.QueryAsync(baseQuery.OrderByFieldValue("tags", descending: true), cancellationToken)).Items.Select(static t => t.Id));
+        var multi = await terms.QueryAsync(baseQuery.WhereField("tags", FieldOp.Equal, "b").OrderByFieldValue("weight"), cancellationToken);
+        Assert.Equal(2, multi.Total);
+        Assert.Equal(new[] { neg.Id, zero.Id }, multi.Items.Select(static t => t.Id));
+        Assert.Equal(new[] { tie1.Id, tie2.Id, miss1.Id, miss2.Id },
+            (await terms.QueryAsync(baseQuery.WhereField("tags", FieldOp.NotEqual, "b").OrderByFieldValue("weight"), cancellationToken)).Items.Select(static t => t.Id));
+
+        // 文本、布尔、时间、引用过滤组合
+        Assert.Equal(new[] { neg.Id, zero.Id },
+            (await terms.QueryAsync(baseQuery.WhereField("region", FieldOp.StartsWith, "jp").OrderByFieldValue("launched_at"), cancellationToken)).Items.Select(static t => t.Id));
+        Assert.Equal(new[] { neg.Id, tie1.Id },
+            (await terms.QueryAsync(baseQuery.WhereField("featured", FieldOp.Equal, true).WhereField("cover", FieldOp.Equal, 101).OrderByFieldValue("weight"), cancellationToken)).Items.Select(static t => t.Id));
+        Assert.Equal(new[] { tie1.Id, tie2.Id },
+            (await terms.QueryAsync(baseQuery.WhereField("launched_at", FieldOp.GreaterOrEqual, new DateTimeOffset(2026, 10, 3, 0, 0, 0, TimeSpan.Zero)).OrderByFieldValue("launched_at"), cancellationToken)).Items.Select(static t => t.Id));
+
+        // 回填（不附带提交调用方上下文上的无关挂起改动）、乐观并发冲突不破坏索引、级联删除清理索引
+        var beforeReindex = await db.TermFieldIndex.AsNoTracking().CountAsync(i => i.Taxonomy == "catalog", cancellationToken);
+        Assert.True(beforeReindex > 0);
+        Assert.Equal(beforeReindex, await db.TermFieldIndex.Where(i => i.Taxonomy == "catalog").ExecuteDeleteAsync(cancellationToken));
+        Assert.Equal(0, (await terms.QueryAsync(baseQuery.WhereField("featured", FieldOp.Equal, true), cancellationToken)).Total);
+        var pendingReindexSettingKey = $"reindex-uncommitted-{slug}";
+        var pendingReindexSetting = new SettingRecord { Key = pendingReindexSettingKey, Value = """{"pending":true}""" };
+        db.Settings.Add(pendingReindexSetting);
+        Assert.Equal(6, await indexer.ReindexAsync("catalog", cancellationToken));
+        Assert.Equal(EntityState.Added, db.Entry(pendingReindexSetting).State);
+        await using (var reindexVerifyScope = site.CreateScope())
+        {
+            var reindexVerifyDb = reindexVerifyScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            Assert.False(await reindexVerifyDb.Settings.AsNoTracking().AnyAsync(s => s.Key == pendingReindexSettingKey, cancellationToken));
+        }
+        db.Entry(pendingReindexSetting).State = EntityState.Detached;
+        Assert.Equal(beforeReindex, await db.TermFieldIndex.AsNoTracking().CountAsync(i => i.Taxonomy == "catalog", cancellationToken));
+        // 回填后全部四类索引列（文本/多值文本、数值、时间、引用）跨三库完整核对
+        Assert.Equal(2, (await terms.QueryAsync(baseQuery.WhereField("featured", FieldOp.Equal, true), cancellationToken)).Total);
+        Assert.Equal(new[] { tie1.Id, tie2.Id },
+            (await terms.QueryAsync(baseQuery.WhereField("launched_at", FieldOp.GreaterOrEqual, new DateTimeOffset(2026, 10, 3, 0, 0, 0, TimeSpan.Zero)).OrderByFieldValue("launched_at"), cancellationToken)).Items.Select(static t => t.Id));
+        Assert.Equal(new[] { neg.Id, zero.Id, tie1.Id, tie2.Id, miss1.Id, miss2.Id },
+            (await terms.QueryAsync(baseQuery.OrderByFieldValue("weight"), cancellationToken)).Items.Select(static t => t.Id));
+        Assert.Equal(new[] { neg.Id, zero.Id },
+            (await terms.QueryAsync(baseQuery.WhereField("region", FieldOp.StartsWith, "jp").OrderByFieldValue("launched_at"), cancellationToken)).Items.Select(static t => t.Id));
+        Assert.Equal(new[] { neg.Id, zero.Id },
+            (await terms.QueryAsync(baseQuery.WhereField("tags", FieldOp.Equal, "b").OrderByFieldValue("weight"), cancellationToken)).Items.Select(static t => t.Id));
+        Assert.Equal(new[] { neg.Id, zero.Id, tie1.Id, tie2.Id, miss1.Id, miss2.Id },
+            (await terms.QueryAsync(baseQuery.OrderByFieldValue("tags"), cancellationToken)).Items.Select(static t => t.Id));
+        Assert.Equal(new[] { neg.Id, tie1.Id },
+            (await terms.QueryAsync(baseQuery.WhereField("featured", FieldOp.Equal, true).WhereField("cover", FieldOp.Equal, 101).OrderByFieldValue("weight"), cancellationToken)).Items.Select(static t => t.Id));
+
+        var updatedNeg = (await terms.SaveAsync(neg.ToDraft() with { Fields = JsonFields(("weight", "99")) }, cancellationToken)).Term!;
+        await Assert.ThrowsAsync<ContentConflictException>(() => terms.SaveAsync(neg.ToDraft() with { Fields = JsonFields(("weight", "-50")) }, cancellationToken));
+        Assert.Equal(new[] { updatedNeg.Id },
+            (await terms.QueryAsync(baseQuery.WhereField("weight", FieldOp.Equal, 99), cancellationToken)).Items.Select(static t => t.Id));
+
+        // 复用外层事务时：旧索引删除后写库失败，保存点回滚必须恢复旧索引、不写半套数据，
+        // 且不丢失外层调用方在同一 DbContext 上对其他实体及同一目标术语尚未提交的改动
+        var callerKey = $"caller-savepoint-{slug}";
+        db.Settings.Add(new SettingRecord { Key = callerKey, Value = """{"state":"before"}""" });
+        await db.SaveChangesAsync(cancellationToken);
+
+        int initialCallerVersion;
+        int initialTermVersion;
+        await using (var ambient = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            var callerSetting = await db.Settings.SingleAsync(s => s.Key == callerKey, cancellationToken);
+            initialCallerVersion = callerSetting.Version;
+            callerSetting.Value = """{"state":"after-caller-edit"}""";
+            var trackedNeg = await db.Terms.SingleAsync(t => t.Id == updatedNeg.Id, cancellationToken);
+            initialTermVersion = trackedNeg.Version;
+            trackedNeg.Count = 42;
+            await Assert.ThrowsAsync<ContentException>(() => terms.SaveAsync(updatedNeg.ToDraft() with
+            {
+                Name = "trigger-savepoint-fail",
+                Slug = $"{slug}-collide",
+                Description = zero.Id.ToString(CultureInfo.InvariantCulture),
+                Fields = JsonFields(("weight", "777")),
+            }, cancellationToken));
+            Assert.Equal(EntityState.Modified, db.Entry(callerSetting).State);
+            Assert.Equal(initialCallerVersion, callerSetting.Version);
+            Assert.Equal(EntityState.Modified, db.Entry(trackedNeg).State);
+            Assert.Equal(42, trackedNeg.Count);
+            Assert.Equal("负权", trackedNeg.Name);
+            Assert.Equal($"{slug}-neg", trackedNeg.Slug);
+            Assert.Equal(initialTermVersion, trackedNeg.Version);
+            await db.SaveChangesAsync(cancellationToken);
+            await ambient.CommitAsync(cancellationToken);
+        }
+
+        await using (var verifyScope = site.CreateScope())
+        {
+            var verifyDb = verifyScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var verifyTerms = verifyScope.ServiceProvider.GetRequiredService<ITermStore>();
+            var reloadedNeg = await verifyTerms.GetAsync(updatedNeg.Id, cancellationToken);
+            Assert.NotNull(reloadedNeg);
+            Assert.Equal("负权", reloadedNeg!.Name);
+            Assert.Equal($"{slug}-neg", reloadedNeg.Slug);
+            Assert.Equal(42, reloadedNeg.Count);
+            Assert.Equal(initialTermVersion + 1, reloadedNeg.Version);
+            Assert.Equal(99, reloadedNeg.Fields["weight"].GetDecimal());
+            Assert.Equal(new[] { updatedNeg.Id },
+                (await verifyTerms.QueryAsync(baseQuery.WhereField("weight", FieldOp.Equal, 99), cancellationToken)).Items.Select(static t => t.Id));
+            Assert.Empty((await verifyTerms.QueryAsync(baseQuery.WhereField("weight", FieldOp.Equal, 777), cancellationToken)).Items);
+            var reloadedSetting = await verifyDb.Settings.AsNoTracking().SingleAsync(s => s.Key == callerKey, cancellationToken);
+            Assert.Equal(initialCallerVersion + 1, reloadedSetting.Version);
+            using var settingDoc = JsonDocument.Parse(reloadedSetting.Value);
+            Assert.Equal("after-caller-edit", settingDoc.RootElement.GetProperty("state").GetString());
+        }
+
+        // SaveChangesDeferredAsync 成功、随后 ReleaseSavepointAsync 失败：
+        // 外层调用方此前已做过一次 SaveChangesAsync(false)（处于 Version = V+1、OriginalValue = V、IsModified = true），
+        // 保存点回滚后必须精准恢复为保存前版本三元组，调用方继续 SaveChangesAsync + CommitAsync 不得误报并发冲突。
+        var releaseInterceptor = new FailOnceReleaseSavepointInterceptor();
+        var releaseOptions = new DbContextOptionsBuilder<NetPressDbContext>();
+        provider.Configure(releaseOptions, connectionString);
+        releaseOptions.AddInterceptors(releaseInterceptor);
+        await using (var releaseScope = site.CreateScope())
+        await using (var releaseDb = new NetPressDbContext(releaseOptions.Options, site.HostServices.GetRequiredService<TimeProvider>()))
+        {
+            var releaseTerms = new TermStore(
+                releaseDb,
+                releaseScope.ServiceProvider.GetRequiredService<ITaxonomyRegistry>(),
+                releaseScope.ServiceProvider.GetRequiredService<FieldValidator>(),
+                releaseScope.ServiceProvider.GetRequiredService<ISlugGenerator>(),
+                releaseScope.ServiceProvider.GetRequiredService<IHooks>(),
+                releaseScope.ServiceProvider.GetRequiredService<IObjectCache>(),
+                NullLogger<TermStore>.Instance,
+                releaseScope.ServiceProvider.GetService<ISettingStore>());
+
+            int preTermVersion;
+            int preSettingVersion;
+            await using (var ambient = await releaseDb.Database.BeginTransactionAsync(cancellationToken))
+            {
+                var trackedNeg = await releaseDb.Terms.SingleAsync(t => t.Id == updatedNeg.Id, cancellationToken);
+                var callerSetting = await releaseDb.Settings.SingleAsync(s => s.Key == callerKey, cancellationToken);
+                preTermVersion = trackedNeg.Version;
+                preSettingVersion = callerSetting.Version;
+
+                trackedNeg.Count = 99;
+                callerSetting.Value = """{"state":"before-release-fail"}""";
+                await releaseDb.SaveChangesAsync(acceptAllChangesOnSuccess: false, cancellationToken);
+                Assert.Equal(preTermVersion + 1, trackedNeg.Version);
+                Assert.Equal(preTermVersion, releaseDb.Entry(trackedNeg).Property(nameof(TermRecord.Version)).OriginalValue);
+                Assert.True(releaseDb.Entry(trackedNeg).Property(nameof(TermRecord.Version)).IsModified);
+                Assert.Equal(preSettingVersion + 1, callerSetting.Version);
+                Assert.Equal(preSettingVersion, releaseDb.Entry(callerSetting).Property(nameof(SettingRecord.Version)).OriginalValue);
+                Assert.True(releaseDb.Entry(callerSetting).Property(nameof(SettingRecord.Version)).IsModified);
+
+                var currentNeg = await releaseTerms.GetAsync(updatedNeg.Id, cancellationToken);
+                Assert.NotNull(currentNeg);
+                Assert.Equal(preTermVersion + 1, currentNeg!.Version);
+
+                releaseInterceptor.FailNextRelease = true;
+                await Assert.ThrowsAsync<InvalidOperationException>(() => releaseTerms.SaveAsync(currentNeg.ToDraft() with
+                {
+                    Name = "should-rollback-on-release",
+                    Fields = JsonFields(("weight", "888")),
+                }, cancellationToken));
+
+                Assert.Equal(EntityState.Modified, releaseDb.Entry(trackedNeg).State);
+                Assert.Equal(99, trackedNeg.Count);
+                Assert.Equal("负权", trackedNeg.Name);
+                Assert.Equal(preTermVersion + 1, trackedNeg.Version);
+                Assert.Equal(preTermVersion, releaseDb.Entry(trackedNeg).Property(nameof(TermRecord.Version)).OriginalValue);
+                Assert.True(releaseDb.Entry(trackedNeg).Property(nameof(TermRecord.Version)).IsModified);
+
+                Assert.Equal(EntityState.Modified, releaseDb.Entry(callerSetting).State);
+                Assert.Equal(preSettingVersion + 1, callerSetting.Version);
+                Assert.Equal(preSettingVersion, releaseDb.Entry(callerSetting).Property(nameof(SettingRecord.Version)).OriginalValue);
+                Assert.True(releaseDb.Entry(callerSetting).Property(nameof(SettingRecord.Version)).IsModified);
+
+                callerSetting.Value = """{"state":"after-release-retry"}""";
+                await releaseDb.SaveChangesAsync(cancellationToken);
+                await ambient.CommitAsync(cancellationToken);
+            }
+
+            await using var verifyReleaseScope = site.CreateScope();
+            var verifyReleaseDb = verifyReleaseScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var verifyReleaseTerms = verifyReleaseScope.ServiceProvider.GetRequiredService<ITermStore>();
+            var reloadedAfterRelease = await verifyReleaseTerms.GetAsync(updatedNeg.Id, cancellationToken);
+            Assert.NotNull(reloadedAfterRelease);
+            Assert.Equal("负权", reloadedAfterRelease!.Name);
+            Assert.Equal(99, reloadedAfterRelease.Count);
+            Assert.Equal(preTermVersion + 2, reloadedAfterRelease.Version);
+            Assert.Equal(99, reloadedAfterRelease.Fields["weight"].GetDecimal());
+            Assert.Equal(new[] { updatedNeg.Id },
+                (await verifyReleaseTerms.QueryAsync(baseQuery.WhereField("weight", FieldOp.Equal, 99), cancellationToken)).Items.Select(static t => t.Id));
+            Assert.Empty((await verifyReleaseTerms.QueryAsync(baseQuery.WhereField("weight", FieldOp.Equal, 888), cancellationToken)).Items);
+            var reloadedAfterSetting = await verifyReleaseDb.Settings.AsNoTracking().SingleAsync(s => s.Key == callerKey, cancellationToken);
+            Assert.Equal(preSettingVersion + 2, reloadedAfterSetting.Version);
+            using var afterReleaseDoc = JsonDocument.Parse(reloadedAfterSetting.Value);
+            Assert.Equal("after-release-retry", afterReleaseDoc.RootElement.GetProperty("state").GetString());
+
+            Assert.True(await verifyReleaseTerms.DeleteAsync(updatedNeg.Id, cancellationToken));
+            Assert.Equal(0, await verifyReleaseDb.TermFieldIndex.AsNoTracking().CountAsync(i => i.TermId == updatedNeg.Id, cancellationToken));
         }
     }
 }

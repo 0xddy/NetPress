@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Blocks;
@@ -17,7 +18,14 @@ public sealed class TaxonomyPlugin : Plugin
     {
         shell.ContentTypes.Add("note", t => t.Label("便签").Supports(ContentFeature.Title | ContentFeature.Body).Public("/notes/{slug}").Taxonomies("topic"));
         shell.ContentTypes.Add("memo", t => t.Label("备忘").Public("/memos/{slug}").Revisions(keep: 2));
-        shell.Taxonomies.Add("topic", t => t.Label("主题").Public("topic").Fields(f => f.Color("color", "颜色").Integer("weight", "权重", min: 0)));
+        shell.Taxonomies.Add("topic", t => t.Label("主题").Public("topic").Fields(f => f
+            .Color("color", "颜色")
+            .Integer("weight", "权重", indexed: true, min: 0)
+            .Text("region", "地区", indexed: true)
+            .Boolean("featured", "精选", indexed: true)
+            .DateTime("launched_at", "上线时间", indexed: true)
+            .Select("badges", "标记", ["a", "b", "c"], indexed: true, multiple: true)
+            .Media("cover", "封面", indexed: true)));
         shell.Hooks.On(TermHooks.Saved, static (e, ctx) => Record(ctx, $"term-saved:{e.Term.Taxonomy}/{e.Term.Slug}:{(e.IsNew ? "new" : "update")}"), id: "term-saved");
         shell.Hooks.On(TermHooks.Deleted, static (e, ctx) => Record(ctx, $"term-deleted:{e.Taxonomy}/{e.Id}"), id: "term-deleted");
         shell.Hooks.On(ContentHooks.RevisionCreated, static (e, ctx) => Record(ctx, $"revision:{e.Revision.Kind}:{e.Revision.Title}"), id: "revision");
@@ -125,6 +133,70 @@ public sealed class TermStoreAndRevisionTests
         Assert.Equal(3, red.Fields["weight"].GetInt32());
         var unknownField = await store.SaveAsync(new TermDraft("tag") { Name = "z", Fields = FieldTypeTests.Fields(("color", "\"#000\"")) }, Ct);
         Assert.Equal(["分类法 tag 没有声明字段「color」"], unknownField.Messages);
+
+        // 术语字段索引：写入、筛选、排序（多值取最小，升降序均缺失值在后，同值按 ID 升序）、校验错误与回填
+        var termDb = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var zero = (await store.SaveAsync(new TermDraft("topic")
+        {
+            Name = "零权",
+            Slug = "zero",
+            Fields = FieldTypeTests.Fields(("weight", "0"), ("region", "\"jp\""), ("featured", "true"), ("launched_at", "\"2026-11-01T00:00:00Z\""), ("badges", "[\"b\",\"a\"]"), ("cover", "11")),
+        }, Ct)).Term!;
+        var tie = (await store.SaveAsync(new TermDraft("topic")
+        {
+            Name = "同权",
+            Slug = "tie",
+            Fields = FieldTypeTests.Fields(("weight", "3"), ("region", "\"jp-east\""), ("featured", "false"), ("launched_at", "\"2026-11-02T00:00:00Z\""), ("badges", "[\"b\",\"c\"]"), ("cover", "22")),
+        }, Ct)).Term!;
+        var missing = (await store.SaveAsync(new TermDraft("topic") { Name = "缺省", Slug = "missing" }, Ct)).Term!;
+
+        Assert.Equal(1, await termDb.TermFieldIndex.AsNoTracking().CountAsync(i => i.TermId == red.Id, Ct));
+        Assert.Equal(7, await termDb.TermFieldIndex.AsNoTracking().CountAsync(i => i.TermId == zero.Id, Ct));
+        Assert.Equal(0, await termDb.TermFieldIndex.AsNoTracking().CountAsync(i => i.TermId == missing.Id, Ct));
+
+        var topicQuery = TermQuery.For("topic");
+        Assert.Equal([zero.Id, red.Id, tie.Id, missing.Id], (await store.QueryAsync(topicQuery.OrderByFieldValue("weight"), Ct)).Items.Select(static t => t.Id));
+        Assert.Equal([red.Id, tie.Id, zero.Id, missing.Id], (await store.QueryAsync(topicQuery.OrderByFieldValue("weight", descending: true), Ct)).Items.Select(static t => t.Id));
+        Assert.Equal([zero.Id, tie.Id, red.Id, missing.Id], (await store.QueryAsync(topicQuery.OrderByFieldValue("badges"), Ct)).Items.Select(static t => t.Id));
+        Assert.Equal([tie.Id, zero.Id, red.Id, missing.Id], (await store.QueryAsync(topicQuery.OrderByFieldValue("badges", descending: true), Ct)).Items.Select(static t => t.Id));
+        Assert.Equal([zero.Id, tie.Id], (await store.QueryAsync(topicQuery.WhereField("region", FieldOp.StartsWith, "jp").OrderByFieldValue("launched_at"), Ct)).Items.Select(static t => t.Id));
+        Assert.Equal([tie.Id], (await store.QueryAsync(topicQuery.WhereField("region", FieldOp.Contains, "east"), Ct)).Items.Select(static t => t.Id));
+        Assert.Equal([zero.Id], (await store.QueryAsync(topicQuery.WhereField("featured", FieldOp.Equal, true), Ct)).Items.Select(static t => t.Id));
+        Assert.Equal([zero.Id], (await store.QueryAsync(topicQuery.WhereField("cover", FieldOp.Equal, 11), Ct)).Items.Select(static t => t.Id));
+        Assert.Equal([red.Id, tie.Id, missing.Id], (await store.QueryAsync(topicQuery.WhereField("cover", FieldOp.NotEqual, 11).OrderByFieldValue("weight"), Ct)).Items.Select(static t => t.Id));
+        // 多值字段筛选不产生重复行，Total 准确，且与 TermOrder.Include 协同工作
+        var multiMatch = await store.QueryAsync(topicQuery.WhereField("badges", FieldOp.Equal, "b").OrderByFieldValue("weight").Paged(1, 1), Ct);
+        Assert.Equal(2, multiMatch.Total);
+        Assert.Equal([zero.Id], multiMatch.Items.Select(static t => t.Id));
+        Assert.Equal([red.Id, missing.Id], (await store.QueryAsync(topicQuery.WhereField("badges", FieldOp.NotEqual, "b").OrderByFieldValue("weight"), Ct)).Items.Select(static t => t.Id));
+        var includeFiltered = await store.QueryAsync(topicQuery.WhereField("weight", FieldOp.GreaterOrEqual, 0) with { Ids = [tie.Id, missing.Id, zero.Id], Order = TermOrder.Include }, Ct);
+        Assert.Equal([tie.Id, zero.Id], includeFiltered.Items.Select(static t => t.Id));
+        Assert.Equal(2, includeFiltered.Total);
+
+        // 非法查询明确报错：缺分类法、未注册分类法、未声明/未索引字段、非法值与 Include 排序冲突
+        await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(new TermQuery().WhereField("weight", FieldOp.Equal, 3), Ct));
+        await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(TermQuery.For("nope").WhereField("weight", FieldOp.Equal, 3), Ct));
+        await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(topicQuery.WhereField("color", FieldOp.Equal, "#ff0000"), Ct));
+        await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(topicQuery.OrderByFieldValue("color"), Ct));
+        await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(topicQuery.WhereField("weight", FieldOp.Equal, "not-a-number"), Ct));
+        await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(topicQuery.WhereField("launched_at", FieldOp.Equal, "not-a-date"), Ct));
+        await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(topicQuery.WhereField("cover", FieldOp.Greater, 1), Ct));
+        await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(topicQuery.OrderByFieldValue("weight") with { Ids = [red.Id], Order = TermOrder.Include }, Ct));
+
+        // 改值、清空与删除同步更新/级联清理索引行，重建任务可恢复历史索引
+        var updatedTie = (await store.SaveAsync(tie.ToDraft() with { Fields = new Dictionary<string, System.Text.Json.JsonElement>(StringComparer.Ordinal) }, Ct)).Term!;
+        Assert.Equal(0, await termDb.TermFieldIndex.AsNoTracking().CountAsync(i => i.TermId == updatedTie.Id, Ct));
+        Assert.Equal(7, await termDb.TermFieldIndex.Where(i => i.TermId == zero.Id).ExecuteDeleteAsync(Ct));
+        Assert.Equal(0, (await store.QueryAsync(topicQuery.WhereField("region", FieldOp.Equal, "jp"), Ct)).Total);
+        var termIndexer = scope.ServiceProvider.GetRequiredService<ITermIndexer>();
+        Assert.Equal(4, await termIndexer.ReindexAsync("topic", Ct));
+        Assert.Equal(7, await termDb.TermFieldIndex.AsNoTracking().CountAsync(i => i.TermId == zero.Id, Ct));
+        Assert.Equal(1, (await store.QueryAsync(topicQuery.WhereField("region", FieldOp.Equal, "jp"), Ct)).Total);
+        await Assert.ThrowsAsync<ContentException>(() => termIndexer.ReindexAsync("nope", Ct));
+        Assert.True(await store.DeleteAsync(zero.Id, Ct));
+        Assert.Equal(0, await termDb.TermFieldIndex.AsNoTracking().CountAsync(i => i.TermId == zero.Id, Ct));
+        Assert.True(await store.DeleteAsync(updatedTie.Id, Ct));
+        Assert.True(await store.DeleteAsync(missing.Id, Ct));
 
         // 读取与查询
         Assert.Equal(tech, await store.GetAsync(tech.Id, Ct));

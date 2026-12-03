@@ -1631,6 +1631,68 @@ namespace NetPress.Data.MySql.Migrations
                     b.ToTable("sites", (string)null);
                 });
 
+            modelBuilder.Entity("NetPress.Data.Entities.TermFieldIndexRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
+                        .HasColumnName("field");
+
+                    b.Property<string>("Taxonomy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
+                        .HasColumnName("taxonomy");
+
+                    b.Property<long>("TermId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("term_id");
+
+                    b.Property<decimal?>("ValueNumber")
+                        .HasPrecision(28, 8)
+                        .HasColumnType("decimal(28,8)")
+                        .HasColumnName("value_number");
+
+                    b.Property<long?>("ValueRef")
+                        .HasColumnType("bigint")
+                        .HasColumnName("value_ref");
+
+                    b.Property<string>("ValueText")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("value_text");
+
+                    b.Property<DateTime?>("ValueTime")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("value_time");
+
+                    b.HasKey("Id")
+                        .HasName("pk_term_field_index");
+
+                    b.HasIndex("TermId", "Taxonomy", "Field")
+                        .HasDatabaseName("ix_term_field_index_term_id_taxonomy_field");
+
+                    b.HasIndex("Taxonomy", "Field", "ValueRef")
+                        .HasDatabaseName("ix_term_field_index_taxonomy_field_value_ref");
+
+                    b.HasIndex("Taxonomy", "Field", "ValueText")
+                        .HasDatabaseName("ix_term_field_index_taxonomy_field_value_text");
+
+                    b.HasIndex("Taxonomy", "Field", "ValueTime")
+                        .HasDatabaseName("ix_term_field_index_taxonomy_field_value_time");
+
+                    b.HasIndex("Taxonomy", "Field", "ValueNumber", "TermId")
+                        .HasDatabaseName("ix_term_field_index_taxonomy_field_value_number_term_id");
+
+                    b.ToTable("term_field_index", (string)null);
+                });
+
             modelBuilder.Entity("NetPress.Data.Entities.TermRecord", b =>
                 {
                     b.Property<long>("Id")
@@ -2454,6 +2516,18 @@ namespace NetPress.Data.MySql.Migrations
                         .HasForeignKey("LogoId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_sites_media_files_logo_id");
+                });
+
+            modelBuilder.Entity("NetPress.Data.Entities.TermFieldIndexRecord", b =>
+                {
+                    b.HasOne("NetPress.Data.Entities.TermRecord", "Term")
+                        .WithMany()
+                        .HasForeignKey("TermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_term_field_index_terms_term_id");
+
+                    b.Navigation("Term");
                 });
 
             modelBuilder.Entity("NetPress.Data.Entities.TermRecord", b =>

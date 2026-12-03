@@ -68,6 +68,9 @@ public abstract class DatabaseDialect
     /// <summary>生成内容行锁查询；返回 null 表示事务本身已取得所需写锁。</summary>
     public abstract FormattableString? LockContentForUpdate(long id, string type);
 
+    /// <summary>生成术语行锁查询并返回最新版本号；返回 null 表示事务本身已取得所需写锁。</summary>
+    public abstract FormattableString? LockTermForUpdate(long id, string taxonomy);
+
     /// <summary>统一递归 SQL 的物化提示、整数类型和递归预算占位符。</summary>
     public virtual string PrepareRecursiveQuery(string sql, int? limitParameterIndex = null) =>
         sql.Replace("RECURSION_LIMIT", "", StringComparison.Ordinal);

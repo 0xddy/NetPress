@@ -1,5 +1,6 @@
 using System.Text.Json;
 using NetPress.Blocks;
+using NetPress.Contents.Taxonomies;
 
 namespace NetPress.Contents.Fields;
 
@@ -109,15 +110,37 @@ public sealed class FieldValidator(IFieldTypeRegistry fieldTypes, IRichTextSanit
     public IEnumerable<(string Field, FieldIndexValue Value)> IndexValues(ContentTypeDefinition type, IReadOnlyDictionary<string, JsonElement> fields)
     {
         ArgumentNullException.ThrowIfNull(type);
+        return IndexValues(type.Name, type.Fields, fields);
+    }
+
+    /// <summary>从归一化后的术语字段值提取索引行。</summary>
+    /// <param name="taxonomy">分类法定义。</param>
+    /// <param name="fields">归一化后的字段值。</param>
+    /// <returns>字段名与索引值。</returns>
+    public IEnumerable<(string Field, FieldIndexValue Value)> IndexValues(TaxonomyDefinition taxonomy, IReadOnlyDictionary<string, JsonElement> fields)
+    {
+        ArgumentNullException.ThrowIfNull(taxonomy);
+        return IndexValues(taxonomy.Name, taxonomy.Fields, fields);
+    }
+
+    /// <summary>从归一化后的字段值提取索引行（内容类型、分类法共用）。</summary>
+    /// <param name="ownerName">归属名，给字段类型的上下文。</param>
+    /// <param name="definitions">字段定义。</param>
+    /// <param name="fields">归一化后的字段值。</param>
+    /// <returns>字段名与索引值。</returns>
+    public IEnumerable<(string Field, FieldIndexValue Value)> IndexValues(string ownerName, IReadOnlyList<FieldDefinition> definitions, IReadOnlyDictionary<string, JsonElement> fields)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerName);
+        ArgumentNullException.ThrowIfNull(definitions);
         ArgumentNullException.ThrowIfNull(fields);
-        foreach (var definition in type.Fields)
+        foreach (var definition in definitions)
         {
             if (!definition.Indexed || fieldTypes.Find(definition.Type) is not { IndexKind: not FieldIndexKind.None } fieldType || !fields.TryGetValue(definition.Name, out var value))
             {
                 continue;
             }
 
-            foreach (var indexValue in fieldType.IndexValues(value, new FieldContext(definition, type.Name)))
+            foreach (var indexValue in fieldType.IndexValues(value, new FieldContext(definition, ownerName)))
             {
                 yield return (definition.Name, indexValue);
             }
@@ -131,6 +154,19 @@ public sealed class FieldValidator(IFieldTypeRegistry fieldTypes, IRichTextSanit
     public FieldIndexKind IndexKindOf(ContentTypeDefinition type, string field)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return type.Field(field) is { Indexed: true } definition && fieldTypes.Find(definition.Type) is { } fieldType ? fieldType.IndexKind : FieldIndexKind.None;
+        return IndexKindOf(type.Field(field));
     }
+
+    /// <summary>某个术语字段的索引类型；字段不存在、未声明可查询或类型不可索引时为 <see cref="FieldIndexKind.None"/>。</summary>
+    /// <param name="taxonomy">分类法定义。</param>
+    /// <param name="field">字段名。</param>
+    /// <returns>索引类型。</returns>
+    public FieldIndexKind IndexKindOf(TaxonomyDefinition taxonomy, string field)
+    {
+        ArgumentNullException.ThrowIfNull(taxonomy);
+        return IndexKindOf(taxonomy.Field(field));
+    }
+
+    private FieldIndexKind IndexKindOf(FieldDefinition? definition) =>
+        definition is { Indexed: true } && fieldTypes.Find(definition.Type) is { } fieldType ? fieldType.IndexKind : FieldIndexKind.None;
 }

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using NetPress.Data.Entities;
 using OpenIddict.EntityFrameworkCore.Models;
 
@@ -123,6 +124,68 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>术语。</summary>
     public DbSet<TermRecord> Terms => Set<TermRecord>();
 
+    /// <summary>在当前写事务内锁定术语并返回其最新已提交版本号，避免 MySQL REPEATABLE READ 快照读到旧版本。</summary>
+    /// <param name="id">术语 ID。</param>
+    /// <param name="taxonomy">分类法。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>锁定行的最新版本号；不存在指定分类法的术语时为 <see langword="null"/>。</returns>
+    public async Task<int?> LockTermForUpdateAsync(long id, string taxonomy, CancellationToken cancellationToken)
+    {
+        if (Dialect.LockTermForUpdate(id, taxonomy) is { } sql)
+        {
+            var rows = await Database.SqlQuery<int>(sql).ToListAsync(cancellationToken);
+            return rows.Count == 0 ? null : rows[0];
+        }
+
+        // SQLite 的 EF 写事务在 BEGIN IMMEDIATE 时已取得写锁。
+        return await Terms.AsNoTracking()
+            .Where(t => t.Id == id && t.Taxonomy == taxonomy)
+            .Select(static t => (int?)t.Version)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>术语可查询字段的索引行。</summary>
+    public DbSet<TermFieldIndexRecord> TermFieldIndex => Set<TermFieldIndexRecord>();
+
+    /// <summary>直接向 <c>term_field_index</c> 写入索引行，不经由 <see cref="ChangeTracker"/>，避免附带提交当前上下文上无关的待保存实体。</summary>
+    /// <param name="rows">待写入的索引行。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    public async Task InsertTermFieldIndexAsync(IReadOnlyList<TermFieldIndexRecord> rows, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var sqlite = Database.ProviderName == ModelConventions.SqliteProvider;
+        foreach (var row in rows)
+        {
+            var valueTime = row.ValueTime is { } dt
+                ? (dt.Kind == DateTimeKind.Utc ? dt : dt.ToUniversalTime())
+                : (DateTime?)null;
+            if (sqlite)
+            {
+                var valueNumber = row.ValueNumber is { } number ? (double?)number : null;
+                await Database.ExecuteSqlInterpolatedAsync(
+                    $"""
+                    INSERT INTO term_field_index (term_id, taxonomy, field, value_text, value_number, value_time, value_ref)
+                    VALUES ({row.TermId}, {row.Taxonomy}, {row.Field}, {row.ValueText}, {valueNumber}, {valueTime}, {row.ValueRef})
+                    """,
+                    cancellationToken);
+            }
+            else
+            {
+                await Database.ExecuteSqlInterpolatedAsync(
+                    $"""
+                    INSERT INTO term_field_index (term_id, taxonomy, field, value_text, value_number, value_time, value_ref)
+                    VALUES ({row.TermId}, {row.Taxonomy}, {row.Field}, {row.ValueText}, {row.ValueNumber}, {valueTime}, {row.ValueRef})
+                    """,
+                    cancellationToken);
+            }
+        }
+    }
+
     /// <summary>内容与术语的关联。</summary>
     public DbSet<ContentTermRecord> ContentTerms => Set<ContentTermRecord>();
 
@@ -178,18 +241,68 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     public DbSet<AuditRecord> AuditLog => Set<AuditRecord>();
 
     /// <inheritdoc />
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        StampChanges();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var stamped = StampChanges();
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch
+        {
+            RevertVersionStamps(stamped);
+            throw;
+        }
     }
 
     /// <inheritdoc />
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        StampChanges();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        var stamped = StampChanges();
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch
+        {
+            RevertVersionStamps(stamped);
+            throw;
+        }
     }
+
+    /// <summary>执行 <c>SaveChangesAsync(acceptAllChangesOnSuccess: false)</c> 并返回本次递增版本号的精准快照，供提交或保存点回滚时恢复。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>本次保存加戳的版本号快照；若底层保存失败已自动回退。</returns>
+    public async Task<VersionStampSnapshot> SaveChangesDeferredAsync(CancellationToken cancellationToken = default)
+    {
+        var stamped = StampChanges();
+        try
+        {
+            await base.SaveChangesAsync(acceptAllChangesOnSuccess: false, cancellationToken);
+            return stamped is null ? VersionStampSnapshot.Empty : new VersionStampSnapshot(stamped);
+        }
+        catch
+        {
+            RevertVersionStamps(stamped);
+            throw;
+        }
+    }
+
+    /// <summary>记录单次延迟提交对并发实体递增前的精确版本三元组（当前值、原值、修改标记），用于提交或保存点回滚时恢复。</summary>
+    public sealed class VersionStampSnapshot
+    {
+        /// <summary>本次保存未递增任何并发实体时的空快照。</summary>
+        public static VersionStampSnapshot Empty { get; } = new(null);
+
+        private readonly List<StampedVersion>? _entries;
+
+        internal VersionStampSnapshot(List<StampedVersion>? entries) => _entries = entries;
+
+        /// <summary>将本次保存期间递增的并发实体恢复为保存前的精确版本号、原值与修改标记。</summary>
+        public void Revert() => RevertVersionStamps(_entries);
+    }
+
+    internal readonly record struct StampedVersion(EntityEntry Entry, IVersioned Entity, int PreviousVersion, int PreviousOriginal, bool WasVersionModified);
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder builder)
@@ -407,6 +520,29 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             term.HasOne<TermRecord>().WithMany().HasForeignKey(static t => t.ParentId).OnDelete(DeleteBehavior.Restrict);
             term.HasIndex(static t => new { t.Taxonomy, t.Slug }).IsUnique();
             term.HasIndex(static t => new { t.Taxonomy, t.ParentId });
+        });
+
+        builder.Entity<TermFieldIndexRecord>(index =>
+        {
+            index.ToTable("term_field_index");
+            index.HasKey(static i => i.Id);
+            index.Property(static i => i.Id).ValueGeneratedOnAdd();
+            index.Property(static i => i.Taxonomy).HasMaxLength(50).IsRequired();
+            index.Property(static i => i.Field).HasMaxLength(60).IsRequired();
+            index.Property(static i => i.ValueText).HasMaxLength(500);
+            index.Property(static i => i.ValueNumber).HasPrecision(28, 8);
+            if (Database.ProviderName == ModelConventions.SqliteProvider)
+            {
+                // SQLite 没有 decimal 列：EF 存成 TEXT 后不能比较、排序；索引列改存 REAL（double），比较与排序走原生数值
+                index.Property(static i => i.ValueNumber).HasConversion<double?>();
+            }
+
+            index.HasOne(static i => i.Term).WithMany().HasForeignKey(static i => i.TermId).OnDelete(DeleteBehavior.Cascade);
+            index.HasIndex(static i => new { i.Taxonomy, i.Field, i.ValueText });
+            index.HasIndex(static i => new { i.Taxonomy, i.Field, i.ValueNumber, i.TermId });
+            index.HasIndex(static i => new { i.Taxonomy, i.Field, i.ValueTime });
+            index.HasIndex(static i => new { i.Taxonomy, i.Field, i.ValueRef });
+            index.HasIndex(static i => new { i.TermId, i.Taxonomy, i.Field });
         });
 
         builder.Entity<ContentTermRecord>(link =>
@@ -659,9 +795,10 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     }
 
     /// <summary>新增的实体填创建时间，修改的实体更新时间并递增版本号。</summary>
-    private void StampChanges()
+    private List<StampedVersion>? StampChanges()
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
+        List<StampedVersion>? stamped = null;
         foreach (var entry in ChangeTracker.Entries())
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified))
@@ -683,9 +820,34 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             if (entry.State == EntityState.Modified && entry.Entity is IVersioned versioned)
             {
                 // 乐观并发：UPDATE 带着读到的旧版本号作条件，同时写入新版本号
+                var previous = versioned.Version;
                 var property = entry.Property(nameof(IVersioned.Version));
-                property.OriginalValue = versioned.Version;
-                versioned.Version++;
+                var previousOriginal = property.OriginalValue is int original ? original : previous;
+                var wasVersionModified = property.IsModified;
+                property.OriginalValue = previous;
+                versioned.Version = previous + 1;
+                (stamped ??= []).Add(new StampedVersion(entry, versioned, previous, previousOriginal, wasVersionModified));
+            }
+        }
+
+        return stamped;
+    }
+
+    private static void RevertVersionStamps(List<StampedVersion>? stamped)
+    {
+        if (stamped is null)
+        {
+            return;
+        }
+
+        foreach (var item in stamped)
+        {
+            if (item.Entry.State == EntityState.Modified)
+            {
+                item.Entity.Version = item.PreviousVersion;
+                var property = item.Entry.Property(nameof(IVersioned.Version));
+                property.OriginalValue = item.PreviousOriginal;
+                property.IsModified = item.WasVersionModified;
             }
         }
     }
