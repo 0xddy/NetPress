@@ -4986,3 +4986,7 @@ override NetPress.Jobs.ReindexTermFields.GetHashCode() -> int
 override NetPress.Jobs.ReindexTermFields.ToString() -> string!
 static NetPress.Jobs.ReindexTermFields.operator !=(NetPress.Jobs.ReindexTermFields? left, NetPress.Jobs.ReindexTermFields? right) -> bool
 static NetPress.Jobs.ReindexTermFields.operator ==(NetPress.Jobs.ReindexTermFields? left, NetPress.Jobs.ReindexTermFields? right) -> bool
+NetPress.Contents.Taxonomies.ITermBatchStore
+NetPress.Contents.Taxonomies.ITermBatchStore.ForTaxonomiesAsync(System.Collections.Generic.IReadOnlyList<string!>! taxonomies, int limitPerTaxonomy = 1000, bool hideEmpty = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>!>!>!
+NetPress.Contents.Taxonomies.TermStoreExtensions
+static NetPress.Contents.Taxonomies.TermStoreExtensions.ForTaxonomiesAsync(this NetPress.Contents.Taxonomies.ITermStore! terms, System.Collections.Generic.IReadOnlyList<string!>! taxonomies, int limitPerTaxonomy = 1000, bool hideEmpty = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>!>!>!

@@ -213,6 +213,72 @@ public sealed class TermStoreAndRevisionTests
         Assert.Equal(5, pagedExact.Items.Count);
         Assert.Equal(5, pagedExact.Total);
         var pagedSecond = await store.QueryAsync(TermQuery.For("category").Paged(2, 2), Ct);
+
+        // 多分类法批量查询：参数校验、旧 ITermStore 兼容回退（含同名次序差异边界）、单条 SQL 与跨分块命令数
+        await Assert.ThrowsAsync<ArgumentNullException>(() => store.ForTaxonomiesAsync(null!, cancellationToken: Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.ForTaxonomiesAsync(["category"], limitPerTaxonomy: 0, cancellationToken: Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.ForTaxonomiesAsync(["category"], limitPerTaxonomy: TermQuery.MaxPageSize + 1, cancellationToken: Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => store.ForTaxonomiesAsync(["category", " "], cancellationToken: Ct));
+        var legacyTermStore = new LegacyTermStore(store);
+        await Assert.ThrowsAsync<ArgumentException>(() => legacyTermStore.ForTaxonomiesAsync(["category", ""], cancellationToken: Ct));
+        Assert.Equal(0, legacyTermStore.QueryCalls);
+
+        var batchSqlCount = 0;
+        IReadOnlyDictionary<string, IReadOnlyList<Term>> batched;
+        using (new TermSqlObserver(cmd =>
+        {
+            if (cmd.Contains("terms", StringComparison.OrdinalIgnoreCase))
+            {
+                batchSqlCount++;
+            }
+        }))
+        {
+            batched = await store.ForTaxonomiesAsync(["category", "tag", "topic", "category"], limitPerTaxonomy: 3, hideEmpty: false, Ct);
+        }
+
+        Assert.Equal(1, batchSqlCount);
+        var fallback = await legacyTermStore.ForTaxonomiesAsync(["category", "tag", "topic", "category"], limitPerTaxonomy: 3, hideEmpty: false, Ct);
+        Assert.Equal(3, legacyTermStore.QueryCalls);
+        Assert.Equal(batched.Count, fallback.Count);
+        foreach (var key in new[] { "category", "tag", "topic" })
+        {
+            Assert.Equal(batched[key].Select(static t => t.Id), fallback[key].Select(static t => t.Id));
+        }
+
+        // 跨分块（52 个不同分类法 > 每块 50）恰好发 2 条 SQL，且第 2 块真实数据（topic）与首块（category）合并完整
+        var chunkSqlCount = 0;
+        var chunkInput = new List<string> { "category" };
+        chunkInput.AddRange(Enumerable.Range(1, 49).Select(static i => $"chunk-pad-{i:D2}"));
+        chunkInput.Add("topic");
+        chunkInput.Add("tag");
+        IReadOnlyDictionary<string, IReadOnlyList<Term>> chunked;
+        using (new TermSqlObserver(cmd =>
+        {
+            if (cmd.Contains("terms", StringComparison.OrdinalIgnoreCase))
+            {
+                chunkSqlCount++;
+            }
+        }))
+        {
+            chunked = await store.ForTaxonomiesAsync(chunkInput, limitPerTaxonomy: 3, hideEmpty: false, Ct);
+        }
+
+        Assert.Equal(2, chunkSqlCount);
+        Assert.Equal(52, chunked.Count);
+        Assert.Equal(batched["category"].Select(static t => t.Id), chunked["category"].Select(static t => t.Id));
+        Assert.Equal(batched["topic"].Select(static t => t.Id), chunked["topic"].Select(static t => t.Id));
+        Assert.Empty(chunked["chunk-pad-49"]);
+
+        // 同名术语截断：内置 ITermBatchStore 固定按 (Name ASC, Id ASC) 取较小 ID；自定义旧 ITermStore 回退保留其自身 TermOrder.Name 次序
+        var builtInDup = await store.ForTaxonomiesAsync(["category", "topic"], limitPerTaxonomy: 4, hideEmpty: false, Ct);
+        var builtInTechIds = builtInDup["category"].Where(static t => t.Name == "技术").Select(static t => t.Id).ToArray();
+        Assert.Equal([tech.Id, again.Id], builtInTechIds);
+        var reverseDupLegacy = new LegacyTermStore(store, reverseDuplicateNames: true);
+        var legacyDup = await reverseDupLegacy.ForTaxonomiesAsync(["category"], limitPerTaxonomy: 4, hideEmpty: false, Ct);
+        Assert.Equal([again.Id, tech.Id], legacyDup["category"].Where(static t => t.Name == "技术").Select(static t => t.Id));
+
+        Assert.Empty(await store.ForTaxonomiesAsync([], cancellationToken: Ct));
+        Assert.Empty(await legacyTermStore.ForTaxonomiesAsync([], cancellationToken: Ct));
         Assert.Equal(2, pagedSecond.Items.Count);
         Assert.Equal(5, pagedSecond.Total);
         var pagedBeyond = await store.QueryAsync(TermQuery.For("category").Paged(9, 2), Ct);
@@ -664,5 +730,83 @@ public sealed class TermArchiveTests
         Assert.Equal(404, (await site.SendAsync("/category/dotnet/page/2", Ct)).StatusCode);
         Assert.Equal(404, (await site.SendAsync("/tag/x", Ct)).StatusCode);
         Assert.Contains("resolved:TermArchive:404", factory.Recorder.Events);
+    }
+}
+
+file sealed class LegacyTermStore(ITermStore inner, bool reverseDuplicateNames = false) : ITermStore
+{
+    public int QueryCalls { get; private set; }
+
+    public Task<TermSaveResult> SaveAsync(TermDraft draft, CancellationToken cancellationToken = default) => inner.SaveAsync(draft, cancellationToken);
+    public Task<Term?> GetAsync(long id, CancellationToken cancellationToken = default) => inner.GetAsync(id, cancellationToken);
+    public Task<Term?> FindAsync(string taxonomy, string slug, CancellationToken cancellationToken = default) => inner.FindAsync(taxonomy, slug, cancellationToken);
+    public async Task<TermPage> QueryAsync(TermQuery query, CancellationToken cancellationToken = default)
+    {
+        QueryCalls++;
+        var page = await inner.QueryAsync(query, cancellationToken);
+        if (!reverseDuplicateNames || query.Order != TermOrder.Name)
+        {
+            return page;
+        }
+
+        // 模拟旧实现仅保证名称升序、同名项按 ID 倒序的差异边界。
+        var reordered = page.Items.OrderBy(static t => t.Name, StringComparer.Ordinal).ThenByDescending(static t => t.Id).ToArray();
+        return page with { Items = reordered };
+    }
+    public Task<IReadOnlyDictionary<long, int>> PublishedCountsAsync(string taxonomy, bool includeDescendants = false, CancellationToken cancellationToken = default) => inner.PublishedCountsAsync(taxonomy, includeDescendants, cancellationToken);
+    public Task<IReadOnlyList<Term>> DescendantsAsync(long id, CancellationToken cancellationToken = default) => inner.DescendantsAsync(id, cancellationToken);
+    public Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default) => inner.DeleteAsync(id, cancellationToken);
+    public Task<Term?> DefaultAsync(string taxonomy, CancellationToken cancellationToken = default) => inner.DefaultAsync(taxonomy, cancellationToken);
+    public Task SetDefaultAsync(string taxonomy, long termId, CancellationToken cancellationToken = default) => inner.SetDefaultAsync(taxonomy, termId, cancellationToken);
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<Term>>> ForContentAsync(long contentId, CancellationToken cancellationToken = default) => inner.ForContentAsync(contentId, cancellationToken);
+    public Task<IReadOnlyDictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>> ForContentsAsync(IReadOnlyList<long> contentIds, CancellationToken cancellationToken = default) => inner.ForContentsAsync(contentIds, cancellationToken);
+}
+
+file sealed class TermSqlObserver : IObserver<System.Diagnostics.DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
+{
+    private static readonly AsyncLocal<Action<string>?> Current = new();
+    private readonly Action<string>? _previous;
+    private readonly List<IDisposable> _subscriptions = [];
+
+    public TermSqlObserver(Action<string> onCommand)
+    {
+        _previous = Current.Value;
+        Current.Value = onCommand;
+        _subscriptions.Add(System.Diagnostics.DiagnosticListener.AllListeners.Subscribe(this));
+    }
+
+    public void OnNext(System.Diagnostics.DiagnosticListener value)
+    {
+        if (value.Name == Microsoft.EntityFrameworkCore.DbLoggerCategory.Name)
+        {
+            _subscriptions.Add(value.Subscribe(this));
+        }
+    }
+
+    public void OnNext(KeyValuePair<string, object?> value)
+    {
+        if (value.Key == Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.CommandExecuting.Name
+            && value.Value is Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData data
+            && Current.Value is { } callback)
+        {
+            callback(data.Command.CommandText);
+        }
+    }
+
+    public void OnError(Exception error)
+    {
+    }
+
+    public void OnCompleted()
+    {
+    }
+
+    public void Dispose()
+    {
+        Current.Value = _previous;
+        foreach (var subscription in _subscriptions)
+        {
+            subscription.Dispose();
+        }
     }
 }

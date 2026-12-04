@@ -945,6 +945,289 @@ public sealed partial class ContentEditTests
         Assert.Equal(parentId, updated.ParentId);
     }
 
+    [Fact]
+    public async Task 多分类法列表与编辑页单条批量加载与热门回退()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(MultiTaxonomyPlugin)], Ct);
+        long regionTie1;
+        long regionTie2;
+        long regionHigh;
+        long categoryId;
+        long audioId;
+        long dlsiteId;
+        long studioId;
+        long singleId;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var defaultCategory = await terms.DefaultAsync(PostsPlugin.CategoryTaxonomy, Ct);
+            Assert.NotNull(defaultCategory);
+            categoryId = defaultCategory!.Id;
+            var whisper = (await terms.SaveAsync(new TermDraft(PostsPlugin.TagTaxonomy) { Name = "轻语", Slug = "whisper" }, Ct)).Term!;
+            var audio = (await terms.SaveAsync(new TermDraft("tb-media") { Name = "音声", Slug = "audio" }, Ct)).Term!;
+            var dlsite = (await terms.SaveAsync(new TermDraft("tb-platform") { Name = "DLsite", Slug = "dlsite" }, Ct)).Term!;
+            var studio = (await terms.SaveAsync(new TermDraft("tb-format") { Name = "专门录制", Slug = "studio" }, Ct)).Term!;
+            var single = (await terms.SaveAsync(new TermDraft("tb-acquisition") { Name = "单售", Slug = "single" }, Ct)).Term!;
+            audioId = audio.Id;
+            dlsiteId = dlsite.Id;
+            studioId = studio.Id;
+            singleId = single.Id;
+
+            var rZero = (await terms.SaveAsync(new TermDraft("tb-region") { Name = "aaa-zero", Slug = "aaa-zero" }, Ct)).Term!;
+            var rTieA = (await terms.SaveAsync(new TermDraft("tb-region") { Name = "same", Slug = "same-1" }, Ct)).Term!;
+            var rTieB = (await terms.SaveAsync(new TermDraft("tb-region") { Name = "same", Slug = "same-2" }, Ct)).Term!;
+            var rTieC = (await terms.SaveAsync(new TermDraft("tb-region") { Name = "alpha-tie", Slug = "alpha-tie" }, Ct)).Term!;
+            var rHigh = (await terms.SaveAsync(new TermDraft("tb-region") { Name = "zzz-high", Slug = "zzz-high" }, Ct)).Term!;
+            regionTie1 = rTieA.Id;
+            regionTie2 = rTieB.Id;
+            regionHigh = rHigh.Id;
+            // 种一篇管理员可编辑的文章，确保 /admin/posts 进入 QuickEditOptionsAsync 分支并复用同一批预载术语
+            var postSaved = await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "多维作品样例",
+                Status = ContentStatus.Published,
+                AuthorId = site.Admin.GetUserId(),
+                Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
+                {
+                    [PostsPlugin.TagTaxonomy] = [whisper.Id],
+                    ["tb-media"] = [audio.Id],
+                    ["tb-platform"] = [dlsite.Id],
+                    ["tb-format"] = [studio.Id],
+                    ["tb-acquisition"] = [single.Id],
+                    ["tb-region"] = [rHigh.Id],
+                },
+            }, Ct);
+            Assert.False(postSaved.Vetoed, string.Join("；", postSaved.Messages));
+            await db.Terms.Where(t => t.Id == rZero.Id).ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, 0), Ct);
+            await db.Terms.Where(t => t.Id == rTieA.Id || t.Id == rTieB.Id || t.Id == rTieC.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, 5), Ct);
+            await db.Terms.Where(t => t.Id == rHigh.Id).ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, 9), Ct);
+        }
+
+        // —— 步骤 1：7 个分类法挂载到 post 且存在可编辑行（命中 QuickEditOptionsAsync）时，/admin/posts 仅发 1 条 terms 候选项查询 ——
+        var listTermSql = new List<string>();
+        Testing.TestResponse listResponse;
+        using (new AdminSqlObserver(sql =>
+        {
+            if (sql.Contains("terms", StringComparison.OrdinalIgnoreCase) && !sql.Contains("content_terms", StringComparison.OrdinalIgnoreCase))
+            {
+                listTermSql.Add(sql);
+            }
+        }))
+        {
+            listResponse = await site.GetAsync("/admin/posts", site.Admin, Ct);
+        }
+
+        Assert.Equal(StatusCodes.Status200OK, listResponse.StatusCode);
+        Assert.Single(listTermSql);
+        Assert.Contains("UNION ALL", listTermSql[0], StringComparison.OrdinalIgnoreCase);
+        foreach (var taxonomy in new[] { "category", "tag", "tb-media", "tb-region", "tb-platform", "tb-format", "tb-acquisition" })
+        {
+            Assert.Contains($"id=\"np-filter-{taxonomy}\"", listResponse.Body, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("轻语</option>", listResponse.Body, StringComparison.Ordinal);
+        Assert.Contains("音声</option>", listResponse.Body, StringComparison.Ordinal);
+        Assert.Contains("DLsite</option>", listResponse.Body, StringComparison.Ordinal);
+        // 仅在快速编辑模板（不含批量编辑模板）内按全部 6 个分层分类法核对实际预载术语的复选框控件
+        var inlineMatch = Regex.Match(listResponse.Body, "<template data-np-inline-template>(.*?)</template>", RegexOptions.Singleline);
+        Assert.True(inlineMatch.Success, "列表页应渲染快速编辑模板");
+        var inlineHtml = inlineMatch.Groups[1].Value;
+        foreach (var (taxonomy, expectedId) in new[] { (PostsPlugin.CategoryTaxonomy, categoryId), ("tb-media", audioId), ("tb-region", regionHigh), ("tb-platform", dlsiteId), ("tb-format", studioId), ("tb-acquisition", singleId) })
+        {
+            var checklistMatch = Regex.Match(inlineHtml, $"data-np-inline-terms=\"{Regex.Escape(taxonomy)}\"[^>]*>(.*?)</ul>", RegexOptions.Singleline);
+            Assert.True(checklistMatch.Success, $"快速编辑模板缺少分类法 {taxonomy} 的复选清单");
+            Assert.Contains($"<input type=\"checkbox\" name=\"terms.{taxonomy}\" value=\"{Id(expectedId)}\"", checklistMatch.Groups[1].Value, StringComparison.Ordinal);
+        }
+
+        // —— 步骤 2：编辑页 6 个分层分类法走 1 条批量查询，完整页内存稳定排序算热门 Top 10（按独立表名捕获全部引用 terms 的 SQL，含任何意外的 content_terms 联查） ——
+        static (int Batch, int Popular, int Count, int DefaultLookup, int Other) ClassifyTermSql(IEnumerable<string> statements)
+        {
+            int batch = 0, popular = 0, count = 0, defaultLookup = 0, other = 0;
+            foreach (var sql in statements)
+            {
+                if (sql.Contains("content_terms", StringComparison.OrdinalIgnoreCase))
+                {
+                    other++;
+                }
+                else if (sql.Contains("UNION ALL", StringComparison.OrdinalIgnoreCase))
+                {
+                    batch++;
+                }
+                else if (Regex.IsMatch(sql, @"ORDER\s+BY\s+[^,]*count\W+DESC", RegexOptions.IgnoreCase))
+                {
+                    popular++;
+                }
+                else if (Regex.IsMatch(sql, @"SELECT\s+COUNT\s*\(", RegexOptions.IgnoreCase))
+                {
+                    count++;
+                }
+                else if (Regex.IsMatch(sql, @"WHERE\s+[^,]*""?id""?\s*=", RegexOptions.IgnoreCase))
+                {
+                    defaultLookup++;
+                }
+                else
+                {
+                    other++;
+                }
+            }
+
+            return (batch, popular, count, defaultLookup, other);
+        }
+
+        static bool ReferencesTermTables(string sql) =>
+            sql.Contains("content_terms", StringComparison.OrdinalIgnoreCase)
+            || Regex.IsMatch(sql, @"(?:FROM|JOIN)\s+[""`\[]?terms[""`\]]?(?:\s|$)", RegexOptions.IgnoreCase);
+
+        await using (var scope = site.Site.CreateScope())
+        {
+            var types = scope.ServiceProvider.GetRequiredService<IContentTypeRegistry>();
+            var editor = scope.ServiceProvider.GetRequiredService<Services.ContentEditService>();
+            var termSql = new List<string>();
+            Services.ContentEditModel? model;
+            using (new AdminSqlObserver(sql =>
+            {
+                if (ReferencesTermTables(sql))
+                {
+                    termSql.Add(sql);
+                }
+            }))
+            {
+                model = await editor.LoadAsync(types.Get("post"), id: null, site.Admin, cancellationToken: Ct);
+            }
+
+            Assert.NotNull(model);
+            var (batch, popular, count, defaultLookup, other) = ClassifyTermSql(termSql);
+            Assert.Equal(1, batch);
+            Assert.Equal(0, popular);
+            Assert.Equal(0, count);
+            Assert.True(defaultLookup <= 1);
+            Assert.Equal(0, other);
+            var regionPanel = model!.Taxonomies.Single(static t => t.Taxonomy.Name == "tb-region");
+            // 热门排除 count=0；按 count DESC，同计数保留数据库 (Name ASC, Id ASC)：alpha-tie → same-1 → same-2
+            Assert.Equal(new[] { "zzz-high", "alpha-tie", "same-1", "same-2" }, regionPanel.Popular.Select(static t => t.Slug));
+            Assert.Equal(regionHigh, regionPanel.Popular[0].Id);
+            Assert.Equal(regionTie1, regionPanel.Popular[2].Id);
+            Assert.Equal(regionTie2, regionPanel.Popular[3].Id);
+        }
+
+        // —— 步骤 3：某分层分类法超过 MaxPageSize（1000）且最热门词落在名称首页之外时，仅该分类法回退查库拿热门 Top 10 ——
+        await using (var scope = site.Site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            db.Terms.AddRange(Enumerable.Range(0, TermQuery.MaxPageSize).Select(index => new NetPress.Data.Entities.TermRecord
+            {
+                Uid = Guid.CreateVersion7(),
+                Taxonomy = "tb-media",
+                Name = $"m-{index:D4}",
+                Slug = $"m-{index:D4}",
+                Fields = "{}",
+                Count = 1,
+            }));
+            db.Terms.Add(new NetPress.Data.Entities.TermRecord
+            {
+                Uid = Guid.CreateVersion7(),
+                Taxonomy = "tb-media",
+                Name = "zz-super-hot",
+                Slug = "zz-super-hot",
+                Fields = "{}",
+                Count = 999,
+            });
+            await db.SaveChangesAsync(Ct);
+
+            var types = scope.ServiceProvider.GetRequiredService<IContentTypeRegistry>();
+            var editor = scope.ServiceProvider.GetRequiredService<Services.ContentEditService>();
+            var termSql = new List<string>();
+            Services.ContentEditModel? model;
+            using (new AdminSqlObserver(sql =>
+            {
+                if (ReferencesTermTables(sql))
+                {
+                    termSql.Add(sql);
+                }
+            }))
+            {
+                model = await editor.LoadAsync(types.Get("post"), id: null, site.Admin, cancellationToken: Ct);
+            }
+
+            Assert.NotNull(model);
+            var (batch, popular, count, defaultLookup, other) = ClassifyTermSql(termSql);
+            Assert.Equal(1, batch);
+            // 仅截断的 tb-media 回退 QueryAsync(PageSize=10, CountDescending)，满 10 条附带 1 条 COUNT(*)，其余 5 个分层分类法不发额外 SQL
+            Assert.Equal(1, popular);
+            Assert.Equal(1, count);
+            Assert.True(defaultLookup <= 1);
+            Assert.Equal(0, other);
+            var mediaPanel = model!.Taxonomies.Single(static t => t.Taxonomy.Name == "tb-media");
+            Assert.Equal(TermQuery.MaxPageSize, mediaPanel.Tree.Count);
+            Assert.Equal("zz-super-hot", mediaPanel.Popular[0].Slug);
+            Assert.Equal(10, mediaPanel.Popular.Count);
+        }
+    }
+
+    private sealed class MultiTaxonomyPlugin : Plugin
+    {
+        public override void Configure(IShellBuilder shell)
+        {
+            shell.Taxonomies.Add("tb-media", t => t.Label("作品媒介").Hierarchical().Public("tb-media").For("post"));
+            shell.Taxonomies.Add("tb-region", t => t.Label("创作地区").Hierarchical().Public("tb-region").For("post"));
+            shell.Taxonomies.Add("tb-platform", t => t.Label("来源平台").Hierarchical().Public("tb-platform").For("post"));
+            shell.Taxonomies.Add("tb-format", t => t.Label("录制形式").Hierarchical().Public("tb-format").For("post"));
+            shell.Taxonomies.Add("tb-acquisition", t => t.Label("获取方式").Hierarchical().Public("tb-acquisition").For("post"));
+        }
+    }
+
+    private sealed class AdminSqlObserver : IObserver<System.Diagnostics.DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
+    {
+        private static readonly AsyncLocal<Action<string>?> Current = new();
+        private readonly Action<string>? _previous;
+        private readonly List<IDisposable> _subscriptions = [];
+
+        public AdminSqlObserver(Action<string> onCommand)
+        {
+            _previous = Current.Value;
+            Current.Value = onCommand;
+            _subscriptions.Add(System.Diagnostics.DiagnosticListener.AllListeners.Subscribe(this));
+        }
+
+        public void OnNext(System.Diagnostics.DiagnosticListener value)
+        {
+            if (value.Name == DbLoggerCategory.Name)
+            {
+                _subscriptions.Add(value.Subscribe(this));
+            }
+        }
+
+        public void OnNext(KeyValuePair<string, object?> value)
+        {
+            if (value.Key == Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.CommandExecuting.Name
+                && value.Value is Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData data
+                && Current.Value is { } callback)
+            {
+                callback(data.Command.CommandText);
+            }
+        }
+
+        public void OnError(Exception error)
+        {
+        }
+
+        public void OnCompleted()
+        {
+        }
+
+        public void Dispose()
+        {
+            Current.Value = _previous;
+            foreach (var subscription in _subscriptions)
+            {
+                subscription.Dispose();
+            }
+        }
+    }
+
     private static string Id(long id) => id.ToString(CultureInfo.InvariantCulture);
 
     private static async Task<long> SeedPostAsync(AdminSite site, string title, string status, System.Security.Claims.ClaimsPrincipal author, BlockTree? body = null)

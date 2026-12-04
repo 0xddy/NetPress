@@ -405,21 +405,22 @@ public sealed class ContentListService(
             await LoadSitePagePropertiesAsync(type, query, rows, cancellationToken);
         }
 
-        // 芯片与分类法下拉（分层分类术语一并留给快速编辑复用，避免重复查同一分类法）
+        // 芯片与分类法下拉（多分类法一次批量预载，分层分类术语一并留给快速编辑复用）
         var chips = new List<ContentListChip>();
         var filterKeys = new List<string>();
         var taxonomyFilters = new List<ContentTaxonomyFilter>(attached.Count);
-        var termsByTaxonomy = new Dictionary<string, IReadOnlyList<Term>>(attached.Count, StringComparer.Ordinal);
+        var termsByTaxonomy = attached.Count == 0
+            ? new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal)
+            : await terms.ForTaxonomiesAsync([.. attached.Select(static t => t.Name)], TermQuery.MaxPageSize, hideEmpty: false, cancellationToken);
         foreach (var taxonomy in attached)
         {
-            var options = await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken);
-            termsByTaxonomy[taxonomy.Name] = options.Items;
+            var options = termsByTaxonomy.GetValueOrDefault(taxonomy.Name) ?? [];
             var selected = query.Term(taxonomy.Name);
-            taxonomyFilters.Add(new ContentTaxonomyFilter(taxonomy, Flatten(options.Items, taxonomy.Hierarchical), selected));
+            taxonomyFilters.Add(new ContentTaxonomyFilter(taxonomy, Flatten(options, taxonomy.Hierarchical), selected));
             filterKeys.Add("term." + taxonomy.Name);
             if (selected is not null)
             {
-                var label = options.Items.FirstOrDefault(t => t.Slug == selected)?.Name ?? selected;
+                var label = options.FirstOrDefault(t => t.Slug == selected)?.Name ?? selected;
                 chips.Add(new ContentListChip(Label(taxonomy), label, query.With("term." + taxonomy.Name, null)));
             }
         }
@@ -737,7 +738,7 @@ public sealed class ContentListService(
         return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
     }
 
-    private async Task<ContentQuickEditOptions> QuickEditOptionsAsync(ContentTypeDefinition type, List<TaxonomyDefinition> attached, bool canPublish, IReadOnlyList<User> authors, Dictionary<string, IReadOnlyList<Term>> preloadedTerms, CancellationToken cancellationToken)
+    private async Task<ContentQuickEditOptions> QuickEditOptionsAsync(ContentTypeDefinition type, List<TaxonomyDefinition> attached, bool canPublish, IReadOnlyList<User> authors, IReadOnlyDictionary<string, IReadOnlyList<Term>> preloadedTerms, CancellationToken cancellationToken)
     {
         var owned = await admin.GetCapabilitiesAsync(cancellationToken);
         var panels = new List<ContentQuickEditTaxonomy>(attached.Count);

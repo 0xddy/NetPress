@@ -993,6 +993,10 @@ internal static class DatabaseAssertions
                     .Select("tags", "标记", ["a", "b", "c"], indexed: true, multiple: true)
                     .Media("cover", "封面", indexed: true)
                     .Text("note", "备注", indexed: false)));
+            shell.Taxonomies.Add("batch-big", t => t.Label("大组").Public("batch-big").For("post"));
+            shell.Taxonomies.Add("batch-small-a", t => t.Label("小组甲").Public("batch-small-a").For("post"));
+            shell.Taxonomies.Add("batch-small-b", t => t.Label("小组乙").Public("batch-small-b").For("post"));
+            shell.Taxonomies.Add("batch-empty", t => t.Label("空组").Public("batch-empty").For("post"));
             shell.Hooks.On(TermHooks.Saving.For("catalog"), static async (args, context) =>
             {
                 if (args.Draft.Name == "trigger-savepoint-fail" && args.Draft.Description is { } rawTargetId
@@ -1303,6 +1307,99 @@ internal static class DatabaseAssertions
 
             Assert.True(await verifyReleaseTerms.DeleteAsync(updatedNeg.Id, cancellationToken));
             Assert.Equal(0, await verifyReleaseDb.TermFieldIndex.AsNoTracking().CountAsync(i => i.TermId == updatedNeg.Id, cancellationToken));
+
+            // 多分类法批量窗口查询跨三库对照验收：大组截断不饿死小组、空组保键、重复输入去重、同名按 ID 升序、恰满 K、hideEmpty 与单分类法快路径
+            string[] batchTaxonomies = ["batch-big", "batch-small-a", "batch-small-b", "batch-empty"];
+            var bigNames = new[] { "alpha", "bravo", "dup", "dup", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet" };
+            for (var i = 0; i < bigNames.Length; i++)
+            {
+                var saved = await verifyReleaseTerms.SaveAsync(new TermDraft("batch-big")
+                {
+                    Name = bigNames[i],
+                    Slug = $"{slug}-big-{i:D2}",
+                }, cancellationToken);
+                Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+                // 让靠前的 alpha/bravo 为空，测试 hideEmpty=true 时空项不挤占配额
+                if (i >= 2 && i % 2 == 0)
+                {
+                    var termId = saved.Term!.Id;
+                    await verifyReleaseDb.Terms.Where(t => t.Id == termId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, i + 1), cancellationToken);
+                }
+            }
+
+            var smallANames = new[] { "same", "same", "beta" };
+            for (var i = 0; i < smallANames.Length; i++)
+            {
+                var saved = await verifyReleaseTerms.SaveAsync(new TermDraft("batch-small-a")
+                {
+                    Name = smallANames[i],
+                    Slug = $"{slug}-small-a-{i:D2}",
+                }, cancellationToken);
+                Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+                if (i > 0)
+                {
+                    var termId = saved.Term!.Id;
+                    await verifyReleaseDb.Terms.Where(t => t.Id == termId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, i), cancellationToken);
+                }
+            }
+
+            for (var i = 0; i < 2; i++)
+            {
+                var saved = await verifyReleaseTerms.SaveAsync(new TermDraft("batch-small-b")
+                {
+                    Name = $"only-empty-{i}",
+                    Slug = $"{slug}-small-b-{i:D2}",
+                }, cancellationToken);
+                Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            }
+
+            async Task AssertMatchesSingleQueriesAsync(IReadOnlyList<string> input, int limit, bool hideEmpty)
+            {
+                var actual = await verifyReleaseTerms.ForTaxonomiesAsync(input, limit, hideEmpty, cancellationToken);
+                var expectedKeys = input.Distinct(StringComparer.Ordinal).ToArray();
+                Assert.Equal(expectedKeys.Length, actual.Count);
+                foreach (var taxonomy in expectedKeys)
+                {
+                    Assert.True(actual.ContainsKey(taxonomy));
+                    var expected = (await verifyReleaseTerms.QueryAsync(
+                        new TermQuery { Taxonomy = taxonomy, PageSize = limit, HideEmpty = hideEmpty, Order = TermOrder.Name },
+                        cancellationToken)).Items;
+                    Assert.Equal(expected.Select(static t => t.Id), actual[taxonomy].Select(static t => t.Id));
+                    Assert.Equal(expected.Select(static t => t.Slug), actual[taxonomy].Select(static t => t.Slug));
+                    Assert.Equal(expected.Select(static t => t.Count), actual[taxonomy].Select(static t => t.Count));
+                }
+            }
+
+            Assert.Empty(await verifyReleaseTerms.ForTaxonomiesAsync([], 5, hideEmpty: false, cancellationToken));
+            // 超过 K（batch-big=12 > 5）、小于 K（small-a=3, small-b=2）、空组（batch-empty=0）、重复输入（batch-small-a 传两次）
+            await AssertMatchesSingleQueriesAsync(["batch-big", "batch-small-a", "batch-small-b", "batch-empty", "batch-small-a"], limit: 5, hideEmpty: false);
+            // 恰满 K（batch-big=12 == 12）
+            await AssertMatchesSingleQueriesAsync(batchTaxonomies, limit: 12, hideEmpty: false);
+            // hideEmpty=true：空项不占配额，全空分类法 batch-small-b 保留键并返空列表
+            await AssertMatchesSingleQueriesAsync(batchTaxonomies, limit: 3, hideEmpty: true);
+            // 单分类法快路径对照
+            await AssertMatchesSingleQueriesAsync(["batch-big"], limit: 5, hideEmpty: false);
+            await AssertMatchesSingleQueriesAsync(["batch-big"], limit: 3, hideEmpty: true);
+            // 跨分块（> 50 个不同分类法）对照：第 1 块与第 2 块（第 51/52 项）均含真实数据，验证跨块合并与顺序一致
+            var crossChunk = new List<string> { "batch-big", "batch-small-a" };
+            crossChunk.AddRange(Enumerable.Range(1, 48).Select(static i => $"batch-pad-{i:D2}"));
+            crossChunk.Add("batch-small-b");
+            crossChunk.Add("batch-empty");
+            var crossChunkResult = await verifyReleaseTerms.ForTaxonomiesAsync(crossChunk, limitPerTaxonomy: 5, hideEmpty: false, cancellationToken);
+            Assert.Equal(52, crossChunkResult.Count);
+            foreach (var taxonomy in batchTaxonomies)
+            {
+                var expected = (await verifyReleaseTerms.QueryAsync(
+                    new TermQuery { Taxonomy = taxonomy, PageSize = 5, Order = TermOrder.Name },
+                    cancellationToken)).Items;
+                Assert.Equal(expected.Select(static t => t.Id), crossChunkResult[taxonomy].Select(static t => t.Id));
+            }
+            Assert.Empty(crossChunkResult["batch-pad-01"]);
+            Assert.Empty(crossChunkResult["batch-pad-48"]);
+
+            await verifyReleaseDb.Terms.Where(t => batchTaxonomies.Contains(t.Taxonomy)).ExecuteDeleteAsync(cancellationToken);
         }
     }
 }

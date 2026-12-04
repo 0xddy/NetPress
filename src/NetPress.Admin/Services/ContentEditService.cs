@@ -1452,8 +1452,28 @@ public sealed class ContentEditService(
             templateOptions.AddRange(templates.Select(t => new NpOption(t.Name, translator[t.Title].Value)));
         }
 
-        var taxonomyPanels = new List<ContentEditTaxonomy>();
-        foreach (var taxonomy in TaxonomiesOf(type))
+        var attachedTaxonomies = TaxonomiesOf(type);
+        var hierarchicalNames = new List<string>();
+        foreach (var taxonomy in attachedTaxonomies)
+        {
+            if (taxonomy.Hierarchical)
+            {
+                // 有默认术语的分类法先确认它在（这个版本之前的站点第一次打开编辑页时补上），再统一批量读取全部候选项。
+                if (taxonomy.DefaultTerm is not null)
+                {
+                    await terms.DefaultAsync(taxonomy.Name, cancellationToken);
+                }
+
+                hierarchicalNames.Add(taxonomy.Name);
+            }
+        }
+
+        var hierarchicalTerms = hierarchicalNames.Count == 0
+            ? new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal)
+            : await terms.ForTaxonomiesAsync(hierarchicalNames, TermQuery.MaxPageSize, hideEmpty: false, cancellationToken);
+
+        var taxonomyPanels = new List<ContentEditTaxonomy>(attachedTaxonomies.Count);
+        foreach (var taxonomy in attachedTaxonomies)
         {
             var canManage = await capabilities.HasAsync(user, Capabilities.Terms(taxonomy.Name, Capabilities.Manage), cancellationToken);
             var canAssign = canManage || await capabilities.HasAsync(user, Capabilities.Terms(taxonomy.Name, Capabilities.Assign), cancellationToken);
@@ -1464,17 +1484,15 @@ public sealed class ContentEditService(
             IReadOnlyList<(string, string, int)> parentOptions = [];
             if (taxonomy.Hierarchical)
             {
-                // 有默认术语的分类法先确认它在（这个版本之前的站点第一次打开编辑页时补上）
-                if (taxonomy.DefaultTerm is not null)
-                {
-                    await terms.DefaultAsync(taxonomy.Name, cancellationToken);
-                }
-
-                var all = await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken);
-                tree = TermListService.Arrange(all.Items, hierarchical: true);
-                checklist = [.. Nest([.. all.Items.Where(t => selected.Contains(t.Id))]), .. Nest([.. all.Items.Where(t => !selected.Contains(t.Id))])];
-                popular = (await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, HideEmpty = true, PageSize = 10, Order = TermOrder.CountDescending }, cancellationToken)).Items;
-                parentOptions = TermListService.DropdownOptions(all.Items);
+                var allItems = hierarchicalTerms.GetValueOrDefault(taxonomy.Name) ?? [];
+                tree = TermListService.Arrange(allItems, hierarchical: true);
+                checklist = [.. Nest([.. allItems.Where(t => selected.Contains(t.Id))]), .. Nest([.. allItems.Where(t => !selected.Contains(t.Id))])];
+                // 仅当存储实现 ITermBatchStore（保证按数据库 (Name, Id) 排序）且未触达上限时，用 LINQ 稳定排序在内存算出热门 Top 10；
+                // 满额截断或旧版自定义 ITermStore 回退单独查库，避免遗漏首页之外的热门项或改变旧存储的同名排序语义。
+                popular = terms is ITermBatchStore && allItems.Count < TermQuery.MaxPageSize
+                    ? [.. allItems.Where(static t => t.Count > 0).OrderByDescending(static t => t.Count).Take(10)]
+                    : (await terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, HideEmpty = true, PageSize = 10, Order = TermOrder.CountDescending }, cancellationToken)).Items;
+                parentOptions = TermListService.DropdownOptions(allItems);
             }
 
             taxonomyPanels.Add(new ContentEditTaxonomy(
