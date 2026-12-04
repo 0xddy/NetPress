@@ -1248,117 +1248,14 @@ namespace NetPress.Data.MySql.Migrations
                 table: "users",
                 column: "normalized_user_name",
                 unique: true);
-            // 缓存版本与实体写入同事务提交；直接执行迁移 SQL 也具备跨进程失效能力。
+            // 缓存版本与实体写入由应用层同事务提交；无需安装数据库触发器。
             migrationBuilder.Sql("""
                 CREATE TABLE __netpress_cache_revision (
                     id TINYINT NOT NULL PRIMARY KEY,
                     revision BIGINT NOT NULL
                 ) ENGINE=InnoDB;
-                INSERT INTO __netpress_cache_revision (id, revision) VALUES (1, 0);
+                INSERT INTO __netpress_cache_revision (id, revision) VALUES (1, 1);
                 """);
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_04bd77921f470fd9ccea1fce0f8b7d65_insert` AFTER INSERT ON `audit_log` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_04bd77921f470fd9ccea1fce0f8b7d65_update` AFTER UPDATE ON `audit_log` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_04bd77921f470fd9ccea1fce0f8b7d65_delete` AFTER DELETE ON `audit_log` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_d1b2a59fbea7e20077af9f91b27e95e8_insert` AFTER INSERT ON `contents` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_d1b2a59fbea7e20077af9f91b27e95e8_update` AFTER UPDATE ON `contents` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_d1b2a59fbea7e20077af9f91b27e95e8_delete` AFTER DELETE ON `contents` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_5d9a17cb70b9733aadc073a44c21889d_insert` AFTER INSERT ON `jobs` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_5d9a17cb70b9733aadc073a44c21889d_update` AFTER UPDATE ON `jobs` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_5d9a17cb70b9733aadc073a44c21889d_delete` AFTER DELETE ON `jobs` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_9045d6f05ca3e89ad2d6dbb185eafc0f_insert` AFTER INSERT ON `menus` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_9045d6f05ca3e89ad2d6dbb185eafc0f_update` AFTER UPDATE ON `menus` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_9045d6f05ca3e89ad2d6dbb185eafc0f_delete` AFTER DELETE ON `menus` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8ce2828b7e61f81f0e44e4e1a0065163_insert` AFTER INSERT ON `oauth_applications` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8ce2828b7e61f81f0e44e4e1a0065163_update` AFTER UPDATE ON `oauth_applications` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8ce2828b7e61f81f0e44e4e1a0065163_delete` AFTER DELETE ON `oauth_applications` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_5bafef02af136a87d62744bc99eea67c_insert` AFTER INSERT ON `oauth_scopes` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_5bafef02af136a87d62744bc99eea67c_update` AFTER UPDATE ON `oauth_scopes` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_5bafef02af136a87d62744bc99eea67c_delete` AFTER DELETE ON `oauth_scopes` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_0eeb62fdb38e8732a27546d575cf882a_insert` AFTER INSERT ON `plugin_documents` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_0eeb62fdb38e8732a27546d575cf882a_update` AFTER UPDATE ON `plugin_documents` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_0eeb62fdb38e8732a27546d575cf882a_delete` AFTER DELETE ON `plugin_documents` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4eaaac3081e980544458d92ad7e0504d_insert` AFTER INSERT ON `plugin_packages` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4eaaac3081e980544458d92ad7e0504d_update` AFTER UPDATE ON `plugin_packages` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4eaaac3081e980544458d92ad7e0504d_delete` AFTER DELETE ON `plugin_packages` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_f04c39e1de7a432f403cc74f49600624_insert` AFTER INSERT ON `plugin_states` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_f04c39e1de7a432f403cc74f49600624_update` AFTER UPDATE ON `plugin_states` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_f04c39e1de7a432f403cc74f49600624_delete` AFTER DELETE ON `plugin_states` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_66cf5513b37462be52e7fe7b1791b7a6_insert` AFTER INSERT ON `roles` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_66cf5513b37462be52e7fe7b1791b7a6_update` AFTER UPDATE ON `roles` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_66cf5513b37462be52e7fe7b1791b7a6_delete` AFTER DELETE ON `roles` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_cde0fb0dec1400c54a0f7e7eafa73624_insert` AFTER INSERT ON `settings` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_cde0fb0dec1400c54a0f7e7eafa73624_update` AFTER UPDATE ON `settings` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_cde0fb0dec1400c54a0f7e7eafa73624_delete` AFTER DELETE ON `settings` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_9ec7d1a45f5c196f1dfd4ab8707705a4_insert` AFTER INSERT ON `shell_descriptors` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_9ec7d1a45f5c196f1dfd4ab8707705a4_update` AFTER UPDATE ON `shell_descriptors` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_9ec7d1a45f5c196f1dfd4ab8707705a4_delete` AFTER DELETE ON `shell_descriptors` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_51d2361f4faea3bc8f9facdbc7d99abb_insert` AFTER INSERT ON `terms` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_51d2361f4faea3bc8f9facdbc7d99abb_update` AFTER UPDATE ON `terms` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_51d2361f4faea3bc8f9facdbc7d99abb_delete` AFTER DELETE ON `terms` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_ac9609dc7d31d97b5e6da5c00123198d_insert` AFTER INSERT ON `theme_package_generations` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_ac9609dc7d31d97b5e6da5c00123198d_update` AFTER UPDATE ON `theme_package_generations` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_ac9609dc7d31d97b5e6da5c00123198d_delete` AFTER DELETE ON `theme_package_generations` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_a7e26ef2eaf5fe2e6ad65a72fe01fa86_insert` AFTER INSERT ON `theme_regions` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_a7e26ef2eaf5fe2e6ad65a72fe01fa86_update` AFTER UPDATE ON `theme_regions` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_a7e26ef2eaf5fe2e6ad65a72fe01fa86_delete` AFTER DELETE ON `theme_regions` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8edbfd7e451b76c5c51329a30908e17b_insert` AFTER INSERT ON `theme_templates` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8edbfd7e451b76c5c51329a30908e17b_update` AFTER UPDATE ON `theme_templates` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8edbfd7e451b76c5c51329a30908e17b_delete` AFTER DELETE ON `theme_templates` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_7dfb4cf67742cb0660305e56ef816c53_insert` AFTER INSERT ON `users` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_7dfb4cf67742cb0660305e56ef816c53_update` AFTER UPDATE ON `users` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_7dfb4cf67742cb0660305e56ef816c53_delete` AFTER DELETE ON `users` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_2b4244fb2663714ee7241914de64ede5_insert` AFTER INSERT ON `comments` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_2b4244fb2663714ee7241914de64ede5_update` AFTER UPDATE ON `comments` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_2b4244fb2663714ee7241914de64ede5_delete` AFTER DELETE ON `comments` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_c368420906c9beb6830b425c3116ba54_insert` AFTER INSERT ON `content_field_index` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_c368420906c9beb6830b425c3116ba54_update` AFTER UPDATE ON `content_field_index` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_c368420906c9beb6830b425c3116ba54_delete` AFTER DELETE ON `content_field_index` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4ecad68f45797b3fab732f53020aa14a_insert` AFTER INSERT ON `content_revisions` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4ecad68f45797b3fab732f53020aa14a_update` AFTER UPDATE ON `content_revisions` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4ecad68f45797b3fab732f53020aa14a_delete` AFTER DELETE ON `content_revisions` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_1722b128cc6e4ef9d32152b646b20730_insert` AFTER INSERT ON `content_slug_history` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_1722b128cc6e4ef9d32152b646b20730_update` AFTER UPDATE ON `content_slug_history` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_1722b128cc6e4ef9d32152b646b20730_delete` AFTER DELETE ON `content_slug_history` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4cda169c1f8ff0ec413afbb0d45f9bdd_insert` AFTER INSERT ON `media_files` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4cda169c1f8ff0ec413afbb0d45f9bdd_update` AFTER UPDATE ON `media_files` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4cda169c1f8ff0ec413afbb0d45f9bdd_delete` AFTER DELETE ON `media_files` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_3a06a1b2c7ba630b14ce333273a67f90_insert` AFTER INSERT ON `menu_items` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_3a06a1b2c7ba630b14ce333273a67f90_update` AFTER UPDATE ON `menu_items` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_3a06a1b2c7ba630b14ce333273a67f90_delete` AFTER DELETE ON `menu_items` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_104617ec1eeda29860e403f01f2d1dfa_insert` AFTER INSERT ON `oauth_authorizations` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_104617ec1eeda29860e403f01f2d1dfa_update` AFTER UPDATE ON `oauth_authorizations` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_104617ec1eeda29860e403f01f2d1dfa_delete` AFTER DELETE ON `oauth_authorizations` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8da5b403c2d1d1e10140c7b477de3e38_insert` AFTER INSERT ON `role_claims` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8da5b403c2d1d1e10140c7b477de3e38_update` AFTER UPDATE ON `role_claims` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8da5b403c2d1d1e10140c7b477de3e38_delete` AFTER DELETE ON `role_claims` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_40e4a5ee3b4c36bf2a425a8527e7487e_insert` AFTER INSERT ON `content_terms` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_40e4a5ee3b4c36bf2a425a8527e7487e_update` AFTER UPDATE ON `content_terms` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_40e4a5ee3b4c36bf2a425a8527e7487e_delete` AFTER DELETE ON `content_terms` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_657d5c26de44d53682c65b51e7e22433_insert` AFTER INSERT ON `access_tokens` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_657d5c26de44d53682c65b51e7e22433_update` AFTER UPDATE ON `access_tokens` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_657d5c26de44d53682c65b51e7e22433_delete` AFTER DELETE ON `access_tokens` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_a7714589d9e0d3190778837bd7366d2e_insert` AFTER INSERT ON `user_claims` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_a7714589d9e0d3190778837bd7366d2e_update` AFTER UPDATE ON `user_claims` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_a7714589d9e0d3190778837bd7366d2e_delete` AFTER DELETE ON `user_claims` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_e6ef87d14d93598614714a0792ead53b_insert` AFTER INSERT ON `user_logins` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_e6ef87d14d93598614714a0792ead53b_update` AFTER UPDATE ON `user_logins` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_e6ef87d14d93598614714a0792ead53b_delete` AFTER DELETE ON `user_logins` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8cbfbd7d85244bec8167c972213e569e_insert` AFTER INSERT ON `user_profiles` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8cbfbd7d85244bec8167c972213e569e_update` AFTER UPDATE ON `user_profiles` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_8cbfbd7d85244bec8167c972213e569e_delete` AFTER DELETE ON `user_profiles` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4d2dc8b914792bdbf6123c17fd04a4c0_insert` AFTER INSERT ON `user_roles` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4d2dc8b914792bdbf6123c17fd04a4c0_update` AFTER UPDATE ON `user_roles` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4d2dc8b914792bdbf6123c17fd04a4c0_delete` AFTER DELETE ON `user_roles` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_79440598f26691b1a3e0bcf30eeedee9_insert` AFTER INSERT ON `user_tokens` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_79440598f26691b1a3e0bcf30eeedee9_update` AFTER UPDATE ON `user_tokens` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_79440598f26691b1a3e0bcf30eeedee9_delete` AFTER DELETE ON `user_tokens` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_db905278f90cd6f8c0b9e56bb0da6deb_insert` AFTER INSERT ON `sites` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_db905278f90cd6f8c0b9e56bb0da6deb_update` AFTER UPDATE ON `sites` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_db905278f90cd6f8c0b9e56bb0da6deb_delete` AFTER DELETE ON `sites` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4b18a218f5be5445e79db508ec68011d_insert` AFTER INSERT ON `oauth_tokens` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4b18a218f5be5445e79db508ec68011d_update` AFTER UPDATE ON `oauth_tokens` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-            migrationBuilder.Sql("CREATE TRIGGER `np_cache_4b18a218f5be5445e79db508ec68011d_delete` AFTER DELETE ON `oauth_tokens` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1;");
-
         }
 
         /// <inheritdoc />

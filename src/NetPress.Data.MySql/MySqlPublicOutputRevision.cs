@@ -1,6 +1,6 @@
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.RegularExpressions;
+using System.Data;
+using System.Data.Common;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -8,179 +8,107 @@ using NetPress.Diagnostics;
 
 namespace NetPress.Data.MySql;
 
-/// <summary>使用独立的 InnoDB 版本表跟踪公开输出，沿用迁移期间的 MySQL 命名锁。</summary>
-internal static partial class MySqlPublicOutputRevision
+/// <summary>在 MySQL 初始化公开输出与通用缓存版本表，并在有新迁移落地时推进版本。</summary>
+internal static class MySqlPublicOutputRevision
 {
-    private static readonly string[] Actions = ["INSERT", "UPDATE", "DELETE"];
-    private static readonly string[] EditorialColumns = ["editorial_base", "editorial_revision"];
-
-    internal static async Task EnsureAsync(DbContext database, CancellationToken cancellationToken)
+    internal static async Task EnsureAsync(DbContext database, bool hadPendingMigrations, CancellationToken cancellationToken)
     {
         var sql = database.GetService<ISqlGenerationHelper>();
-        var revision = sql.DelimitIdentifier(PublicOutputRevisionTables.Name);
-        await database.Database.OpenConnectionAsync(cancellationToken);
+        var publicTable = sql.DelimitIdentifier(PublicOutputRevisionTables.Name);
+        var genericTable = sql.DelimitIdentifier(PublicOutputRevisionTables.GenericCacheName);
+
+        var shouldClose = database.Database.GetDbConnection().State != ConnectionState.Open;
+        if (shouldClose)
+            await database.Database.OpenConnectionAsync(cancellationToken);
         try
         {
             await using var command = database.Database.GetDbConnection().CreateCommand();
 
-            Task<int> ExecuteAsync(string text)
+            var publicExisted = await TableExistsAsync(command, PublicOutputRevisionTables.Name, cancellationToken);
+            var genericExisted = await TableExistsAsync(command, PublicOutputRevisionTables.GenericCacheName, cancellationToken);
+
+            // 快路径：两张表已就绪且无待执行迁移时零 DDL、零写操作。
+            if (!hadPendingMigrations
+                && publicExisted
+                && genericExisted
+                && await HasValidPositiveVersionAsync(command, publicTable, "last_strict_revision", cancellationToken)
+                && await HasValidPositiveVersionAsync(command, genericTable, "revision", cancellationToken))
             {
-                command.CommandText = text;
-                return command.ExecuteObservedNonQueryAsync(cancellationToken);
+                return;
             }
 
-            async Task<List<string>> ColumnsAsync(string table)
+            if (!publicExisted)
             {
-                var names = new List<string>();
-                command.CommandText = "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @table";
-                var name = command.CreateParameter();
-                name.ParameterName = "table";
-                name.Value = table;
-                command.Parameters.Add(name);
-                await using var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken);
-                while (await reader.ReadAsync(cancellationToken))
-                    names.Add(reader.GetString(0));
-                command.Parameters.Clear();
-                return names;
+                command.CommandText = $"""
+                    CREATE TABLE IF NOT EXISTS {publicTable} (
+                        id TINYINT NOT NULL PRIMARY KEY,
+                        revision BIGINT NOT NULL,
+                        last_strict_revision BIGINT NOT NULL) ENGINE=InnoDB;
+                    """;
+                await command.ExecuteObservedNonQueryAsync(cancellationToken);
             }
 
-            await ExecuteAsync($"""
-                CREATE TABLE IF NOT EXISTS {revision} (
-                    id TINYINT NOT NULL PRIMARY KEY, revision BIGINT NOT NULL, observing SMALLINT NOT NULL DEFAULT 0,
-                    editorial_base BIGINT NOT NULL DEFAULT 0, editorial_revision BIGINT NOT NULL DEFAULT 0) ENGINE=InnoDB;
-                INSERT IGNORE INTO {revision} (id, revision) VALUES (1, 1);
-                """);
-            var columns = await ColumnsAsync(PublicOutputRevisionTables.Name);
-            var added = EditorialColumns.Except(columns, StringComparer.Ordinal)
-                .Select(static field => $"ADD COLUMN {field} BIGINT NOT NULL DEFAULT 0").ToArray();
-            if (added.Length > 0)
-                await ExecuteAsync($"ALTER TABLE {revision} {string.Join(", ", added)}");
-
-            var existing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            command.CommandText = "SELECT TRIGGER_NAME, ACTION_STATEMENT FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()";
-            await using (var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken))
+            if (!genericExisted)
             {
-                while (await reader.ReadAsync(cancellationToken))
-                    existing.Add(reader.GetString(0), reader.GetString(1));
+                command.CommandText = $"""
+                    CREATE TABLE IF NOT EXISTS {genericTable} (
+                        id TINYINT NOT NULL PRIMARY KEY,
+                        revision BIGINT NOT NULL) ENGINE=InnoDB;
+                    """;
+                await command.ExecuteObservedNonQueryAsync(cancellationToken);
             }
 
-            var installed = false;
-            var strict = $"UPDATE {revision} SET revision = revision + 1 WHERE id = 1 AND observing = 1;";
-            var editorial = $"UPDATE {revision} SET {PublicOutputRevisionTables.EditorialAssignments} WHERE id = 1 AND observing = 1;";
-            foreach (var (table, tracked) in PublicOutputRevisionTables.Enumerate(database))
-            {
-                var tableName = sql.DelimitIdentifier(table.Name);
-                var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(table.Name)))[..32];
-                string? editable = null;
-                string? publicColumnsChanged = null;
-                var skipUpdate = false;
-                var operationalColumns = PublicOutputRevisionTables.OperationalColumns(table);
-                if (database is NetPressDbContext && table.Name == "contents")
-                {
-                    var compared = PublicOutputRevisionTables.StrictContentColumns(await ColumnsAsync(table.Name)).Select(sql.DelimitIdentifier);
-                    // MySQL 的普通文本列常忽略大小写和尾随空格，路由、权限及 JSON 值必须精确比较。
-                    editable = "CAST(OLD.status AS BINARY) = 'published' AND OLD.password IS NULL AND " +
-                        string.Join(" AND ", compared.Select(column => $"CAST(OLD.{column} AS BINARY) <=> CAST(NEW.{column} AS BINARY)"));
-                }
-                else if (operationalColumns.Count > 0)
-                {
-                    var compared = (await ColumnsAsync(table.Name)).Except(operationalColumns, StringComparer.Ordinal)
-                        .Order(StringComparer.Ordinal).Select(sql.DelimitIdentifier).ToArray();
-                    if (compared.Length == 0)
-                        skipUpdate = true;
-                    else
-                        publicColumnsChanged = string.Join(" OR ", compared.Select(column => $"NOT (CAST(OLD.{column} AS BINARY) <=> CAST(NEW.{column} AS BINARY))"));
-                }
-                foreach (var action in Actions)
-                {
-                    var triggerName = $"np_public_{hash}_{action.ToLowerInvariant()}";
-                    var guardName = triggerName + "_guard";
-                    var trigger = sql.DelimitIdentifier(triggerName);
-                    var guard = sql.DelimitIdentifier(guardName);
-                    var present = existing.TryGetValue(triggerName, out var definition);
-                    var hasGuard = existing.ContainsKey(guardName);
-                    if (!tracked || (action == "UPDATE" && skipUpdate))
-                    {
-                        if (present || hasGuard)
-                        {
-                            await ExecuteAsync($"DROP TRIGGER IF EXISTS {trigger}");
-                            await ExecuteAsync($"DROP TRIGGER IF EXISTS {guard}");
-                            installed = true;
-                        }
-                        continue;
-                    }
-                    var condition = database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Documents
-                        ? PublicOutputRevisionTables.DocumentChangeCondition(action, (row, column, value) => $"CAST({row}.{sql.DelimitIdentifier(column)} AS BINARY) = '{value}'")
-                        : database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Comments
-                            ? PublicOutputRevisionTables.CommentChangeCondition(action, (row, column, value) => $"CAST({row}.{sql.DelimitIdentifier(column)} AS BINARY) = '{value}'")
-                            : action == "UPDATE" ? publicColumnsChanged : null;
-                    var bump = action == "UPDATE" && editable is not null ? $"IF {editable} THEN {editorial} ELSE {strict} END IF;"
-                        : condition is not null ? $"IF {condition} THEN {strict} END IF;"
-                        : strict;
-                    var expectedBody = BuildTriggerBody(revision, bump);
-                    var matches = present && string.Equals(NormalizeSql(definition!), NormalizeSql(expectedBody), StringComparison.Ordinal);
-                    if (matches && !hasGuard)
-                        continue;
-                    if (present || hasGuard)
-                    {
-                        // MySQL 的触发器 DDL 会隐式提交。写锁覆盖替换全程，临时严格触发器也覆盖迁移进程中断后的空档。
-                        await ExecuteAsync($"LOCK TABLES {tableName} WRITE, {revision} WRITE");
-                        try
-                        {
-                            if (!matches)
-                            {
-                                if (!hasGuard)
-                                    await CreateTriggerAsync(guard, strict);
-                                if (present)
-                                    await ExecuteAsync($"DROP TRIGGER {trigger}");
-                                await CreateTriggerAsync(trigger, bump);
-                            }
-                            await ExecuteAsync($"DROP TRIGGER {guard}");
-                        }
-                        finally
-                        {
-                            command.CommandText = "UNLOCK TABLES";
-                            await command.ExecuteObservedNonQueryAsync(CancellationToken.None);
-                        }
-                    }
-                    else
-                    {
-                        await CreateTriggerAsync(trigger, bump);
-                    }
-                    installed = true;
+            await using var tx = await database.Database.GetDbConnection().BeginTransactionAsync(cancellationToken);
+            command.Transaction = tx;
 
-                    Task<int> CreateTriggerAsync(string name, string update) => ExecuteAsync($"""
-                        CREATE TRIGGER {name} AFTER {action} ON {tableName}
-                        FOR EACH ROW
-                        {BuildTriggerBody(revision, update)}
-                        """);
-                }
+            command.CommandText = $"INSERT IGNORE INTO {publicTable} (id, revision, last_strict_revision) VALUES (1, 1, 1);";
+            await command.ExecuteObservedNonQueryAsync(cancellationToken);
+
+            command.CommandText = $"INSERT IGNORE INTO {genericTable} (id, revision) VALUES (1, 1);";
+            await command.ExecuteObservedNonQueryAsync(cancellationToken);
+
+            var needsPublicBump = hadPendingMigrations && publicExisted && PublicOutputRevisionTables.Enumerate(database).Any(static item => item.Tracked);
+            var needsGenericBump = hadPendingMigrations && genericExisted && database.Model.GetRelationalModel().Tables.Any(static table => PublicOutputRevisionTables.IsGenericCacheTracked(table.Name));
+
+            // 固定先公开表后通用表，与运行时锁序保持一致。
+            if (needsPublicBump)
+            {
+                command.CommandText = $"UPDATE {publicTable} SET last_strict_revision = revision + 1, revision = revision + 1 WHERE id = 1;";
+                await command.ExecuteObservedNonQueryAsync(cancellationToken);
             }
 
-            if (installed)
-                await ExecuteAsync($"UPDATE {revision} SET revision = revision + 1 WHERE id = 1;");
+            if (needsGenericBump)
+            {
+                command.CommandText = $"UPDATE {genericTable} SET revision = revision + 1 WHERE id = 1;";
+                await command.ExecuteObservedNonQueryAsync(cancellationToken);
+            }
+
+            await tx.CommitAsync(cancellationToken);
         }
         finally
         {
-            await database.Database.CloseConnectionAsync();
+            if (shouldClose)
+                await database.Database.CloseConnectionAsync();
         }
     }
 
-    private static string BuildTriggerBody(string revision, string update) => $"""
-        BEGIN
-            DECLARE cache_observing SMALLINT;
-            SELECT observing INTO cache_observing FROM {revision} WHERE id = 1;
-            IF cache_observing = 0 THEN
-                SELECT observing INTO cache_observing FROM {revision} WHERE id = 1 FOR SHARE;
-            END IF;
-            IF cache_observing = 1 THEN
-                {update}
-            END IF;
-        END
-        """;
+    private static async Task<bool> TableExistsAsync(DbCommand command, string tableName, CancellationToken cancellationToken)
+    {
+        command.CommandText = "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @table LIMIT 1";
+        command.Parameters.Clear();
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = "table";
+        parameter.Value = tableName;
+        command.Parameters.Add(parameter);
+        var result = await command.ExecuteObservedScalarAsync(cancellationToken);
+        command.Parameters.Clear();
+        return result is not null and not DBNull;
+    }
 
-    private static string NormalizeSql(string text) => WhitespaceRegex().Replace(text, " ").Trim().TrimEnd(';').Trim();
-
-    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
-    private static partial Regex WhitespaceRegex();
+    private static async Task<bool> HasValidPositiveVersionAsync(DbCommand command, string delimitedTable, string column, CancellationToken cancellationToken)
+    {
+        command.CommandText = $"SELECT {column} FROM {delimitedTable} WHERE id = 1";
+        var raw = await command.ExecuteObservedScalarAsync(cancellationToken);
+        return raw is not null and not DBNull && Convert.ToInt64(raw, CultureInfo.InvariantCulture) > 0;
+    }
 }

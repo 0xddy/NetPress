@@ -89,6 +89,9 @@ internal sealed class DocumentStore<T>(NetPressDbContext db, string pluginId, Js
     public async Task<bool> DeleteAsync(string collection, string key, CancellationToken cancellationToken = default)
     {
         Check(collection, key);
+        using var _ = PublicOutputRevisionTables.IsOperationalDocument(pluginId, collection, key)
+            ? RevisionSuppressionScope.SuppressPublic()
+            : default;
         return await db.Documents.Where(d => d.PluginId == pluginId && d.Collection == collection && d.Key == key).ExecuteDeleteAsync(cancellationToken) > 0;
     }
 

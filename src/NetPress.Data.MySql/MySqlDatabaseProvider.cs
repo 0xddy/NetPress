@@ -39,6 +39,7 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
         options.UseMySQL(connection.ConnectionString, mysql => mysql
             .MigrationsAssembly(migrationsAssembly.GetName().Name!)
             .MigrationsHistoryTable(migrationsHistoryTable));
+        options.EnableDatabaseRevisionTracking(trackGeneric: true, isMySql: true);
     }
 
     /// <inheritdoc />
@@ -56,20 +57,23 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
         {
             throw new InvalidOperationException("NetPress 的 MySQL 提供者要求 MySQL 8.4 或更新版本；MariaDB 需要独立验证。");
         }
+        var hadPendingMigrations = (await database.Database.GetPendingMigrationsAsync(cancellationToken)).Any();
         await database.Database.MigrateAsync(cancellationToken);
-        await MySqlWriteTracking.EnsureAsync(database, cancellationToken);
-        await MySqlPublicOutputRevision.EnsureAsync(database, cancellationToken);
+        await MySqlPublicOutputRevision.EnsureAsync(database, hadPendingMigrations, cancellationToken);
     }
 
     /// <inheritdoc />
     public NetPress.Plugins.IDistributedLock CreateLock(string connectionString) => new MySqlAdvisoryLock(connectionString);
 
     /// <inheritdoc />
-    public IServiceProvider CreatePluginServiceProvider() => new ServiceCollection().AddEntityFrameworkMySQL().BuildServiceProvider();
+    public IServiceProvider CreatePluginServiceProvider() => new ServiceCollection()
+        .AddEntityFrameworkMySQL()
+        .AddDatabaseRevisionTracking()
+        .BuildServiceProvider();
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>
-        DatabaseCacheRevision.ForObservedCounter(new MySqlConnection(connectionString), "__netpress_cache_revision");
+        DatabaseCacheRevision.ForCounter(new MySqlConnection(connectionString), PublicOutputRevisionTables.GenericCacheName);
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreatePageRevision(string connectionString) =>
@@ -81,6 +85,7 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
         // 取消可能落在设置下一事务的访问模式与 BEGIN 之间。归池后的下一个借用者使用干净会话。
         var replica = new MySqlConnectionStringBuilder(connectionString) { ConnectionReset = true };
         Configure(options, replica.ConnectionString);
+        options.DisableDatabaseRevisionTracking();
     }
 
     /// <inheritdoc />

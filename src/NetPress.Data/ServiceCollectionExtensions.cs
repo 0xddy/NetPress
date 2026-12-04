@@ -35,10 +35,7 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<NetPressDbContext>((sp, options) =>
         {
             provider.Configure(options, connectionString);
-            var writeTracker = sp.GetRequiredService<LocalDatabaseWriteTracker>();
-            options.AddInterceptors(
-                new WriteTrackingCommandInterceptor(writeTracker),
-                new WriteTrackingTransactionInterceptor(writeTracker));
+            options.WithLocalWriteTracker(sp.GetRequiredService<LocalDatabaseWriteTracker>());
         });
         services.TryAddSingleton<IShellDescriptorStore, ShellDescriptorStore>();
         services.TryAddSingleton<IPluginStateStore, PluginStateStore>();
@@ -76,9 +73,7 @@ public static class ServiceCollectionExtensions
             shell.AddDbContext<NetPressDbContext>(options =>
             {
                 provider.Configure(options, connectionString);
-                options.AddInterceptors(
-                    new WriteTrackingCommandInterceptor(writeTracker),
-                    new WriteTrackingTransactionInterceptor(writeTracker));
+                options.WithLocalWriteTracker(writeTracker);
                 if (!string.IsNullOrWhiteSpace(replica))
                     options.AddInterceptors(PrimaryCommandInterceptor.Instance);
             });

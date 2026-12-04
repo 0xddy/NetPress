@@ -10,6 +10,9 @@ public static class PublicOutputRevisionTables
     /// <summary>保存已提交公开输出版本的内部表。</summary>
     public const string Name = "__netpress_public_output_revision";
 
+    /// <summary>MySQL 通用对象缓存版本使用的内部表。</summary>
+    public const string GenericCacheName = "__netpress_cache_revision";
+
     /// <summary>同时存放公开数据与后台状态的文档表。</summary>
     public const string Documents = "plugin_documents";
 
@@ -46,65 +49,61 @@ public static class PublicOutputRevisionTables
         return excluded is null ? [] : [.. excluded.Order(StringComparer.Ordinal)];
     }
 
-    /// <summary>审计快照与编辑器访问记录不参与公开查询。文档移动到或移出这些集合时仍跟踪。</summary>
-    public static string DocumentChangeCondition(string action, Func<string, string, string, string> equals)
-    {
-        string Operational(string row)
-        {
-            string Match(string column, string value) => equals(row, column, value);
-            return $"(({Match("plugin_id", "netpress.audit")} AND {Match("collection", "shell")} AND {Match("key", "last")}) OR " +
-                $"({Match("plugin_id", "netpress.classic-editor")} AND {Match("collection", "last-editor")}))";
-        }
+    /// <summary>判断插件文档是否属于不参与公开输出的后台运维文档。</summary>
+    public static bool IsOperationalDocument(string? pluginId, string? collection, string? key) =>
+        (string.Equals(pluginId, "netpress.audit", StringComparison.Ordinal)
+            && string.Equals(collection, "shell", StringComparison.Ordinal)
+            && string.Equals(key, "last", StringComparison.Ordinal))
+        || (string.Equals(pluginId, "netpress.classic-editor", StringComparison.Ordinal)
+            && string.Equals(collection, "last-editor", StringComparison.Ordinal));
 
-        return action switch
-        {
-            "INSERT" => $"NOT {Operational("NEW")}",
-            "UPDATE" => $"NOT ({Operational("OLD")} AND {Operational("NEW")})",
-            "DELETE" => $"NOT {Operational("OLD")}",
-            _ => throw new ArgumentOutOfRangeException(nameof(action)),
-        };
-    }
-
-    /// <summary>
-    /// 评论表公开输出变更条件：仅已批准评论的新增、修改或状态进出已批准时推进公开版本；
-    /// 待审/垃圾/回收站之间的新增和改态不影响前台页面。删除返回 <see langword="null"/> 以保守覆盖外键级联删除。
-    /// </summary>
-    public static string? CommentChangeCondition(string action, Func<string, string, string, string> equals)
-    {
-        return action switch
-        {
-            "INSERT" => equals("NEW", "status", "approved"),
-            "UPDATE" => $"({equals("OLD", "status", "approved")} OR {equals("NEW", "status", "approved")})",
-            "DELETE" => null,
-            _ => throw new ArgumentOutOfRangeException(nameof(action)),
-        };
-    }
-
-    /// <summary>一次普通编辑在同一条 UPDATE 中延长编辑版本区间。MySQL 的赋值从左到右求值。</summary>
-    public const string EditorialAssignments = """
-        editorial_base = CASE WHEN editorial_revision = revision THEN editorial_base ELSE revision END,
-        editorial_revision = revision + 1, revision = revision + 1
-        """;
+    /// <summary>判断内容列是否允许在已发布且无密码文章上走普通编辑（SWR）版本推进。</summary>
+    public static bool IsEditorialContentColumn(string columnName) =>
+        columnName is "title" or "body" or "excerpt" or "version" or "updated_at";
 
     /// <summary>内容更新需原值不变的实际存储列，新增列默认严格比较。</summary>
     public static IEnumerable<string> StrictContentColumns(IEnumerable<string> names) =>
-        names.Where(static name => name is not ("title" or "body" or "excerpt" or "version" or "updated_at")).Order(StringComparer.Ordinal);
+        names.Where(static name => !IsEditorialContentColumn(name)).Order(StringComparer.Ordinal);
 
-    /// <summary>列出模型中的表及其公开输出跟踪状态，以便升级时移除不再需要的触发器。</summary>
-    /// <param name="database">正在迁移的核心或插件上下文。</param>
+    /// <summary>列出模型中的表及其公开输出跟踪状态。</summary>
+    /// <param name="database">核心或插件上下文。</param>
     public static IEnumerable<(ITable Table, bool Tracked)> Enumerate(DbContext database)
     {
         ArgumentNullException.ThrowIfNull(database);
         return database.Model.GetRelationalModel().Tables
-            // 核心任务队列、审计日志、认证凭据及显式在模型上声明排除的插件表不参与公开输出。
-            .Select(static table => (table, !IsCoreOperationalTable(table.Name) && !IsTableExcluded(table)));
+            // 核心任务队列、审计日志、历史修订、认证凭据及显式在模型上声明排除的插件表不参与公开输出。
+            .Select(static table => (table, IsPublicTracked(table)));
     }
 
-    private static bool IsCoreOperationalTable(string name) => name is "jobs" or "audit_log"
+    /// <summary>判断关系表是否参与公开输出版本追踪。</summary>
+    public static bool IsPublicTracked(ITable table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return !IsCoreOperationalTable(table.Name) && !IsTableExcluded(table);
+    }
+
+    /// <summary>判断表是否参与 MySQL 通用对象缓存版本追踪。</summary>
+    public static bool IsGenericCacheTracked(string tableName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tableName);
+        return !IsGenericCacheExcludedTable(tableName);
+    }
+
+    /// <summary>判断表名是否为不参与公开输出追踪的核心运维或内部表。</summary>
+    public static bool IsCoreOperationalTable(string name) => name is "jobs" or "audit_log"
         or "content_revisions"
         or "access_tokens" or "oauth_authorizations" or "oauth_tokens" or "user_tokens"
         or "search_documents" or "search_fts"
-        or "__netpress_time_zone_intervals" or "__netpress_cache_revision" or Name;
+        or "__netpress_time_zone_intervals" or GenericCacheName or Name
+        || name.StartsWith("__EFMigrationsHistory", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("__efmigrations", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsGenericCacheExcludedTable(string name) => name.ToLowerInvariant() is
+        "user_tokens" or "access_tokens" or "oauth_applications" or "oauth_authorizations"
+        or "oauth_scopes" or "oauth_tokens" or "search_documents" or "search_fts"
+        or "__netpress_time_zone_intervals" or GenericCacheName or Name
+        || name.StartsWith("__efmigrations", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsTableExcluded(ITable table)
     {

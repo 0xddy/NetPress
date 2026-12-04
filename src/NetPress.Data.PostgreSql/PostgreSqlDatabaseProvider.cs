@@ -37,6 +37,7 @@ public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCac
         ArgumentNullException.ThrowIfNull(options);
         DatabaseDialect.Configure(options, Dialect);
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(typeof(PostgreSqlDatabaseProvider).Assembly.GetName().Name));
+        options.EnableDatabaseRevisionTracking(trackGeneric: false, isMySql: false);
     }
 
     /// <inheritdoc />
@@ -46,21 +47,26 @@ public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCac
         ArgumentNullException.ThrowIfNull(migrationsAssembly);
         DatabaseDialect.Configure(options, Dialect);
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable(migrationsHistoryTable).MigrationsAssembly(migrationsAssembly));
+        options.EnableDatabaseRevisionTracking(trackGeneric: false, isMySql: false);
     }
 
     /// <inheritdoc />
     public async Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(database);
+        var hadPendingMigrations = (await database.Database.GetPendingMigrationsAsync(cancellationToken)).Any();
         await database.Database.MigrateAsync(cancellationToken);
-        await PostgreSqlPublicOutputRevision.EnsureAsync(database, cancellationToken);
+        await PostgreSqlPublicOutputRevision.EnsureAsync(database, hadPendingMigrations, cancellationToken);
     }
 
     /// <inheritdoc />
     public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => new PostgresAdvisoryLock(connectionString);
 
     /// <inheritdoc />
-    public IServiceProvider CreatePluginServiceProvider() => new ServiceCollection().AddEntityFrameworkNpgsql().BuildServiceProvider();
+    public IServiceProvider CreatePluginServiceProvider() => new ServiceCollection()
+        .AddEntityFrameworkNpgsql()
+        .AddDatabaseRevisionTracking()
+        .BuildServiceProvider();
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>

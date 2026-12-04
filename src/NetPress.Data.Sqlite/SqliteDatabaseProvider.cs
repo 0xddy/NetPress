@@ -46,6 +46,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
         DatabaseDialect.Configure(options, Dialect);
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsAssembly(typeof(SqliteDatabaseProvider).Assembly.GetName().Name));
         options.AddInterceptors(SqliteContentFunctions.Instance);
+        options.EnableDatabaseRevisionTracking(trackGeneric: false, isMySql: false);
     }
 
     /// <inheritdoc />
@@ -56,21 +57,26 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
         DatabaseDialect.Configure(options, Dialect);
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsHistoryTable(migrationsHistoryTable).MigrationsAssembly(migrationsAssembly));
         options.AddInterceptors(SqliteContentFunctions.Instance);
+        options.EnableDatabaseRevisionTracking(trackGeneric: false, isMySql: false);
     }
 
     /// <inheritdoc />
     public async Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(database);
+        var hadPendingMigrations = (await database.Database.GetPendingMigrationsAsync(cancellationToken)).Any();
         await database.Database.MigrateAsync(cancellationToken);
-        await SqlitePublicOutputRevision.EnsureAsync(database, cancellationToken);
+        await SqlitePublicOutputRevision.EnsureAsync(database, hadPendingMigrations, cancellationToken);
     }
 
     /// <inheritdoc />
     public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => null;   // SQLite 只有单实例：进程内锁就够
 
     /// <inheritdoc />
-    public IServiceProvider CreatePluginServiceProvider() => new ServiceCollection().AddEntityFrameworkSqlite().BuildServiceProvider();
+    public IServiceProvider CreatePluginServiceProvider() => new ServiceCollection()
+        .AddEntityFrameworkSqlite()
+        .AddDatabaseRevisionTracking()
+        .BuildServiceProvider();
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>

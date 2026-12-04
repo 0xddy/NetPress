@@ -718,110 +718,178 @@ internal static class DatabaseAssertions
         DatabaseCacheRevision secondReader,
         CancellationToken cancellationToken)
     {
-        async Task<long> RevisionInMode(int mode)
-        {
-            await core.Database.OpenConnectionAsync(cancellationToken);
-            try
-            {
-                await using var command = core.Database.GetDbConnection().CreateCommand();
-                command.CommandText = "SELECT revision FROM __netpress_public_output_revision WHERE id = 1 AND observing = @mode";
-                var parameter = command.CreateParameter();
-                parameter.ParameterName = "@mode";
-                parameter.Value = mode;
-                command.Parameters.Add(parameter);
-                var result = await command.ExecuteScalarAsync(cancellationToken);
-                Assert.NotNull(result);
-                return Convert.ToInt64(result, CultureInfo.InvariantCulture);
-            }
-            finally
-            {
-                await core.Database.CloseConnectionAsync();
-            }
-        }
+        // 1. 新装站点零缓存版本触发器，SQLite FTS5 全文触发器保持完整。
+        await AssertZeroLegacyCacheTriggersAsync(provider, core, cancellationToken);
 
-        var dormant = await RevisionInMode(0);
-        var dormantKey = $"dormant-{Guid.NewGuid():N}";
-        core.Settings.Add(new SettingRecord { Key = dormantKey, Owner = dormantKey, Value = "{}" });
-        await core.SaveChangesAsync(cancellationToken);
-        Assert.Equal(dormant, await RevisionInMode(0));
-        const string activeOwner = "activated";
-        Task<long> activate;
-        await using (var transaction = await core.Database.BeginTransactionAsync(cancellationToken))
-        {
-            Assert.Equal(1, await core.Database.ExecuteSqlInterpolatedAsync(
-                $"UPDATE settings SET owner = {activeOwner} WHERE owner = {dormantKey}", cancellationToken));
-            activate = Task.Run(async () => await revision.ReadAsync(cancellationToken), cancellationToken);
-            await Assert.ThrowsAsync<TimeoutException>(
-                () => activate.WaitAsync(TimeSpan.FromMilliseconds(250), cancellationToken));
-            await transaction.CommitAsync(cancellationToken);
-        }
-        var initial = await activate.WaitAsync(cancellationToken);
-        Assert.True(initial >= dormant && dormant >= 1);
-        Assert.Equal(initial, await RevisionInMode(1));
-        Assert.True(await core.Settings.AnyAsync(setting => setting.Key == dormantKey && setting.Owner == activeOwner, cancellationToken));
+        var initial = await revision.ReadAsync(cancellationToken);
+        Assert.True(initial >= 1);
         Assert.Equal(initial, await secondReader.ReadAsync(cancellationToken));
+
+        // 重复迁移幂等，零写入也不推进版本号。
         await provider.MigrateAsync(core, cancellationToken);
         await provider.MigrateAsync(plugin, cancellationToken);
         Assert.Equal(initial, await revision.ReadAsync(cancellationToken));
 
+        // 2. 显式事务首次 CommitAsync 取消后重试提交：待推状态不得丢失，业务行与版本号一同生效。
+        var cancelKey = $"commit-cancel-{Guid.NewGuid():N}";
+        await using (var cancelTx = await core.Database.BeginTransactionAsync(cancellationToken))
+        {
+            core.Settings.Add(new SettingRecord { Key = cancelKey, Owner = cancelKey, Value = "{}" });
+            await core.SaveChangesAsync(cancellationToken);
+
+            using var preCanceled = new CancellationTokenSource();
+            await preCanceled.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelTx.CommitAsync(preCanceled.Token));
+
+            await cancelTx.CommitAsync(cancellationToken);
+        }
+
+        var afterCancelRetry = await revision.ReadPageVersionAsync(cancellationToken);
+        Assert.True(afterCancelRetry.Revision > initial);
+        Assert.Equal(afterCancelRetry.Revision, afterCancelRetry.ImmediateRevision);
+        Assert.True(await core.Settings.AsNoTracking().AnyAsync(s => s.Key == cancelKey, cancellationToken));
+        initial = afterCancelRetry.Revision;
+
+        // 3. 外层显式事务：先成功保存普通编辑（Editorial），再做一次 Strict 写入并回滚到保存点，最终提交时仅 revision 递增、严格边界不变。
+        var time = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var editablePost = new ContentRecord
+        {
+            Uid = Guid.CreateVersion7(),
+            Type = "post",
+            Status = ContentStatus.Published,
+            Slug = $"editorial-probe-{Guid.NewGuid():N}",
+            Title = "普通编辑初稿",
+            Body = """{"v":1,"blocks":[]}""",
+            Fields = "{}",
+            Locale = "zh-CN",
+            CreatedAt = time,
+            UpdatedAt = time,
+            Version = 1,
+        };
+        core.Contents.Add(editablePost);
+        await core.SaveChangesAsync(cancellationToken);
+
+        var beforeEditorial = await revision.ReadPageVersionAsync(cancellationToken);
+        Assert.Equal(beforeEditorial.Revision, beforeEditorial.ImmediateRevision);
+
+        await using (var tx = await core.Database.BeginTransactionAsync(cancellationToken))
+        {
+            editablePost.Title = "普通编辑修改标题";
+            await core.SaveChangesAsync(cancellationToken);
+
+            // 提交前第二连接看不到本次写入。
+            Assert.Equal(beforeEditorial.Revision, await secondReader.ReadAsync(cancellationToken));
+
+            await tx.CreateSavepointAsync("sp_strict_rollback", cancellationToken);
+            var rolledBackKey = $"sp-rollback-{Guid.NewGuid():N}";
+            core.Settings.Add(new SettingRecord { Key = rolledBackKey, Owner = rolledBackKey, Value = "{}" });
+            await core.SaveChangesAsync(cancellationToken);
+            await tx.RollbackToSavepointAsync("sp_strict_rollback", cancellationToken);
+            await tx.ReleaseSavepointAsync("sp_strict_rollback", cancellationToken);
+            core.ChangeTracker.Clear();
+
+            await tx.CommitAsync(cancellationToken);
+        }
+
+        var afterEditorial = await revision.ReadPageVersionAsync(cancellationToken);
+        Assert.Equal(beforeEditorial.Revision + 1, afterEditorial.Revision);
+        Assert.Equal(beforeEditorial.ImmediateRevision, afterEditorial.ImmediateRevision);
+
+        // 3b. AsNoTracking 脱离跟踪的已发布文章改 slug 后重附 Update，必须严格推进（不得误降为 Editorial）。
+        var detachedPost = await core.Contents.AsNoTracking().SingleAsync(c => c.Id == editablePost.Id, cancellationToken);
+        detachedPost.Slug = $"detached-slug-{Guid.NewGuid():N}";
+        core.Contents.Update(detachedPost);
+        await core.SaveChangesAsync(cancellationToken);
+        core.ChangeTracker.Clear();
+        var afterDetachedSlug = await revision.ReadPageVersionAsync(cancellationToken);
+        Assert.True(afterDetachedSlug.Revision > afterEditorial.Revision);
+        Assert.Equal(afterDetachedSlug.Revision, afterDetachedSlug.ImmediateRevision);
+
+        // 3c. 单表 UPDATE 参数名含 @limit 时不得截断 SET 解析而遗漏公开列。
+        var probeUser = new UserRecord
+        {
+            UserName = $"paramprobe-{Guid.NewGuid():N}",
+            NormalizedUserName = $"PARAMPROBE-{Guid.NewGuid():N}",
+            Email = "old@example.test",
+            NormalizedEmail = "OLD@EXAMPLE.TEST",
+            SecurityStamp = Guid.NewGuid().ToString("N"),
+            ConcurrencyStamp = Guid.NewGuid().ToString("N"),
+        };
+        core.Users.Add(probeUser);
+        await core.SaveChangesAsync(cancellationToken);
+        var beforeParamUpdate = await revision.ReadPageVersionAsync(cancellationToken);
+        await using (var paramProto = core.Database.GetDbConnection().CreateCommand())
+        {
+            var limitParam = paramProto.CreateParameter();
+            limitParam.ParameterName = "@limit";
+            limitParam.Value = 2;
+            var mailParam = paramProto.CreateParameter();
+            mailParam.ParameterName = "@mail";
+            mailParam.Value = "new@example.test";
+            var idParam = paramProto.CreateParameter();
+            idParam.ParameterName = "@id";
+            idParam.Value = probeUser.Id;
+            Assert.Equal(1, await core.Database.ExecuteSqlRawAsync(
+                "UPDATE users SET access_failed_count = @limit, email = @mail WHERE id = @id",
+                [limitParam, mailParam, idParam],
+                cancellationToken));
+        }
+        var afterParamUpdate = await revision.ReadPageVersionAsync(cancellationToken);
+        Assert.True(afterParamUpdate.Revision > beforeParamUpdate.Revision);
+        Assert.Equal(afterParamUpdate.Revision, afterParamUpdate.ImmediateRevision);
+
+        // 3d. 禁止通过 SqlQuery 读取接口执行写语句。
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            core.Database.SqlQueryRaw<long>("UPDATE settings SET value = 'x' WHERE key = '__never__'").ToListAsync(cancellationToken));
+
+        // 4. 独立 SaveChanges 发生版本写失败时：业务行不得提交、CurrentTransaction 必须清空、实体仍保持可重试状态。
+        var retryKey = $"retry-version-{Guid.NewGuid():N}";
+        var retrySetting = new SettingRecord { Key = retryKey, Owner = retryKey, Value = """{"v":1}""" };
+        core.Settings.Add(retrySetting);
+
+        // 临时将 id=1 改为 id=99 制造版本表 0 行命中异常，测试完立即恢复。
+        await core.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var moveCmd = core.Database.GetDbConnection().CreateCommand();
+            moveCmd.CommandText = $"UPDATE {PublicOutputRevisionTables.Name} SET id = 99 WHERE id = 1";
+            Assert.Equal(1, await moveCmd.ExecuteNonQueryAsync(cancellationToken));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => core.SaveChangesAsync(cancellationToken));
+            Assert.Null(core.Database.CurrentTransaction);
+            Assert.Equal(EntityState.Added, core.Entry(retrySetting).State);
+            Assert.False(await core.Settings.AsNoTracking().AnyAsync(s => s.Key == retryKey, cancellationToken));
+
+            moveCmd.CommandText = $"UPDATE {PublicOutputRevisionTables.Name} SET id = 1 WHERE id = 99";
+            Assert.Equal(1, await moveCmd.ExecuteNonQueryAsync(cancellationToken));
+        }
+        finally
+        {
+            await core.Database.CloseConnectionAsync();
+        }
+
+        await core.SaveChangesAsync(cancellationToken);
+        Assert.True(await core.Settings.AsNoTracking().AnyAsync(s => s.Key == retryKey, cancellationToken));
+        initial = await revision.ReadAsync(cancellationToken);
+
+        // 5. 独立 SaveChanges 发生并发异常（DbUpdateConcurrencyException）时不得泄漏事务，同上下文可重读重试。
+        var reloaded = await core.Contents.SingleAsync(c => c.Id == editablePost.Id, cancellationToken);
+        var staleVersion = reloaded.Version;
+        await core.Contents.Where(c => c.Id == editablePost.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(static c => c.Version, staleVersion + 1), cancellationToken);
+        reloaded.Title = "并发冲突标题";
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => core.SaveChangesAsync(cancellationToken));
+        Assert.Null(core.Database.CurrentTransaction);
+        await core.Entry(reloaded).ReloadAsync(cancellationToken);
+        reloaded.Title = "并发重试成功标题";
+        await core.SaveChangesAsync(cancellationToken);
+        Assert.Null(core.Database.CurrentTransaction);
+        initial = await revision.ReadAsync(cancellationToken);
+
         using var allWrites = provider.Name == "mysql" && provider is IDatabaseCacheRevisionProvider tracked
             ? tracked.CreateCacheRevision(core.Database.GetConnectionString()!)
             : null;
-        if (allWrites is not null)
-        {
-            // MySQL 通用写追踪：旧单行触发器经 MigrateAsync 无缝升级为 FOR SHARE 新定义且幂等；
-            // 未激活观察时的在途写事务会阻塞首次 observing=1 激活直到提交。
-            var legacyTrigger = "np_cache_" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("settings")))[..32] + "_insert";
-            await core.Database.OpenConnectionAsync(cancellationToken);
-            try
-            {
-                await using var setupCmd = core.Database.GetDbConnection().CreateCommand();
-                setupCmd.CommandText = $"DROP TRIGGER IF EXISTS `{legacyTrigger}`";
-                await setupCmd.ExecuteNonQueryAsync(cancellationToken);
-                setupCmd.CommandText = $"CREATE TRIGGER `{legacyTrigger}` AFTER INSERT ON `settings` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1 AND observing = 1;";
-                await setupCmd.ExecuteNonQueryAsync(cancellationToken);
-            }
-            finally
-            {
-                await core.Database.CloseConnectionAsync();
-            }
-            await provider.MigrateAsync(core, cancellationToken);
-            await core.Database.OpenConnectionAsync(cancellationToken);
-            try
-            {
-                await using var checkCmd = core.Database.GetDbConnection().CreateCommand();
-                checkCmd.CommandText = $"SELECT ACTION_STATEMENT FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME = '{legacyTrigger}'";
-                var upgradedStatement = Convert.ToString(await checkCmd.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) ?? "";
-                Assert.Contains("FOR SHARE", upgradedStatement, StringComparison.OrdinalIgnoreCase);
-
-                // 同库前置场景可能已激活过通用计数表；显式复位为 0 后验证首次观察等待在途写事务提交。
-                checkCmd.CommandText = "UPDATE __netpress_cache_revision SET observing = 0 WHERE id = 1";
-                await checkCmd.ExecuteNonQueryAsync(cancellationToken);
-            }
-            finally
-            {
-                await core.Database.CloseConnectionAsync();
-            }
-
-            Task<long> activateAllWrites;
-            await using (var writeTx = await core.Database.BeginTransactionAsync(cancellationToken))
-            {
-                const string allWritesOwner = "activated-allwrites";
-                Assert.Equal(1, await core.Database.ExecuteSqlInterpolatedAsync(
-                    $"UPDATE settings SET owner = {allWritesOwner} WHERE owner = {activeOwner}", cancellationToken));
-                activateAllWrites = Task.Run(async () => await allWrites.ReadAsync(cancellationToken), cancellationToken);
-                await Assert.ThrowsAsync<TimeoutException>(
-                    () => activateAllWrites.WaitAsync(TimeSpan.FromMilliseconds(250), cancellationToken));
-                await writeTx.CommitAsync(cancellationToken);
-            }
-            Assert.True(await activateAllWrites.WaitAsync(cancellationToken) >= 1);
-            var revAfterAllWritesUpgrade = await revision.ReadAsync(cancellationToken);
-            await provider.MigrateAsync(core, cancellationToken);
-            Assert.Equal(revAfterAllWritesUpgrade, await revision.ReadAsync(cancellationToken));
-            initial = revAfterAllWritesUpgrade;
-        }
         var beforeMaintenance = allWrites is null ? 0 : await allWrites.ReadAsync(cancellationToken);
-        var time = TimeProvider.System.GetUtcNow().UtcDateTime;
         core.Jobs.Add(new JobRecord
         {
             PluginId = "netpress.test",
@@ -939,6 +1007,60 @@ internal static class DatabaseAssertions
         await core.SaveChangesAsync(cancellationToken);
         var afterApprove = await revision.ReadAsync(cancellationToken);
         Assert.True(afterApprove > beforeComments);
+    }
+
+    private static async Task AssertZeroLegacyCacheTriggersAsync(
+        IDatabaseProvider provider,
+        NetPressDbContext core,
+        CancellationToken cancellationToken)
+    {
+        await core.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var cmd = core.Database.GetDbConnection().CreateCommand();
+            if (provider.Name == "sqlite")
+            {
+                cmd.CommandText = "SELECT name FROM main.sqlite_master WHERE type = 'trigger'";
+                var triggers = new List<string>();
+                await using (var reader = await cmd.ExecuteReaderAsync(cancellationToken))
+                {
+                    while (await reader.ReadAsync(cancellationToken))
+                        triggers.Add(reader.GetString(0));
+                }
+
+                Assert.DoesNotContain(triggers, static t => t.StartsWith("np_public_", StringComparison.OrdinalIgnoreCase));
+                Assert.Contains("np_search_fts_ai", triggers);
+                Assert.Contains("np_search_fts_ad", triggers);
+                Assert.Contains("np_search_fts_au", triggers);
+            }
+            else if (provider.Name == "mysql")
+            {
+                cmd.CommandText = "SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()";
+                var triggers = new List<string>();
+                await using (var reader = await cmd.ExecuteReaderAsync(cancellationToken))
+                {
+                    while (await reader.ReadAsync(cancellationToken))
+                        triggers.Add(reader.GetString(0));
+                }
+
+                Assert.DoesNotContain(triggers, static t => t.StartsWith("np_public_", StringComparison.OrdinalIgnoreCase) || t.StartsWith("np_cache_", StringComparison.OrdinalIgnoreCase));
+            }
+            else if (provider.Name == "postgresql")
+            {
+                cmd.CommandText = """
+                    SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace pn ON pn.oid = p.pronamespace
+                    WHERE pn.nspname = pg_catalog.current_schema()
+                      AND p.proname IN ('__netpress_bump_public_output_revision', '__netpress_bump_editorial_revision')
+                    """;
+                Assert.Equal(0L, Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture));
+            }
+        }
+        finally
+        {
+            await core.Database.CloseConnectionAsync();
+        }
     }
 
     public static async Task 站点描述存储往返(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)

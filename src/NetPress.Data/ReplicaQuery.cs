@@ -53,7 +53,7 @@ public sealed partial class ReplicaQuery
             await using var transaction = await _target.Provider.BeginReplicaReadAsync(replica, timeout.Token);
             await using var command = replica.Database.GetDbConnection().CreateCommand();
             command.Transaction = transaction.GetDbTransaction();
-            command.CommandText = $"SELECT revision FROM {PublicOutputRevisionTables.Name} WHERE id = 1 AND observing = 1";
+            command.CommandText = $"SELECT revision FROM {PublicOutputRevisionTables.Name} WHERE id = 1";
             var observed = await command.ExecuteObservedScalarAsync(timeout.Token);
             if (observed is not null and not DBNull && Convert.ToInt64(observed, CultureInfo.InvariantCulture) == revision
                 && await replica.Sites.AsNoTracking().AnyAsync(site => site.Uid == uid, timeout.Token))
@@ -83,6 +83,7 @@ public sealed partial class ReplicaQuery
         ArgumentOutOfRangeException.ThrowIfGreaterThan(timeoutSeconds, 30);
         var options = new DbContextOptionsBuilder<NetPressDbContext>();
         reader.ConfigureReplica(options, connectionString);
+        options.DisableDatabaseRevisionTracking();
         shell.AddSingleton(new ReplicaTarget(reader, options.Options, TimeSpan.FromSeconds(timeoutSeconds)));
         shell.AddScoped(static sp => new ReplicaQuery(sp.GetRequiredService<ReplicaTarget>(), sp.GetRequiredService<NetPressDbContext>(),
             sp.GetRequiredService<SiteSnapshotProvider>(), sp.GetRequiredKeyedService<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider)),

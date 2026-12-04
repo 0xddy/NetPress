@@ -720,6 +720,18 @@ public sealed class TurboCacheScenarioTests
         Assert.Equal(seqBefore, revision.LocalWriteSequence);
         Assert.Equal(revBefore, (await revision.ReadAsync(Ct)).Revision);
 
+        // 回滚的公开表事务不得推进 LocalWriteSequence 或数据库公开版本；已提交的公开写入才推进。
+        await using (var rollbackScope = site.CreateScope())
+        {
+            var coreDb = rollbackScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            await using var rollbackTx = await coreDb.Database.BeginTransactionAsync(Ct);
+            coreDb.Settings.Add(new SettingRecord { Key = "turbo.rollback.probe", Value = "{}" });
+            await coreDb.SaveChangesAsync(Ct);
+            await rollbackTx.RollbackAsync(Ct);
+        }
+        Assert.Equal(seqBefore, revision.LocalWriteSequence);
+        Assert.Equal(revBefore, (await revision.ReadAsync(Ct)).Revision);
+
         var topic2StillHot = await SendRawAsync(site, "/forum/topic/2");
         Assert.StartsWith("HIT-L0;", topic2StillHot.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
         var articleStillHot = await SendRawAsync(site, Article);

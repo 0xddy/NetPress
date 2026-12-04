@@ -26,7 +26,7 @@ public interface IPublicPageRevisionProvider
 /// <param name="ImmediateRevision">页面创建版本须大于或等于此值才可继续使用。</param>
 public readonly record struct PublicOutputVersion(long Revision, long ImmediateRevision);
 
-/// <summary>按顺序比较同一连接上读取的数据库标记，返回本 Shell 内单调递增的缓存代数。</summary>
+/// <summary>按顺序比较同一连接上读取的数据库标记或持久版本，返回本 Shell 内单调递增的缓存代数。</summary>
 public sealed class DatabaseCacheRevision(DbConnection connection, string query) : IDisposable
 {
     private readonly SemaphoreSlim _reader = new(1, 1);
@@ -35,50 +35,40 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
     private long _startedRead;
     private long _completedRead;
     private long? _immediateRevision;
-    private readonly string? _observedTable;
-    private readonly bool _hasEditorial;
+    private readonly bool _isPersistentCounter;
+    private readonly bool _hasStrictBoundary;
 
-    private DatabaseCacheRevision(DbConnection connection, string query, string observedTable, bool hasEditorial) : this(connection, query)
+    private DatabaseCacheRevision(DbConnection connection, string query, bool isPersistentCounter, bool hasStrictBoundary) : this(connection, query)
     {
-        _observedTable = observedTable;
-        _hasEditorial = hasEditorial;
+        _isPersistentCounter = isPersistentCounter;
+        _hasStrictBoundary = hasStrictBoundary;
     }
 
-    /// <summary>观察迁移安装的公开输出计数。业务写和计数在同一事务中提交，多个节点读到相同版本。</summary>
+    /// <summary>观察公开输出持久计数。业务写和版本计数在同一事务提交，多个节点读到相同版本。</summary>
     /// <param name="connection">由观察者独占并负责释放的连接。</param>
     public static DatabaseCacheRevision ForPublicPages(DbConnection connection) =>
-        new(connection, $"SELECT CASE WHEN observing = 1 THEN revision ELSE 0 END FROM {PublicOutputRevisionTables.Name} WHERE id = 1", PublicOutputRevisionTables.Name, hasEditorial: true);
+        new(connection, $"SELECT revision FROM {PublicOutputRevisionTables.Name} WHERE id = 1", isPersistentCounter: true, hasStrictBoundary: true);
 
-    /// <summary>观察指定惰性版本计数表（首次实际读取时把 <c>observing</c> 置 1）。</summary>
+    /// <summary>观察指定持久版本计数表（包含 <c>id</c> 与 <c>revision</c> 列）。</summary>
     /// <param name="connection">由观察者独占并负责释放的连接。</param>
-    /// <param name="tableName">版本表名（需包含 <c>id</c>、<c>revision</c> 与 <c>observing</c> 列）。</param>
-    public static DatabaseCacheRevision ForObservedCounter(DbConnection connection, string tableName)
+    /// <param name="tableName">版本表名。</param>
+    public static DatabaseCacheRevision ForCounter(DbConnection connection, string tableName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tableName);
-        return new(connection, $"SELECT CASE WHEN observing = 1 THEN revision ELSE 0 END FROM {tableName} WHERE id = 1", tableName, hasEditorial: false);
+        return new(connection, $"SELECT revision FROM {tableName} WHERE id = 1", isPersistentCounter: true, hasStrictBoundary: false);
     }
 
     /// <summary>读取已提交视图。连接重开后即使底层标记相同，也从新代开始。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     public async ValueTask<long> ReadAsync(CancellationToken cancellationToken = default) =>
-        (await ReadAsync(includeEditorial: false, cancellationToken)).Revision;
+        (await ReadAsync(includeStrictBoundary: false, cancellationToken)).Revision;
 
-    /// <summary>在同一条读取中取得页面版本和普通编辑边界。尚未升级的数据库保持立即失效。</summary>
+    /// <summary>在同一条读取中取得公开版本和最近一次严格失效边界。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
-    public async ValueTask<PublicOutputVersion> ReadPageVersionAsync(CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return await ReadAsync(_hasEditorial, cancellationToken);
-        }
-        catch (DbException) when (_hasEditorial && !cancellationToken.IsCancellationRequested)
-        {
-            var revision = await ReadAsync(cancellationToken);
-            return new PublicOutputVersion(revision, revision);
-        }
-    }
+    public ValueTask<PublicOutputVersion> ReadPageVersionAsync(CancellationToken cancellationToken = default) =>
+        ReadAsync(includeStrictBoundary: _hasStrictBoundary, cancellationToken);
 
-    private async ValueTask<PublicOutputVersion> ReadAsync(bool includeEditorial, CancellationToken cancellationToken)
+    private async ValueTask<PublicOutputVersion> ReadAsync(bool includeStrictBoundary, CancellationToken cancellationToken)
     {
         var startedAtEntry = Volatile.Read(ref _startedRead);
         await _reader.WaitAsync(cancellationToken);
@@ -86,7 +76,7 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
         {
             // 只有在本次调用进入后才开始的成功查询，才能覆盖本次观察。
             // 已经开始的查询可能看不到调用进入前刚提交的写入。
-            if (_completedRead > startedAtEntry && (!includeEditorial || _immediateRevision.HasValue))
+            if (_completedRead > startedAtEntry && (!includeStrictBoundary || _immediateRevision.HasValue))
                 return new PublicOutputVersion(_generation, _immediateRevision ?? _generation);
             var read = Interlocked.Increment(ref _startedRead);
             if (connection.State != ConnectionState.Open)
@@ -96,20 +86,11 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
             }
             await using var command = connection.CreateCommand();
             _immediateRevision = null;
-            if (_observedTable is { } table)
+            if (_isPersistentCounter)
             {
-                var version = await ReadVersionAsync(command, includeEditorial, cancellationToken);
-                if (version.Revision == 0)
-                {
-                    // 首个实际缓存请求激活观察。数据库负责等候此前已经写入、尚未提交的业务事务。
-                    command.CommandText = $"UPDATE {table} SET observing = 1 WHERE id = 1 AND observing = 0";
-                    await command.ExecuteObservedNonQueryAsync(cancellationToken);
-                    version = await ReadVersionAsync(command, includeEditorial, cancellationToken);
-                    if (version.Revision < 1)
-                        throw new InvalidOperationException("数据库未能启用缓存版本。");
-                }
+                var version = await ReadPersistentVersionAsync(command, includeStrictBoundary, cancellationToken);
                 _generation = version.Revision;
-                if (includeEditorial)
+                if (includeStrictBoundary)
                     _immediateRevision = version.ImmediateRevision;
             }
             else
@@ -140,26 +121,24 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
         }
     }
 
-    private async ValueTask<PublicOutputVersion> ReadVersionAsync(DbCommand command, bool includeEditorial, CancellationToken cancellationToken)
+    private async ValueTask<PublicOutputVersion> ReadPersistentVersionAsync(DbCommand command, bool includeStrictBoundary, CancellationToken cancellationToken)
     {
-        if (!includeEditorial)
+        if (!includeStrictBoundary)
         {
             command.CommandText = query;
             var value = await command.ExecuteObservedScalarAsync(cancellationToken);
             if (value is null or DBNull)
-                throw new InvalidOperationException("数据库未返回有效的公开输出版本。");
+                throw new InvalidOperationException("数据库未返回有效的持久缓存版本。");
             var revision = Convert.ToInt64(value, CultureInfo.InvariantCulture);
             return new PublicOutputVersion(revision, revision);
         }
-        command.CommandText = $"""
-            SELECT CASE WHEN observing = 1 THEN revision ELSE 0 END,
-                   CASE WHEN editorial_revision = revision THEN editorial_base ELSE revision END
-            FROM {PublicOutputRevisionTables.Name} WHERE id = 1
-            """;
+
+        command.CommandText = $"SELECT revision, last_strict_revision FROM {PublicOutputRevisionTables.Name} WHERE id = 1";
         await using var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken);
         if (!await reader.ReadAsync(cancellationToken))
             throw new InvalidOperationException("数据库未返回有效的公开输出版本。");
-        return new PublicOutputVersion(Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture),
+        return new PublicOutputVersion(
+            Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture),
             Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture));
     }
 

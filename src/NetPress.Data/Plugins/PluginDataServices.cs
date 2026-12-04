@@ -235,9 +235,7 @@ public sealed class PluginDatabase(IDatabaseProvider provider, string connection
         provider.Configure(options, connectionString, PluginDbContext.MigrationsHistoryTableOf(pluginId), migrationsAssembly);
         if (writeTracker is not null)
         {
-            options.AddInterceptors(
-                new WriteTrackingCommandInterceptor(writeTracker),
-                new WriteTrackingTransactionInterceptor(writeTracker));
+            options.WithLocalWriteTracker(writeTracker);
         }
         ApplySharedOptions(options);
     }
@@ -257,6 +255,7 @@ public sealed class PluginDatabase(IDatabaseProvider provider, string connection
             provider.Configure(options, connectionString, PluginDbContext.MigrationsHistoryTableOf(pluginId), migrationsAssembly);
         }
 
+        options.DisableDatabaseRevisionTracking();
         options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
         options.AddInterceptors(ReadOnlyPluginSaveInterceptor.Instance, ReadOnlyPluginCommandInterceptor.Instance);
         ApplySharedOptions(options);

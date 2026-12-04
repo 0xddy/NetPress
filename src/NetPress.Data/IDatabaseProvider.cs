@@ -63,10 +63,14 @@ public interface IDatabaseFeatures
 /// <summary>支持在同类数据库的副本连接上开始只读的可重复读取快照。</summary>
 public interface IDatabaseReadReplicaProvider : IDatabaseProvider
 {
-    /// <summary>配置副本连接及其池化约定。默认沿用当前数据库提供者的选项。</summary>
+    /// <summary>配置副本连接及其池化约定。默认沿用当前数据库提供者的选项并关闭版本追踪。</summary>
     /// <param name="options">选项构建器。</param>
     /// <param name="connectionString">副本连接串。</param>
-    void ConfigureReplica(DbContextOptionsBuilder options, string connectionString) => Configure(options, connectionString);
+    void ConfigureReplica(DbContextOptionsBuilder options, string connectionString)
+    {
+        Configure(options, connectionString);
+        options.DisableDatabaseRevisionTracking();
+    }
 
     /// <summary>为读取版本、站点和业务结果建立同一个只读事务。</summary>
     /// <param name="database">任务独占且绑定副本连接的上下文。</param>
