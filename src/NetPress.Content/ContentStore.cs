@@ -447,14 +447,17 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                     _db.ContentRevisions.Add(revisionRow);
                 }
 
-                var autosave = RevisionKindName(RevisionKind.Autosave);
-                await _db.ContentRevisions.Where(r => r.ContentId == contentId && r.Kind == autosave && r.AuthorId == revisionAuthorId).ExecuteDeleteAsync(cancellationToken);
+                if (before is not null)
+                {
+                    var autosave = RevisionKindName(RevisionKind.Autosave);
+                    await _db.ContentRevisions.Where(r => r.ContentId == contentId && r.Kind == autosave && r.AuthorId == revisionAuthorId).ExecuteDeleteAsync(cancellationToken);
+                }
             }
 
             await _db.SaveChangesAsync(cancellationToken);
             DetachSideRows();
 
-            if (revisionRow is not null && type.RevisionsToKeep > 0)
+            if (before is not null && revisionRow is not null && type.RevisionsToKeep > 0)
             {
                 var keep = draft.BodyUpdate == ContentBodyUpdate.ReplaceWithRevision ? Math.Max(2, type.RevisionsToKeep) : type.RevisionsToKeep;
                 var autosave = RevisionKindName(RevisionKind.Autosave);

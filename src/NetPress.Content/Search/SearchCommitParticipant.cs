@@ -34,6 +34,12 @@ public sealed partial class SearchCommitParticipant(
             return;
         }
 
+        if (!SearchDocumentBuilder.IsIndexableStatus(content.Status)
+            && (change.Before is null || !SearchDocumentBuilder.IsIndexableStatus(change.Before.Status)))
+        {
+            return;
+        }
+
         try
         {
             var document = await builder.BuildAsync(content, cancellationToken);

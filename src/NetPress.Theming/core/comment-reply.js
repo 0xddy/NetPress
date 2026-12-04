@@ -102,4 +102,72 @@
     active.set(wrapper, { home, heading, cancel, cancelLink, parent, link });
     event.preventDefault();
   });
+
+  // 缓存命中的匿名评论表单按需同源拉取防伪令牌并写入服务端配置的隐藏字段（cookie 由服务端响应下发）。
+  const lazySelector = "input[data-np-csrf-lazy]";
+  const inFlightTokens = new Map();
+  const pendingSubmits = new WeakSet();
+
+  const applyLazyToken = (endpoint, token) => {
+    for (const input of document.querySelectorAll(lazySelector)) {
+      if (input.dataset.npCsrfLazy === endpoint) input.value = token;
+    }
+  };
+
+  const loadLazyToken = (endpoint) => {
+    let promise = inFlightTokens.get(endpoint);
+    if (!promise) {
+      promise = fetch(endpoint, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      })
+        .then((response) => {
+          if (!response.ok) throw new Error("csrf");
+          return response.json();
+        })
+        .then((data) => {
+          const token = typeof data?.token === "string" ? data.token : "";
+          if (!token) throw new Error("csrf");
+          applyLazyToken(endpoint, token);
+          return token;
+        })
+        .catch((error) => {
+          inFlightTokens.delete(endpoint);
+          throw error;
+        });
+      inFlightTokens.set(endpoint, promise);
+    }
+    return promise;
+  };
+
+  const primeForm = (target) => {
+    if (!(target instanceof Element)) return;
+    const form = target.closest("form");
+    const input = form?.querySelector(lazySelector);
+    if (!input || input.value) return;
+    const endpoint = input.dataset.npCsrfLazy;
+    if (endpoint) loadLazyToken(endpoint).catch(() => {});
+  };
+
+  document.addEventListener("focusin", (event) => primeForm(event.target));
+  document.addEventListener("pointerdown", (event) => primeForm(event.target));
+  document.addEventListener("submit", (event) => {
+    if (event.defaultPrevented || !(event.target instanceof HTMLFormElement)) return;
+    const form = event.target;
+    const input = form.querySelector(lazySelector);
+    if (!input || input.value) return;
+    const endpoint = input.dataset.npCsrfLazy;
+    if (!endpoint) return;
+    event.preventDefault();
+    if (pendingSubmits.has(form)) return;
+    pendingSubmits.add(form);
+    loadLazyToken(endpoint)
+      .then(() => {
+        pendingSubmits.delete(form);
+        if (form.isConnected && input.value) HTMLFormElement.prototype.submit.call(form);
+      })
+      .catch(() => {
+        pendingSubmits.delete(form);
+      });
+  });
 })();

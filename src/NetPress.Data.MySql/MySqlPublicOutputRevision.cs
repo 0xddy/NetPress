@@ -116,7 +116,7 @@ internal static partial class MySqlPublicOutputRevision
                             : action == "UPDATE" ? publicColumnsChanged : null;
                     var bump = action == "UPDATE" && editable is not null ? $"IF {editable} THEN {editorial} ELSE {strict} END IF;"
                         : condition is not null ? $"IF {condition} THEN {strict} END IF;"
-                        : database is NetPressDbContext && table.Name == "content_revisions" ? editorial : strict;
+                        : strict;
                     var expectedBody = BuildTriggerBody(revision, bump);
                     var matches = present && string.Equals(NormalizeSql(definition!), NormalizeSql(expectedBody), StringComparison.Ordinal);
                     if (matches && !hasGuard)

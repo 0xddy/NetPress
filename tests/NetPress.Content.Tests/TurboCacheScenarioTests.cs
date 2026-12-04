@@ -25,10 +25,13 @@ using NetPress.Data.Sqlite;
 using NetPress.Hooks;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
+using NetPress.Modules.Search;
 using NetPress.Plugins.TurboCache;
 using NetPress.Rendering;
 using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Testing;
 using NetPress.Users;
 
@@ -814,6 +817,156 @@ public sealed class TurboCacheScenarioTests
         Assert.Equal(StatusCodes.Status401Unauthorized, revoked.StatusCode);
     }
 
+    [Fact]
+    public async Task 评论表单懒加载解锁文章L0缓存_草稿不误驱逐且减少新建SQL()
+    {
+        const string cspPolicy = "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'";
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Themes:ContentSecurityPolicy"] = cspPolicy,
+        }).Build();
+
+        // 1. 块主题（twentytwentyfive）：开启评论 + 禁用嵌套（ThreadDepth=1）+ 严格 CSP，验证匿名文章页命中 L0 且零令牌/Cookie 泄露
+        await using var blockFactory = new SiteFactory();
+        await using var blockSite = await blockFactory.CreateAsync(
+            [typeof(PostsPlugin), typeof(CommentsPlugin), typeof(SearchPlugin), typeof(TurboCachePlugin)],
+            null,
+            theme: "twentytwentyfive",
+            themesPath: SiteFactory.BundledThemesPath,
+            install: true,
+            Ct,
+            configuration: configuration);
+        var blockUsers = await TestUsers.CreateAsync(blockSite, Ct);
+        await using (var optScope = blockSite.CreateScope())
+        {
+            var options = optScope.ServiceProvider.GetRequiredService<ISiteOptions>();
+            var discussion = await options.DiscussionAsync(Ct);
+            await options.SaveDiscussionAsync(discussion with { AllowComments = true, Threaded = false, RequireLogin = false }, Ct);
+        }
+
+        var blockPost = await SeedAsync(blockSite, "评论缓存文章正文");
+
+        var firstGet = await SendRawAsync(blockSite, Article);
+        Assert.Equal(StatusCodes.Status200OK, firstGet.StatusCode);
+        var firstHtml = Encoding.UTF8.GetString(firstGet.RawBytes);
+        Assert.Contains("data-np-csrf-lazy=\"/api/v1/account/csrf\"", firstHtml, StringComparison.Ordinal);
+        Assert.Contains("name=\"__RequestVerificationToken\" value=\"\"", firstHtml, StringComparison.Ordinal);
+        Assert.Contains("data-np-csrf-lazy", firstHtml, StringComparison.Ordinal);
+        Assert.Contains("netpress.comment-reply", firstHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("np_csrf=", firstGet.Headers.SetCookie.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("no-store", firstGet.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        var secondGet = await SendRawAsync(blockSite, Article);
+        Assert.Equal(StatusCodes.Status200OK, secondGet.StatusCode);
+        Assert.StartsWith("HIT-L0;", secondGet.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("np_csrf=", secondGet.Headers.SetCookie.ToString(), StringComparison.Ordinal);
+        var secondCsp = secondGet.Headers["Content-Security-Policy"].ToString();
+        var secondNonce = System.Text.RegularExpressions.Regex.Match(secondCsp, "'nonce-([^']+)'").Groups[1].Value;
+        Assert.False(string.IsNullOrWhiteSpace(secondNonce));
+        var secondHtml = Encoding.UTF8.GetString(secondGet.RawBytes);
+        Assert.Contains($"nonce=\"{secondNonce}\"", secondHtml, StringComparison.Ordinal);
+
+        // 按需取令牌后向 /api/v1/comments/form 提交评论仍严格通过防伪校验
+        var lazyCsrf = await ApiClient.GetAsync(blockSite, "/api/v1/account/csrf", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, lazyCsrf.StatusCode);
+        var lazyCookie = ApiClient.Cookie(lazyCsrf, "np_csrf");
+        var lazyToken = ApiClient.Json(lazyCsrf).GetProperty("token").GetString()!;
+        var commentFields = new Dictionary<string, string>
+        {
+            ["contentId"] = blockPost.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["authorName"] = "缓存访客",
+            ["authorEmail"] = "cached-guest@example.com",
+            ["body"] = "懒加载防伪提交成功",
+            ["returnUrl"] = Article,
+            ["__RequestVerificationToken"] = lazyToken,
+        };
+        var submitted = await ApiClient.FormAsync(blockSite, "/api/v1/comments/form", commentFields, ApiClient.Headers(("Cookie", lazyCookie)), Ct);
+        Assert.Equal(StatusCodes.Status302Found, submitted.StatusCode);
+
+        // 登录态与带查询串请求仍走 SSR token + no-store，不命中 L0
+        var login = await ApiClient.SendAsync(blockSite, "POST", "/api/v1/account/login",
+            new { userName = "admin", password = TestUsers.Password }, cancellationToken: Ct);
+        var authCookie = ApiClient.Cookie(login, "np_auth");
+        var authedGet = await SendRawAsync(blockSite, Article, ("Cookie", authCookie));
+        Assert.Equal(StatusCodes.Status200OK, authedGet.StatusCode);
+        Assert.DoesNotContain("HIT-L0", authedGet.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+        Assert.Contains("no-store", authedGet.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("data-np-csrf-lazy", Encoding.UTF8.GetString(authedGet.RawBytes), StringComparison.Ordinal);
+
+        var queryGet = await SendRawAsync(blockSite, Article, queryString: "?replytocom=1");
+        Assert.Equal(StatusCodes.Status200OK, queryGet.StatusCode);
+        Assert.DoesNotContain("HIT-L0", queryGet.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+        Assert.Contains("no-store", queryGet.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        // RequireLogin=true（mustLogIn）不输出表单，不应误写 no-store，仍可命中 L0
+        await using (var optScope = blockSite.CreateScope())
+        {
+            var options = optScope.ServiceProvider.GetRequiredService<ISiteOptions>();
+            var discussion = await options.DiscussionAsync(Ct);
+            await options.SaveDiscussionAsync(discussion with { RequireLogin = true }, Ct);
+        }
+        var mustLogin1 = await SendRawAsync(blockSite, Article);
+        Assert.DoesNotContain("no-store", mustLogin1.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+        var mustLogin2 = await SendRawAsync(blockSite, Article);
+        Assert.StartsWith("HIT-L0;", mustLogin2.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+
+        // 2. 新建草稿减少 3 条冗余 SQL（无 autosave 删除、无超限修订查询、无 search_documents 删除）且不触发 TurboCache 广域驱逐
+        var engine = blockSite.Shell.Services.GetRequiredService<TurboEdgeEngine>();
+        var snapshot = blockSite.Shell.Services.GetRequiredService<TurboSettingsSnapshot>();
+        var beforeDraftEvictions = engine.GetOverview(snapshot.Current).RecentInvalidations.Length;
+        using (var sqlCapture = SqlCommandCapture.Begin())
+        {
+            await using var writeScope = blockSite.CreateScope();
+            var contents = writeScope.ServiceProvider.GetRequiredService<IContentStore>();
+            var draft = await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "草稿零冗余SQL",
+                Status = ContentStatus.Draft,
+                Body = BlockTree.FromText("草稿正文"),
+            }, Ct);
+            Assert.False(draft.Vetoed);
+            Assert.DoesNotContain(sqlCapture.Commands, static sql =>
+                sql.Contains("DELETE FROM \"content_revisions\"", StringComparison.OrdinalIgnoreCase)
+                || sql.Contains("OFFSET", StringComparison.OrdinalIgnoreCase)
+                || sql.Contains("DELETE FROM \"search_documents\"", StringComparison.OrdinalIgnoreCase));
+
+            // 草稿改待审（仍属内置非公开状态）也不驱逐全站标签
+            var pending = await contents.SaveAsync(draft.Content!.ToDraft() with { Status = ContentStatus.Pending }, Ct);
+            Assert.False(pending.Vetoed);
+            Assert.Equal(beforeDraftEvictions, engine.GetOverview(snapshot.Current).RecentInvalidations.Length);
+
+            // 从已发布撤回为草稿必须删除 search_documents 并触发广域驱逐
+            var unpublished = await contents.SaveAsync(blockPost.ToDraft() with { Status = ContentStatus.Draft }, Ct);
+            Assert.False(unpublished.Vetoed);
+            Assert.True(engine.GetOverview(snapshot.Current).RecentInvalidations.Length > beforeDraftEvictions);
+            var db = writeScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            Assert.False(await db.SearchDocuments.AsNoTracking().AnyAsync(d => d.ContentId == blockPost.Id, Ct));
+        }
+
+        // 3. 传统主题（aurora）：{% form 'comment' %} 同样走懒加载 CSRF 并命中 L0
+        await using var classicFactory = new SiteFactory();
+        await using var classicSite = await classicFactory.CreateAsync(
+            [typeof(PostsPlugin), typeof(CommentsPlugin), typeof(TurboCachePlugin)],
+            null,
+            theme: "aurora",
+            themesPath: null,
+            install: true,
+            Ct);
+        _ = await SeedAsync(classicSite, "传统主题评论缓存正文");
+
+        var classicFirst = await SendRawAsync(classicSite, Article);
+        Assert.Equal(StatusCodes.Status200OK, classicFirst.StatusCode);
+        var classicHtml = Encoding.UTF8.GetString(classicFirst.RawBytes);
+        Assert.Contains("data-np-csrf-lazy=\"/api/v1/account/csrf\"", classicHtml, StringComparison.Ordinal);
+        Assert.Contains("netpress.comment-reply", classicHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("np_csrf=", classicFirst.Headers.SetCookie.ToString(), StringComparison.Ordinal);
+
+        var classicSecond = await SendRawAsync(classicSite, Article);
+        Assert.Equal(StatusCodes.Status200OK, classicSecond.StatusCode);
+        Assert.StartsWith("HIT-L0;", classicSecond.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+        _ = blockUsers;
+    }
+
     private static async Task<Content> SeedAsync(TestSite site, string title)
     {
         await using var scope = site.CreateScope();
@@ -1205,6 +1358,56 @@ public sealed class TurboCacheScenarioTests
                 && data.Command.CommandText.Contains("users", StringComparison.OrdinalIgnoreCase))
             {
                 Interlocked.Increment(ref _count);
+            }
+        }
+
+        public void OnError(Exception error) { }
+
+        public void OnCompleted() { }
+
+        public void Dispose()
+        {
+            Active.Value = _previous;
+            foreach (var sub in _subscriptions)
+                sub.Dispose();
+        }
+    }
+
+    private sealed class SqlCommandCapture : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
+    {
+        private static readonly AsyncLocal<SqlCommandCapture?> Active = new();
+        private readonly SqlCommandCapture? _previous;
+        private readonly List<IDisposable> _subscriptions = [];
+        private readonly ConcurrentQueue<string> _commands = new();
+
+        private SqlCommandCapture()
+        {
+            _previous = Active.Value;
+            Active.Value = this;
+        }
+
+        public IEnumerable<string> Commands => _commands;
+
+        public static SqlCommandCapture Begin()
+        {
+            var capture = new SqlCommandCapture();
+            capture._subscriptions.Add(DiagnosticListener.AllListeners.Subscribe(capture));
+            return capture;
+        }
+
+        public void OnNext(DiagnosticListener value)
+        {
+            if (string.Equals(value.Name, DbLoggerCategory.Name, StringComparison.Ordinal))
+                _subscriptions.Add(value.Subscribe(this));
+        }
+
+        public void OnNext(KeyValuePair<string, object?> value)
+        {
+            if (ReferenceEquals(Active.Value, this)
+                && string.Equals(value.Key, RelationalEventId.CommandExecuting.Name, StringComparison.Ordinal)
+                && value.Value is CommandEventData data)
+            {
+                _commands.Enqueue(data.Command.CommandText);
             }
         }
 

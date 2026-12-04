@@ -231,20 +231,16 @@ internal static partial class PostgreSqlPublicOutputRevision
             }
             else
             {
-                var history = database is NetPressDbContext && table.Name == "content_revisions";
-                var expectedFunction = history ? editName : strictName;
-                if (hasMain && mainTrigger.Function == expectedFunction && HasUpdateEvent(mainTrigger.Definition)
+                if (hasMain && mainTrigger.Function == strictName && HasUpdateEvent(mainTrigger.Definition)
                     && !hasUpdate && !hasInsert && !hasDelete)
                 {
                     continue;
                 }
-                var target = history ? editFunction : strictFunction;
                 changes.Add($"""
                     {DropAll()}
                     CREATE TRIGGER {trigger} AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON {name}
-                        FOR EACH STATEMENT EXECUTE FUNCTION {target}();
+                        FOR EACH STATEMENT EXECUTE FUNCTION {strictFunction}();
                     """);
-                needsEditorial |= history;
             }
         }
 

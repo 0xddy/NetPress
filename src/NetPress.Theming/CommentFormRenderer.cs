@@ -81,9 +81,6 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
         var authenticated = http.User.Identities.Any(static identity => identity.IsAuthenticated);
         var mustLogIn = discussion.RequireLogin && !authenticated;
         var moderation = onOwner && comments?.HasPending == true && http.Request.Query.ContainsKey("unapproved");
-        var token = mustLogIn ? null : http.RequestServices.GetService<IAntiforgery>()?.GetAndStoreTokens(http);
-        // 即使请求已带 cookie，不允许包含请求令牌的正文进入任意共享响应缓存。
-        http.Response.Headers.CacheControl = "no-store";
         var context = new TemplateContext(_theme.Options.TemplateOptions) { AllowModelMembers = false };
         var model = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
@@ -102,16 +99,33 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
             ["parent_id"] = comments?.ReplyTo?.Id,
             ["reply_to"] = comments?.ReplyTo?.AuthorName,
             ["cancel_url"] = comments?.CancelReplyUrl ?? CommentLinks.PageFor(path, page),
-            ["csrf"] = token is null ? Html.Empty : new Html("<input type=\"hidden\" name=\"" + Html.Escape(token.FormFieldName) + "\" value=\"" + Html.Escape(token.RequestToken) + "\">"),
+            ["csrf"] = Html.Empty,
         };
+        await CommentFormIdentity.PopulateAsync(model, http, discussion, cancellationToken).ConfigureAwait(false);
+        var remembered = model.TryGetValue("remembered", out var rememberedValue) && rememberedValue is true;
+        var lazyCsrf = false;
+        if (!mustLogIn)
+        {
+            if (CommentFormCsrf.UseLazy(http, authenticated, mustLogIn, remembered, replyId))
+            {
+                lazyCsrf = true;
+                model["csrf"] = CommentFormCsrf.LazyHiddenInput(http);
+            }
+            else
+            {
+                var token = http.RequestServices.GetService<IAntiforgery>()?.GetAndStoreTokens(http);
+                // 即使请求已带 cookie，不允许包含请求令牌的正文进入任意共享响应缓存。
+                http.Response.Headers.CacheControl = "no-store";
+                model["csrf"] = token is null ? Html.Empty : new Html("<input type=\"hidden\" name=\"" + Html.Escape(token.FormFieldName) + "\" value=\"" + Html.Escape(token.RequestToken) + "\">");
+            }
+        }
         if (!mustLogIn && http.RequestServices.GetService<CommentReplyAssets>() is { } assets)
         {
-            if (CommentRules.ThreadDepth(discussion) > 1)
+            if (lazyCsrf || CommentRules.ThreadDepth(discussion) > 1)
                 assets.Enqueue();
             if (moderation)
                 assets.EnqueueModerationStyle();
         }
-        await CommentFormIdentity.PopulateAsync(model, http, discussion, cancellationToken).ConfigureAwait(false);
         context.SetValue("comment_form", model);
         context.SetValue("csrf_field", model["csrf"]);
         using var writer = new StringWriter(CultureInfo.InvariantCulture);

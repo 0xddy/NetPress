@@ -111,21 +111,27 @@ public sealed class TurboCachePlugin : Plugin
 
         shell.Hooks.On(ContentHooks.Saved, static async (saved, context) =>
         {
-            var settings = context.Services.GetRequiredService<TurboSettingsSnapshot>().Current;
-            var structural = settings.SwrGraceSeconds == 0
-                || saved.Before is null
-                || !saved.Content.IsPublished
-                || saved.Before.Status != saved.Content.Status
-                || saved.Before.IsProtected != saved.Content.IsProtected
-                || !string.Equals(saved.Before.Password, saved.Content.Password, StringComparison.Ordinal)
-                || !string.Equals(saved.Before.Slug, saved.Content.Slug, StringComparison.Ordinal);
-
-            if (structural)
+            var nonPublicPost = string.Equals(saved.Content.Type, "post", StringComparison.Ordinal)
+                && IsBuiltInNonPublicStatus(saved.Content.Status)
+                && (saved.Before is null || IsBuiltInNonPublicStatus(saved.Before.Status));
+            if (!nonPublicPost)
             {
-                var engine = context.Services.GetRequiredService<TurboEdgeEngine>();
-                await engine.InvalidateByTagAsync(CacheTags.Content(saved.Content.Id), context.CancellationToken);
-                await engine.InvalidateByTagAsync(CacheTags.Type(saved.Content.Type), context.CancellationToken);
-                await engine.InvalidateByTagAsync(CacheTags.Contents, context.CancellationToken);
+                var settings = context.Services.GetRequiredService<TurboSettingsSnapshot>().Current;
+                var structural = settings.SwrGraceSeconds == 0
+                    || saved.Before is null
+                    || !saved.Content.IsPublished
+                    || saved.Before.Status != saved.Content.Status
+                    || saved.Before.IsProtected != saved.Content.IsProtected
+                    || !string.Equals(saved.Before.Password, saved.Content.Password, StringComparison.Ordinal)
+                    || !string.Equals(saved.Before.Slug, saved.Content.Slug, StringComparison.Ordinal);
+
+                if (structural)
+                {
+                    var engine = context.Services.GetRequiredService<TurboEdgeEngine>();
+                    await engine.InvalidateByTagAsync(CacheTags.Content(saved.Content.Id), context.CancellationToken);
+                    await engine.InvalidateByTagAsync(CacheTags.Type(saved.Content.Type), context.CancellationToken);
+                    await engine.InvalidateByTagAsync(CacheTags.Contents, context.CancellationToken);
+                }
             }
 
             await context.Services.GetRequiredService<TurboWarmer>().EnqueueContentWarmAsync(saved.Content, context.CancellationToken);
@@ -158,4 +164,7 @@ public sealed class TurboCachePlugin : Plugin
                 .InvalidateByTagAsync(CacheTags.Contents, context.CancellationToken),
             id: "comment-deleted");
     }
+
+    private static bool IsBuiltInNonPublicStatus(string status) =>
+        status is ContentStatus.Draft or ContentStatus.Pending or ContentStatus.Scheduled or ContentStatus.Private or ContentStatus.Trashed;
 }

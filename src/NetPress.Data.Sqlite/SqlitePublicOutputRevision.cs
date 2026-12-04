@@ -101,10 +101,6 @@ internal static partial class SqlitePublicOutputRevision
                         editorial_revision = CASE WHEN ({editable}) THEN revision + 1 ELSE editorial_revision END, revision = revision + 1
                         """;
                 }
-                else if (database is NetPressDbContext && table.Name == "content_revisions")
-                {
-                    assignments = PublicOutputRevisionTables.EditorialAssignments;
-                }
                 var condition = database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Documents
                     ? PublicOutputRevisionTables.DocumentChangeCondition(action, (row, column, value) => $"{row}.{sql.DelimitIdentifier(column)} COLLATE BINARY = '{value}'")
                     : database is NetPressDbContext && table.Name == PublicOutputRevisionTables.Comments

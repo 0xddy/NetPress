@@ -767,6 +767,59 @@ internal static class DatabaseAssertions
         using var allWrites = provider.Name == "mysql" && provider is IDatabaseCacheRevisionProvider tracked
             ? tracked.CreateCacheRevision(core.Database.GetConnectionString()!)
             : null;
+        if (allWrites is not null)
+        {
+            // MySQL 通用写追踪：旧单行触发器经 MigrateAsync 无缝升级为 FOR SHARE 新定义且幂等；
+            // 未激活观察时的在途写事务会阻塞首次 observing=1 激活直到提交。
+            var legacyTrigger = "np_cache_" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("settings")))[..32] + "_insert";
+            await core.Database.OpenConnectionAsync(cancellationToken);
+            try
+            {
+                await using var setupCmd = core.Database.GetDbConnection().CreateCommand();
+                setupCmd.CommandText = $"DROP TRIGGER IF EXISTS `{legacyTrigger}`";
+                await setupCmd.ExecuteNonQueryAsync(cancellationToken);
+                setupCmd.CommandText = $"CREATE TRIGGER `{legacyTrigger}` AFTER INSERT ON `settings` FOR EACH ROW UPDATE __netpress_cache_revision SET revision = revision + 1 WHERE id = 1 AND observing = 1;";
+                await setupCmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+            finally
+            {
+                await core.Database.CloseConnectionAsync();
+            }
+            await provider.MigrateAsync(core, cancellationToken);
+            await core.Database.OpenConnectionAsync(cancellationToken);
+            try
+            {
+                await using var checkCmd = core.Database.GetDbConnection().CreateCommand();
+                checkCmd.CommandText = $"SELECT ACTION_STATEMENT FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME = '{legacyTrigger}'";
+                var upgradedStatement = Convert.ToString(await checkCmd.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) ?? "";
+                Assert.Contains("FOR SHARE", upgradedStatement, StringComparison.OrdinalIgnoreCase);
+
+                // 同库前置场景可能已激活过通用计数表；显式复位为 0 后验证首次观察等待在途写事务提交。
+                checkCmd.CommandText = "UPDATE __netpress_cache_revision SET observing = 0 WHERE id = 1";
+                await checkCmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+            finally
+            {
+                await core.Database.CloseConnectionAsync();
+            }
+
+            Task<long> activateAllWrites;
+            await using (var writeTx = await core.Database.BeginTransactionAsync(cancellationToken))
+            {
+                const string allWritesOwner = "activated-allwrites";
+                Assert.Equal(1, await core.Database.ExecuteSqlInterpolatedAsync(
+                    $"UPDATE settings SET owner = {allWritesOwner} WHERE owner = {activeOwner}", cancellationToken));
+                activateAllWrites = Task.Run(async () => await allWrites.ReadAsync(cancellationToken), cancellationToken);
+                await Assert.ThrowsAsync<TimeoutException>(
+                    () => activateAllWrites.WaitAsync(TimeSpan.FromMilliseconds(250), cancellationToken));
+                await writeTx.CommitAsync(cancellationToken);
+            }
+            Assert.True(await activateAllWrites.WaitAsync(cancellationToken) >= 1);
+            var revAfterAllWritesUpgrade = await revision.ReadAsync(cancellationToken);
+            await provider.MigrateAsync(core, cancellationToken);
+            Assert.Equal(revAfterAllWritesUpgrade, await revision.ReadAsync(cancellationToken));
+            initial = revAfterAllWritesUpgrade;
+        }
         var beforeMaintenance = allWrites is null ? 0 : await allWrites.ReadAsync(cancellationToken);
         var time = TimeProvider.System.GetUtcNow().UtcDateTime;
         core.Jobs.Add(new JobRecord
@@ -792,6 +845,43 @@ internal static class DatabaseAssertions
         Assert.Equal(initial, await secondReader.ReadAsync(cancellationToken));
         if (allWrites is not null)
             Assert.True(await allWrites.ReadAsync(cancellationToken) > beforeMaintenance);
+
+        // 私有历史修订表 content_revisions 不推进公开输出版本（MySQL 通用写追踪仍能感知）。
+        var ownerPost = new ContentRecord
+        {
+            Uid = Guid.CreateVersion7(),
+            Type = "post",
+            Status = ContentStatus.Draft,
+            Slug = $"rev-probe-{Guid.NewGuid():N}",
+            Title = "修订版本探针",
+            Body = """{"blocks":[]}""",
+            Fields = "{}",
+            CustomFields = "{}",
+            Locale = "zh-CN",
+            CreatedAt = time,
+            UpdatedAt = time,
+            Version = 1,
+        };
+        core.Contents.Add(ownerPost);
+        await core.SaveChangesAsync(cancellationToken);
+        var revAfterPost = await revision.ReadAsync(cancellationToken);
+        var allWritesBeforeRevision = allWrites is null ? 0 : await allWrites.ReadAsync(cancellationToken);
+        core.ContentRevisions.Add(new ContentRevisionRecord
+        {
+            ContentId = ownerPost.Id,
+            Kind = "manual",
+            Title = ownerPost.Title,
+            Body = ownerPost.Body,
+            Fields = ownerPost.Fields,
+            CustomFields = ownerPost.CustomFields,
+            CreatedAt = time,
+        });
+        await core.SaveChangesAsync(cancellationToken);
+        Assert.Equal(revAfterPost, await revision.ReadAsync(cancellationToken));
+        Assert.Equal(revAfterPost, await secondReader.ReadAsync(cancellationToken));
+        if (allWrites is not null)
+            Assert.True(await allWrites.ReadAsync(cancellationToken) > allWritesBeforeRevision);
+        initial = revAfterPost;
 
         var marker = $"revision-probe-{Guid.NewGuid():N}";
         core.Settings.Add(new SettingRecord { Key = marker, Owner = marker, Value = "{}" });

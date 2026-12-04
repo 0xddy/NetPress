@@ -1,9 +1,13 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Audit;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
+using NetPress.Modules.Audit;
 using NetPress.Modules.Posts;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
@@ -120,6 +124,74 @@ public sealed partial class SetupTests
         await using var settled = racing.Site.CreateScope();
         var allUsers = await settled.ServiceProvider.GetRequiredService<IUserDirectory>().QueryAsync(new UserQuery { PageSize = 10 }, Ct);
         Assert.Equal(1, allUsers.Total);
+
+        // —— 步骤：站点行写入失败时回滚管理员、默认设置且不留孤立审计；成功路径中保存后钩子能从独立作用域读到已提交站点行 ——
+        await using var rollbackSite = await AdminSite.CreateUninstalledAsync([typeof(PostsPlugin), typeof(AuditPlugin), typeof(SetupProbePlugin)], Ct);
+        var userHookSawInstalled = false;
+        var settingHookSawInstalled = false;
+        var userHookCalls = 0;
+        var settingHookCalls = 0;
+        SetupProbePlugin.OnUserSaved = async (services, token) =>
+        {
+            userHookCalls++;
+            await using var read = services.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+            userHookSawInstalled = await read.ServiceProvider.GetRequiredService<SiteInstaller>().IsInstalledAsync(token);
+        };
+        SetupProbePlugin.OnMediaSettingChanged = async (services, token) =>
+        {
+            settingHookCalls++;
+            await using var read = services.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+            settingHookSawInstalled = await read.ServiceProvider.GetRequiredService<SiteInstaller>().IsInstalledAsync(token);
+        };
+        try
+        {
+            await using (var triggerScope = rollbackSite.Site.CreateScope())
+            {
+                var db = triggerScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+                await db.Database.ExecuteSqlRawAsync(
+                    "CREATE TRIGGER np_test_fail_sites BEFORE INSERT ON sites BEGIN SELECT RAISE(ABORT, 'simulated-site-write-failure'); END;",
+                    Ct);
+                var failed = await triggerScope.ServiceProvider.GetRequiredService<SiteInstaller>().InstallAsync(Request(), Ct);
+                Assert.Equal(SiteInstallOutcome.Failed, failed.Outcome);
+                Assert.False(failed.Steps.Single(static s => s.Key == "settings").Ok);
+            }
+
+            Assert.Equal(0, userHookCalls);
+            Assert.Equal(0, settingHookCalls);
+            await using (var verifyRollback = rollbackSite.Site.CreateScope())
+            {
+                Assert.False(await verifyRollback.ServiceProvider.GetRequiredService<SiteInstaller>().IsInstalledAsync(Ct));
+                Assert.Null(await verifyRollback.ServiceProvider.GetRequiredService<IUserDirectory>().FindByNameAsync("zhou", Ct));
+                Assert.Null(await verifyRollback.ServiceProvider.GetRequiredService<ISettingStore>().GetAsync(MediaSettings.Key, Ct));
+                var audits = await verifyRollback.ServiceProvider.GetRequiredService<IAuditLog>().QueryAsync(new AuditQuery { PageSize = 20 }, Ct);
+                Assert.DoesNotContain(audits.Items, static item => item.ObjectType is AuditObjectTypes.User or AuditObjectTypes.Settings);
+
+                var db = verifyRollback.ServiceProvider.GetRequiredService<NetPressDbContext>();
+                await db.Database.ExecuteSqlRawAsync("DROP TRIGGER np_test_fail_sites;", Ct);
+            }
+
+            await using (var retryScope = rollbackSite.Site.CreateScope())
+            {
+                var installed = await retryScope.ServiceProvider.GetRequiredService<SiteInstaller>().InstallAsync(Request(), Ct);
+                Assert.Equal(SiteInstallOutcome.Installed, installed.Outcome);
+            }
+
+            Assert.Equal(1, userHookCalls);
+            Assert.Equal(1, settingHookCalls);
+            Assert.True(userHookSawInstalled);
+            Assert.True(settingHookSawInstalled);
+
+            await using var verifyCommitted = rollbackSite.Site.CreateScope();
+            Assert.True(await verifyCommitted.ServiceProvider.GetRequiredService<SiteInstaller>().IsInstalledAsync(Ct));
+            var committedAudits = await verifyCommitted.ServiceProvider.GetRequiredService<IAuditLog>().QueryAsync(new AuditQuery { PageSize = 20 }, Ct);
+            Assert.Contains(committedAudits.Items, static item => item.ObjectType == AuditObjectTypes.User);
+            Assert.Contains(committedAudits.Items, static item => item.ObjectType == AuditObjectTypes.Settings && item.ObjectId == MediaSettings.Key);
+        }
+        finally
+        {
+            SetupProbePlugin.OnUserSaved = null;
+            SetupProbePlugin.OnMediaSettingChanged = null;
+        }
     }
 
     private static SiteInstallRequest Request() => new()

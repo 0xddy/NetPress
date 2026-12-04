@@ -464,79 +464,99 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
             return Stop(steps, Failed("roles", "建核心角色", ex, step), started);
         }
 
-        // 初始管理员与站点行在同一数据库事务内原子提交：任一步失败全部回滚，避免留下无站点行的孤立管理员
+        // 初始管理员与站点行在同一数据库事务内原子提交：任一步失败全部回滚，避免留下无站点行的孤立管理员；
+        // 用户与设置保存后的钩子延后至事务提交后派发，避免提交前跨连接写入审计表或留下孤立审计。
         User? admin = null;
-        SiteSnapshot site;
+        SiteSnapshot? site = null;
         var installDb = shell.ServiceProvider.GetRequiredService<NetPressDbContext>();
-        await using (var tx = await installDb.Database.BeginTransactionAsync(cancellationToken))
+        var settingsStep = 0L;
+        var enteredAfterCommit = false;
+        SiteInstallResult? failure;
+        try
         {
-            // 建管理员（命令行可以不建）
-            if (request.AdminUserName is not null || request.AdminEmail is not null || request.AdminPassword is not null)
+            failure = await installDb.SaveBatchAsync<SiteInstallResult?>(async ct =>
             {
-                step = Stopwatch.GetTimestamp();
-                UserSaveResult saved;
+                await installDb.AfterSaveAsync(_ =>
+                {
+                    enteredAfterCommit = true;
+                    shell.ServiceProvider.GetService<SiteSnapshotProvider>()?.Refresh();
+                    return Task.CompletedTask;
+                }, ct);
+
+                // 建管理员（命令行可以不建）
+                if (request.AdminUserName is not null || request.AdminEmail is not null || request.AdminPassword is not null)
+                {
+                    step = Stopwatch.GetTimestamp();
+                    UserSaveResult saved;
+                    try
+                    {
+                        saved = await shell.ServiceProvider.GetRequiredService<IUserDirectory>().SaveAsync(
+                            new UserDraft
+                            {
+                                UserName = request.AdminUserName ?? "",
+                                Email = request.AdminEmail ?? "",
+                                Roles = [CoreRoles.Administrator],
+                            },
+                            request.AdminPassword,
+                            ct);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        return (false, Stop(steps, Failed("admin", "建管理员", ex, step), started));
+                    }
+
+                    if (saved.Vetoed)
+                    {
+                        var reason = string.Join("；", saved.Messages);
+                        steps.Add(new SiteInstallStep("admin", "建管理员", null, false, reason, Stopwatch.GetElapsedTime(step)));
+                        return (false, new SiteInstallResult
+                        {
+                            Outcome = SiteInstallOutcome.Failed,
+                            Steps = steps,
+                            Messages = saved.Messages,
+                            Migrations = migrated,
+                            Roles = roles,
+                            Descriptor = next,
+                            Elapsed = Stopwatch.GetElapsedTime(started),
+                        });
+                    }
+
+                    admin = saved.User!;
+                    steps.Add(Done("admin", "建管理员", $"{admin.DisplayName}（{admin.UserName}）", step));
+                }
+
+                // 写站点设置：与管理员在同一事务内提交，失败时同步回滚管理员与默认选项
+                settingsStep = Stopwatch.GetTimestamp();
                 try
                 {
-                    saved = await shell.ServiceProvider.GetRequiredService<IUserDirectory>().SaveAsync(
-                        new UserDraft
-                        {
-                            UserName = request.AdminUserName ?? "",
-                            Email = request.AdminEmail ?? "",
-                            Roles = [CoreRoles.Administrator],
-                        },
-                        request.AdminPassword,
-                        cancellationToken);
+                    if (installed is null && shell.ServiceProvider.GetService<NetPress.Settings.ISiteOptions>() is { } options)
+                    {
+                        var media = await options.MediaAsync(ct);
+                        await options.SaveMediaAsync(media with { AttachmentPagesEnabled = false }, ct);
+                    }
+
+                    site = await SiteStore.SaveCoreAsync(installDb, request.Name.Trim(), request.Url.Trim(), request.Locale, request.TimeZone, string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(), ct);
+                    return (true, null);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    await tx.RollbackAsync(cancellationToken);
-                    return Stop(steps, Failed("admin", "建管理员", ex, step), started);
+                    return (false, Stop(steps, Failed("settings", "写设置", ex, settingsStep), started));
                 }
-
-                if (saved.Vetoed)
-                {
-                    await tx.RollbackAsync(cancellationToken);
-                    var reason = string.Join("；", saved.Messages);
-                    steps.Add(new SiteInstallStep("admin", "建管理员", null, false, reason, Stopwatch.GetElapsedTime(step)));
-                    return new SiteInstallResult
-                    {
-                        Outcome = SiteInstallOutcome.Failed,
-                        Steps = steps,
-                        Messages = saved.Messages,
-                        Migrations = migrated,
-                        Roles = roles,
-                        Descriptor = next,
-                        Elapsed = Stopwatch.GetElapsedTime(started),
-                    };
-                }
-
-                admin = saved.User!;
-                steps.Add(Done("admin", "建管理员", $"{admin.DisplayName}（{admin.UserName}）", step));
-            }
-
-            // 写站点设置：与管理员在同一事务内提交，失败时同步回滚管理员与默认选项
-            step = Stopwatch.GetTimestamp();
-            try
-            {
-                if (installed is null && shell.ServiceProvider.GetService<NetPress.Settings.ISiteOptions>() is { } options)
-                {
-                    var media = await options.MediaAsync(cancellationToken);
-                    await options.SaveMediaAsync(media with { AttachmentPagesEnabled = false }, cancellationToken);
-                }
-
-                site = await SiteStore.SaveCoreAsync(installDb, request.Name.Trim(), request.Url.Trim(), request.Locale, request.TimeZone, string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(), cancellationToken);
-                await tx.CommitAsync(cancellationToken);
-                steps.Add(Done("settings", "写设置", "站点名、主域名地址、语言、时区", step));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                await tx.RollbackAsync(cancellationToken);
-                return Stop(steps, Failed("settings", "写设置", ex, step), started);
-            }
+            }, cancellationToken);
+        }
+        catch (Exception ex) when (!enteredAfterCommit && ex is not OperationCanceledException)
+        {
+            return Stop(steps, Failed("settings", "写设置", ex, settingsStep), started);
         }
 
-        // 事务提交后再刷新站点快照并初始化默认分类
-        shell.ServiceProvider.GetService<SiteSnapshotProvider>()?.Refresh();
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        steps.Add(Done("settings", "写设置", "站点名、主域名地址、语言、时区", settingsStep));
+
+        // 事务提交后再初始化默认分类（站点快照已在提交后首条回调中刷新）
         await shell.ServiceProvider.GetRequiredService<DefaultTermSeeder>().StartAsync(cancellationToken);
 
         return new SiteInstallResult
@@ -545,7 +565,7 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
             Steps = steps,
             Migrations = migrated,
             Roles = roles,
-            Site = site,
+            Site = site!,
             Descriptor = next,
             Admin = admin,
             Elapsed = Stopwatch.GetElapsedTime(started),

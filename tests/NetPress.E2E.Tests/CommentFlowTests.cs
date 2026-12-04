@@ -1,3 +1,7 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 
@@ -104,6 +108,154 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(body).ToHaveValueAsync(draftReply);
         await Assertions.Expect(commentForm.Locator("[name=parentId]")).ToHaveCountAsync(0);
         Assert.Equal(url, guestPage.Url);
+    }
+
+    [Fact]
+    public async Task 缓存命中文章页在严格CSP下懒加载防伪提交首条评论()
+    {
+        Ready();
+        const string slug = "cached-comment-e2e";
+        const string permalink = "/" + slug;
+        var comment = "缓存页首条评论 " + Guid.NewGuid().ToString("N")[..6];
+
+        var dataDirectory = Path.Combine(Path.GetTempPath(), "netpress-e2e-cached-comment", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dataDirectory);
+        Process? cachedHost = null;
+        try
+        {
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            listener.Stop();
+            var baseUrl = "http://127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture);
+
+            await RunCliAsync(dataDirectory, "install", "--name", "CachedE2E", "--url", baseUrl, "--locale", "zh-CN", "--time-zone", "Asia/Shanghai",
+                "--admin-user", HostFixture.AdminUser, "--admin-email", HostFixture.AdminEmail, "--admin-password", HostFixture.AdminPassword);
+            await RunCliAsync(dataDirectory, "content", "create", "--type", "post", "--title", "Cached Comment E2E", "--slug", slug, "--status", "published", "--body", "缓存页面评论端到端测试正文。");
+
+            var start = new ProcessStartInfo("dotnet")
+            {
+                WorkingDirectory = RepoPaths.Root,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            start.ArgumentList.Add(RepoPaths.HostDll);
+            start.ArgumentList.Add("--contentRoot");
+            start.ArgumentList.Add(RepoPaths.HostContentRoot);
+            start.ArgumentList.Add("--urls");
+            start.ArgumentList.Add(baseUrl);
+            start.Environment["DataDirectory"] = dataDirectory;
+            start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+            start.Environment["Caching__Pages__Enabled"] = "true";
+            start.Environment["Caching__Pages__Paths__0"] = permalink;
+            start.Environment["Themes__ContentSecurityPolicy"] = "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; img-src * data:";
+            start.Environment["Plugins__EnableOfficialMarketplace"] = "false";
+            start.Environment["Logging__LogLevel__Default"] = "Warning";
+
+            cachedHost = Process.Start(start) ?? throw new InvalidOperationException("无法启动带页面缓存的 E2E 宿主。");
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            var deadline = Stopwatch.StartNew();
+            while (deadline.Elapsed < TimeSpan.FromSeconds(60))
+            {
+                if (cachedHost.HasExited)
+                    throw new InvalidOperationException($"缓存 E2E 宿主提前退出：{cachedHost.ExitCode}");
+                try
+                {
+                    using var health = await http.GetAsync(new Uri(baseUrl + "/health"), TestContext.Current.CancellationToken);
+                    if (health.StatusCode == HttpStatusCode.OK)
+                        break;
+                }
+                catch (HttpRequestException) { }
+                catch (TaskCanceledException) { }
+                await Task.Delay(250, TestContext.Current.CancellationToken);
+            }
+
+            // 预热缓存后，用干净匿名浏览器上下文验证第 2 次 GET 命中缓存、无 np_csrf、CSP nonce 一致，并直接通过键盘完成零评论首条留言
+            using (var warmup = await http.GetAsync(new Uri(baseUrl + permalink), TestContext.Current.CancellationToken))
+                Assert.Equal(HttpStatusCode.OK, warmup.StatusCode);
+
+            await using var guestContext = await Host.Browser.NewContextAsync(new BrowserNewContextOptions
+            {
+                BaseURL = baseUrl,
+                ViewportSize = new ViewportSize { Width = 1440, Height = 900 },
+                Locale = "zh-CN",
+            });
+            var guestPage = await guestContext.NewPageAsync();
+            var cspViolations = new List<string>();
+            guestPage.Console += (_, message) =>
+            {
+                if (message.Type == "error")
+                    cspViolations.Add(message.Text);
+            };
+
+            var response = await guestPage.GotoAsync(permalink);
+            Assert.NotNull(response);
+            Assert.Equal(200, response.Status);
+            var headers = await response.AllHeadersAsync();
+            Assert.Contains("hit", headers.GetValueOrDefault("cache-status", ""), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("np_csrf=", headers.GetValueOrDefault("set-cookie", ""), StringComparison.Ordinal);
+
+            var commentForm = guestPage.Locator(".np-post-comments-form");
+            var lazyInput = commentForm.Locator("input[data-np-csrf-lazy='/api/v1/account/csrf']");
+            await Assertions.Expect(lazyInput).ToHaveCountAsync(1);
+            Assert.Equal("", await lazyInput.InputValueAsync());
+
+            await commentForm.Locator("input[name=authorName]").FillAsync("缓存访客");
+            await commentForm.Locator("input[name=authorEmail]").FillAsync("cached-" + Guid.NewGuid().ToString("N")[..6] + "@example.com");
+            await commentForm.Locator("textarea[name=body]").FillAsync(comment);
+            await commentForm.GetByRole(AriaRole.Button, new() { Name = "发表评论", Exact = true }).PressAsync("Enter");
+
+            var comments = guestPage.Locator(".np-block-comments");
+            await Assertions.Expect(comments).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+            await Assertions.Expect(comments).ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+            await Assertions.Expect(guestPage.Locator(".comment-awaiting-moderation:visible")).ToHaveCountAsync(1);
+            Assert.Empty(cspViolations);
+        }
+        finally
+        {
+            if (cachedHost is not null && !cachedHost.HasExited)
+            {
+                try
+                {
+                    cachedHost.Kill(entireProcessTree: true);
+                }
+                catch
+                {
+                }
+            }
+            cachedHost?.Dispose();
+            try
+            {
+                Directory.Delete(dataDirectory, recursive: true);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static async Task RunCliAsync(string dataDirectory, params string[] arguments)
+    {
+        var start = new ProcessStartInfo("dotnet")
+        {
+            WorkingDirectory = RepoPaths.Root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        start.ArgumentList.Add(RepoPaths.CliDll);
+        start.ArgumentList.Add("--data-directory");
+        start.ArgumentList.Add(dataDirectory);
+        foreach (var arg in arguments)
+            start.ArgumentList.Add(arg);
+
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("无法启动 CLI。");
+        var stdout = await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var stderr = await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException($"CLI 退出码 {process.ExitCode}：{stdout}{stderr}");
     }
 
     /// <summary>读视图链接上的计数（<c>.np-views__count</c>，形如「（2）」）。</summary>

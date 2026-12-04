@@ -184,12 +184,15 @@ public sealed partial class SettingStore : ISettingStore, ISettingBatch
 
     private void ClearRequestReads() => _requests?.HttpContext?.Items.Remove(ReadCacheKey);
 
-    private async Task ChangedAsync(SettingChanged change, CancellationToken cancellationToken)
+    private Task ChangedAsync(SettingChanged change, CancellationToken cancellationToken)
     {
         if (_changes is not null)
+        {
             _changes.Add(change);
-        else
-            await _hooks.DoAsync(SettingsHooks.Changed.For(change.Key), change, cancellationToken);
+            return Task.CompletedTask;
+        }
+
+        return _db.AfterSaveAsync(token => _hooks.DoAsync(SettingsHooks.Changed.For(change.Key), change, token).AsTask(), cancellationToken);
     }
 
     private static JsonElement Parse(string json)

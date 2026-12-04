@@ -228,22 +228,25 @@ public sealed class UserDirectory : IUserDirectory
         }
 
         var user = await MapAsync(account, profile, cancellationToken);
-        if (before is null)
-        {
-            var roleList = string.Join(",", user.Roles);
-            IdentityLog.UserCreated(_logger, user.Id, user.UserName, roleList);
-        }
-        else
-        {
-            IdentityLog.UserUpdated(_logger, user.Id);
-        }
-
         AuthContext?.Invalidate(user.Id);
-        await _hooks.DoAsync(UserHooks.Saved, new UserSaved(user, before, before is null), cancellationToken);
-        if (before is not null && !before.Roles.SequenceEqual(user.Roles))
+        await _db.AfterSaveAsync(async token =>
         {
-            await _hooks.DoAsync(UserHooks.RolesChanged, new UserRolesChanged(user, before.Roles), cancellationToken);
-        }
+            if (before is null)
+            {
+                var roleList = string.Join(",", user.Roles);
+                IdentityLog.UserCreated(_logger, user.Id, user.UserName, roleList);
+            }
+            else
+            {
+                IdentityLog.UserUpdated(_logger, user.Id);
+            }
+
+            await _hooks.DoAsync(UserHooks.Saved, new UserSaved(user, before, before is null), token);
+            if (before is not null && !before.Roles.SequenceEqual(user.Roles))
+            {
+                await _hooks.DoAsync(UserHooks.RolesChanged, new UserRolesChanged(user, before.Roles), token);
+            }
+        }, cancellationToken);
 
         return UserSaveResult.Saved(user);
     }

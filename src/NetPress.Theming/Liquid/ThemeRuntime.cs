@@ -1243,7 +1243,16 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
             }
 
             await writer.WriteAsync($"<form method=\"{encoder.Encode(definition.Method)}\" action=\"{encoder.Encode(definition.Action)}\" class=\"np-form np-form-{encoder.Encode(name)}\" data-form=\"{encoder.Encode(name)}\">");
-            if (page?.CsrfField is { } field)
+            if (string.Equals(name, "comment", StringComparison.Ordinal)
+                && page?.Services?.GetService(typeof(IHttpContextAccessor)) is IHttpContextAccessor accessor
+                && accessor.HttpContext is { } http
+                && CommentFormCsrf.UseLazyForClassicForm(http))
+            {
+                await writer.WriteAsync(CommentFormCsrf.LazyHiddenInput(http).Value);
+                if (http.RequestServices.GetService(typeof(CommentReplyAssets)) is CommentReplyAssets assets)
+                    assets.Enqueue();
+            }
+            else if (page?.CsrfField is { } field)
             {
                 await writer.WriteAsync(field.Value);
             }

@@ -101,6 +101,7 @@ public static class PublicOutputRevisionTables
     }
 
     private static bool IsCoreOperationalTable(string name) => name is "jobs" or "audit_log"
+        or "content_revisions"
         or "access_tokens" or "oauth_authorizations" or "oauth_tokens" or "user_tokens"
         or "search_documents" or "search_fts"
         or "__netpress_time_zone_intervals" or "__netpress_cache_revision" or Name;
