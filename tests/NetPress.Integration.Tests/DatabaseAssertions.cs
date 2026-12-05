@@ -905,16 +905,18 @@ internal static class DatabaseAssertions
             UserName = "",
             Action = "revision-probe",
             ObjectType = "cache",
-            Summary = "运维写入不失效公开输出缓存",
+            Summary = "运维写入不失效公开输出与对象缓存",
             At = time,
         });
         await core.SaveChangesAsync(cancellationToken);
         Assert.Equal(initial, await revision.ReadAsync(cancellationToken));
         Assert.Equal(initial, await secondReader.ReadAsync(cancellationToken));
         if (allWrites is not null)
-            Assert.True(await allWrites.ReadAsync(cancellationToken) > beforeMaintenance);
+            Assert.Equal(beforeMaintenance, await allWrites.ReadAsync(cancellationToken));
 
-        // 私有历史修订表 content_revisions 不推进公开输出版本（MySQL 通用写追踪仍能感知）。
+        // 私有草稿创建/编辑与历史修订表 content_revisions 不推进公开输出版本；
+        // MySQL 通用缓存版本仍追踪 contents 写，不追踪纯运维表 content_revisions。
+        var allWritesBeforeDraft = allWrites is null ? 0 : await allWrites.ReadAsync(cancellationToken);
         var ownerPost = new ContentRecord
         {
             Uid = Guid.CreateVersion7(),
@@ -932,7 +934,30 @@ internal static class DatabaseAssertions
         };
         core.Contents.Add(ownerPost);
         await core.SaveChangesAsync(cancellationToken);
-        var revAfterPost = await revision.ReadAsync(cancellationToken);
+        Assert.Equal(initial, await revision.ReadAsync(cancellationToken));
+        Assert.Equal(initial, await secondReader.ReadAsync(cancellationToken));
+        if (allWrites is not null)
+            Assert.True(await allWrites.ReadAsync(cancellationToken) > allWritesBeforeDraft);
+
+        // 受跟踪草稿原地改为待审仍不推进公开输出版本。
+        ownerPost.Status = ContentStatus.Pending;
+        ownerPost.Title = "修订版本探针（待审）";
+        await core.SaveChangesAsync(cancellationToken);
+        Assert.Equal(initial, await revision.ReadAsync(cancellationToken));
+
+        // 脱离跟踪的草稿 Update 必须按严格边界兜底（无法证实原状态非已发布）。
+        var detachedDraft = await core.Contents.AsNoTracking().SingleAsync(c => c.Id == ownerPost.Id, cancellationToken);
+        detachedDraft.Title = "游离草稿更新";
+        core.ChangeTracker.Clear();
+        core.Contents.Update(detachedDraft);
+        await core.SaveChangesAsync(cancellationToken);
+        core.ChangeTracker.Clear();
+        var afterDetachedDraft = await revision.ReadPageVersionAsync(cancellationToken);
+        Assert.True(afterDetachedDraft.Revision > initial);
+        Assert.Equal(afterDetachedDraft.Revision, afterDetachedDraft.ImmediateRevision);
+
+        // 历史修订表 content_revisions 既不推进公开输出版本，也不推进 MySQL 通用缓存版本。
+        var revAfterPost = afterDetachedDraft.Revision;
         var allWritesBeforeRevision = allWrites is null ? 0 : await allWrites.ReadAsync(cancellationToken);
         core.ContentRevisions.Add(new ContentRevisionRecord
         {
@@ -948,8 +973,16 @@ internal static class DatabaseAssertions
         Assert.Equal(revAfterPost, await revision.ReadAsync(cancellationToken));
         Assert.Equal(revAfterPost, await secondReader.ReadAsync(cancellationToken));
         if (allWrites is not null)
-            Assert.True(await allWrites.ReadAsync(cancellationToken) > allWritesBeforeRevision);
-        initial = revAfterPost;
+            Assert.Equal(allWritesBeforeRevision, await allWrites.ReadAsync(cancellationToken));
+
+        // 草稿硬删必须严格推进（防止孤儿附件暴露）。
+        var trackedDraft = await core.Contents.SingleAsync(c => c.Id == ownerPost.Id, cancellationToken);
+        core.Contents.Remove(trackedDraft);
+        await core.SaveChangesAsync(cancellationToken);
+        var afterDeleteDraft = await revision.ReadPageVersionAsync(cancellationToken);
+        Assert.True(afterDeleteDraft.Revision > revAfterPost);
+        Assert.Equal(afterDeleteDraft.Revision, afterDeleteDraft.ImmediateRevision);
+        initial = afterDeleteDraft.Revision;
 
         var marker = $"revision-probe-{Guid.NewGuid():N}";
         core.Settings.Add(new SettingRecord { Key = marker, Owner = marker, Value = "{}" });

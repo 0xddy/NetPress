@@ -922,10 +922,12 @@ public sealed class TurboCacheScenarioTests
         var mustLogin2 = await SendRawAsync(blockSite, Article);
         Assert.StartsWith("HIT-L0;", mustLogin2.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
 
-        // 2. 新建草稿减少 3 条冗余 SQL（无 autosave 删除、无超限修订查询、无 search_documents 删除）且不触发 TurboCache 广域驱逐
+        // 2. 新建草稿减少冗余 SQL 且不触碰公开输出版本表，也不触发 TurboCache 广域驱逐或导致已缓存文章失效
         var engine = blockSite.Shell.Services.GetRequiredService<TurboEdgeEngine>();
         var snapshot = blockSite.Shell.Services.GetRequiredService<TurboSettingsSnapshot>();
+        var pubRevision = blockSite.Shell.Services.GetRequiredService<IPublicOutputRevision>();
         var beforeDraftEvictions = engine.GetOverview(snapshot.Current).RecentInvalidations.Length;
+        var beforeDraftVersion = await pubRevision.ReadAsync(Ct);
         using (var sqlCapture = SqlCommandCapture.Begin())
         {
             await using var writeScope = blockSite.CreateScope();
@@ -940,17 +942,22 @@ public sealed class TurboCacheScenarioTests
             Assert.DoesNotContain(sqlCapture.Commands, static sql =>
                 sql.Contains("DELETE FROM \"content_revisions\"", StringComparison.OrdinalIgnoreCase)
                 || sql.Contains("OFFSET", StringComparison.OrdinalIgnoreCase)
-                || sql.Contains("DELETE FROM \"search_documents\"", StringComparison.OrdinalIgnoreCase));
+                || sql.Contains("DELETE FROM \"search_documents\"", StringComparison.OrdinalIgnoreCase)
+                || sql.Contains(PublicOutputRevisionTables.Name, StringComparison.OrdinalIgnoreCase));
 
-            // 草稿改待审（仍属内置非公开状态）也不驱逐全站标签
+            // 草稿改待审（仍属内置非公开状态）也不驱逐全站标签、不推进公开输出版本，已缓存文章仍直接命中 L0
             var pending = await contents.SaveAsync(draft.Content!.ToDraft() with { Status = ContentStatus.Pending }, Ct);
             Assert.False(pending.Vetoed);
             Assert.Equal(beforeDraftEvictions, engine.GetOverview(snapshot.Current).RecentInvalidations.Length);
+            Assert.Equal(beforeDraftVersion, await pubRevision.ReadAsync(Ct));
+            var afterDraftHit = await SendRawAsync(blockSite, Article);
+            Assert.StartsWith("HIT-L0;", afterDraftHit.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
 
-            // 从已发布撤回为草稿必须删除 search_documents 并触发广域驱逐
+            // 从已发布撤回为草稿必须删除 search_documents、严格推进公开输出版本并触发广域驱逐
             var unpublished = await contents.SaveAsync(blockPost.ToDraft() with { Status = ContentStatus.Draft }, Ct);
             Assert.False(unpublished.Vetoed);
             Assert.True(engine.GetOverview(snapshot.Current).RecentInvalidations.Length > beforeDraftEvictions);
+            Assert.True((await pubRevision.ReadAsync(Ct)).ImmediateRevision > beforeDraftVersion.ImmediateRevision);
             var db = writeScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
             Assert.False(await db.SearchDocuments.AsNoTracking().AnyAsync(d => d.ContentId == blockPost.Id, Ct));
         }

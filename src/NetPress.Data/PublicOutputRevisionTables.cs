@@ -99,7 +99,8 @@ public static class PublicOutputRevisionTables
         || name.StartsWith("__efmigrations", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsGenericCacheExcludedTable(string name) => name.ToLowerInvariant() is
-        "user_tokens" or "access_tokens" or "oauth_applications" or "oauth_authorizations"
+        "audit_log" or "jobs" or "content_revisions"
+        or "user_tokens" or "access_tokens" or "oauth_applications" or "oauth_authorizations"
         or "oauth_scopes" or "oauth_tokens" or "search_documents" or "search_fts"
         or "__netpress_time_zone_intervals" or GenericCacheName or Name
         || name.StartsWith("__efmigrations", StringComparison.OrdinalIgnoreCase)

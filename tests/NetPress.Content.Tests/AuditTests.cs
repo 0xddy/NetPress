@@ -116,6 +116,24 @@ public sealed class AuditTests
         var actors = await ActorsAsync(site);
         Assert.Contains(actors, static a => a.UserId is null);
         Assert.Contains(actors, a => a.UserId == adminId && a.UserName == "admin");
+
+        // 高并发突发写入超过单批上限（64 条）后立即查询，微批消费 + 读前自动刷空须保证零丢失。
+        await using (var burstScope = site.CreateScope())
+        {
+            var audit = burstScope.ServiceProvider.GetRequiredService<IAuditLog>();
+            var writes = Enumerable.Range(1, 80)
+                .Select(i => audit.AppendAsync(new AuditEntryDraft
+                {
+                    Action = "burst",
+                    ObjectType = "probe",
+                    ObjectId = i.ToString(CultureInfo.InvariantCulture),
+                    Summary = $"burst-{i}",
+                }, Ct));
+            await Task.WhenAll(writes);
+        }
+
+        var burstResult = await QueryAsync(site, new AuditQuery { Action = "burst", ObjectType = "probe" });
+        Assert.Equal(80, burstResult.Total);
     }
 
     [Fact]

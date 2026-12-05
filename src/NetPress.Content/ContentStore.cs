@@ -375,13 +375,23 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 // 术语关系也出现在内容响应中。即使正文没变，保存时也要更新文章的时间和版本。
                 _db.Entry(row).Property(static content => content.UpdatedAt).IsModified = true;
             }
+            var wasPublished = before?.IsPublished == true;
+            var isPublished = row.Status == ContentStatus.Published;
+            var nonPublicOnly = !wasPublished && !isPublished;
+            var suppressSideRowsPublic = nonPublicOnly && !(before is not null && changeSlug);
+
             await _db.SaveChangesAsync(cancellationToken);
             var contentId = row.Id;
             // 文案更新不覆盖未发生变化的关联行。真实索引变化仍可独立于原字段 JSON 被发现。
             if (before is null || !await IndexMatchesAsync(contentId, type.Name, indexRows, cancellationToken))
             {
                 if (before is not null)
-                    await _db.ContentFieldIndex.Where(i => i.ContentId == contentId).ExecuteDeleteAsync(cancellationToken);
+                {
+                    using (nonPublicOnly ? DatabaseRevisionTrackingExtensions.SuppressPublicOutputRevision() : null)
+                    {
+                        await _db.ContentFieldIndex.Where(i => i.ContentId == contentId).ExecuteDeleteAsync(cancellationToken);
+                    }
+                }
                 foreach (var (field, value) in indexRows)
                 {
                     _db.ContentFieldIndex.Add(new ContentFieldIndexRecord
@@ -400,7 +410,12 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             if (changeTerms)
             {
                 if (before is not null)
-                    await _db.ContentTerms.Where(l => l.ContentId == contentId).ExecuteDeleteAsync(cancellationToken);
+                {
+                    using (nonPublicOnly ? DatabaseRevisionTrackingExtensions.SuppressPublicOutputRevision() : null)
+                    {
+                        await _db.ContentTerms.Where(l => l.ContentId == contentId).ExecuteDeleteAsync(cancellationToken);
+                    }
+                }
                 foreach (var (_, ids) in draft.Terms)
                 {
                     for (var i = 0; i < ids.Count; i++)
@@ -454,7 +469,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 }
             }
 
-            await _db.SaveChangesAsync(cancellationToken);
+            using (suppressSideRowsPublic ? DatabaseRevisionTrackingExtensions.SuppressPublicOutputRevision() : null)
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
             DetachSideRows();
 
             if (before is not null && revisionRow is not null && type.RevisionsToKeep > 0)
@@ -469,8 +487,6 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 }
             }
 
-            var wasPublished = before?.IsPublished == true;
-            var isPublished = row.Status == ContentStatus.Published;
             if (wasPublished || isPublished)
             {
                 var beforeTerms = wasPublished

@@ -167,6 +167,10 @@ public static class DatabaseRevisionTrackingExtensions
         services.AddSingleton<ISingletonInterceptor>(DatabaseRevisionMaterializationInterceptor.Instance);
         return services;
     }
+
+    /// <summary>在已知不影响匿名公开输出的核心写入作用域内跳过公开输出版本推进（仍保留 MySQL 通用缓存版本追踪）。</summary>
+    /// <returns>离开作用域时恢复追踪的释放句柄。</returns>
+    public static IDisposable SuppressPublicOutputRevision() => RevisionSuppressionScope.SuppressPublic();
 }
 
 /// <summary>在已知纯运维批量删除路径（如运营插件文档删除）内跳过公开输出版本推进，避免脆弱的 SQL WHERE 参数解析。</summary>
@@ -1213,7 +1217,9 @@ internal static class DatabaseRevisionClassifier
             }
 
             var generic = trackGeneric && table.GenericTracked;
-            var publicImpact = ClassifySingleEntry(context, entry, table);
+            var publicImpact = RevisionSuppressionScope.IsPublicSuppressed
+                ? PublicRevisionImpact.None
+                : ClassifySingleEntry(context, entry, table);
             impact = impact.Merge(new RevisionImpact(publicImpact, generic));
 
             if (impact.Public == PublicRevisionImpact.Strict && (!trackGeneric || impact.TrackGeneric))
@@ -1249,7 +1255,8 @@ internal static class DatabaseRevisionClassifier
 
     private static PublicRevisionImpact ClassifyContentEntry(DbContext context, IUpdateEntry entry, StoreObjectIdentifier storeObject)
     {
-        if (entry.EntityState != EntityState.Modified || !DatabaseRevisionMaterializationInterceptor.IsTrustedSnapshot(context, entry))
+        // 硬删保持严格：若草稿曾是某附件的父级，删除父级可能使孤儿附件转为匿名可访问。
+        if (entry.EntityState == EntityState.Deleted)
             return PublicRevisionImpact.Strict;
 
         var statusProp = FindPropertyByColumn(entry.EntityType, storeObject, "status");
@@ -1257,9 +1264,29 @@ internal static class DatabaseRevisionClassifier
         if (statusProp is null || passwordProp is null)
             return PublicRevisionImpact.Strict;
 
+        var currentStatus = entry.GetCurrentValue(statusProp) as string;
+        if (entry.EntityState == EntityState.Added)
+        {
+            return string.Equals(currentStatus, ContentStatus.Published, StringComparison.Ordinal)
+                ? PublicRevisionImpact.Strict
+                : PublicRevisionImpact.None;
+        }
+
+        if (entry.EntityState != EntityState.Modified || !DatabaseRevisionMaterializationInterceptor.IsTrustedSnapshot(context, entry))
+            return PublicRevisionImpact.Strict;
+
         var originalStatus = entry.GetOriginalValue(statusProp) as string;
         var originalPassword = entry.GetOriginalValue(passwordProp) as string;
-        if (!string.Equals(originalStatus, ContentStatus.Published, StringComparison.Ordinal) || originalPassword is not null)
+        if (!string.Equals(originalStatus, ContentStatus.Published, StringComparison.Ordinal))
+        {
+            if (string.Equals(currentStatus, ContentStatus.Published, StringComparison.Ordinal))
+                return PublicRevisionImpact.Strict;
+
+            // 前后均非已发布状态：匿名公开页面不可见，需具备可证实的列变更以排除异常无信源修改。
+            return HasProvableDiff(entry, storeObject) ? PublicRevisionImpact.None : PublicRevisionImpact.Strict;
+        }
+
+        if (originalPassword is not null)
             return PublicRevisionImpact.Strict;
 
         var changedCount = 0;

@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using NetPress.Data.Documents;
 using NetPress.Data.Plugins;
 using NetPress.Data.Shells;
@@ -30,6 +32,15 @@ public static class ServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<LocalDatabaseWriteTracker>();
+        var auditOptionsBuilder = new DbContextOptionsBuilder<NetPressDbContext>();
+        provider.Configure(auditOptionsBuilder, connectionString);
+        auditOptionsBuilder.DisableDatabaseRevisionTracking();
+        var auditDbOptions = auditOptionsBuilder.Options;
+        services.AddSingleton(sp => new AuditLog(
+            auditDbOptions,
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetService<ILogger<AuditLog>>()));
+        services.AddSingleton<Audit.IAuditLog>(static sp => sp.GetRequiredService<AuditLog>());
         services.AddSingleton(provider);
         services.AddSingleton(provider.Features);
         services.AddDbContext<NetPressDbContext>((sp, options) =>
@@ -100,7 +111,17 @@ public static class ServiceCollectionExtensions
                 sp.GetService<SiteSnapshotProvider>(),
                 sp.GetService<Caching.IObjectCache>()));
             shell.AddScoped<Settings.ISiteOptions, SiteOptionsStore>();
-            shell.AddSingleton<Audit.IAuditLog, AuditLog>();
+            if (context.HostServices.GetService<AuditLog>() is { } hostAudit)
+            {
+                shell.AddSingleton<Audit.IAuditLog>(hostAudit);
+            }
+            else
+            {
+                shell.AddSingleton<Audit.IAuditLog>(sp => new AuditLog(
+                    auditDbOptions,
+                    sp.GetRequiredService<TimeProvider>(),
+                    sp.GetService<ILogger<AuditLog>>()));
+            }
             shell.AddSingleton<IPluginDatabase>(_ => new PluginDatabase(provider, connectionString, writeTracker, replica));
             shell.AddScoped<NetPress.Documents.IDocumentStoreFactory>(static sp =>
                 new DocumentStoreFactory(sp.GetRequiredService<NetPressDbContext>(), sp.GetService<IDatabaseProvider>()));
