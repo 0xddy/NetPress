@@ -9,7 +9,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'AntiSpam/NetPress.Plugins.AntiSpam.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -17,7 +17,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'Mailer/NetPress.Plugins.Mailer.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -25,7 +25,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'Meilisearch/NetPress.Plugins.Meilisearch.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -33,7 +33,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'MemcachedCache/NetPress.Plugins.MemcachedCache.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -41,7 +41,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'QueryMonitor/NetPress.Plugins.QueryMonitor.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -49,7 +49,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'Redirection/NetPress.Plugins.Redirection.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -57,7 +57,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'RedisCache/NetPress.Plugins.RedisCache.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -65,7 +65,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'SeoTools/NetPress.Plugins.SeoTools.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -73,7 +73,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'TurboCache/NetPress.Plugins.TurboCache.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -81,7 +81,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'WebMonitor/NetPress.Plugins.WebMonitor.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.62</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>

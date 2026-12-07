@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import total_ordering
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +56,7 @@ MAX_ICON_BYTES = 64 * 1024
 MAX_ICON_DIMENSION = 256
 
 
+@total_ordering
 @dataclass(frozen=True)
 class SemVer:
     major: int
@@ -82,7 +84,9 @@ class SemVer:
         parts = tuple((0, int(p)) if p.isdigit() else (1, p) for p in self.prerelease)
         return (self.major, self.minor, self.patch, 0, parts)
 
-    def __lt__(self, other: "SemVer") -> bool:
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, SemVer):
+            return NotImplemented
         return self.sort_key() < other.sort_key()
 
     def __eq__(self, other: object) -> bool:

@@ -44,7 +44,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": true,
-      "version": "1.0.0-preview.0.822.62",
+      "version": "1.0.0-preview.0.822.63",
       "category": "security",
       "icon": "plugins/marketplace-icons/netpress.antispam.png",
       "tags": [
@@ -65,7 +65,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": true,
-      "version": "1.0.0-preview.0.822.62",
+      "version": "1.0.0-preview.0.822.63",
       "category": "communication",
       "icon": "plugins/marketplace-icons/netpress.mailer.png",
       "tags": [
@@ -86,7 +86,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": false,
-      "version": "1.0.0-preview.0.822.62",
+      "version": "1.0.0-preview.0.822.63",
       "category": "search",
       "icon": "plugins/marketplace-icons/netpress.meilisearch.png",
       "tags": [
@@ -105,7 +105,7 @@
       "channel": "marketplace",
       "bundled": true,
       "featured": false,
-      "version": "1.0.0-preview.0.822.62",
+      "version": "1.0.0-preview.0.822.63",
       "category": "performance",
       "icon": "plugins/marketplace-icons/netpress.memcached-cache.png",
       "tags": [
@@ -124,7 +124,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": false,
-      "version": "1.0.0-preview.0.822.62",
+      "version": "1.0.0-preview.0.822.63",
       "category": "developer",
       "icon": "plugins/marketplace-icons/netpress.query-monitor.png",
       "tags": [
@@ -144,7 +144,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": true,
-      "version": "1.0.0-preview.0.822.62",
+      "version": "1.0.0-preview.0.822.63",
       "category": "seo",
       "icon": "plugins/marketplace-icons/netpress.redirection.png",
       "tags": [
@@ -164,7 +164,7 @@
       "channel": "marketplace",
       "bundled": true,
       "featured": false,
-      "version": "1.0.0-preview.0.822.62",
+      "version": "1.0.0-preview.0.822.63",
       "category": "performance",
       "icon": "plugins/marketplace-icons/netpress.redis-cache.png",
       "tags": [
@@ -183,7 +183,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": true,
-      "version": "1.0.0-preview.0.822.62",
+      "version": "1.0.0-preview.0.822.63",
       "category": "seo",
       "icon": "plugins/marketplace-icons/netpress.seo-tools.png",
       "tags": [
@@ -203,7 +203,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": true,
-      "version": "1.0.0-preview.0.822.62",
+      "version": "1.0.0-preview.0.822.63",
       "category": "performance",
       "icon": "plugins/marketplace-icons/netpress.turbo-cache.png",
       "tags": [
@@ -224,7 +224,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": false,
-      "version": "1.0.0-preview.0.822.62",
+      "version": "1.0.0-preview.0.822.63",
       "category": "developer",
       "icon": "plugins/marketplace-icons/netpress.web-monitor.png",
       "tags": [
