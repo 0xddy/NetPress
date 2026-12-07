@@ -236,3 +236,115 @@ msgstr "Rebuild failed."
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Reset failed."
 msgstr "Reset failed."
+
+#: plugins/Meilisearch/plugin.json
+msgid "接入 Meilisearch 提供高速全文搜索，支持中文分词、拼写容错与摘要高亮；服务异常时自动回退至内置数据库。"
+msgstr "High-speed full-text search integration via Meilisearch with Chinese tokenization, typo tolerance, highlighting, and automatic fallback to built-in database search."
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Meilisearch 请求超时（超过 {0} 秒）。"
+msgstr "Meilisearch request timed out (exceeded {0} s)."
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "HTTP {0}: {1}"
+msgstr "HTTP {0}: {1}"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Meilisearch status: {0}"
+msgstr "Meilisearch status: {0}"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Index stats HTTP {0}: {1}"
+msgstr "Index stats HTTP {0}: {1}"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to sync Meilisearch index settings"
+msgstr "Failed to sync Meilisearch index settings"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Syncing Meilisearch index settings"
+msgstr "Syncing Meilisearch index settings"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to create Meilisearch index"
+msgstr "Failed to create Meilisearch index"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Creating Meilisearch index"
+msgstr "Creating Meilisearch index"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to index Meilisearch documents"
+msgstr "Failed to index Meilisearch documents"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Indexing Meilisearch documents"
+msgstr "Indexing Meilisearch documents"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to delete Meilisearch documents"
+msgstr "Failed to delete Meilisearch documents"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Deleting Meilisearch documents"
+msgstr "Deleting Meilisearch documents"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to clear Meilisearch index"
+msgstr "Failed to clear Meilisearch index"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Clearing Meilisearch index"
+msgstr "Clearing Meilisearch index"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to swap Meilisearch indexes"
+msgstr "Failed to swap Meilisearch indexes"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Swapping Meilisearch indexes"
+msgstr "Swapping Meilisearch indexes"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to delete temporary Meilisearch index"
+msgstr "Failed to delete temporary Meilisearch index"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Deleting temporary Meilisearch index"
+msgstr "Deleting temporary Meilisearch index"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Meilisearch search request failed"
+msgstr "Meilisearch search request failed"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Meilisearch suggestion request failed"
+msgstr "Meilisearch suggestion request failed"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "{0} (HTTP {1}): {2}"
+msgstr "{0} (HTTP {1}): {2}"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to query Meilisearch task #{0} status"
+msgstr "Failed to query Meilisearch task #{0} status"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "unknown error"
+msgstr "unknown error"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "{0} failed in Meilisearch remote task #{1}: {2}"
+msgstr "{0} failed in Meilisearch remote task #{1}: {2}"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "unknown"
+msgstr "unknown"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "{0} timed out waiting for Meilisearch remote task #{1} (status: {2})."
+msgstr "{0} timed out waiting for Meilisearch remote task #{1} (status: {2})."
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "empty response"
+msgstr "empty response"

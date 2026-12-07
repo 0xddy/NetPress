@@ -14,6 +14,7 @@ internal sealed class TranslationCatalogs
     private static readonly TimeSpan RecheckInterval = TimeSpan.FromSeconds(5);
     private readonly LocalizationOptions _options;
     private readonly IReadOnlyDictionary<string, string> _pluginDirectories;
+    private readonly Func<string, string?>? _fallbackPluginDirectory;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
     private readonly ConcurrentDictionary<(string Domain, string Locale, bool IncludeParents), Entry> _cache = new();
@@ -25,10 +26,13 @@ internal sealed class TranslationCatalogs
     /// <param name="pluginDirectories">本 Shell 启用的插件：ID → 目录（插件文本域的翻译表在它的 <c>languages/</c> 下）。</param>
     /// <param name="logger">日志。</param>
     /// <param name="time">时钟（重查文件的节拍）。</param>
-    public TranslationCatalogs(LocalizationOptions options, IReadOnlyDictionary<string, string> pluginDirectories, ILogger logger, TimeProvider time)
+    /// <param name="fallbackPluginDirectory">按插件 ID 实时解析未启用插件目录的回调（仅用于后台元数据查表，不向客户端下发）。</param>
+    public TranslationCatalogs(LocalizationOptions options, IReadOnlyDictionary<string, string> pluginDirectories, ILogger logger, TimeProvider time,
+        Func<string, string?>? fallbackPluginDirectory = null)
     {
         _options = options;
         _pluginDirectories = pluginDirectories;
+        _fallbackPluginDirectory = fallbackPluginDirectory;
         _logger = logger;
         _time = time;
     }
@@ -104,7 +108,8 @@ internal sealed class TranslationCatalogs
             }
         }
 
-        if (_pluginDirectories.TryGetValue(domain, out var pluginDirectory))
+        if (_pluginDirectories.TryGetValue(domain, out var pluginDirectory)
+            || (_fallbackPluginDirectory?.Invoke(domain) is { } catalogDirectory && (pluginDirectory = catalogDirectory) is not null))
         {
             foreach (var name in names)
             {

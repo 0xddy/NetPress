@@ -19,13 +19,15 @@ public sealed class MailerTransport : IMailTransport
     private readonly MailerProviderDispatcher _dispatcher;
     private readonly IHostMailTransport? _hostTransport;
     private readonly ILogger<MailerTransport> _logger;
+    private readonly IStringLocalizer? _localizer;
 
     public MailerTransport(
         MailerRuntimeState runtimeState,
         IServiceScopeFactory scopeFactory,
         MailerProviderDispatcher dispatcher,
         ILogger<MailerTransport> logger,
-        IHostMailTransport? hostTransport = null)
+        IHostMailTransport? hostTransport = null,
+        IStringLocalizerFactory? localizers = null)
     {
         ArgumentNullException.ThrowIfNull(runtimeState);
         ArgumentNullException.ThrowIfNull(scopeFactory);
@@ -36,6 +38,7 @@ public sealed class MailerTransport : IMailTransport
         _dispatcher = dispatcher;
         _logger = logger;
         _hostTransport = hostTransport;
+        _localizer = localizers?.Create(MailerIds.Plugin, "");
     }
 
     /// <inheritdoc />
@@ -146,7 +149,7 @@ public sealed class MailerTransport : IMailTransport
                 return hostReceipt with { EffectiveFrom = hostReceipt.EffectiveFrom ?? hostMsg.From };
             }
 
-            throw new MailDeliveryException("尚未配置可用的发信通道。", "none");
+            throw new MailDeliveryException(L(_localizer, "尚未配置可用的发信通道。"), "none");
         }
 
         var fallback = ResolveFallbackConnection(settings, target.Id);
@@ -184,7 +187,7 @@ public sealed class MailerTransport : IMailTransport
             catch (Exception fallbackEx) when (!(fallbackEx is OperationCanceledException && cancellationToken.IsCancellationRequested))
             {
                 throw new MailDeliveryException(
-                    $"主通道（{target.Name}）失败：{primaryEx.Message}；备用通道（{fallback.Name}）也失败：{fallbackEx.Message}",
+                    L(_localizer, "主通道（{0}）失败：{1}；备用通道（{2}）也失败：{3}", target.Name, primaryEx.Message, fallback.Name, fallbackEx.Message),
                     fallbackTag,
                     fallbackEx);
             }

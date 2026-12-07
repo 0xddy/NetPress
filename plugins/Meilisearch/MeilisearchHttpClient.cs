@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Search;
 
@@ -29,10 +30,13 @@ public sealed record MeilisearchHttpResponse(HttpStatusCode StatusCode, string B
 public sealed class DefaultMeilisearchHttpSender : IMeilisearchHttpSender, IDisposable
 {
     private readonly HttpClient _client;
+    private readonly IStringLocalizer? _localizer;
 
     /// <summary>创建客户端。</summary>
-    public DefaultMeilisearchHttpSender()
+    /// <param name="localizers">可选本地化工厂。</param>
+    public DefaultMeilisearchHttpSender(IStringLocalizerFactory? localizers = null)
     {
+        _localizer = localizers?.Create(MeilisearchPlugin.Id, "");
         var handler = new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
@@ -63,7 +67,10 @@ public sealed class DefaultMeilisearchHttpSender : IMeilisearchHttpSender, IDisp
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"Meilisearch 请求超时（超过 {timeout.TotalSeconds:0.#} 秒）。", ex);
+            const string key = "Meilisearch 请求超时（超过 {0} 秒）。";
+            var seconds = timeout.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture);
+            var message = _localizer is not null ? _localizer[key, seconds].Value : string.Format(CultureInfo.InvariantCulture, key, seconds);
+            throw new TimeoutException(message, ex);
         }
     }
 
@@ -72,8 +79,9 @@ public sealed class DefaultMeilisearchHttpSender : IMeilisearchHttpSender, IDisp
 }
 
 /// <summary>Meilisearch HTTP REST API v1 客户端封装（源生成 JSON，零外部 NuGet 依赖）。</summary>
-internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimeProvider timeProvider)
+internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimeProvider timeProvider, IStringLocalizerFactory? localizers = null)
 {
+    private readonly IStringLocalizer? _localizer = localizers?.Create(MeilisearchPlugin.Id, "");
     private static readonly string[] SearchableAttributes = ["title", "terms", "excerpt", "body", "authorName", "extraText"];
     private static readonly string[] FilterableAttributes = ["id", "type", "status", "locale", "authorId", "termIds", "isProtected", "sticky", "publishedAt", "createdAt"];
     private static readonly string[] SortableAttributes = ["publishedAt", "updatedAt", "createdAt", "sticky", "id"];
@@ -93,8 +101,8 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
         };
         var url = $"{config.Endpoint}/indexes/{Uri.EscapeDataString(indexUid)}/settings";
         var response = await SendJsonAsync(HttpMethod.Patch, url, apiKey, JsonSerializer.Serialize(payload, MeilisearchJson.Default.MeilisearchIndexSettingsPayload), TimeoutOf(config), cancellationToken);
-        EnsureSuccess(response, "同步 Meilisearch 索引设置失败");
-        await WaitForEnqueuedTaskAsync(config, apiKey, response, "同步 Meilisearch 索引设置", cancellationToken);
+        EnsureSuccess(response, L("Failed to sync Meilisearch index settings"));
+        await WaitForEnqueuedTaskAsync(config, apiKey, response, L("Syncing Meilisearch index settings"), cancellationToken);
     }
 
     internal async Task EnsureIndexExistsAsync(MeilisearchConfiguration config, string? apiKey, string indexUid, CancellationToken cancellationToken)
@@ -102,8 +110,8 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
         var payload = new MeilisearchCreateIndexPayload { Uid = indexUid, PrimaryKey = "id" };
         var url = $"{config.Endpoint}/indexes";
         var response = await SendJsonAsync(HttpMethod.Post, url, apiKey, JsonSerializer.Serialize(payload, MeilisearchJson.Default.MeilisearchCreateIndexPayload), TimeoutOf(config), cancellationToken);
-        EnsureSuccess(response, "创建 Meilisearch 索引失败");
-        await WaitForEnqueuedTaskAsync(config, apiKey, response, "创建 Meilisearch 索引", cancellationToken, ignoreAlreadyExists: true);
+        EnsureSuccess(response, L("Failed to create Meilisearch index"));
+        await WaitForEnqueuedTaskAsync(config, apiKey, response, L("Creating Meilisearch index"), cancellationToken, ignoreAlreadyExists: true);
     }
 
     internal Task IndexDocumentsAsync(MeilisearchConfiguration config, string? apiKey, IReadOnlyList<SearchDocument> documents, CancellationToken cancellationToken) =>
@@ -115,8 +123,8 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
         var url = $"{config.Endpoint}/indexes/{Uri.EscapeDataString(indexUid)}/documents?primaryKey=id";
         var json = JsonSerializer.Serialize(records, MeilisearchJson.Default.MeilisearchWireDocumentArray);
         var response = await SendJsonAsync(HttpMethod.Post, url, apiKey, json, TimeoutOf(config), cancellationToken);
-        EnsureSuccess(response, "写入 Meilisearch 文档失败");
-        await WaitForEnqueuedTaskAsync(config, apiKey, response, "写入 Meilisearch 文档", cancellationToken);
+        EnsureSuccess(response, L("Failed to index Meilisearch documents"));
+        await WaitForEnqueuedTaskAsync(config, apiKey, response, L("Indexing Meilisearch documents"), cancellationToken);
     }
 
     internal async Task DeleteDocumentsAsync(MeilisearchConfiguration config, string? apiKey, IReadOnlyList<long> contentIds, CancellationToken cancellationToken)
@@ -129,8 +137,8 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
             return;
         }
 
-        EnsureSuccess(response, "删除 Meilisearch 文档失败");
-        await WaitForEnqueuedTaskAsync(config, apiKey, response, "删除 Meilisearch 文档", cancellationToken);
+        EnsureSuccess(response, L("Failed to delete Meilisearch documents"));
+        await WaitForEnqueuedTaskAsync(config, apiKey, response, L("Deleting Meilisearch documents"), cancellationToken);
     }
 
     internal async Task ClearDocumentsAsync(MeilisearchConfiguration config, string? apiKey, CancellationToken cancellationToken)
@@ -142,8 +150,8 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
             return;
         }
 
-        EnsureSuccess(response, "清空 Meilisearch 索引失败");
-        await WaitForEnqueuedTaskAsync(config, apiKey, response, "清空 Meilisearch 索引", cancellationToken);
+        EnsureSuccess(response, L("Failed to clear Meilisearch index"));
+        await WaitForEnqueuedTaskAsync(config, apiKey, response, L("Clearing Meilisearch index"), cancellationToken);
     }
 
     internal async Task SwapIndexesAsync(MeilisearchConfiguration config, string? apiKey, string stagingUid, string liveUid, CancellationToken cancellationToken)
@@ -152,8 +160,8 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
         var url = $"{config.Endpoint}/swap-indexes";
         var json = JsonSerializer.Serialize(payload, MeilisearchJson.Default.MeilisearchSwapIndexesItemArray);
         var response = await SendJsonAsync(HttpMethod.Post, url, apiKey, json, TimeoutOf(config), cancellationToken);
-        EnsureSuccess(response, "原子切换 Meilisearch 索引失败");
-        await WaitForEnqueuedTaskAsync(config, apiKey, response, "原子切换 Meilisearch 索引", cancellationToken);
+        EnsureSuccess(response, L("Failed to swap Meilisearch indexes"));
+        await WaitForEnqueuedTaskAsync(config, apiKey, response, L("Swapping Meilisearch indexes"), cancellationToken);
     }
 
     internal async Task DeleteIndexAsync(MeilisearchConfiguration config, string? apiKey, string indexUid, CancellationToken cancellationToken)
@@ -165,8 +173,8 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
             return;
         }
 
-        EnsureSuccess(response, "删除 Meilisearch 临时索引失败");
-        await WaitForEnqueuedTaskAsync(config, apiKey, response, "删除 Meilisearch 临时索引", cancellationToken);
+        EnsureSuccess(response, L("Failed to delete temporary Meilisearch index"));
+        await WaitForEnqueuedTaskAsync(config, apiKey, response, L("Deleting temporary Meilisearch index"), cancellationToken);
     }
 
     internal async Task<SearchResult> SearchAsync(MeilisearchConfiguration config, string? apiKey, SearchRequest request, CancellationToken cancellationToken)
@@ -192,7 +200,7 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
         var json = JsonSerializer.Serialize(body, MeilisearchJson.Default.MeilisearchSearchPayload);
         var response = await SendJsonAsync(HttpMethod.Post, url, apiKey, json, TimeoutOf(config), cancellationToken);
         // 索引尚未初始化（404 index_not_found）不伪装成正常 0 命中，而是抛出异常交由 ContentStore 优雅降级至本地数据库。
-        EnsureSuccess(response, "Meilisearch 检索请求失败");
+        EnsureSuccess(response, L("Meilisearch search request failed"));
         var parsed = JsonSerializer.Deserialize(response.Body, MeilisearchJson.Default.MeilisearchSearchResponse)
             ?? new MeilisearchSearchResponse();
         var rawTotal = parsed.TotalHits ?? parsed.EstimatedTotalHits ?? parsed.Hits.Count;
@@ -242,7 +250,7 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
         var url = $"{config.Endpoint}/indexes/{Uri.EscapeDataString(config.IndexUid)}/search";
         var json = JsonSerializer.Serialize(body, MeilisearchJson.Default.MeilisearchSearchPayload);
         var response = await SendJsonAsync(HttpMethod.Post, url, apiKey, json, TimeoutOf(config), cancellationToken);
-        EnsureSuccess(response, "Meilisearch 建议检索失败");
+        EnsureSuccess(response, L("Meilisearch suggestion request failed"));
         var parsed = JsonSerializer.Deserialize(response.Body, MeilisearchJson.Default.MeilisearchSearchResponse);
         if (parsed is null || parsed.Hits.Count == 0)
         {
@@ -261,19 +269,19 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
             return new MeilisearchTestView
             {
                 Healthy = false,
-                Message = $"HTTP {(int)healthResponse.StatusCode}: {TrimError(healthResponse.Body)}",
+                Message = L("HTTP {0}: {1}", (int)healthResponse.StatusCode, TrimError(healthResponse.Body)),
             };
         }
 
         var health = JsonSerializer.Deserialize(healthResponse.Body, MeilisearchJson.Default.MeilisearchHealthResponse);
-        var status = health?.Status ?? "unknown";
+        var status = string.IsNullOrWhiteSpace(health?.Status) ? L("unknown") : health.Status;
         if (!string.Equals(status, "available", StringComparison.OrdinalIgnoreCase))
         {
             return new MeilisearchTestView
             {
                 Healthy = false,
                 Status = status,
-                Message = $"Meilisearch status: {status}",
+                Message = L("Meilisearch status: {0}", status),
             };
         }
 
@@ -295,7 +303,7 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
             {
                 Healthy = false,
                 Status = status,
-                Message = $"Index stats HTTP {(int)statsResponse.StatusCode}: {TrimError(statsResponse.Body)}",
+                Message = L("Index stats HTTP {0}: {1}", (int)statsResponse.StatusCode, TrimError(statsResponse.Body)),
             };
         }
 
@@ -305,6 +313,16 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
             Status = status,
             DocumentCount = count,
         };
+    }
+
+    private string L(string key, params object[] args)
+    {
+        if (_localizer is not null)
+        {
+            return args.Length == 0 ? _localizer[key].Value : _localizer[key, args].Value;
+        }
+
+        return args.Length == 0 ? key : string.Format(CultureInfo.InvariantCulture, key, args);
     }
 
     private async Task<MeilisearchHttpResponse> SendJsonAsync(
@@ -491,14 +509,14 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
     private static TimeSpan TimeoutOf(MeilisearchConfiguration config) =>
         TimeSpan.FromSeconds(Math.Clamp(config.TimeoutSeconds <= 0 ? 5 : config.TimeoutSeconds, 1, 30));
 
-    private static void EnsureSuccess(MeilisearchHttpResponse response, string prefix)
+    private void EnsureSuccess(MeilisearchHttpResponse response, string prefix)
     {
         if ((int)response.StatusCode is >= 200 and < 300)
         {
             return;
         }
 
-        throw new HttpRequestException($"{prefix}（HTTP {(int)response.StatusCode}）：{TrimError(response.Body)}", null, response.StatusCode);
+        throw new HttpRequestException(L("{0} (HTTP {1}): {2}", prefix, (int)response.StatusCode, TrimError(response.Body)), null, response.StatusCode);
     }
 
     private static readonly int[] TaskPollDelaysMs = [20, 50, 100, 250, 500];
@@ -540,7 +558,7 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
         while (true)
         {
             var statusResponse = await SendJsonAsync(HttpMethod.Get, taskUrl, apiKey, null, singleTimeout, cancellationToken);
-            EnsureSuccess(statusResponse, $"查询 Meilisearch 任务 #{taskUid} 状态失败");
+            EnsureSuccess(statusResponse, L("Failed to query Meilisearch task #{0} status", taskUid));
             var task = JsonSerializer.Deserialize(statusResponse.Body, MeilisearchJson.Default.MeilisearchTaskStatusResponse);
             var status = task?.Status;
 
@@ -557,13 +575,13 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
                     return;
                 }
 
-                var reason = task?.Error?.Message ?? status ?? "unknown error";
-                throw new HttpRequestException($"{operationName}在 Meilisearch 远端任务 #{taskUid} 失败：{reason}");
+                var reason = task?.Error?.Message ?? status ?? L("unknown error");
+                throw new HttpRequestException(L("{0} failed in Meilisearch remote task #{1}: {2}", operationName, taskUid, reason));
             }
 
             if (timeProvider.GetElapsedTime(started) >= totalDeadline)
             {
-                throw new TimeoutException($"{operationName}等待 Meilisearch 远端任务 #{taskUid} 超时（当前状态：{status ?? "unknown"}）。");
+                throw new TimeoutException(L("{0} timed out waiting for Meilisearch remote task #{1} (status: {2}).", operationName, taskUid, status ?? L("unknown")));
             }
 
             var delayMs = TaskPollDelaysMs[Math.Min(attempt, TaskPollDelaysMs.Length - 1)];
@@ -572,11 +590,11 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
         }
     }
 
-    private static string TrimError(string? body)
+    private string TrimError(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
-            return "empty response";
+            return L("empty response");
         }
 
         var trimmed = body.Trim();

@@ -171,8 +171,18 @@ export function dialog(app, title, content, options = {}) {
   const previous = document.activeElement;
   const element = node("dialog", { class: "rd-dialog", "aria-labelledby": `rd-dialog-${++nextId}` });
   const close = () => { if (element.open) element.close(); };
+  if (app.disposed || app.signal?.aborted) {
+    return { element, close };
+  }
+  const onAbort = () => { close(); };
+  app.signal?.addEventListener("abort", onAbort, { once: true });
   element.append(node("div", { class: "rd-dialog__head" }, node("h2", { id: element.getAttribute("aria-labelledby") }, title), button(t("Close"), close, "ghost")), content);
-  element.addEventListener("close", () => { element.remove(); if (previous?.isConnected) previous.focus(); options.onClose?.(); }, { once: true });
+  element.addEventListener("close", () => {
+    app.signal?.removeEventListener("abort", onAbort);
+    element.remove();
+    if (!app.disposed && previous?.isConnected) previous.focus();
+    options.onClose?.();
+  }, { once: true });
   app.el.append(element);
   element.showModal();
   return { element, close };
@@ -224,8 +234,8 @@ export function createApp(el, ctx) {
       return raw ? response : response.status === 204 ? null : response.json();
     },
     async refreshGroups() {
-      const result = await app.request("/bootstrap");
-      if (!app.disposed) app.data.groups = result.groups;
+      const result = await this.request("/bootstrap");
+      if (!this.disposed) this.data.groups = result.groups;
     },
     dispose() {
       app.disposed = true; abort.abort(); timers.forEach(clearTimeout); timers.clear();

@@ -6,10 +6,14 @@ using NetPress.Comments;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
+using NetPress.Hooks;
+using NetPress.Kernel.Plugins;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Posts;
 using NetPress.Modules.Seo;
 using NetPress.Modules.Sitemaps;
+using NetPress.Plugins.SeoTools;
+using NetPress.Rendering;
 using NetPress.Settings;
 using NetPress.Testing;
 using NetPress.Users;
@@ -136,6 +140,115 @@ public sealed class ModuleTests
         Assert.Equal(404, (await site.SendAsync("/search?q=Hello", Ct)).StatusCode);
         Assert.Equal(404, (await site.SendAsync("/?s=Hello", Ct)).StatusCode);
         Assert.Equal(404, (await ApiClient.GetAsync(site, "/api/v1/search?q=Hello", cancellationToken: Ct)).StatusCode);
+
+        // —— 步骤：RenderHooks.MetadataDefaults 在内置 netpress.seo 之前微调描述与标题，锁定摘要不可泄漏，且被 netpress.seo-tools 接管时互斥不重复 ——
+        await using (var lockScope = site.CreateScope())
+        {
+            var terms = lockScope.ServiceProvider.GetRequiredService<ITermStore>();
+            var techTerm = (await terms.FindAsync(PostsPlugin.CategoryTaxonomy, "tech", Ct))!;
+            await terms.SaveAsync(techTerm.ToDraft() with { Description = "技术分类原始描述" }, Ct);
+            await lockScope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft(PostsPlugin.PostType)
+            {
+                Title = "Locked Post",
+                Slug = "locked-post",
+                Status = ContentStatus.Published,
+                PublishedAt = new DateTimeOffset(2025, 12, 28, 0, 0, 0, TimeSpan.Zero),
+                Excerpt = "绝密锁文摘要",
+                Password = "locked-password",
+                Body = BlockTree.FromText("受保护正文"),
+            }, Ct);
+        }
+
+        Assert.True((await site.ReloadAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(MetadataDefaultsStub), searchEntry], Ct)).Succeeded);
+        var defaultedFront = (await site.SendAsync("/", Ct)).Body;
+        Assert.Equal(1, Count(defaultedFront, "name=\"description\""));
+        Assert.Contains("<meta name=\"description\" content=\"前置钩子首页描述\">", defaultedFront, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"og:description\" content=\"前置钩子首页描述\">", defaultedFront, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"og:title\" content=\"前置钩子首页标题\">", defaultedFront, StringComparison.Ordinal);
+        const string ldStart = "<script type=\"application/ld+json\">";
+        var ldIndex = defaultedFront.IndexOf(ldStart, StringComparison.Ordinal);
+        Assert.True(ldIndex >= 0);
+        var ldEnd = defaultedFront.IndexOf("</script>", ldIndex + ldStart.Length, StringComparison.Ordinal);
+        using (var ldDoc = JsonDocument.Parse(defaultedFront[(ldIndex + ldStart.Length)..ldEnd]))
+        {
+            Assert.Equal("WebSite", ldDoc.RootElement.GetProperty("@type").GetString());
+            Assert.Equal("前置钩子首页描述", ldDoc.RootElement.GetProperty("description").GetString());
+        }
+
+        var lockedPost = (await site.SendAsync("/locked-post", Ct)).Body;
+        Assert.DoesNotContain("绝密锁文摘要", lockedPost, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"description\"", lockedPost, StringComparison.Ordinal);
+        Assert.DoesNotContain("property=\"og:description\"", lockedPost, StringComparison.Ordinal);
+
+        var longPostTitle = new string('标', 210);
+        var filteredPost = (await site.SendAsync("/second-post", Ct)).Body;
+        Assert.Contains($"<title>{longPostTitle}</title>", filteredPost, StringComparison.Ordinal);
+        Assert.Contains("<meta name=\"description\" content=\"自定义文章描述\">", filteredPost, StringComparison.Ordinal);
+        Assert.Contains($"<link rel=\"canonical\" href=\"{BaseUrl}/custom-second\">", filteredPost, StringComparison.Ordinal);
+        Assert.Contains($"<meta property=\"og:title\" content=\"{longPostTitle}\">", filteredPost, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"og:description\" content=\"自定义文章描述\">", filteredPost, StringComparison.Ordinal);
+        Assert.Contains($"<meta property=\"og:url\" content=\"{BaseUrl}/custom-second\">", filteredPost, StringComparison.Ordinal);
+        var postLdIndex = filteredPost.IndexOf(ldStart, StringComparison.Ordinal);
+        Assert.True(postLdIndex >= 0);
+        var postLdEnd = filteredPost.IndexOf("</script>", postLdIndex + ldStart.Length, StringComparison.Ordinal);
+        using (var postLdDoc = JsonDocument.Parse(filteredPost[(postLdIndex + ldStart.Length)..postLdEnd]))
+        {
+            Assert.Equal(longPostTitle, postLdDoc.RootElement.GetProperty("headline").GetString());
+            Assert.Equal("自定义文章描述", postLdDoc.RootElement.GetProperty("description").GetString());
+            Assert.Equal(BaseUrl + "/custom-second", postLdDoc.RootElement.GetProperty("url").GetString());
+        }
+
+        Assert.True((await site.ReloadAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(LockedTakeoverStub)], Ct)).Succeeded);
+        var lockedTakeover = (await site.SendAsync("/locked-post", Ct)).Body;
+        Assert.DoesNotContain("绝密锁文摘要", lockedTakeover, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"description\"", lockedTakeover, StringComparison.Ordinal);
+        Assert.DoesNotContain("property=\"og:description\"", lockedTakeover, StringComparison.Ordinal);
+
+        Assert.True((await site.ReloadAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(MetadataDefaultsStub), searchEntry], Ct)).Succeeded);
+
+        var filteredTerm = (await site.SendAsync("/category/tech", Ct)).Body;
+        Assert.Contains("<meta name=\"description\" content=\"站点副标题\">", filteredTerm, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"og:description\" content=\"站点副标题\">", filteredTerm, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"og:title\" content=\"自定义分类标题\">", filteredTerm, StringComparison.Ordinal);
+        var termLdIndex = filteredTerm.IndexOf(ldStart, StringComparison.Ordinal);
+        Assert.True(termLdIndex >= 0);
+        var termLdEnd = filteredTerm.IndexOf("</script>", termLdIndex + ldStart.Length, StringComparison.Ordinal);
+        using (var termLdDoc = JsonDocument.Parse(filteredTerm[(termLdIndex + ldStart.Length)..termLdEnd]))
+        {
+            Assert.Equal("CollectionPage", termLdDoc.RootElement.GetProperty("@type").GetString());
+            Assert.Equal("自定义分类标题", termLdDoc.RootElement.GetProperty("name").GetString());
+        }
+
+        var whitespaceSearchResponse = await site.SendAsync("/search?q=whitespace", Ct);
+        Assert.Equal(200, whitespaceSearchResponse.StatusCode);
+        var whitespaceSearch = whitespaceSearchResponse.Body;
+        Assert.Contains("<meta property=\"og:title\" content=\"自定义搜索标题\">", whitespaceSearch, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"description\"", whitespaceSearch, StringComparison.Ordinal);
+        Assert.DoesNotContain("property=\"og:description\"", whitespaceSearch, StringComparison.Ordinal);
+        Assert.DoesNotContain("rel=\"canonical\"", whitespaceSearch, StringComparison.Ordinal);
+
+        var blankTitlePost = (await site.SendAsync("/third-post", Ct)).Body;
+        Assert.Contains($"<title>Third Post · {SiteName}</title>", blankTitlePost, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"og:title\" content=\"Third Post\">", blankTitlePost, StringComparison.Ordinal);
+
+        Assert.True((await site.ReloadAsync([
+            typeof(PostsPlugin),
+            typeof(SeoPlugin),
+            typeof(MetadataDefaultsStub),
+            new(typeof(SeoToolsPlugin), Origin: PluginOrigin.Development),
+        ], Ct)).Succeeded);
+        await using (var seoScope = site.CreateScope())
+        {
+            await seoScope.ServiceProvider.GetRequiredService<ISettingStore>().SaveAsync(
+                "netpress.seo-tools",
+                Element("""{ "home": { "description": "SeoTools 首页描述" } }"""),
+                cancellationToken: Ct);
+        }
+
+        var seoToolsFront = (await site.SendAsync("/", Ct)).Body;
+        Assert.Equal(1, Count(seoToolsFront, "name=\"description\""));
+        Assert.Contains("<meta name=\"description\" content=\"SeoTools 首页描述\">", seoToolsFront, StringComparison.Ordinal);
+        Assert.DoesNotContain("前置钩子首页描述", seoToolsFront, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -560,5 +673,65 @@ public sealed class ModuleTests
     private sealed class SearchModuleStub : Plugin
     {
         public override void Configure(IShellBuilder shell) => ArgumentNullException.ThrowIfNull(shell);
+    }
+
+    private sealed class MetadataDefaultsStub : Plugin
+    {
+        public override void Configure(IShellBuilder shell)
+        {
+            ArgumentNullException.ThrowIfNull(shell);
+            shell.Hooks.FilterAsync(RenderHooks.MetadataDefaults, static (defaults, request, _) =>
+            {
+                if (request.IsFrontPage)
+                {
+                    return ValueTask.FromResult(defaults with { Title = "前置钩子首页标题", Description = "前置钩子首页描述", Canonical = BaseUrl + "/" });
+                }
+
+                if (request.IsSingular && request.Content?.Slug == "locked-post")
+                {
+                    return ValueTask.FromResult(defaults with { Description = request.Content.Excerpt });
+                }
+
+                if (request.IsSingular && request.Content?.Slug == "second-post")
+                {
+                    var longTitle = "  " + new string('标', 210) + "  ";
+                    return ValueTask.FromResult(defaults with { Title = longTitle, Description = "自定义文章描述", Canonical = BaseUrl + "/custom-second" });
+                }
+
+                if (request.IsSingular && request.Content?.Slug == "third-post")
+                {
+                    return ValueTask.FromResult(defaults with { Title = "   " });
+                }
+
+                if (request.IsTermArchive && request.Term?.Slug == "tech")
+                {
+                    return ValueTask.FromResult(defaults with { Title = "自定义分类标题", Description = "站点副标题" });
+                }
+
+                if (request.IsSearch && request.Route.Search == "whitespace")
+                {
+                    return ValueTask.FromResult(defaults with { Title = "自定义搜索标题", Description = "   ", Canonical = "   " });
+                }
+
+                return ValueTask.FromResult(defaults);
+            }, id: "front-defaults");
+        }
+    }
+
+    private sealed class LockedTakeoverStub : Plugin
+    {
+        public override void Configure(IShellBuilder shell)
+        {
+            ArgumentNullException.ThrowIfNull(shell);
+            shell.Hooks.Takeover(RenderHooks.Metadata, static (args, _) =>
+            {
+                if (args.Request.IsSingular && args.Request.Content?.Slug == "locked-post")
+                {
+                    return ValueTask.FromResult(Takeover.Handled(args.Defaults with { Description = args.Request.Content.Excerpt }));
+                }
+
+                return ValueTask.FromResult(Takeover.Unhandled<PageMetadata>());
+            }, priority: HookPriority.Early, id: "locked-takeover");
+        }
     }
 }

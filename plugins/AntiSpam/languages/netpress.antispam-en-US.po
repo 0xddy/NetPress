@@ -982,3 +982,115 @@ msgstr "{0} items"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "{0} spam · {1} ham"
 msgstr "{0} spam · {1} ham"
+
+#: plugins/AntiSpam/plugin.json
+msgid "主题无关的通用评论反垃圾插件，内置五维封顶本地评分引擎、人工信誉学习与可选 Akismet 云端协同。"
+msgstr "Theme-agnostic comment anti-spam plugin with a capped 5-dimension local scoring engine, manual reputation learning, and optional Akismet cloud integration."
+
+#: plugins/AntiSpam/AntiSpamPlugin.cs
+msgid "View anti-spam dashboard and logs"
+msgstr "View anti-spam dashboard and logs"
+
+#: plugins/AntiSpam/AntiSpamPlugin.cs
+msgid "Manage anti-spam settings, lists and scans"
+msgstr "Manage anti-spam settings, lists and scans"
+
+#: plugins/AntiSpam/AntiSpamApi.cs
+msgid "Invalid JSON payload."
+msgstr "Invalid JSON payload."
+
+#: plugins/AntiSpam/AntiSpamApi.cs
+msgid "Empty request body."
+msgstr "Empty request body."
+
+#: plugins/AntiSpam/AntiSpamApi.cs
+msgid "Settings were updated by another user. Refresh and try again."
+msgstr "Settings were updated by another user. Refresh and try again."
+
+#: plugins/AntiSpam/AntiSpamApi.cs
+msgid "Added"
+msgstr "Added"
+
+#: plugins/AntiSpam/AntiSpamApi.cs
+msgid "No Akismet API key configured."
+msgstr "No Akismet API key configured."
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid list entry value."
+msgstr "Invalid list entry value."
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Unknown list type."
+msgstr "Unknown list type."
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid engine mode."
+msgstr "Invalid engine mode."
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid sensitivity preset."
+msgstr "Invalid sensitivity preset."
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid Akismet fallback policy."
+msgstr "Invalid Akismet fallback policy."
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Thresholds must satisfy 0 < Suspect < Spam < Discard <= 100."
+msgstr "Thresholds must satisfy 0 < Suspect < Spam < Discard <= 100."
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Spam retention days must be between 0 and 3650."
+msgstr "Spam retention days must be between 0 and 3650."
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Log retention days must be between 1 and 3650."
+msgstr "Log retention days must be between 1 and 3650."
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid IP address: {0}"
+msgstr "Invalid IP address: {0}"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid CIDR range: {0}"
+msgstr "Invalid CIDR range: {0}"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid CIDR prefix: {0}"
+msgstr "Invalid CIDR prefix: {0}"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Akismet API key is empty."
+msgstr "Akismet API key is empty."
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Akismet API key verified."
+msgstr "Akismet API key verified."
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Akismet rejected the API key."
+msgstr "Akismet rejected the API key."
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Unexpected Akismet response ({0}): {1}"
+msgstr "Unexpected Akismet response ({0}): {1}"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Unable to reach Akismet: {0}"
+msgstr "Unable to reach Akismet: {0}"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Akismet API key is not configured."
+msgstr "Akismet API key is not configured."
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Client IP address is unavailable for Akismet check."
+msgstr "Client IP address is unavailable for Akismet check."
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Akismet returned invalid."
+msgstr "Akismet returned invalid."
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Akismet API key format is invalid."
+msgstr "Akismet API key format is invalid."

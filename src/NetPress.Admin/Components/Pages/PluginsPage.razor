@@ -119,7 +119,7 @@
           <td class="pg-plugins__desc">
             @if (!string.IsNullOrEmpty(row.Plugin.Manifest.Description))
             {
-              <p>@row.Plugin.Manifest.Description</p>
+              <p>@Admin.Localize(id, row.Plugin.Manifest.Description)</p>
             }
             <div class="pg-plugins__meta">@Meta(row)</div>
           </td>

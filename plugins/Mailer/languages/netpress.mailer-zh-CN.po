@@ -843,3 +843,67 @@ msgstr "收到此邮件说明您的发信通道配置正确，可以正常发送
 
 msgid "No mail connection is configured yet. Please add and enable a connection first."
 msgstr "当前未配置任何可用发信通道，请先添加并启用一个通道。"
+
+#: plugins/Mailer/plugin.json
+msgid "多通道邮件发送与管理插件：支持通用 SMTP 及 Resend、Postmark、Brevo、SendGrid、Mailgun、阿里云邮件推送，内置主备切换、发送日志、一键重发与即时测试。"
+msgstr "多通道邮件发送与管理插件：支持通用 SMTP 及 Resend、Postmark、Brevo、SendGrid、Mailgun、阿里云邮件推送，内置主备切换、发送日志、一键重发与即时测试。"
+
+#: plugins/Mailer/MailerPlugin.cs
+msgid "View mail delivery overview and logs"
+msgstr "查看邮件发送概览与日志"
+
+#: plugins/Mailer/MailerPlugin.cs
+msgid "Manage mail connections, settings, tests and resends"
+msgstr "管理发信通道、设置、测试与重发"
+
+#: plugins/Mailer/MailerTransport.cs
+msgid "尚未配置可用的发信通道。"
+msgstr "尚未配置可用的发信通道。"
+
+#: plugins/Mailer/MailerTransport.cs
+msgid "主通道（{0}）失败：{1}；备用通道（{2}）也失败：{3}"
+msgstr "主通道（{0}）失败：{1}；备用通道（{2}）也失败：{3}"
+
+#: plugins/Mailer/Providers/MailerHttpSender.cs
+msgid "发信请求超时（超过 {0} 秒）。"
+msgstr "发信请求超时（超过 {0} 秒）。"
+
+#: plugins/Mailer/Providers/MailerHttpSender.cs
+msgid "SMTP 服务器地址未配置。"
+msgstr "SMTP 服务器地址未配置。"
+
+#: plugins/Mailer/Providers/MailerHttpSender.cs
+msgid "邮件缺少发件人地址。"
+msgstr "邮件缺少发件人地址。"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "阿里云邮件推送"
+msgstr "阿里云邮件推送"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "不支持的发信服务商：{0}"
+msgstr "不支持的发信服务商：{0}"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "Mailgun 发信域名未配置。"
+msgstr "Mailgun 发信域名未配置。"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "阿里云 AccessKey ID 未配置。"
+msgstr "阿里云 AccessKey ID 未配置。"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "阿里云邮件推送 SingleSendMail 接口不支持抄送（Cc）或密送（Bcc），请改用支持完整收件人列表的通道或配置备用通道。"
+msgstr "阿里云邮件推送 SingleSendMail 接口不支持抄送（Cc）或密送（Bcc），请改用支持完整收件人列表的通道或配置备用通道。"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "{0} 密钥未配置或已失效，请在通道设置中重新保存。"
+msgstr "{0} 密钥未配置或已失效，请在通道设置中重新保存。"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "{0} 返回 HTTP {1}"
+msgstr "{0} 返回 HTTP {1}"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "{0} 返回 HTTP {1}：{2}"
+msgstr "{0} 返回 HTTP {1}：{2}"

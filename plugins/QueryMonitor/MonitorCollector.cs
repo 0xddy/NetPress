@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Localization;
 using NetPress.Diagnostics;
 
 namespace NetPress.Plugins.QueryMonitor;
@@ -28,15 +29,17 @@ internal sealed class MonitorCollector : IDisposable
     private const int SqlScanLimit = 8192;
 
     private readonly IHttpContextAccessor _http;
+    private readonly IStringLocalizer? _localizer;
     private readonly ActivityListener _activities;
     private readonly IDisposable _allListeners;
     private readonly object _subscriptionsLock = new();
     private readonly List<IDisposable> _subscriptions = [];
     private volatile bool _disposed;
 
-    public MonitorCollector(IHttpContextAccessor http, TimeProvider clock)
+    public MonitorCollector(IHttpContextAccessor http, TimeProvider clock, IStringLocalizerFactory? localizers = null)
     {
         _http = http;
+        _localizer = localizers?.Create(QueryMonitorPlugin.Id, string.Empty);
         Memory = new RequestMemorySampler(clock);
         _allListeners = DiagnosticListener.AllListeners.Subscribe(new Observer<DiagnosticListener>(SubscribeToCommands));
         _activities = new ActivityListener
@@ -176,7 +179,7 @@ internal sealed class MonitorCollector : IDisposable
         assembly.StartsWith("xunit", StringComparison.OrdinalIgnoreCase) ||
         assembly.StartsWith("testhost", StringComparison.OrdinalIgnoreCase);
 
-    private static void RecordEfSql(RequestTrace trace, CommandEventData data, TimeSpan duration, bool failed)
+    private void RecordEfSql(RequestTrace trace, CommandEventData data, TimeSpan duration, bool failed)
     {
         var contextType = data.Context?.GetType();
         var hook = NearestHook(Activity.Current);
@@ -188,10 +191,10 @@ internal sealed class MonitorCollector : IDisposable
         RecordSql(trace, data.Command.CommandType, data.Command.CommandText, provider, component, caller, duration, failed, "efCore");
     }
 
-    private static void RecordSql(RequestTrace trace, CommandType type, string commandText, string? provider, string component,
+    private void RecordSql(RequestTrace trace, CommandType type, string commandText, string? provider, string component,
         string caller, TimeSpan duration, bool failed, string source)
     {
-        var (verb, text) = SqlSummary(type, commandText, provider);
+        var (verb, text) = SqlSummary(type, commandText, provider, _localizer);
         trace.Add("sql", verb, Limit(component), Limit(caller), duration.TotalMilliseconds, failed, text,
             trace.Fingerprint(commandText), sqlSource: source);
     }
@@ -260,7 +263,7 @@ internal sealed class MonitorCollector : IDisposable
         }
     }
 
-    private static void RecordHttp(RequestTrace trace, Activity activity, bool failed)
+    private void RecordHttp(RequestTrace trace, Activity activity, bool failed)
     {
         var method = activity.GetTagItem("http.request.method") as string ?? "HTTP";
         var host = activity.GetTagItem("server.address") as string;
@@ -272,7 +275,7 @@ internal sealed class MonitorCollector : IDisposable
 
         var status = activity.GetTagItem("http.response.status_code") is int code ? code : (int?)null;
         var parentHook = NearestHook(activity.Parent);
-        trace.Add("http", Limit(method + " " + (host ?? "未知主机")),
+        trace.Add("http", Limit(method + " " + (host ?? L(_localizer, "未知主机"))),
             Limit(HookPlugin(parentHook) ?? "System.Net.Http"),
             Limit(HookHandler(parentHook) ?? "HttpClient"), activity.Duration.TotalMilliseconds,
             failed || status >= 400, status?.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -304,11 +307,11 @@ internal sealed class MonitorCollector : IDisposable
 
     private static string Limit(string value) => value.Length <= MetadataLimit ? value : value[..MetadataLimit];
 
-    private static (string Verb, string Text) SqlSummary(CommandType type, string text, string? provider)
+    private static (string Verb, string Text) SqlSummary(CommandType type, string text, string? provider, IStringLocalizer? localizer)
     {
         if (type != CommandType.Text)
         {
-            return ("SQL", "已隐藏非文本命令");
+            return ("SQL", L(localizer, "已隐藏非文本命令"));
         }
 
         var sql = text.AsSpan();
@@ -329,7 +332,7 @@ internal sealed class MonitorCollector : IDisposable
             {
                 // 非标准注释起始符无法跨提供程序安全重建，隐藏整条命令。
                 if (ch == '#' || (index + 2 < input.Length && !char.IsWhiteSpace(input[index + 2])))
-                    return ("SQL", "已隐藏包含方言注释的命令");
+                    return ("SQL", L(localizer, "已隐藏包含方言注释的命令"));
                 while (index < input.Length && input[index] is not ('\r' or '\n'))
                 {
                     index++;
@@ -352,13 +355,13 @@ internal sealed class MonitorCollector : IDisposable
 
                 if (index - start is < 1 or > 8 || (index < input.Length && IsWord(input[index])))
                 {
-                    return ("SQL", "已隐藏非数据查询命令");
+                    return ("SQL", L(localizer, "已隐藏非数据查询命令"));
                 }
 
                 verb = input[start..index].ToString().ToUpperInvariant();
                 if (verb is not ("SELECT" or "WITH" or "INSERT" or "UPDATE" or "DELETE" or "REPLACE" or "MERGE" or "VALUES"))
                 {
-                    return ("SQL", "已隐藏非数据查询命令");
+                    return ("SQL", L(localizer, "已隐藏非数据查询命令"));
                 }
 
                 hasVerb = true;
@@ -375,7 +378,7 @@ internal sealed class MonitorCollector : IDisposable
                 var end = ch == '[' ? ']' : ch;
                 if (!SkipQuoted(input, ref index, end))
                 {
-                    return (verb, "已隐藏包含未识别引号的命令");
+                    return (verb, L(localizer, "已隐藏包含未识别引号的命令"));
                 }
 
                 // SQLite/MySQL 的双引号也可能代表字符串。只保留明确的标识符位置。
@@ -393,7 +396,7 @@ internal sealed class MonitorCollector : IDisposable
                 // PostgreSQL 的美元引号可能包含任意正文。除纯数字占位符外，整条命令隐藏。
                 if (ch == '$' && (index + 1 == input.Length || !char.IsAsciiDigit(input[index + 1])))
                 {
-                    return (verb, "已隐藏包含美元引号的命令");
+                    return (verb, L(localizer, "已隐藏包含美元引号的命令"));
                 }
 
                 index++;
@@ -416,13 +419,13 @@ internal sealed class MonitorCollector : IDisposable
             }
             else
             {
-                return (verb, "已隐藏包含未识别字符的命令");
+                return (verb, L(localizer, "已隐藏包含未识别字符的命令"));
             }
         }
 
         if (!hasVerb)
         {
-            return ("SQL", "已隐藏非数据查询命令");
+            return ("SQL", L(localizer, "已隐藏非数据查询命令"));
         }
 
         if (index < sql.Length)
@@ -557,6 +560,9 @@ internal sealed class MonitorCollector : IDisposable
 
         _subscriptions.Clear();
     }
+
+    private static string L(IStringLocalizer? localizer, string key) =>
+        localizer is not null && localizer[key] is { ResourceNotFound: false } found ? found.Value : key;
 
     private sealed class Observer<T>(Action<T> onNext) : IObserver<T>
     {

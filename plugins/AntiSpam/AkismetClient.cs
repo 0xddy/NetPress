@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Microsoft.Extensions.Localization;
 
 namespace NetPress.Plugins.AntiSpam;
 
@@ -89,15 +90,17 @@ internal sealed class DefaultAkismetHttpSender : IAkismetHttpSender, IDisposable
 }
 
 /// <summary>Akismet v1.1 官方协议客户端（verify-key / comment-check / submit-spam / submit-ham）。</summary>
-internal sealed class AkismetClient(IAkismetHttpSender sender, AntiSpamSettingsStore settingsStore)
+internal sealed class AkismetClient(IAkismetHttpSender sender, AntiSpamSettingsStore settingsStore, IStringLocalizerFactory? localizers = null)
 {
+    private readonly IStringLocalizer? _localizer = localizers?.Create(AntiSpamIds.Plugin, "");
+
     /// <summary>验证 Akismet API Key 是否有效。</summary>
     public async Task<AkismetKeyCheckResult> VerifyKeyAsync(string apiKey, string blogUrl, CancellationToken cancellationToken = default)
     {
         var key = (apiKey ?? string.Empty).Trim();
         if (key.Length == 0)
         {
-            return new AkismetKeyCheckResult(false, "unconfigured", "Akismet API key is empty.");
+            return new AkismetKeyCheckResult(false, "unconfigured", L("Akismet API key is empty."));
         }
 
         var endpoint = BuildEndpoint(apiKey: null, "/1.1/verify-key");
@@ -112,16 +115,16 @@ internal sealed class AkismetClient(IAkismetHttpSender sender, AntiSpamSettingsS
             var resp = await sender.PostFormAsync(endpoint, form, cancellationToken);
             if (resp.StatusCode == (int)HttpStatusCode.OK && string.Equals(resp.Body, "valid", StringComparison.OrdinalIgnoreCase))
             {
-                return new AkismetKeyCheckResult(true, "valid", "Akismet API key verified.");
+                return new AkismetKeyCheckResult(true, "valid", L("Akismet API key verified."));
             }
 
             if (resp.StatusCode == (int)HttpStatusCode.OK && string.Equals(resp.Body, "invalid", StringComparison.OrdinalIgnoreCase))
             {
-                var detail = string.IsNullOrWhiteSpace(resp.DebugHelp) ? "Akismet rejected the API key." : resp.DebugHelp!;
+                var detail = string.IsNullOrWhiteSpace(resp.DebugHelp) ? L("Akismet rejected the API key.") : resp.DebugHelp!;
                 return new AkismetKeyCheckResult(false, "invalid", detail);
             }
 
-            return new AkismetKeyCheckResult(false, "error", $"Unexpected Akismet response ({resp.StatusCode}): {resp.DebugHelp ?? resp.Body}");
+            return new AkismetKeyCheckResult(false, "error", L("Unexpected Akismet response ({0}): {1}", resp.StatusCode, resp.DebugHelp ?? resp.Body));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -129,7 +132,7 @@ internal sealed class AkismetClient(IAkismetHttpSender sender, AntiSpamSettingsS
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or TimeoutException)
         {
-            return new AkismetKeyCheckResult(false, "error", $"Unable to reach Akismet: {ex.Message}");
+            return new AkismetKeyCheckResult(false, "error", L("Unable to reach Akismet: {0}", ex.Message));
         }
     }
 
@@ -145,12 +148,12 @@ internal sealed class AkismetClient(IAkismetHttpSender sender, AntiSpamSettingsS
         var key = (apiKey ?? string.Empty).Trim();
         if (key.Length == 0)
         {
-            return new AkismetCheckResult { Succeeded = false, InvalidKey = true, Error = "Akismet API key is not configured." };
+            return new AkismetCheckResult { Succeeded = false, InvalidKey = true, Error = L("Akismet API key is not configured.") };
         }
 
         if (string.IsNullOrWhiteSpace(snapshot.UserIp))
         {
-            return new AkismetCheckResult { Succeeded = false, Error = "Client IP address is unavailable for Akismet check." };
+            return new AkismetCheckResult { Succeeded = false, Error = L("Client IP address is unavailable for Akismet check.") };
         }
 
         var endpoint = BuildEndpoint(key, "/1.1/comment-check");
@@ -198,7 +201,7 @@ internal sealed class AkismetClient(IAkismetHttpSender sender, AntiSpamSettingsS
                     {
                         Succeeded = false,
                         InvalidKey = true,
-                        Error = string.IsNullOrWhiteSpace(resp.DebugHelp) ? "Akismet returned invalid." : resp.DebugHelp,
+                        Error = string.IsNullOrWhiteSpace(resp.DebugHelp) ? L("Akismet returned invalid.") : resp.DebugHelp,
                     };
                 }
 
@@ -370,5 +373,15 @@ internal sealed class AkismetClient(IAkismetHttpSender sender, AntiSpamSettingsS
     {
         var trimmed = (blogUrl ?? string.Empty).Trim();
         return trimmed.Length == 0 ? "https://localhost/" : trimmed;
+    }
+
+    private string L(string key, params object[] args)
+    {
+        if (_localizer is not null)
+        {
+            return args.Length == 0 ? _localizer[key].Value : _localizer[key, args].Value;
+        }
+
+        return args.Length == 0 ? key : string.Format(CultureInfo.InvariantCulture, key, args);
     }
 }

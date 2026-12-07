@@ -6,7 +6,7 @@
   "description": "多通道邮件发送与管理插件：支持通用 SMTP 及 Resend、Postmark、Brevo、SendGrid、Mailgun、阿里云邮件推送，内置主备切换、发送日志、一键重发与即时测试。",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.822.56" },
+  "requires": { "netpress": ">=1.0.0-preview.0.822.59" },
   "replaces": ["NetPress.Mail.IMailTransport"],
   "assembly": "NetPress.Plugins.Mailer.dll",
   "category": "tools"

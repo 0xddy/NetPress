@@ -7,7 +7,7 @@
 
 import { __, sprintf } from "@netpress/i18n";
 
-import { make } from "./util";
+import { closestFrom, make } from "./util";
 
 /** 挂载点上传给模块的 ctx（与后台的 AdminModuleContext 对齐）。 */
 export interface ModuleContext {
@@ -43,8 +43,15 @@ export interface AdminModule {
 export type Importer = (url: string) => Promise<AdminModule>;
 
 const MOUNT = '[data-np-mount="module"]';
+const SETTINGS_GROUP = "[data-np-settings-group]";
+const SETTINGS_TAB = '[data-np-settings-group] > .np-tabs > a.np-tabs__item[role="tab"]';
+
+function settingsGroupTabs(group: HTMLElement): HTMLAnchorElement[] {
+  return [...group.querySelectorAll<HTMLAnchorElement>(':scope > .np-tabs > a.np-tabs__item[role="tab"]')];
+}
 
 const mounted = new Map<HTMLElement, { unmount: Unmount | null }>();
+const groupLandings = new WeakMap<HTMLElement, { rootPath: string; initialTab: HTMLAnchorElement }>();
 
 /** 挂上了的标记：增强导航按服务端 HTML 同步后它会被拿掉，据此知道要重挂。 */
 const STAMP = "data-np-mounted";
@@ -55,14 +62,189 @@ let installed = false;
 export function init(): void {
   if (!installed) {
     installed = true;
+    document.addEventListener("click", onSettingsGroupClick);
+    document.addEventListener("keydown", onSettingsGroupKeyDown);
+    window.addEventListener("np:app-popstate", onSettingsGroupPopState);
     document.addEventListener("blazor:enhancedload", sweep);
     window.addEventListener("pagehide", (event) => {
       if (!event.persisted) unmountAll();
     });
   }
 
+  syncSettingsGroupTabIndexes();
   sweep();
   void mountModules();
+}
+
+function syncSettingsGroupTabIndexes(): void {
+  const currentPath = window.location.pathname.replace(/\/+$/, "");
+  for (const group of document.querySelectorAll<HTMLElement>(SETTINGS_GROUP)) {
+    const tabs = settingsGroupTabs(group);
+    let selectedTab: HTMLAnchorElement | undefined;
+    for (const tab of tabs) {
+      const selected = tab.getAttribute("aria-selected") === "true";
+      tab.tabIndex = selected ? 0 : -1;
+      if (selected && selectedTab === undefined) {
+        selectedTab = tab;
+      }
+    }
+    if (!groupLandings.has(group) && selectedTab !== undefined) {
+      groupLandings.set(group, { rootPath: currentPath, initialTab: selectedTab });
+    }
+  }
+}
+
+function onSettingsGroupClick(event: MouseEvent): void {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return;
+  }
+
+  const tab = closestFrom<HTMLAnchorElement>(event.target, SETTINGS_TAB);
+  if (tab === null) {
+    return;
+  }
+
+  const group = tab.closest<HTMLElement>(SETTINGS_GROUP);
+  if (group === null) {
+    return;
+  }
+
+  event.preventDefault();
+  activateSettingsTab(group, tab, { pushHistory: true });
+}
+
+function onSettingsGroupKeyDown(event: KeyboardEvent): void {
+  const tab = closestFrom<HTMLAnchorElement>(event.target, SETTINGS_TAB);
+  if (tab === null) {
+    return;
+  }
+
+  const tablist = tab.closest<HTMLElement>('[role="tablist"]');
+  const group = tab.closest<HTMLElement>(SETTINGS_GROUP);
+  if (tablist === null || group === null) {
+    return;
+  }
+
+  const tabs = settingsGroupTabs(group);
+  const index = tabs.indexOf(tab);
+  if (index < 0 || tabs.length === 0) {
+    return;
+  }
+
+  let nextIndex = index;
+  if (event.key === "ArrowRight") {
+    nextIndex = (index + 1) % tabs.length;
+  } else if (event.key === "ArrowLeft") {
+    nextIndex = (index - 1 + tabs.length) % tabs.length;
+  } else if (event.key === "Home") {
+    nextIndex = 0;
+  } else if (event.key === "End") {
+    nextIndex = tabs.length - 1;
+  } else {
+    return;
+  }
+
+  event.preventDefault();
+  const target = tabs[nextIndex];
+  if (target !== undefined) {
+    activateSettingsTab(group, target, { pushHistory: true });
+    target.focus();
+  }
+}
+
+function onSettingsGroupPopState(event: Event): void {
+  const group = document.querySelector<HTMLElement>(SETTINGS_GROUP);
+  if (group === null || !group.isConnected) {
+    return;
+  }
+
+  const currentPath = window.location.pathname.replace(/\/+$/, "");
+  const tabs = settingsGroupTabs(group);
+  let matched = tabs.find((tab) => {
+    try {
+      return new URL(tab.href, window.location.origin).pathname.replace(/\/+$/, "") === currentPath;
+    } catch {
+      return false;
+    }
+  });
+  if (matched === undefined) {
+    const groupUrl = (group.dataset["npSettingsGroupUrl"] ?? "").replace(/\/+$/, "");
+    if (groupUrl.length > 0 && currentPath === groupUrl) {
+      matched = tabs[0];
+    } else {
+      const landing = groupLandings.get(group);
+      if (landing !== undefined && currentPath === landing.rootPath) {
+        matched = landing.initialTab;
+      }
+    }
+  }
+  if (matched === undefined) {
+    return;
+  }
+
+  event.preventDefault();
+  activateSettingsTab(group, matched, { pushHistory: false });
+}
+
+function activateSettingsTab(
+  group: HTMLElement,
+  targetTab: HTMLAnchorElement,
+  { pushHistory }: { pushHistory: boolean },
+): void {
+  const tabs = settingsGroupTabs(group);
+  for (const tab of tabs) {
+    const selected = tab === targetTab;
+    tab.setAttribute("aria-selected", selected ? "true" : "false");
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected) {
+      tab.setAttribute("aria-current", "page");
+    } else {
+      tab.removeAttribute("aria-current");
+    }
+
+    const panelId = tab.getAttribute("aria-controls");
+    const panel = panelId !== null && panelId.length > 0 ? document.getElementById(panelId) : null;
+    if (panel !== null) {
+      panel.hidden = !selected;
+      if (selected) {
+        panel.setAttribute("tabindex", "0");
+      } else {
+        panel.removeAttribute("tabindex");
+      }
+    }
+  }
+
+  if (pushHistory) {
+    try {
+      const targetUrl = new URL(targetTab.href, window.location.origin);
+      const next = `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`;
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (next !== current) {
+        window.history.pushState({ npSettingsGroupTab: targetUrl.pathname }, "", next);
+      }
+    } catch {
+      // 无效地址时忽略历史同步
+    }
+  }
+
+  const activePanelId = targetTab.getAttribute("aria-controls");
+  const activePanel = activePanelId !== null && activePanelId.length > 0 ? document.getElementById(activePanelId) : null;
+  if (activePanel !== null) {
+    const lazyMount = activePanel.querySelector<HTMLElement>('[data-np-mount="module-lazy"]');
+    if (lazyMount !== null) {
+      lazyMount.setAttribute("data-np-mount", "module");
+      void mountModules();
+    }
+
+    activePanel.dispatchEvent(new CustomEvent("np:tab-activated", { bubbles: true }));
+  }
 }
 
 /** 把页面上还没挂的挂载点都挂起来。 */

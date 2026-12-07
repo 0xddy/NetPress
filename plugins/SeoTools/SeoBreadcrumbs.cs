@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Liquid;
@@ -12,7 +13,8 @@ namespace NetPress.Plugins.SeoTools;
 internal sealed record SeoCrumb(string Name, string Url);
 
 /// <summary>可见路径与 JSON-LD 共用同一份面包屑。</summary>
-internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalinkRouter router, IContentStore contents, ITermStore terms)
+internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalinkRouter router, IContentStore contents, ITermStore terms,
+    IStringLocalizerFactory? localizers = null)
 {
     public async Task<IReadOnlyList<SeoCrumb>> ForAsync(SeoPage page, SeoSettings settings, CancellationToken cancellationToken)
     {
@@ -20,7 +22,8 @@ internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalink
         if (page.Preview || page.Home || page.Content is { IsProtected: true } or { IsPublished: false })
             return [];
 
-        var home = new SeoCrumb(SeoText.Plain(settings.BreadcrumbHome) ?? (site.Locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "首页" : "Home"), site.Absolute(router.FrontPage()));
+        var localizer = localizers?.Create(SeoToolsPlugin.Id, string.Empty);
+        var home = new SeoCrumb(SeoText.Plain(settings.BreadcrumbHome) ?? Localize(localizer, "Home", site.Locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "首页" : "Home"), site.Absolute(router.FrontPage()));
         var trail = new List<SeoCrumb> { home };
         if (page.Content is { } content)
             await ContentParentsAsync(content, settings, site, trail, cancellationToken);
@@ -32,7 +35,7 @@ internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalink
         if (page.NotFound)
         {
             name = SeoText.Plain(settings.BreadcrumbNotFound)
-                ?? (site.Locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "未找到页面" : "Page not found");
+                ?? Localize(localizer, "Page not found", site.Locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "未找到页面" : "Page not found");
         }
         else if (page.Search && SeoText.Plain(settings.BreadcrumbSearchPrefix) is { } search)
         {
@@ -102,8 +105,9 @@ internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalink
         if (crumbs.Count == 0)
             return "";
 
-        var label = sites.Current.Locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "面包屑" : "Breadcrumbs";
-        var html = new StringBuilder("<nav").Append(wrapper).Append(" aria-label=\"").Append(label).Append("\">");
+        var localizer = localizers?.Create(SeoToolsPlugin.Id, string.Empty);
+        var label = Localize(localizer, "Breadcrumbs", sites.Current.Locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "面包屑" : "Breadcrumbs");
+        var html = new StringBuilder("<nav").Append(wrapper).Append(" aria-label=\"").Append(Html.Escape(label)).Append("\">");
         if (SeoText.Plain(settings.BreadcrumbPrefix) is { } prefix)
         {
             html.Append("<span class=\"np-seo-trail-prefix\">").Append(Html.Escape(prefix)).Append("</span> ");
@@ -123,4 +127,7 @@ internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalink
         }
         return html.Append("</ol></nav>").ToString();
     }
+
+    private static string Localize(IStringLocalizer? localizer, string key, string fallback) =>
+        localizer is not null && localizer[key] is { ResourceNotFound: false } found ? found.Value : fallback;
 }

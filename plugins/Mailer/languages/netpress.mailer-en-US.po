@@ -843,3 +843,67 @@ msgstr "Receiving this message confirms that your mail channel is configured cor
 
 msgid "No mail connection is configured yet. Please add and enable a connection first."
 msgstr "No mail connection is configured yet. Please add and enable a connection first."
+
+#: plugins/Mailer/plugin.json
+msgid "多通道邮件发送与管理插件：支持通用 SMTP 及 Resend、Postmark、Brevo、SendGrid、Mailgun、阿里云邮件推送，内置主备切换、发送日志、一键重发与即时测试。"
+msgstr "Multi-channel mail delivery plugin supporting SMTP, Resend, Postmark, Brevo, SendGrid, Mailgun, and Aliyun DirectMail with primary/fallback failover, delivery logs, resend, and live testing."
+
+#: plugins/Mailer/MailerPlugin.cs
+msgid "View mail delivery overview and logs"
+msgstr "View mail delivery overview and logs"
+
+#: plugins/Mailer/MailerPlugin.cs
+msgid "Manage mail connections, settings, tests and resends"
+msgstr "Manage mail connections, settings, tests and resends"
+
+#: plugins/Mailer/MailerTransport.cs
+msgid "尚未配置可用的发信通道。"
+msgstr "No usable mail delivery channel is configured."
+
+#: plugins/Mailer/MailerTransport.cs
+msgid "主通道（{0}）失败：{1}；备用通道（{2}）也失败：{3}"
+msgstr "Primary channel ({0}) failed: {1}; fallback channel ({2}) also failed: {3}"
+
+#: plugins/Mailer/Providers/MailerHttpSender.cs
+msgid "发信请求超时（超过 {0} 秒）。"
+msgstr "Mail delivery request timed out (exceeded {0} s)."
+
+#: plugins/Mailer/Providers/MailerHttpSender.cs
+msgid "SMTP 服务器地址未配置。"
+msgstr "SMTP host is not configured."
+
+#: plugins/Mailer/Providers/MailerHttpSender.cs
+msgid "邮件缺少发件人地址。"
+msgstr "Mail message is missing a From address."
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "阿里云邮件推送"
+msgstr "Aliyun DirectMail"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "不支持的发信服务商：{0}"
+msgstr "Unsupported mail provider: {0}"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "Mailgun 发信域名未配置。"
+msgstr "Mailgun sending domain is not configured."
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "阿里云 AccessKey ID 未配置。"
+msgstr "Aliyun AccessKey ID is not configured."
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "阿里云邮件推送 SingleSendMail 接口不支持抄送（Cc）或密送（Bcc），请改用支持完整收件人列表的通道或配置备用通道。"
+msgstr "Aliyun DirectMail SingleSendMail does not support Cc or Bcc recipients; use a provider with full recipient support or configure a fallback channel."
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "{0} 密钥未配置或已失效，请在通道设置中重新保存。"
+msgstr "{0} secret is missing or invalid; please re-save it in connection settings."
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "{0} 返回 HTTP {1}"
+msgstr "{0} returned HTTP {1}"
+
+#: plugins/Mailer/Providers/MailerProviders.cs
+msgid "{0} 返回 HTTP {1}：{2}"
+msgstr "{0} returned HTTP {1}: {2}"

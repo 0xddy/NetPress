@@ -28,6 +28,7 @@ export default function mount(el, ctx) {
   const description = form.elements.namedItem("description");
   const title = field("seo_title");
   const meta = field("seo_description");
+  const keywords = field("seo_keywords");
   const keyphrase = field("seo_focus_keyphrase");
   const index = field("seo_index");
   const lifetime = new AbortController();
@@ -58,8 +59,9 @@ export default function mount(el, ctx) {
   const slugRow = node("div", { class: "np-field" }, node("label", { class: "np-label", htmlFor: editorSlug.id }, t("Slug")), editorSlug);
   const titleSlot = node("div", { class: "np-fields" });
   const metaSlot = node("div", { class: "np-fields" });
-  groups.push([titleSlot, ["seo_title"]], [metaSlot, ["seo_description"]]);
-  const search = disclosure(t("Search appearance"), [devices, preview, warning, status, titleSlot, slugRow, metaSlot], true);
+  const keywordsSlot = node("div", { class: "np-fields" });
+  groups.push([titleSlot, ["seo_title"]], [metaSlot, ["seo_description"]], [features.metaKeywords ? keywordsSlot : null, ["seo_keywords"]]);
+  const search = disclosure(t("Search appearance"), [devices, preview, warning, status, titleSlot, slugRow, metaSlot, ...(features.metaKeywords ? [keywordsSlot] : [])], true);
   const seoOutput = node("div", { "data-term-seo-analysis": "" });
   const readabilityOutput = node("div", { "data-term-readability": "" });
   const inclusiveOutput = node("div", { "data-term-inclusive": "" });
@@ -120,6 +122,7 @@ export default function mount(el, ctx) {
   if (errorTab) selectTab(errorTab);
   addVariables(title, titleSlot);
   addVariables(meta, metaSlot);
+  if (features.metaKeywords) addVariables(keywords, keywordsSlot);
 
   function render(result) {
     resultTitle.textContent = result.title;

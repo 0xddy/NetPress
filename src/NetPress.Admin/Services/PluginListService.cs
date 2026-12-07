@@ -245,7 +245,9 @@ public sealed class PluginListService(
         {
             shown = shown.Where(r => r.Plugin.Id.Contains(search, StringComparison.OrdinalIgnoreCase)
                 || r.Plugin.Manifest.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
-                || (r.Plugin.Manifest.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
+                || (r.Plugin.Manifest.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (!string.IsNullOrEmpty(r.Plugin.Manifest.Description)
+                    && admin.Localize(r.Plugin.Id, r.Plugin.Manifest.Description).Contains(search, StringComparison.OrdinalIgnoreCase)));
         }
 
         (string, string, IReadOnlyList<string>)? disableBlocked = null;

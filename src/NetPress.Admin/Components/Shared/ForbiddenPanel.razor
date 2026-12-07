@@ -1,5 +1,7 @@
 @* 没有权限（照 WordPress wp_die 的「抱歉，您不能访问此页面。」）：页面标题由调用方给，这里是白框里的一段说明；没有按钮。 *@
+@using Microsoft.Extensions.Localization
 @inject ICapabilityRegistry Capabilities
+@inject IStringLocalizerFactory Localizers
 <div class="pg-die" role="alert">
   <p>@T["ForbiddenPanel.SorryYouDoNotHavePermissionToOpenThisPage"].Value@if (Required.Count > 0)
     {
@@ -12,5 +14,5 @@
     [Parameter]
     public IReadOnlyList<string> Required { get; set; } = [];
 
-    private string Describe(string capability) => Capabilities.Find(capability)?.Description is { Length: > 0 } ? Capabilities.GetDescription(capability, T) : capability;
+    private string Describe(string capability) => Capabilities.Find(capability)?.Description is { Length: > 0 } ? AdminContext.DescribeCapability(Capabilities, Localizers, capability, T) : capability;
 }

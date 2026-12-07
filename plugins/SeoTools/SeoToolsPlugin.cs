@@ -197,6 +197,7 @@ public sealed class SeoToolsPlugin : Plugin
     private static void RegisterList(AdminListBuilder list)
     {
         list.Column(SeoFields.Title, "SEO title", hidden: true)
+            .Column(SeoFields.Keywords, "Meta keywords", hidden: true)
             .Column(SeoFields.Keyphrase, "Focus keyphrase", hidden: true)
             .Computed("seo-score", "SEO score", static cell => ScoreCellAsync(cell, readability: false))
             .Computed("seo-readability", "Readability score", static cell => ScoreCellAsync(cell, readability: true))
@@ -527,9 +528,11 @@ public sealed class SeoToolsPlugin : Plugin
 
         var services = context.Services;
         var settings = await services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
+        var localizer = services.GetService<IStringLocalizerFactory>()?.Create(Id, "");
         if (SeoFields.Advanced.Any(name => Changed(fields, before, name)) && !await CanEditAdvancedAsync(context, settings))
         {
-            result.Veto("You do not have permission to edit advanced SEO metadata.");
+            const string key = "You do not have permission to edit advanced SEO metadata.";
+            result.Veto(localizer is not null && localizer[key] is { ResourceNotFound: false } found ? found.Value : key);
             return;
         }
 
@@ -537,7 +540,10 @@ public sealed class SeoToolsPlugin : Plugin
         foreach (var key in new[] { SeoFields.Canonical, SeoFields.OpenGraphImage, SeoFields.TwitterImage })
         {
             if (Changed(fields, before, key) && fields.GetText(key) is { Length: > 0 } url && SeoText.Url(site, url) is null)
-                result.Veto("Enter a valid HTTP, HTTPS or site-relative URL in the SEO panel.");
+            {
+                const string messageKey = "Enter a valid HTTP, HTTPS or site-relative URL in the SEO panel.";
+                result.Veto(localizer is not null && localizer[messageKey] is { ResourceNotFound: false } found ? found.Value : messageKey);
+            }
         }
     }
 

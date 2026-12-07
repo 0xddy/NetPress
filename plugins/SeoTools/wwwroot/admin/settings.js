@@ -40,6 +40,7 @@ function fields(target) {
 
 function siteFeatures(settings) {
   settings.features.textLinkCounter ??= true;
+  settings.features.metaKeywords ??= false;
   const features = fields(settings.features);
   const groups = [
     [t("Writing"), [
@@ -50,6 +51,7 @@ function siteFeatures(settings) {
     [t("Site output"), [
       ["openGraph", t("Open Graph metadata"), t("Add sharing titles, descriptions and images for platforms that use Open Graph.")],
       ["twitter", t("X card metadata"), t("Add metadata for previews of links shared on X.")],
+      ["metaKeywords", t("Meta keywords"), t("Output a <meta name=\"keywords\"> tag on indexable public pages.")],
       ["schema", t("Structured data"), t("Describe the site, its representative and its content using Schema.org.")],
       ["schemaAggregation", t("Schema aggregation endpoint"), t("Publish a Schema map and make the site’s public structured data available to consumers such as NLWeb.")],
       ["sitemap", t("XML sitemaps"), t("Publish a sitemap for content that search engines may index.")],
@@ -101,7 +103,7 @@ function verification(settings) {
 function defaultRule(type = "", taxonomy = false) {
   return {
     title: taxonomy ? "%%term_title%% %%page%% %%sep%% %%sitename%%" : defaultTitle,
-    description: "", index: type !== "post-format" && type !== "post_format", controls: true,
+    description: "", keywords: "", index: type !== "post-format" && type !== "post_format", controls: true,
     pageType: taxonomy ? "CollectionPage" : "WebPage", articleType: type === "post" && !taxonomy ? "Article" : "None",
     socialTitle: "", socialDescription: "", socialImage: "",
   };
@@ -115,7 +117,9 @@ function appearance(rule, { extra, contentType = false } = {}) {
     card(t("Search appearance"), extra,
       f.toggle("index", t("Show in search results"), t("Allow search engines to index URLs by default.")),
       f.text("title", t("SEO title template"), titleHelp, 1000),
-      f.textArea("description", t("Meta description template"), variables, 1000)),
+      f.textArea("description", t("Meta description template"), variables, 1000),
+      f.text("keywords", t("Meta keywords template"),
+        t("Separate keywords with commas. Supports template variables such as %%title%%, %%primary_category%% and %%tags%%. Used only when Meta keywords output is enabled."), 1000)),
     card(t("Social appearance"),
       f.text("socialTitle", t("Social title template"), t("Leave empty to use the resolved SEO title."), 300),
       f.textArea("socialDescription", t("Social description template"), t("Leave empty to use the resolved description."), 1000),
@@ -333,70 +337,99 @@ export async function settingsPage(app) {
   app.data.settings = await app.request("/settings");
   const root = node("div", { class: "seo-sidebar-layout" });
   const status = statusHost();
-  const section = app.url.searchParams.get("section") ?? "features";
-  const targetField = app.url.searchParams.get("field");
+  const pane = node("div", { class: "seo-stack" });
+  let section = app.url.searchParams.get("section") ?? "features";
+  let targetField = app.url.searchParams.get("field");
   let activePanel;
+  let search;
+  let noResults;
+  let matches;
+  let navigation;
+  let index;
+  app.signal.addEventListener("abort", () => activePanel?.abort(), { once: true });
 
-  function render(saved = false) {
-    activePanel?.abort();
-    activePanel = new AbortController();
-    const draft = structuredClone(app.data.settings);
-    const groups = sectionGroups(app, draft);
-    const [active, title, content, readOnly = false] = groups.flatMap(([, items]) => items).find(([id]) => id === section) ?? groups[0][1][0];
-    const navigation = node("nav", { class: "seo-side-nav", "aria-label": t("SEO settings sections") },
+  function buildSidebar() {
+    const groups = sectionGroups(app, structuredClone(app.data.settings));
+    navigation = node("nav", { class: "seo-side-nav", "aria-label": t("SEO settings sections") },
       groups.map(([label, items]) => node("div", {},
         subNavHeading(label),
         node("ul", {}, items.map(([id, name]) => node("li", {},
-          link(name, sectionUrl(id), { "aria-current": id === active ? "page" : null })))))));
-    const search = input("sections", "", { type: "search", placeholder: t("Find a setting") });
+          link(name, sectionUrl(id), { "data-seo-section": id, "aria-current": id === section ? "page" : null })))))));
+    search = input("sections", "", { type: "search", placeholder: t("Find a setting") });
     const searchLabel = node("label", { class: "np-sr", htmlFor: search.id }, t("Find a setting"));
-    const noResults = node("p", { class: "np-help", hidden: true }, t("No settings match your search."));
-    const matches = node("ul", { class: "seo-setting-results", hidden: true });
+    noResults = node("p", { class: "np-help", hidden: true }, t("No settings match your search."));
+    matches = node("ul", { class: "seo-setting-results", hidden: true });
     navigation.append(matches);
-    let index;
     search.addEventListener("input", () => {
       const searchText = search.value.trim().toLocaleLowerCase();
-      const groups = [...navigation.children].filter((group) => group !== matches);
-      for (const group of groups) {
+      const navGroups = [...navigation.children].filter((group) => group !== matches);
+      for (const group of navGroups) {
         for (const item of group.querySelectorAll("li")) item.hidden = !item.textContent.toLocaleLowerCase().includes(searchText);
         group.hidden = !group.querySelector("li:not([hidden])");
       }
       if (searchText) index ??= searchableFields(app, app.data.settings);
       const results = searchText ? index.filter(({ label }) => label.toLocaleLowerCase().includes(searchText)) : [];
-      matches.replaceChildren(...results.map(({ section, title, name, label }) => node("li", {},
-        node("a", { href: sectionUrl(section, name), "data-enhance-nav": "false" }, label, node("small", {}, title)))));
+      matches.replaceChildren(...results.map(({ section: sId, title, name, label }) => node("li", {},
+        node("a", { href: sectionUrl(sId, name), "data-enhance-nav": "false" }, label, node("small", {}, title)))));
       matches.hidden = !results.length;
-      noResults.hidden = !searchText || results.length > 0 || groups.some((group) => !group.hidden);
+      noResults.hidden = !searchText || results.length > 0 || navGroups.some((group) => !group.hidden);
     });
-    let panel = content(activePanel.signal);
+    return node("aside", { class: "seo-sidebar" }, searchLabel, search, navigation, noResults);
+  }
+
+  function syncNavCurrent(activeId) {
+    for (const anchor of navigation.querySelectorAll("a[data-seo-section]")) {
+      if (anchor.dataset.seoSection === activeId) anchor.setAttribute("aria-current", "page");
+      else anchor.removeAttribute("aria-current");
+    }
+  }
+
+  function renderPanel({ saved = false } = {}) {
+    activePanel?.abort();
+    activePanel = new AbortController();
+    const draft = structuredClone(app.data.settings);
+    const groups = sectionGroups(app, draft);
+    const [active, title, content, readOnly = false] = groups.flatMap(([, items]) => items).find(([id]) => id === section) ?? groups[0][1][0];
+    syncNavCurrent(active);
+    let panel = content(AbortSignal.any([app.signal, activePanel.signal]));
     if (!readOnly) {
-      const controls = node("fieldset", { class: "seo-form-fields" }, panel, row(submit(t("Save changes"))));
+      const saveBar = node("div", { class: "np-savebar np-savebar--static" },
+        node("span", { class: "np-savebar__status" }),
+        node("div", { class: "np-savebar__actions" }, submit(t("Save changes"))));
+      const controls = node("fieldset", { class: "seo-form-fields" }, panel, saveBar);
       const form = node("form", {}, controls);
       bindForm(app, form, status, async () => {
         controls.disabled = true;
         try {
           await app.saveSettings(draft);
-          if (!app.disposed) render(true);
+          if (!app.disposed) renderPanel({ saved: true });
         } finally { controls.disabled = false; }
       });
       panel = form;
     }
     if (saved) status.replaceChildren(notice(t("Settings saved."), "success"));
-    root.replaceChildren(node("aside", { class: "seo-sidebar" }, searchLabel, search, navigation, noResults),
-      stack(heading(title), status, panel));
+    else status.replaceChildren();
+    pane.replaceChildren(heading(title), status, panel);
     if (saved) {
       status.tabIndex = -1;
       status.focus({ preventScroll: true });
     } else if (targetField) {
+      const fieldToFocus = targetField;
       requestAnimationFrame(() => {
-        const controls = root.querySelectorAll(".seo-form-fields [name]");
-        const control = [...controls].find((item) => item.name === targetField && !item.closest("[hidden]"));
+        const controls = pane.querySelectorAll(".seo-form-fields [name]");
+        const control = [...controls].find((item) => item.name === fieldToFocus && !item.closest("[hidden]"));
         control?.focus();
       });
     }
   }
 
-  render();
+  root.replaceChildren(buildSidebar(), pane);
+  renderPanel();
+  app.onRouteUpdate?.((nextUrl) => {
+    section = nextUrl.searchParams.get("section") ?? "features";
+    targetField = nextUrl.searchParams.get("field");
+    renderPanel();
+  });
   return root;
 }
 

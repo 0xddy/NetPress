@@ -1,6 +1,7 @@
 using System.Net;
 using MailKit.Net.Smtp;
 using MailKit.Security;
+using Microsoft.Extensions.Localization;
 using MimeKit;
 using NetPress.Mail;
 
@@ -69,9 +70,11 @@ public sealed record MailerHttpResponse(HttpStatusCode StatusCode, string Body, 
 public sealed class DefaultMailerHttpSender : IMailerHttpSender, IDisposable
 {
     private readonly HttpClient _client;
+    private readonly IStringLocalizer? _localizer;
 
-    public DefaultMailerHttpSender()
+    public DefaultMailerHttpSender(IStringLocalizerFactory? localizers = null)
     {
+        _localizer = localizers?.Create(MailerIds.Plugin, "");
         var handler = new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
@@ -105,7 +108,10 @@ public sealed class DefaultMailerHttpSender : IMailerHttpSender, IDisposable
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"发信请求超时（超过 {timeout.TotalSeconds:0.#} 秒）。", ex);
+            const string key = "发信请求超时（超过 {0} 秒）。";
+            var seconds = timeout.TotalSeconds.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            var message = _localizer is not null ? _localizer[key, seconds].Value : string.Format(System.Globalization.CultureInfo.InvariantCulture, key, seconds);
+            throw new TimeoutException(message, ex);
         }
     }
 
@@ -119,19 +125,22 @@ public interface IMailerSmtpSender
 }
 
 /// <summary>基于 MailKit 的通用 SMTP 发信实现（使用显式 SMTP 信封，防止自定义头篡改收发件人）。</summary>
-public sealed class MailKitSmtpSender : IMailerSmtpSender
+public sealed class MailKitSmtpSender(IStringLocalizerFactory? localizers = null) : IMailerSmtpSender
 {
+    private readonly IStringLocalizer? _localizer = localizers?.Create(MailerIds.Plugin, "");
+
     public async Task<string?> SendAsync(MailerConnection connection, string? password, MailMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(message);
         if (string.IsNullOrWhiteSpace(connection.SmtpHost))
         {
-            throw new InvalidOperationException("SMTP 服务器地址未配置。");
+            const string key = "SMTP 服务器地址未配置。";
+            throw new InvalidOperationException(_localizer is not null ? _localizer[key].Value : key);
         }
 
         var mime = BuildMime(message);
-        var (sender, recipients) = BuildEnvelope(message);
+        var (sender, recipients) = BuildEnvelope(message, _localizer);
         using var client = new SmtpClient
         {
             Timeout = Math.Clamp(connection.TimeoutSeconds, 3, 60) * 1000,
@@ -213,11 +222,12 @@ public sealed class MailKitSmtpSender : IMailerSmtpSender
         return mime;
     }
 
-    internal static (MailboxAddress Sender, List<MailboxAddress> Recipients) BuildEnvelope(MailMessage message)
+    internal static (MailboxAddress Sender, List<MailboxAddress> Recipients) BuildEnvelope(MailMessage message, IStringLocalizer? localizer = null)
     {
+        const string missingSenderKey = "邮件缺少发件人地址。";
         var sender = message.From is { } from
             ? ToMailbox(from)
-            : throw new InvalidOperationException("邮件缺少发件人地址。");
+            : throw new InvalidOperationException(localizer is not null ? localizer[missingSenderKey].Value : missingSenderKey);
         var recipients = new List<MailboxAddress>(message.To.Count + (message.Cc?.Count ?? 0) + (message.Bcc?.Count ?? 0));
         foreach (var to in message.To)
         {

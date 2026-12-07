@@ -109,7 +109,9 @@ export default function mount(el, ctx) {
   const noticeHost = node("div", "np-admin-status wm-status");
   const tabBar = node("nav", "np-tabs np-tabs--line wm-tabs");
   tabBar.setAttribute("role", "tablist");
+  tabBar.setAttribute("aria-label", t("Web Monitor sections"));
   const panelHost = node("div", "np-admin-stack");
+  panelHost.setAttribute("role", "tabpanel");
 
   root.append(tabBar, noticeHost, panelHost);
   el.replaceChildren(root);
@@ -134,8 +136,12 @@ export default function mount(el, ctx) {
     for (const [key, label] of defs) {
       const btn = node("button", `np-tabs__item${activeTab === key ? " is-current" : ""}`, label);
       btn.type = "button";
+      btn.id = `wm-tab-${key}`;
+      btn.dataset.tab = key;
       btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-controls", "wm-tabpanel");
       btn.setAttribute("aria-selected", activeTab === key ? "true" : "false");
+      btn.tabIndex = activeTab === key ? 0 : -1;
       btn.addEventListener("click", () => {
         activeTab = key;
         noticeHost.replaceChildren();
@@ -144,7 +150,28 @@ export default function mount(el, ctx) {
       });
       tabBar.append(btn);
     }
+    panelHost.id = "wm-tabpanel";
+    panelHost.setAttribute("aria-labelledby", `wm-tab-${activeTab}`);
   }
+
+  tabBar.addEventListener("keydown", (event) => {
+    const tabs = [...tabBar.querySelectorAll('[role="tab"]')];
+    const idx = tabs.indexOf(event.target);
+    if (idx < 0 || tabs.length === 0) return;
+    let next = idx;
+    if (event.key === "ArrowRight") next = (idx + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    const target = tabs[next];
+    activeTab = target.dataset.tab || "settings";
+    noticeHost.replaceChildren();
+    renderTabs();
+    renderActivePanel();
+    tabBar.querySelector(`[data-tab="${activeTab}"]`)?.focus();
+  });
 
   function renderSettings() {
     if (!data) return;

@@ -94,6 +94,7 @@ internal sealed class SeoAuthorProfile
     public DateTimeOffset? UpdatedAt { get; set; }
     public string Title { get; set; } = "";
     public string Description { get; set; } = "";
+    public string Keywords { get; set; } = "";
     public bool NoIndex { get; set; }
     public string Pronouns { get; set; } = "";
     public string[] Profiles { get; set; } = [];

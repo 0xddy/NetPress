@@ -43,6 +43,7 @@ internal sealed class SeoTransfer(
     {
         ["title"] = SeoFields.Title,
         ["metadesc"] = SeoFields.Description,
+        ["metakeywords"] = SeoFields.Keywords,
         ["focuskw"] = SeoFields.Keyphrase,
         ["meta-robots-noindex"] = SeoFields.Index,
         ["meta-robots-nofollow"] = SeoFields.Follow,
@@ -272,6 +273,7 @@ internal sealed class SeoTransfer(
         if (ini.Read(titles, "post_types-post-maintax") is { } taxonomy)
             next.BreadcrumbTaxonomy = taxonomy switch { "0" => "", "post_tag" => "tag", _ => taxonomy };
 
+        next.Features.MetaKeywords = ini.Flag(titles, "usemetakeywords") ?? next.Features.MetaKeywords;
         next.RssBefore = ini.Read(titles, "rssbefore") ?? next.RssBefore;
         next.RssAfter = ini.Read(titles, "rssafter") ?? next.RssAfter;
         if (ini.Flag(titles, "disable-author") is { } hideAuthor)
@@ -301,6 +303,7 @@ internal sealed class SeoTransfer(
         const string group = "wpseo_titles";
         var title = ini.Read(group, "title-" + suffix);
         var description = ini.Read(group, "metadesc-" + suffix);
+        var keywords = ini.Read(group, "metakey-" + suffix);
         var excluded = ini.Flag(group, "noindex-" + suffix);
         var controls = controlsKey is null ? null : ini.Flag(group, controlsKey);
         var pageType = ini.Option(group, "schema-page-type-" + suffix, SeoFields.Pages);
@@ -311,6 +314,7 @@ internal sealed class SeoTransfer(
 
         rule.Title = title ?? rule.Title;
         rule.Description = description ?? rule.Description;
+        rule.Keywords = keywords ?? rule.Keywords;
         rule.Index = excluded is null ? rule.Index : !excluded.Value;
         rule.Controls = controls ?? rule.Controls;
         rule.PageType = pageType ?? rule.PageType;
@@ -319,7 +323,7 @@ internal sealed class SeoTransfer(
         rule.SocialDescription = socialDescription ?? rule.SocialDescription;
         rule.SocialImage = socialImage ?? rule.SocialImage;
 
-        return title is not null || description is not null || excluded is not null || controls is not null
+        return title is not null || description is not null || keywords is not null || excluded is not null || controls is not null
             || pageType is not null || articleType is not null || socialTitle is not null || socialDescription is not null || socialImage is not null;
     }
 

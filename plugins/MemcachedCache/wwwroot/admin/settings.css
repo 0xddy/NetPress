@@ -1,5 +1,16 @@
-.memcached-cache-settings { max-inline-size: 48rem; }
+.memcached-cache-settings .np-settings { margin-top: 0; }
+.memcached-cache-settings .np-settings__row {
+  grid-template-columns: 220px minmax(0, 1fr);
+  column-gap: var(--npa-sp-8);
+}
+.memcached-cache-settings .np-settings__label { padding: 18px 0; }
+.memcached-cache-settings .np-settings__control { padding: 14px 0; }
 .memcached-cache-settings [hidden] { display: none; }
-.memcached-cache-settings #memcached-cache-feedback { margin-block-end: 12px; }
-.memcached-cache-settings .memcached-cache-settings__enabled { margin-block: 12px 20px; }
-.memcached-cache-settings #memcached-cache-port { width: 8em; }
+.memcached-cache-settings__retry { display: flex; align-items: center; }
+.memcached-cache-settings #memcached-cache-port { width: 9rem; max-width: 100%; }
+
+@media (max-width: 782px) {
+  .memcached-cache-settings .np-settings__row { grid-template-columns: minmax(0, 1fr); }
+  .memcached-cache-settings .np-settings__label { padding: 10px 0 0; }
+  .memcached-cache-settings .np-settings__control { padding: 6px 0 14px; }
+}

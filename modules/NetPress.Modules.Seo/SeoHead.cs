@@ -4,9 +4,12 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Hooks;
+using NetPress.Localization;
 using NetPress.Media;
+using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
@@ -21,9 +24,10 @@ internal static partial class SeoHead
 
     /// <summary>生成片段（每个标签一行）。</summary>
     /// <param name="request">当前请求。</param>
+    /// <param name="defaults">前置钩子微调后的页面默认元数据。</param>
     /// <param name="context">钩子上下文（请求作用域的服务）。</param>
     /// <returns>HTML。</returns>
-    public static async ValueTask<string> BuildAsync(IRequestContext request, HookContext context)
+    public static async ValueTask<string> BuildAsync(IRequestContext request, PageMetadata defaults, HookContext context)
     {
         var services = context.Services;
         var cancellationToken = context.CancellationToken;
@@ -47,7 +51,7 @@ internal static partial class SeoHead
             return html.ToString();
         }
 
-        var facts = await DescribeAsync(request, site, settings, router, services, cancellationToken);
+        var facts = await DescribeAsync(request, defaults, site, settings, router, services, cancellationToken);
         if (settings.OpenGraph)
         {
             Meta(html, "property", "og:site_name", site.Name);
@@ -111,12 +115,26 @@ internal static partial class SeoHead
     private static async ValueTask<bool> VisibleAsync(IServiceProvider services, CancellationToken cancellationToken)
         => services.GetService<ISiteOptions>() is not { } options || (await options.ReadingAsync(cancellationToken)).SearchEngineVisible;
 
-    private static async Task<PageFacts> DescribeAsync(IRequestContext request, SiteInfo site, SeoSettings settings, IPermalinkRouter router, IServiceProvider services, CancellationToken cancellationToken)
+    private static string ResolvedUrl(string? defaultCanonical, string fallback) =>
+        string.IsNullOrWhiteSpace(defaultCanonical) ? fallback : defaultCanonical.Trim();
+
+    private static string? CleanTitle(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static string ResolvedTitle(string? defaultTitle, string fallback, string untouchedTitle)
+    {
+        var normalized = CleanTitle(defaultTitle);
+        return normalized is null || string.Equals(normalized, CleanTitle(untouchedTitle), StringComparison.Ordinal)
+            ? fallback
+            : normalized;
+    }
+
+    private static async Task<PageFacts> DescribeAsync(IRequestContext request, PageMetadata defaults, SiteInfo site, SeoSettings settings, IPermalinkRouter router, IServiceProvider services, CancellationToken cancellationToken)
     {
         var defaultImage = settings.DefaultImage is { Length: > 0 } image ? site.Absolute(image) : null;
         if (request.IsSingular && request.Content is { } content)
         {
-            var url = site.Absolute(router.PermalinkFor(content) ?? request.Route.Path);
+            var url = ResolvedUrl(defaults.Canonical, site.Absolute(router.PermalinkFor(content) ?? request.Route.Path));
             var isLocked = content.IsProtected && (services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? true);
             var featured = defaultImage;
             if (!isLocked)
@@ -142,12 +160,13 @@ internal static partial class SeoHead
             var contentAuthor = content.AuthorId is { } authorId ? await services.GetRequiredService<IUserDirectory>().GetAsync(authorId, cancellationToken) : null;
             // 文章类：进首页列表或有摘要的类型（文章、活动……）；页面这类结构性内容是 WebPage
             var isArticle = services.GetRequiredService<IContentTypeRegistry>().Find(content.Type) is { } definition && (definition.ShowOnFrontPage || definition.Has(ContentFeature.Excerpt));
-            var description = isLocked ? null : Plain(content.Excerpt);
-            return new PageFacts(content.Title, description, url, isArticle ? "article" : "website", featured, content.PublishedAt, content.UpdatedAt,
+            var title = ResolvedTitle(defaults.Title, content.Title, $"{content.Title} · {site.Name}");
+            var description = isLocked ? null : Plain(defaults.Description);
+            return new PageFacts(title, description, url, isArticle ? "article" : "website", featured, content.PublishedAt, content.UpdatedAt,
                 JsonLd(writer =>
                 {
                     writer.WriteString("@type", isArticle ? "Article" : "WebPage");
-                    writer.WriteString("headline", content.Title);
+                    writer.WriteString("headline", title);
                     writer.WriteString("url", url);
                     writer.WriteString("mainEntityOfPage", url);
                     if (description is not null)
@@ -186,32 +205,42 @@ internal static partial class SeoHead
 
         if (request.IsTermArchive && request.Term is { } term)
         {
-            var url = site.Absolute(router.TermArchiveFor(term.Taxonomy, term.Slug, request.Page) ?? request.Route.Path);
-            return new PageFacts(term.Name, Plain(term.Description), url, "website", defaultImage, null, null, CollectionPage(term.Name, url));
+            var url = ResolvedUrl(defaults.Canonical, site.Absolute(router.TermArchiveFor(term.Taxonomy, term.Slug, request.Page) ?? request.Route.Path));
+            var title = ResolvedTitle(defaults.Title, term.Name, $"{term.Name} · {site.Name}");
+            var description = Plain(defaults.Description);
+            return new PageFacts(title, description, url, "website", defaultImage, null, null, CollectionPage(title, url));
         }
 
         if (request.IsAuthorArchive && request.Author is { } author)
         {
-            var url = site.Absolute(router.AuthorArchiveFor(author.Slug, request.Page) ?? request.Route.Path);
-            return new PageFacts(author.DisplayName, Plain(author.Bio), url, "profile", defaultImage, null, null, CollectionPage(author.DisplayName, url));
+            var url = ResolvedUrl(defaults.Canonical, site.Absolute(router.AuthorArchiveFor(author.Slug, request.Page) ?? request.Route.Path));
+            var title = ResolvedTitle(defaults.Title, author.DisplayName, $"{author.DisplayName} · {site.Name}");
+            var description = Plain(defaults.Description);
+            return new PageFacts(title, description, url, "profile", defaultImage, null, null, CollectionPage(title, url));
         }
 
         if (request.IsSearch)
         {
-            return new PageFacts(site.Name, Plain(site.Description), site.Absolute(request.Route.Path), "website", defaultImage, null, null, null);
+            var url = ResolvedUrl(defaults.Canonical, site.Absolute(request.Route.Path));
+            var translator = services.GetService<IStringLocalizer>() ?? I18n.Source;
+            var untouchedSearchTitle = $"{string.Format(CultureInfo.InvariantCulture, translator["Theming.SearchTitle"], request.Route.Search)} · {site.Name}";
+            var title = ResolvedTitle(defaults.Title, site.Name, untouchedSearchTitle);
+            return new PageFacts(title, Plain(defaults.Description), url, "website", defaultImage, null, null, null);
         }
 
-        var homeUrl = site.Absolute(request.IsFrontPage ? router.FrontPage(request.Page) : request.Route.Path);
-        return new PageFacts(site.Name, Plain(site.Description), homeUrl, "website", defaultImage, null, null,
+        var homeUrl = ResolvedUrl(defaults.Canonical, site.Absolute(request.IsFrontPage ? router.FrontPage(request.Page) : request.Route.Path));
+        var homeTitle = CleanTitle(defaults.Title) ?? site.Name;
+        var homeDescription = Plain(defaults.Description);
+        return new PageFacts(homeTitle, homeDescription, homeUrl, "website", defaultImage, null, null,
             request.IsFrontPage && request.Page == 1
                 ? JsonLd(writer =>
                 {
                     writer.WriteString("@type", "WebSite");
                     writer.WriteString("name", site.Name);
                     writer.WriteString("url", site.Url);
-                    if (Plain(site.Description) is { } description)
+                    if (homeDescription is not null)
                     {
-                        writer.WriteString("description", description);
+                        writer.WriteString("description", homeDescription);
                     }
 
                     writer.WriteStartObject("potentialAction");

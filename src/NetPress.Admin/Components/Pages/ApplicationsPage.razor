@@ -33,7 +33,7 @@
             @foreach (var capability in _model.Capabilities)
             {
               <NpCheckbox Id="@("np-application-scope-" + capability.Name)" Name="scopes" SubmitValue="@capability.Name" Value="@_submittedScopes.Contains(capability.Name)"
-                          Text="@(string.IsNullOrEmpty(capability.Description) ? capability.Name : Capabilities.GetDescription(capability.Name, T))" Help="@capability.Name" />
+                          Text="@(string.IsNullOrEmpty(capability.Description) ? capability.Name : Admin.DescribeCapability(Capabilities, capability.Name, T))" Help="@capability.Name" />
             }
           </div>
         </fieldset>

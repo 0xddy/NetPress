@@ -215,6 +215,7 @@ msgid "Break up some long sentences into shorter, clearer ones."
 msgstr "试着把较长的句子拆成简洁、清晰的短句。"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:84
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "Bulk SEO editor"
 msgstr "批量编辑 SEO"
 
@@ -579,6 +580,7 @@ msgid "Finish"
 msgstr "完成"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:83
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "First-time SEO configuration"
 msgstr "首次 SEO 配置"
 
@@ -1167,6 +1169,7 @@ msgid "Rules saved."
 msgstr "规则已保存。"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:82
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "SEO alerts"
 msgstr "SEO 提醒"
 
@@ -1187,6 +1190,7 @@ msgid "SEO fields will be updated."
 msgstr "将更新 SEO 字段。"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:85
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "SEO import and export"
 msgstr "SEO 导入与导出"
 
@@ -1199,6 +1203,7 @@ msgid "SEO quality"
 msgstr "SEO 质量"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:83
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "SEO settings"
 msgstr "SEO 设置"
 
@@ -1215,6 +1220,7 @@ msgid "SEO task list"
 msgstr "SEO 任务列表"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:82
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "SEO tasks"
 msgstr "SEO 任务"
 
@@ -1282,6 +1288,7 @@ msgid "Search engine indexing is disabled for this site."
 msgstr "此站点已停用搜索引擎索引。"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:112
+#: plugins/SeoTools/wwwroot/editor/seo.js
 msgid "Search engine optimization"
 msgstr "搜索引擎优化"
 
@@ -1366,6 +1373,7 @@ msgid "Show writing and readability feedback in the editor."
 msgstr "在编辑器中显示写作与可读性反馈。"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:82
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "Site SEO"
 msgstr "站点 SEO"
 
@@ -2672,3 +2680,39 @@ msgstr "WordPress 导出中的 {0} 值无效。"
 
 msgid "The WordPress primary term cannot be mapped to an assigned local term: {0}."
 msgstr "WordPress 主术语无法映射到本地内容已关联的术语：{0}。"
+
+#: plugins/SeoTools/plugin.json
+msgid "搜索外观、内容分析、结构化数据、站点地图与 SEO 迁移工具。"
+msgstr "搜索外观、内容分析、结构化数据、站点地图与 SEO 迁移工具。"
+
+#: plugins/SeoTools/SeoBreadcrumbs.cs
+msgid "Home"
+msgstr "首页"
+
+#: plugins/SeoTools/SeoBreadcrumbs.cs
+msgid "Page not found"
+msgstr "未找到页面"
+
+#: plugins/SeoTools/SeoFields.cs plugins/SeoTools/SeoToolsPlugin.cs plugins/SeoTools/wwwroot/admin/settings.js plugins/SeoTools/wwwroot/admin/account.js plugins/SeoTools/wwwroot/admin/bulk.js plugins/SeoTools/wwwroot/editor/seo.js
+msgid "Meta keywords"
+msgstr "元关键词"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js
+msgid "Meta keywords template"
+msgstr "元关键词模板"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js
+msgid "Output a <meta name=\"keywords\"> tag on indexable public pages."
+msgstr "在可索引的公开页面输出 <meta name=\"keywords\"> 标签。"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js
+msgid "Separate keywords with commas. Supports template variables such as %%title%%, %%primary_category%% and %%tags%%. Used only when Meta keywords output is enabled."
+msgstr "用逗号分隔关键词，支持 %%title%%、%%primary_category%%、%%tags%% 等模板变量；仅在开启元关键词输出时生效。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js
+msgid "Separate keywords with commas. Used only when Meta keywords output is enabled."
+msgstr "用逗号分隔关键词；仅在开启元关键词输出时生效。"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js
+msgid "Separate keywords with commas. Does not affect focus keyphrase scoring."
+msgstr "用逗号分隔关键词，仅用于 HTML 元关键词标签，不影响焦点关键词评分。"

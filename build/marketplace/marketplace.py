@@ -15,6 +15,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import unicodedata
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -852,6 +853,7 @@ def cmd_write_release_manifest(args: argparse.Namespace) -> int:
                 "publishedAt": published_at,
                 "assetId": asset_ids.get(filename),
                 "manifest": audited["manifest"],
+                "descriptionEn": audited.get("descriptionEn") or "",
                 "releaseNotes": release_notes,
             }
         )
@@ -991,6 +993,8 @@ def audit_single_nupkg(path: Path, expected_id: str | None = None, expected_vers
         if not found_main:
             raise ValueError(f"未在 lib/{next(iter(tfms))}/ 下找到主程序集 {assembly}")
 
+        description_en = extract_en_description_from_nupkg(zf, names, pid, manifest.get("description") or "")
+
         return {
             "kind": "plugin",
             "id": pid,
@@ -999,7 +1003,251 @@ def audit_single_nupkg(path: Path, expected_id: str | None = None, expected_vers
             "size": size,
             "tfm": next(iter(tfms)),
             "manifest": manifest,
+            "descriptionEn": description_en,
         }
+
+
+_PO_ESCAPE_MAP = {
+    "n": "\n",
+    "t": "\t",
+    "r": "\r",
+    '"': '"',
+    "\\": "\\",
+}
+
+
+class _PoFormatError(Exception):
+    pass
+
+
+def _is_cs_whitespace(ch: str) -> bool:
+    return (
+        len(ch) == 1
+        and ord(ch) <= 0xFFFF
+        and (
+            ch in ("\t", "\n", "\x0b", "\x0c", "\r", "\x85")
+            or unicodedata.category(ch) in ("Zs", "Zl", "Zp")
+        )
+    )
+
+
+def _strip_cs_ws(text: str) -> str:
+    start = 0
+    end = len(text)
+    while start < end and _is_cs_whitespace(text[start]):
+        start += 1
+    while end > start and _is_cs_whitespace(text[end - 1]):
+        end -= 1
+    return text[start:end]
+
+
+def _read_po_string(line: str, start: int) -> str:
+    pos = start
+    n = len(line)
+    while pos < n and _is_cs_whitespace(line[pos]):
+        pos += 1
+    if pos >= n or line[pos] != '"':
+        raise _PoFormatError("Expected quoted string")
+    pos += 1
+    out: list[str] = []
+    closed = False
+    while pos < n:
+        ch = line[pos]
+        pos += 1
+        if ch == '"':
+            closed = True
+            break
+        if ch != "\\":
+            out.append(ch)
+            continue
+        if pos >= n:
+            raise _PoFormatError("Incomplete escape sequence")
+        esc = line[pos]
+        pos += 1
+        out.append(_PO_ESCAPE_MAP.get(esc, esc))
+    if not closed:
+        raise _PoFormatError("Unterminated quoted string")
+    while pos < n and _is_cs_whitespace(line[pos]):
+        pos += 1
+    if pos < n:
+        raise _PoFormatError("Trailing content after quoted string")
+    return "".join(out)
+
+
+def _is_po_keyword(line: str, keyword: str) -> bool:
+    return line.startswith(keyword) and (
+        len(line) == len(keyword)
+        or line[len(keyword)] == '"'
+        or _is_cs_whitespace(line[len(keyword)])
+    )
+
+
+def extract_en_description_from_po_text(text: str, description: str) -> str | None:
+    if not description:
+        return None
+    content = text[1:] if text.startswith("\ufeff") else text
+
+    class _Pending:
+        __slots__ = ("ctx", "msgid", "plural_id", "translations", "has_id", "obsolete", "fuzzy", "target")
+
+        def __init__(self) -> None:
+            self.ctx: str | None = None
+            self.msgid: str = ""
+            self.plural_id: str | None = None
+            self.translations: list[str] = []
+            self.has_id: bool = False
+            self.obsolete: bool = False
+            self.fuzzy: bool = False
+            self.target: str | None = None
+
+    pending: _Pending | None = None
+    header_seen = False
+    by_key: dict[tuple[str, str], tuple[list[str], bool]] = {}
+
+    def flush() -> None:
+        nonlocal pending, header_seen
+        cur = pending
+        pending = None
+        if cur is None or cur.obsolete or not cur.has_id:
+            return
+        if not header_seen and cur.msgid == "" and cur.ctx is None:
+            header_seen = True
+            return
+        by_key[(cur.ctx or "", cur.msgid)] = (cur.translations, cur.fuzzy)
+
+    def current(keyword: str) -> _Pending:
+        if pending is None or not pending.has_id:
+            raise _PoFormatError(f"{keyword} without preceding msgid")
+        return pending
+
+    try:
+        for raw_line in content.split("\n"):
+            s = _strip_cs_ws(raw_line)
+            if not s:
+                flush()
+                continue
+
+            if s[0] == "#":
+                marker = s[1] if len(s) > 1 else " "
+                if marker == "~":
+                    if pending is not None and pending.has_id:
+                        flush()
+                    if pending is None:
+                        pending = _Pending()
+                    pending.obsolete = True
+                    pending.target = None
+                    continue
+
+                if pending is not None and (pending.has_id or pending.obsolete):
+                    flush()
+                if pending is None:
+                    pending = _Pending()
+                pending.target = None
+                if marker == ",":
+                    if any(_strip_cs_ws(flag) == "fuzzy" for flag in s[2:].split(",")):
+                        pending.fuzzy = True
+                continue
+
+            if s[0] == '"':
+                if pending is not None and pending.obsolete:
+                    continue
+                if pending is None or pending.target is None:
+                    raise _PoFormatError("Orphan continuation line")
+                val = _read_po_string(s, 0)
+                if pending.target == "ctx":
+                    pending.ctx = (pending.ctx or "") + val
+                elif pending.target == "id":
+                    pending.msgid += val
+                elif pending.target == "plural":
+                    pending.plural_id = (pending.plural_id or "") + val
+                else:
+                    pending.translations[-1] += val
+                continue
+
+            if pending is not None and pending.obsolete:
+                flush()
+
+            if _is_po_keyword(s, "msgctxt"):
+                if pending is not None and pending.has_id:
+                    flush()
+                if pending is None:
+                    pending = _Pending()
+                if pending.ctx is not None:
+                    raise _PoFormatError("Duplicate msgctxt")
+                pending.ctx = _read_po_string(s, len("msgctxt"))
+                pending.target = "ctx"
+            elif _is_po_keyword(s, "msgid_plural"):
+                cur = current("msgid_plural")
+                if cur.plural_id is not None:
+                    raise _PoFormatError("Duplicate msgid_plural")
+                if cur.translations:
+                    raise _PoFormatError("msgid_plural after msgstr")
+                cur.plural_id = _read_po_string(s, len("msgid_plural"))
+                cur.target = "plural"
+            elif _is_po_keyword(s, "msgid"):
+                if pending is not None and pending.has_id:
+                    flush()
+                if pending is None:
+                    pending = _Pending()
+                pending.msgid = _read_po_string(s, len("msgid"))
+                pending.has_id = True
+                pending.target = "id"
+            elif s.startswith("msgstr["):
+                close = s.find("]", len("msgstr["))
+                if close < 0:
+                    raise _PoFormatError("Missing closing bracket in msgstr[")
+                digits = _strip_cs_ws(s[len("msgstr[") : close])
+                if not digits or not all("0" <= ch <= "9" for ch in digits):
+                    raise _PoFormatError("Invalid index in msgstr[]")
+                stripped_digits = digits.lstrip("0") or "0"
+                if len(stripped_digits) > 10:
+                    raise _PoFormatError("Index out of Int32 range in msgstr[]")
+                ordinal = int(stripped_digits)
+                if ordinal > 2147483647:
+                    raise _PoFormatError("Index out of Int32 range in msgstr[]")
+                cur = current("msgstr")
+                if cur.plural_id is None:
+                    raise _PoFormatError("msgstr[n] without msgid_plural")
+                if ordinal != len(cur.translations):
+                    raise _PoFormatError("Non-contiguous msgstr[n] index")
+                cur.translations.append(_read_po_string(s, close + 1))
+                cur.target = "str"
+            elif _is_po_keyword(s, "msgstr"):
+                cur = current("msgstr")
+                if cur.plural_id is not None:
+                    raise _PoFormatError("msgstr used with msgid_plural")
+                if cur.translations:
+                    raise _PoFormatError("Duplicate msgstr")
+                cur.translations.append(_read_po_string(s, len("msgstr")))
+                cur.target = "str"
+            else:
+                raise _PoFormatError("Unknown PO keyword")
+
+        flush()
+    except _PoFormatError:
+        return None
+
+    matched = by_key.get(("", description))
+    if matched is None:
+        return None
+    translations, is_fuzzy = matched
+    if is_fuzzy or not translations or not translations[0]:
+        return None
+    return translations[0]
+
+
+def extract_en_description_from_nupkg(zf: zipfile.ZipFile, names: list[str], pid: str, description: str) -> str | None:
+    if not description:
+        return None
+    target_suffix = f"languages/{pid}-en-us.po"
+    po_name = next((n for n in names if n.lower() == target_suffix), None)
+    if po_name is None:
+        return None
+    try:
+        text = zf.read(po_name).decode("utf-8-sig")
+    except Exception:
+        return None
+    return extract_en_description_from_po_text(text, description)
 
 
 def cmd_audit(args: argparse.Namespace) -> int:
@@ -1168,6 +1416,7 @@ def cmd_build_index(args: argparse.Namespace) -> int:
                 {
                     **common,
                     "description": m.get("description") or "",
+                    "descriptionEn": item.get("descriptionEn") or None,
                     "authors": m.get("authors") or [],
                     "license": m.get("license"),
                     "homepage": m.get("homepage") if is_safe_http_url(m.get("homepage")) else None,
@@ -1187,6 +1436,7 @@ def cmd_build_index(args: argparse.Namespace) -> int:
             "kind": "plugin",
             "name": latest_manifest.get("name") or pid,
             "description": latest_manifest.get("description") or "",
+            "descriptionEn": latest_item.get("descriptionEn") or None,
             "authors": latest_manifest.get("authors") or [],
             "license": latest_manifest.get("license"),
             "homepage": homepage,
@@ -1211,6 +1461,7 @@ def cmd_build_index(args: argparse.Namespace) -> int:
                 "kind": "plugin",
                 "name": detail_doc["name"],
                 "description": detail_doc["description"],
+                "descriptionEn": detail_doc["descriptionEn"],
                 "authors": detail_doc["authors"],
                 "license": detail_doc["license"],
                 "homepage": homepage,

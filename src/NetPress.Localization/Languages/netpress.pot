@@ -1164,8 +1164,7 @@ msgstr ""
 msgid "AdminSettings.CacheConnections"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ModulePage.razor:38
-#: src/NetPress.Admin/Components/Pages/ModulePage.razor:60
+#: src/NetPress.Admin/Components/Pages/ModulePage.razor:35
 msgid "AdminSettings.PluginInactive"
 msgstr ""
 
@@ -3677,8 +3676,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:150
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:458
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:460
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:407
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:409
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:418
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:420
 #: src/NetPress.Admin/Components/Shared/ThemeDesignOptions.razor:52
 #: src/NetPress.Admin/Services/TermListService.cs:297
 msgid "ColorControl.None"
@@ -5315,7 +5314,7 @@ msgid "Common.Language"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:339
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:714
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:729
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:497
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:124
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:743
@@ -7530,7 +7529,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:540
 #: client/npui/src/behaviors/quicktags.ts:81
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:448
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:715
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:730
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:498
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:188
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:238
@@ -7782,7 +7781,7 @@ msgid "DiagnosticsPage.ImmutableDeployment"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:347
-#: src/NetPress.Admin/Services/PluginListService.cs:294
+#: src/NetPress.Admin/Services/PluginListService.cs:296
 msgid "DiagnosticsPage.InObservationPeriod"
 msgstr ""
 
@@ -7804,7 +7803,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:421
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:428
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:365
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:376
 msgid "DiagnosticsPage.Kind"
 msgstr ""
 
@@ -8410,7 +8409,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:229
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:263
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:351
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:228
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:239
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:290
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:334
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:108
@@ -9169,7 +9168,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:449
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:466
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:395
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:406
 #: src/NetPress.Api/ApiSupport.cs:66
 #: src/NetPress.Api/ApiSupport.cs:83
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:257
@@ -9315,7 +9314,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:36
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:54
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:98
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:100
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:111
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:357
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:239
 msgid "ExportPage.Author"
@@ -9886,15 +9885,15 @@ msgstr ""
 msgid "Footnotes.Title"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ForbiddenPanel.razor:6
+#: src/NetPress.Admin/Components/Shared/ForbiddenPanel.razor:8
 msgid "ForbiddenPanel.Or"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ForbiddenPanel.razor:4
+#: src/NetPress.Admin/Components/Shared/ForbiddenPanel.razor:6
 msgid "ForbiddenPanel.SorryYouDoNotHavePermissionToOpenThisPage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ForbiddenPanel.razor:6
+#: src/NetPress.Admin/Components/Shared/ForbiddenPanel.razor:8
 msgid "ForbiddenPanel.TheCapabilityIsRequired"
 msgstr ""
 
@@ -12287,9 +12286,9 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:98
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:458
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:460
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:100
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:407
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:409
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:111
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:418
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:420
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:359
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:363
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:414
@@ -13512,7 +13511,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:537
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:229
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:263
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:228
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:239
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:173
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:310
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:322
@@ -15035,7 +15034,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:1795
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:406
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:274
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:244
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:255
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:256
 #: src/NetPress.Admin/Components/Pages/Terms.razor:75
 #: src/NetPress.Admin/Components/Pages/Terms.razor:149
@@ -15383,21 +15382,21 @@ msgstr ""
 msgid "MetaBoxes.Title"
 msgstr ""
 
-#: client/npui/src/behaviors/module.ts:115
+#: client/npui/src/behaviors/module.ts:297
 msgid "Module.ModuleDoesNotExportADefaultMountElCtxFunction"
 msgstr ""
 
-#: client/npui/src/behaviors/module.ts:106
+#: client/npui/src/behaviors/module.ts:288
 msgid "Module.TheMountPointContextIsNotValidJSON"
 msgstr ""
 
-#: client/npui/src/behaviors/module.ts:100
+#: client/npui/src/behaviors/module.ts:282
 msgid "Module.TheMountPointHasNoModuleURL"
 msgstr ""
 
 #: client/editor/src/app/sidebar/DocumentPanels.tsx:346
-#: client/npui/src/behaviors/module.ts:169
-#: src/NetPress.Admin/Components/Pages/ModulePage.razor:89
+#: client/npui/src/behaviors/module.ts:351
+#: src/NetPress.Admin/Components/Pages/ModulePage.razor:61
 msgid "Module.ThePageScriptDidNotLoad"
 msgstr ""
 
@@ -17627,17 +17626,17 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:339
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:257
 #: src/NetPress.Admin/Services/PluginListService.cs:224
-#: src/NetPress.Admin/Services/PluginListService.cs:299
+#: src/NetPress.Admin/Services/PluginListService.cs:301
 msgid "PluginDetailPage.Active"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:294
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:263
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:274
 msgid "PluginDetailPage.AddMenuItemsAndCommandsToTheAdmin"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:293
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:262
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:273
 msgid "PluginDetailPage.AddsTemplateFiltersAndTags"
 msgstr ""
 
@@ -17669,22 +17668,22 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:110
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:126
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:130
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:141
 msgid "PluginDetailPage.Category"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:428
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:365
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:376
 msgid "PluginDetailPage.CurrentState"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:436
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:373
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:384
 msgid "PluginDetailPage.Currently"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:102
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:108
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:119
 msgid "PluginDetailPage.CurrentlyNotSatisfied"
 msgstr ""
 
@@ -17732,12 +17731,12 @@ msgid "PluginDetailPage.DeletePlugin"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:441
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:379
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:390
 msgid "PluginDetailPage.Dependencies"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:275
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:245
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:256
 msgid "PluginDetailPage.DependencyRelationships"
 msgstr ""
 
@@ -17748,22 +17747,22 @@ msgid "PluginDetailPage.DevelopmentDirectory"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:288
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:257
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:268
 msgid "PluginDetailPage.EnqueueAndProcessTheJobsInTheQueue"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:457
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:406
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:417
 msgid "PluginDetailPage.ExportedContracts"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:290
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:259
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:270
 msgid "PluginDetailPage.ExposesItsOwnRESTAPIRoutes"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:299
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:268
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:279
 msgid "PluginDetailPage.HooksIntoTheKernelAndOtherPlugins"
 msgstr ""
 
@@ -17793,7 +17792,7 @@ msgid "PluginDetailPage.InstalledVersion"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:169
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:159
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:170
 msgid "PluginDetailPage.ItDeclaresThesePermissionsInItsManifest"
 msgstr ""
 
@@ -17815,7 +17814,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:173
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:586
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:163
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:174
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:75
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:410
 msgid "PluginDetailPage.Label"
@@ -17826,12 +17825,12 @@ msgid "PluginDetailPage.LastCheckedForUpdates"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:106
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:126
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:137
 msgid "PluginDetailPage.License"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:289
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:258
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:269
 msgid "PluginDetailPage.MakeOutboundHTTPRequestsForExampleWebhookCallbacks"
 msgstr ""
 
@@ -17840,17 +17839,17 @@ msgid "PluginDetailPage.NoConflicts"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:453
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:402
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:413
 msgid "PluginDetailPage.NoDependenciesOptionalDependenciesOrConflictsDeclared"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:191
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:185
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:196
 msgid "PluginDetailPage.NoDescription"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:165
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:155
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:166
 msgid "PluginDetailPage.NoPermissionsDeclared"
 msgstr ""
 
@@ -17883,7 +17882,7 @@ msgid "PluginDetailPage.NotMet"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:436
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:373
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:384
 msgid "PluginDetailPage.NotSatisfied"
 msgstr ""
 
@@ -17896,27 +17895,27 @@ msgid "PluginDetailPage.OnceItIsFixedClickResumeBelowToEnableIt"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:445
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:387
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:398
 msgid "PluginDetailPage.OptionalDependencies"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:338
-#: src/NetPress.Admin/Services/PluginListService.cs:289
+#: src/NetPress.Admin/Services/PluginListService.cs:291
 msgid "PluginDetailPage.Paused"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:276
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:246
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:257
 msgid "PluginDetailPage.Permissions"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:62
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:65
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:76
 msgid "PluginDetailPage.PluginDetails"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:112
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:132
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:143
 msgid "PluginDetailPage.PluginID"
 msgstr ""
 
@@ -17926,20 +17925,20 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:286
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:287
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:255
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:256
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:266
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:267
 msgid "PluginDetailPage.ProvidesBlockDefinitions"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:300
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:269
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:280
 msgid "PluginDetailPage.PublicFrontEndRoutes"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:295
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:296
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:264
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:265
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:275
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:276
 msgid "PluginDetailPage.ReadsAndWritesItsOwnDocumentStore"
 msgstr ""
 
@@ -17949,48 +17948,48 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:283
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:284
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:252
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:253
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:263
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:264
 msgid "PluginDetailPage.RegistersContentTypesFieldsAndTaxonomies"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:298
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:267
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:278
 msgid "PluginDetailPage.RegistersDerivedMediaSizes"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:292
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:261
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:272
 msgid "PluginDetailPage.RegistersFrontEndStylesScriptsAndModuleAssets"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:291
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:260
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:271
 msgid "PluginDetailPage.RegistersHandlersForFrontEndFormActions"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:297
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:266
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:277
 msgid "PluginDetailPage.RegistersNewCapabilitiesThatRolesCanBeGranted"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:285
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:254
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:265
 msgid "PluginDetailPage.RegistersTaxonomies"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:459
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:408
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:419
 msgid "PluginDetailPage.ReplacedCoreServices"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:434
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:371
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:382
 msgid "PluginDetailPage.RequiresHost"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:102
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:105
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:116
 msgid "PluginDetailPage.RequiresNetPressVersion"
 msgstr ""
 
@@ -18013,7 +18012,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:436
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:466
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:373
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:384
 msgid "PluginDetailPage.Satisfied"
 msgstr ""
 
@@ -18030,7 +18029,7 @@ msgid "PluginDetailPage.SuppressedVersionNotice"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:428
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:365
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:376
 msgid "PluginDetailPage.TargetAndVersion"
 msgstr ""
 
@@ -18070,12 +18069,12 @@ msgid "PluginDetailPage.VersionIsNowAvailable"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:80
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:83
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:94
 msgid "PluginDetailPage.VersionViewed"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:119
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:135
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:146
 msgid "PluginDetailPage.VisitPluginSite"
 msgstr ""
 
@@ -18134,7 +18133,7 @@ msgstr ""
 msgid "PluginInstallPage.ActivateAfterInstall"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:711
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:726
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:494
 msgid "PluginInstallPage.AuditFindings"
 msgstr ""
@@ -18144,16 +18143,16 @@ msgid "PluginInstallPage.BackToUpload"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:29
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:47
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:58
 msgid "PluginInstallPage.BrowsePlugins"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:276
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:214
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:225
 msgid "PluginInstallPage.BundledVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:717
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:732
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:500
 msgid "PluginInstallPage.CanBeForced"
 msgstr ""
@@ -18224,7 +18223,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:74
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:228
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:315
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:232
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:243
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:171
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:187
 msgid "PluginInstallPage.InstallNow"
@@ -18246,14 +18245,14 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:273
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:276
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:214
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:225
 msgid "PluginInstallPage.InstalledVersion"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:56
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:315
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:432
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:232
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:243
 msgid "PluginInstallPage.InstallingAndRebuildingTheSiteRuntime"
 msgstr ""
 
@@ -18261,7 +18260,7 @@ msgstr ""
 msgid "PluginInstallPage.LeaveEmptyToInstallTheLatestStableVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:716
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:731
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:499
 msgid "PluginInstallPage.Message"
 msgstr ""
@@ -18316,7 +18315,7 @@ msgid "PluginInstallPage.PluginPackageURL"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:271
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:97
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:108
 msgid "PluginInstallPage.PluginSource"
 msgstr ""
 
@@ -18326,7 +18325,7 @@ msgid "PluginInstallPage.PluginSources"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:40
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:206
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:217
 msgid "PluginInstallPage.PluginsCannotBeInstalledHereChangesShipWithTheDeployment"
 msgstr ""
 
@@ -18380,7 +18379,7 @@ msgid "PluginInstallPage.Untrusted"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:248
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:222
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:233
 msgid "PluginInstallPage.UpdateNow"
 msgstr ""
 
@@ -18411,7 +18410,7 @@ msgid "PluginList.Bundled"
 msgstr ""
 
 #: src/NetPress.Admin/Services/PluginListService.cs:225
-#: src/NetPress.Admin/Services/PluginListService.cs:302
+#: src/NetPress.Admin/Services/PluginListService.cs:304
 msgid "PluginList.Inactive"
 msgstr ""
 
@@ -18419,7 +18418,7 @@ msgstr ""
 msgid "PluginList.Paused"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginListService.cs:294
+#: src/NetPress.Admin/Services/PluginListService.cs:296
 msgid "PluginList.ToRollsBackAutomaticallyOnError"
 msgstr ""
 
@@ -18427,12 +18426,12 @@ msgstr ""
 msgid "PluginList.UpdateAvailable"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:247
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:258
 msgid "PluginMarketplace.Changelog"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:201
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:62
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:73
 msgid "PluginMarketplace.Featured"
 msgstr ""
 
@@ -18441,23 +18440,23 @@ msgstr ""
 msgid "PluginMarketplace.IncompatibleShort"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:87
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:98
 msgid "PluginMarketplace.IncompatibleSuffix"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:210
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:221
 msgid "PluginMarketplace.IncompatibleWithCurrentHost"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:175
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:186
 msgid "PluginMarketplace.NoReleaseNotes"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:118
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:129
 msgid "PluginMarketplace.PackageSize"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:114
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:125
 msgid "PluginMarketplace.PublishedAt"
 msgstr ""
 
@@ -18465,7 +18464,7 @@ msgstr ""
 msgid "PluginMarketplace.RequiresNewerHost"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:139
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:150
 msgid "PluginMarketplace.SourceRepository"
 msgstr ""
 
@@ -18477,12 +18476,12 @@ msgstr ""
 msgid "PluginMarketplace.SourceUnavailableHint"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:189
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:200
 msgid "PluginMarketplace.Tags"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:197
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:58
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:69
 msgid "PluginMarketplace.Verified"
 msgstr ""
 
@@ -18708,7 +18707,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:72
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:270
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:75
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:86
 msgid "Plugins.VersionLabel"
 msgstr ""
 
@@ -18822,13 +18821,13 @@ msgid "PluginsPage.UpdatesHaveNotBeenCheckedYet"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:247
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:222
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:233
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:418
 msgid "PluginsPage.UpdatingAndRebuildingTheSiteRuntime"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:219
-#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:227
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:230
+#: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:238
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:366
 msgid "PluginsPage.ViewDetails"
 msgstr ""
@@ -20951,7 +20950,7 @@ msgstr ""
 #: client/editor/src/schema/query-definitions.ts:71
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:394
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:683
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1735
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1744
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
 msgid "Querypagination.NextPage"
@@ -20971,7 +20970,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryPager.razor:5
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:647
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:134
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1712
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1721
 msgid "Querypagination.Pagination"
 msgstr ""
 
@@ -20981,7 +20980,7 @@ msgstr ""
 #: client/editor/src/schema/query-definitions.ts:57
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:387
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:661
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1719
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1728
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
 msgid "Querypagination.PreviousPage"
@@ -27958,15 +27957,16 @@ msgstr ""
 msgid "ThemesPage.WithAssembliesActivatingRebuildsTheSiteRuntime"
 msgstr ""
 
-#: src/NetPress.Theming/FluidPageRenderer.cs:773
+#: src/NetPress.Theming/FluidPageRenderer.cs:781
 msgid "Theming.NotFoundTitle"
 msgstr ""
 
-#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1726
+#: src/NetPress.Theming/Liquid/ThemeRuntime.cs:1735
 msgid "Theming.PageFraction"
 msgstr ""
 
-#: src/NetPress.Theming/FluidPageRenderer.cs:783
+#: modules/NetPress.Modules.Seo/SeoHead.cs:226
+#: src/NetPress.Theming/FluidPageRenderer.cs:791
 msgid "Theming.SearchTitle"
 msgstr ""
 

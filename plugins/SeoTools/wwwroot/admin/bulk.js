@@ -2,13 +2,14 @@ import { base, button, field, heading, help, input, link, node, notice, number, 
   select, showError, stack, statusHost, statusName, t, textarea } from "./shared.js";
 import { assessmentLevelLabel, assessmentLevels, imageCheckCodes, imageCheckLabel } from "../editor/analysis.js";
 
-function fields(tab) {
+function fields(tab, includeKeywords = false) {
   return tab === "social" ? [
     ["ogTitle", t("Open Graph title"), 300],
     ["ogDescription", t("Open Graph description"), 1000],
   ] : [
     ["seoTitle", t("SEO title"), 300],
     ["description", t("Meta description"), 1000],
+    ...(includeKeywords ? [["keywords", t("Meta keywords"), 300]] : []),
     ["keyphrase", t("Focus keyphrase"), 120],
   ];
 }
@@ -92,6 +93,7 @@ function editingGuide(app) {
 export function bulkPage(app) {
   const settings = app.data.settings;
   const canKeyphrase = settings?.features?.seoAnalysis !== false;
+  const canKeywords = settings?.features?.metaKeywords === true;
   const types = (app.data.types ?? []).filter(({ name }) => settings?.contentTypes?.[name]?.controls !== false);
   if (!types.length) return stack(heading(t("Bulk editor")), notice(t("No content types are available for bulk editing.")));
   const root = node("div", { class: "seo-sidebar-layout seo-bulk" });
@@ -123,11 +125,16 @@ export function bulkPage(app) {
   let headerCheck;
   let currentRows = [];
 
-  addEventListener("popstate", () => {
-    updateState(getState(new URL(location.href).searchParams, types));
+  app.onRouteUpdate?.((nextUrl) => {
+    updateState(getState(nextUrl.searchParams, types));
     renderFilters();
     void load();
-  }, { signal: app.signal });
+  });
+  app.setBeforeNavigate?.((targetUrl) => {
+    if (!drafts.size) return true;
+    if (targetUrl.pathname.replace(/\/+$/, "") === `${base}/bulk`) return true;
+    return window.confirm(t("Discard all unsaved changes?"));
+  });
   addEventListener("beforeunload", (event) => {
     if (!drafts.size) return;
     event.preventDefault();
@@ -146,7 +153,10 @@ export function bulkPage(app) {
     if (saving) return;
     updateState(values);
     const url = bulkUrl(state);
-    if (location.pathname + location.search !== url) history.pushState(history.state, "", url);
+    if (location.pathname + location.search !== url) {
+      if (app.pushHistory) app.pushHistory(url);
+      else history.pushState(history.state, "", url);
+    }
     renderFilters();
     if (focus) root.querySelector(focus)?.focus();
     void load();
@@ -167,10 +177,31 @@ export function bulkPage(app) {
       node("ul", {}, types.map(({ name, label }) => node("li", {},
         navigate(label, name === state.type ? {} : { type: name, page: 1, taxonomy: "", term: "", ids: "" },
           { "aria-current": state.type === name ? "page" : null }, '.seo-side-nav a[aria-current="page"]'))))));
-    const tabs = node("nav", { class: "np-tabs seo-tabs", "aria-label": t("Metadata fields") },
+    const tabs = node("nav", { class: "np-tabs np-tabs--line seo-tabs", role: "tablist", "aria-label": t("Metadata fields") },
       [["search", t("Search appearance")], ["social", t("Social appearance")]].map(([tab, label]) =>
         navigate(label, tab === state.tab ? {} : { tab, field: "", page: state.field ? 1 : state.page },
-          { class: "np-tabs__item", "aria-current": state.tab === tab ? "page" : null }, '.seo-bulk-toolbar .np-tabs a[aria-current="page"]')));
+          {
+            class: `np-tabs__item${state.tab === tab ? " is-current" : ""}`,
+            role: "tab",
+            "aria-selected": state.tab === tab ? "true" : "false",
+            tabIndex: state.tab === tab ? 0 : -1,
+            "aria-current": state.tab === tab ? "page" : null,
+          }, '.seo-bulk-toolbar .np-tabs a[aria-current="page"]')));
+    tabs.addEventListener("keydown", (event) => {
+      const tabEls = [...tabs.querySelectorAll('[role="tab"]')];
+      const idx = tabEls.indexOf(event.target);
+      if (idx < 0 || tabEls.length === 0) return;
+      let next = idx;
+      if (event.key === "ArrowRight") next = (idx + 1) % tabEls.length;
+      else if (event.key === "ArrowLeft") next = (idx - 1 + tabEls.length) % tabEls.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = tabEls.length - 1;
+      else return;
+      event.preventDefault();
+      const targetTab = next === 0 ? "search" : "social";
+      change(targetTab === state.tab ? {} : { tab: targetTab, field: "", page: state.field ? 1 : state.page },
+        '.seo-bulk-toolbar .np-tabs a[aria-current="page"]');
+    });
     const search = input("search", state.search, { type: "search" });
     const status = select("status", state.status, [["", t("All statuses")], ...statusValues.map((name) => [name, statusName(name)])]);
     const quality = select("quality", state.quality, qualityChoices());
@@ -239,7 +270,7 @@ export function bulkPage(app) {
       draft.result || stale ? notice(resultText(draft.result ?? { status: "conflict" }), "warning") : null,
       stale ? node("details", { class: "seo-conflict" },
         node("summary", {}, t("Review latest values")),
-        node("dl", { class: "seo-metrics" }, [...fields("search"), ...fields("social")]
+        node("dl", { class: "seo-metrics" }, [...fields("search", true), ...fields("social")]
           .filter(([key]) => key in draft.values)
           .map(([key, label]) => [node("dt", {}, label), node("dd", {}, item[key] || t("Empty"))])),
         action) : null);
@@ -254,7 +285,7 @@ export function bulkPage(app) {
     if (!currentRows.length) {
       content.append(notice(t("No content matches these filters.")));
     } else {
-      const columns = fields(state.tab);
+      const columns = fields(state.tab, canKeywords);
       const controlRows = [];
       headerCheck = input("selection", "", { class: "", type: "checkbox", "aria-label": t("Select all rows on this page"),
         onChange(event) {

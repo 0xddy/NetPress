@@ -27,7 +27,18 @@
   var selected = _selected;
   var local = _local!;
   var authors = selected.Authors.Count > 0 ? selected.Authors : detail.Authors;
-  var description = selected.Description is { Length: > 0 } versionDesc ? versionDesc : detail.Description;
+  var isEnglish = System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+  var description = selected.Description is { Length: > 0 } versionDesc
+      ? (isEnglish && selected.DescriptionEn is { Length: > 0 } versionDescEn ? versionDescEn : versionDesc)
+      : (isEnglish && detail.DescriptionEn is { Length: > 0 } detailDescEn ? detailDescEn : detail.Description);
+  if (local.HasLocal && (selected.Description ?? detail.Description) is { Length: > 0 } sourceDesc)
+  {
+      var localized = Admin.Localize(detail.Id, sourceDesc);
+      if (!isEnglish || !string.Equals(localized, sourceDesc, StringComparison.Ordinal) || string.IsNullOrEmpty(description))
+      {
+          description = localized;
+      }
+  }
   var license = selected.License ?? detail.License;
   var homepage = PluginInstallService.SafeExternalUrl(selected.Homepage) ?? PluginInstallService.SafeExternalUrl(detail.Homepage);
   var repository = PluginInstallService.SafeExternalUrl(detail.Repository);

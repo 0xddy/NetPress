@@ -982,3 +982,115 @@ msgstr "共 {0} 条"
 #: plugins/AntiSpam/wwwroot/admin/antispam.js
 msgid "{0} spam · {1} ham"
 msgstr "{0} 次垃圾 · {1} 次正常"
+
+#: plugins/AntiSpam/plugin.json
+msgid "主题无关的通用评论反垃圾插件，内置五维封顶本地评分引擎、人工信誉学习与可选 Akismet 云端协同。"
+msgstr "主题无关的通用评论反垃圾插件，内置五维封顶本地评分引擎、人工信誉学习与可选 Akismet 云端协同。"
+
+#: plugins/AntiSpam/AntiSpamPlugin.cs
+msgid "View anti-spam dashboard and logs"
+msgstr "查看反垃圾概览与拦截日志"
+
+#: plugins/AntiSpam/AntiSpamPlugin.cs
+msgid "Manage anti-spam settings, lists and scans"
+msgstr "管理反垃圾设置、黑白名单与扫描任务"
+
+#: plugins/AntiSpam/AntiSpamApi.cs
+msgid "Invalid JSON payload."
+msgstr "请求 JSON 格式无效。"
+
+#: plugins/AntiSpam/AntiSpamApi.cs
+msgid "Empty request body."
+msgstr "请求正文不能为空。"
+
+#: plugins/AntiSpam/AntiSpamApi.cs
+msgid "Settings were updated by another user. Refresh and try again."
+msgstr "设置已被其他会话更新，请刷新后重试。"
+
+#: plugins/AntiSpam/AntiSpamApi.cs
+msgid "Added"
+msgstr "已添加"
+
+#: plugins/AntiSpam/AntiSpamApi.cs
+msgid "No Akismet API key configured."
+msgstr "尚未配置 Akismet API 密钥。"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid list entry value."
+msgstr "列表条目内容无效。"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Unknown list type."
+msgstr "未知的列表类型。"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid engine mode."
+msgstr "无效的检测引擎模式。"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid sensitivity preset."
+msgstr "无效的灵敏度预设。"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid Akismet fallback policy."
+msgstr "无效的 Akismet 回退策略。"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Thresholds must satisfy 0 < Suspect < Spam < Discard <= 100."
+msgstr "阈值必须满足 0 < 疑似 < 垃圾 < 丢弃 <= 100。"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Spam retention days must be between 0 and 3650."
+msgstr "垃圾评论保留天数必须在 0 到 3650 之间。"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Log retention days must be between 1 and 3650."
+msgstr "日志保留天数必须在 1 到 3650 之间。"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid IP address: {0}"
+msgstr "IP 地址格式无效：{0}"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid CIDR range: {0}"
+msgstr "CIDR 网段格式无效：{0}"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Invalid CIDR prefix: {0}"
+msgstr "CIDR 前缀长度无效：{0}"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Akismet API key is empty."
+msgstr "Akismet API 密钥为空。"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Akismet API key verified."
+msgstr "Akismet API 密钥验证通过。"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Akismet rejected the API key."
+msgstr "Akismet 拒绝了此 API 密钥。"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Unexpected Akismet response ({0}): {1}"
+msgstr "Akismet 返回意外响应（{0}）：{1}"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Unable to reach Akismet: {0}"
+msgstr "无法连接 Akismet 服务：{0}"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Akismet API key is not configured."
+msgstr "尚未配置 Akismet API 密钥。"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Client IP address is unavailable for Akismet check."
+msgstr "缺少客户端 IP 地址，无法执行 Akismet 检测。"
+
+#: plugins/AntiSpam/AkismetClient.cs
+msgid "Akismet returned invalid."
+msgstr "Akismet 返回密钥无效。"
+
+#: plugins/AntiSpam/AntiSpamSettingsStore.cs
+msgid "Akismet API key format is invalid."
+msgstr "Akismet API 密钥格式无效。"

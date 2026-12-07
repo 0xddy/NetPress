@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Localization;
 using NetPress.Mail;
 
 namespace NetPress.Plugins.Mailer.Providers;
@@ -30,8 +31,9 @@ public sealed class MailerProviderDispatcher
     private readonly IMailerSmtpSender _smtp;
     private readonly IMailerHttpSender _http;
     private readonly TimeProvider _clock;
+    private readonly IStringLocalizer? _localizer;
 
-    public MailerProviderDispatcher(IMailerSmtpSender smtp, IMailerHttpSender http, TimeProvider clock)
+    public MailerProviderDispatcher(IMailerSmtpSender smtp, IMailerHttpSender http, TimeProvider clock, IStringLocalizerFactory? localizers = null)
     {
         ArgumentNullException.ThrowIfNull(smtp);
         ArgumentNullException.ThrowIfNull(http);
@@ -39,6 +41,7 @@ public sealed class MailerProviderDispatcher
         _smtp = smtp;
         _http = http;
         _clock = clock;
+        _localizer = localizers?.Create(MailerIds.Plugin, "");
     }
 
     /// <summary>按通道类型发送邮件并返回服务端消息回执 ID。</summary>
@@ -60,8 +63,8 @@ public sealed class MailerProviderDispatcher
             MailerIds.Providers.Brevo => SendBrevoAsync(connection, RequireSecret(secret, "Brevo"), message, cancellationToken),
             MailerIds.Providers.SendGrid => SendSendGridAsync(connection, RequireSecret(secret, "SendGrid"), message, cancellationToken),
             MailerIds.Providers.Mailgun => SendMailgunAsync(connection, RequireSecret(secret, "Mailgun"), message, cancellationToken),
-            MailerIds.Providers.AliyunDm => SendAliyunDmAsync(connection, RequireSecret(secret, "阿里云邮件推送"), message, cancellationToken),
-            _ => throw new InvalidOperationException($"不支持的发信服务商：{connection.Provider}"),
+            MailerIds.Providers.AliyunDm => SendAliyunDmAsync(connection, RequireSecret(secret, L("阿里云邮件推送")), message, cancellationToken),
+            _ => throw new InvalidOperationException(L("不支持的发信服务商：{0}", connection.Provider)),
         };
     }
 
@@ -343,7 +346,7 @@ public sealed class MailerProviderDispatcher
     {
         if (string.IsNullOrWhiteSpace(conn.ApiDomain))
         {
-            throw new InvalidOperationException("Mailgun 发信域名未配置。");
+            throw new InvalidOperationException(L("Mailgun 发信域名未配置。"));
         }
 
         var host = string.Equals(conn.ApiRegion, "eu", StringComparison.OrdinalIgnoreCase)
@@ -409,7 +412,7 @@ public sealed class MailerProviderDispatcher
     {
         if (string.IsNullOrWhiteSpace(conn.ApiAccountId))
         {
-            throw new InvalidOperationException("阿里云 AccessKey ID 未配置。");
+            throw new InvalidOperationException(L("阿里云 AccessKey ID 未配置。"));
         }
 
         // SingleSendMail 2015-11-23 不支持 Cc，且 Bcc 仅支持极少数受限场景；
@@ -417,10 +420,10 @@ public sealed class MailerProviderDispatcher
         if (message.Cc is { Count: > 0 } || message.Bcc is { Count: > 0 })
         {
             throw new MailerProviderException(
-                "阿里云邮件推送",
+                L("阿里云邮件推送"),
                 statusCode: null,
                 isPermanentRecipientError: false,
-                "阿里云邮件推送 SingleSendMail 接口不支持抄送（Cc）或密送（Bcc），请改用支持完整收件人列表的通道或配置备用通道。");
+                L("阿里云邮件推送 SingleSendMail 接口不支持抄送（Cc）或密送（Bcc），请改用支持完整收件人列表的通道或配置备用通道。"));
         }
 
         var (endpoint, regionId) = conn.ApiRegion switch
@@ -484,7 +487,7 @@ public sealed class MailerProviderDispatcher
         };
 
         var res = await _http.SendAsync(req, TimeoutOf(conn), ct);
-        EnsureSuccess("阿里云邮件推送", res);
+        EnsureSuccess(L("阿里云邮件推送"), res);
         return TryReadJsonString(res.Body, "EnvId") ?? TryReadJsonString(res.Body, "RequestId");
     }
 
@@ -499,14 +502,14 @@ public sealed class MailerProviderDispatcher
         return Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(stringToSign)));
     }
 
-    private static string RequireSecret(string? secret, string providerLabel) =>
+    private string RequireSecret(string? secret, string providerLabel) =>
         string.IsNullOrWhiteSpace(secret)
-            ? throw new InvalidOperationException($"{providerLabel} 密钥未配置或已失效，请在通道设置中重新保存。")
+            ? throw new InvalidOperationException(L("{0} 密钥未配置或已失效，请在通道设置中重新保存。", providerLabel))
             : secret;
 
     private static TimeSpan TimeoutOf(MailerConnection conn) => TimeSpan.FromSeconds(Math.Clamp(conn.TimeoutSeconds, 3, 60));
 
-    private static void EnsureSuccess(string provider, MailerHttpResponse response)
+    private void EnsureSuccess(string provider, MailerHttpResponse response)
     {
         var code = (int)response.StatusCode;
         if (code is >= 200 and < 300)
@@ -517,8 +520,8 @@ public sealed class MailerProviderDispatcher
         var detail = ExtractErrorDetail(response.Body);
         var permanent = IsPermanentRecipientError(provider, code, response.Body);
         var message = string.IsNullOrEmpty(detail)
-            ? $"{provider} 返回 HTTP {code}"
-            : $"{provider} 返回 HTTP {code}：{detail}";
+            ? L("{0} 返回 HTTP {1}", provider, code)
+            : L("{0} 返回 HTTP {1}：{2}", provider, code, detail);
         throw new MailerProviderException(provider, code, permanent, message);
     }
 
@@ -697,4 +700,14 @@ public sealed class MailerProviderDispatcher
 
     private static string Truncate(string value, int maxLength) =>
         value.Length <= maxLength ? value : value[..maxLength];
+
+    private string L(string key, params object[] args)
+    {
+        if (_localizer is not null)
+        {
+            return args.Length == 0 ? _localizer[key].Value : _localizer[key, args].Value;
+        }
+
+        return args.Length == 0 ? key : string.Format(CultureInfo.InvariantCulture, key, args);
+    }
 }

@@ -245,7 +245,11 @@ internal static class SeoApi
 
         var configuration = manage ? JsonSerializer.SerializeToNode(settings, SeoJson.Default.SeoSettings) : new JsonObject
         {
-            ["features"] = new JsonObject { ["seoAnalysis"] = settings.Features.SeoAnalysis },
+            ["features"] = new JsonObject
+            {
+                ["seoAnalysis"] = settings.Features.SeoAnalysis,
+                ["metaKeywords"] = settings.Features.MetaKeywords,
+            },
             ["contentTypes"] = new JsonObject(settings.ContentTypes.Select(static rule => KeyValuePair.Create<string, JsonNode?>(rule.Key, new JsonObject { ["controls"] = rule.Value.Controls }))),
         };
         return Results.Json(new JsonObject
@@ -349,16 +353,17 @@ internal static class SeoApi
             return Results.NotFound();
         var (content, page) = id is > 0 ? (await contents.GetAsync(id.Value, cancellationToken), 1)
             : await FindPublicAsync(url, contents, sites.Current, router, options, cancellationToken);
-        if (content is null || await metadata.ForContentAsync(content, page, cancellationToken) is not { } head)
+        if (content is null || await metadata.ForContentAsync(content, page, cancellationToken) is not { } resolved)
             return Results.NotFound();
 
+        var head = resolved.Page;
         var html = new StringBuilder("<title>").Append(Html.Escape(head.Title)).Append("</title>\n");
         if (head.Description is { } description)
             html.Append("<meta name=\"description\" content=\"").Append(Html.Escape(description)).Append("\">\n");
         if (head.Canonical is { } canonical)
             html.Append("<link rel=\"canonical\" href=\"").Append(Html.Escape(canonical)).Append("\">\n");
         html.Append(head.Extra.Value);
-        return Results.Json(new JsonObject { ["status"] = 200, ["html"] = html.ToString(), ["title"] = head.Title, ["description"] = head.Description, ["canonical"] = head.Canonical });
+        return Results.Json(new JsonObject { ["status"] = 200, ["html"] = html.ToString(), ["title"] = head.Title, ["description"] = head.Description, ["keywords"] = resolved.Keywords, ["canonical"] = head.Canonical });
     }
 
     private static async Task<(Content? Content, int Page)> FindPublicAsync(string? url, IContentStore contents, SiteInfo site,

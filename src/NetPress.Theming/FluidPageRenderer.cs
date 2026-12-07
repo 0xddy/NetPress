@@ -477,15 +477,23 @@ public sealed partial class FluidPageRenderer : IPageRenderer
         var csrfField = tokens is null ? null : new Lazy<Html>(() => new Html(
             $"<input type=\"hidden\" name=\"{tokens.Value.FormFieldName}\" value=\"{WebUtility.HtmlEncode(tokens.Value.RequestToken)}\">"));
 
-        var title = _hooks.Apply(RenderHooks.Title, DocumentTitle(request, content, site.Name), request);
+        var isLocked = content is { Protected: true };
+        var defaultTitle = DocumentTitle(request, content, site.Name);
+        var title = NormalizeMetadataText(_hooks.Apply(RenderHooks.Title, defaultTitle, request)) ?? defaultTitle;
         var canonicalPath = CanonicalPath(request);
         var canonicalBase = baseUrl.TrimEnd('/');
-        var metadata = new PageMetadata(title,
-            content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,
-            canonicalBase + (canonicalPath.StartsWith('/') ? canonicalPath : "/" + canonicalPath), Html.Empty);
+        var metadata = new PageMetadata(
+            title,
+            DefaultDescription(request, content, site.Description),
+            canonicalBase + (canonicalPath.StartsWith('/') ? canonicalPath : "/" + canonicalPath),
+            Html.Empty);
+        metadata = NormalizeMetadata(
+            await _hooks.ApplyAsync(RenderHooks.MetadataDefaults, metadata, request, cancellationToken),
+            isLocked,
+            defaultTitle);
         var renderedMetadata = await _hooks.TakeoverAsync(RenderHooks.Metadata, new PageMetadataArgs(request, metadata), cancellationToken);
         if (renderedMetadata is { Handled: true, Value: { } replacement })
-            metadata = replacement;
+            metadata = NormalizeMetadata(replacement, isLocked, defaultTitle);
 
         // 资源排队：插件按页面类型决定排哪些（相当于 wp_enqueue_scripts）；模板里还能 {% asset %}
         var pageAssets = new PageAssets(_assets, _queue);
@@ -788,6 +796,42 @@ public sealed partial class FluidPageRenderer : IPageRenderer
             _ => siteName,
         };
     }
+
+    private static string? DefaultDescription(IRequestContext request, ContentView? content, string? siteDescription)
+    {
+        if (content is { Protected: true })
+        {
+            return null;
+        }
+
+        if (content is not null)
+        {
+            return NormalizeMetadataText(content.Excerpt) ?? NormalizeMetadataText(siteDescription);
+        }
+
+        if (request.IsTermArchive && request.Term is { } term)
+        {
+            return NormalizeMetadataText(term.Description) ?? NormalizeMetadataText(siteDescription);
+        }
+
+        if (request.IsAuthorArchive && request.Author is { } author)
+        {
+            return NormalizeMetadataText(author.Bio) ?? NormalizeMetadataText(siteDescription);
+        }
+
+        return NormalizeMetadataText(siteDescription);
+    }
+
+    private static PageMetadata NormalizeMetadata(PageMetadata metadata, bool locked, string fallbackTitle) =>
+        metadata with
+        {
+            Title = NormalizeMetadataText(metadata.Title) ?? fallbackTitle,
+            Description = locked ? null : NormalizeMetadataText(metadata.Description),
+            Canonical = NormalizeMetadataText(metadata.Canonical),
+        };
+
+    private static string? NormalizeMetadataText(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>日期归档的视图：标题按站点区域性（中文「2026年10月」，英文「October 2026」），地址由路由器拼。</summary>
     private DateArchiveView DateViewOf(DateArchive date, string locale)

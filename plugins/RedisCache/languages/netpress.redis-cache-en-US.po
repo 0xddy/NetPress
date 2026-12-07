@@ -125,3 +125,19 @@ msgstr "The Redis connection test could not be completed."
 #: plugins/RedisCache/wwwroot/admin/settings.js:90
 msgid "Use TLS"
 msgstr "Use TLS"
+
+#: plugins/RedisCache/plugin.json
+msgid "为站点对象缓存与页面输出缓存提供共享 Redis 存储。"
+msgstr "Shared Redis storage for site objects and cached responses."
+
+#: plugins/RedisCache/wwwroot/admin/settings.js
+msgid "Connection Settings"
+msgstr "Connection Settings"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js
+msgid "Active"
+msgstr "Active"
+
+#: plugins/RedisCache/wwwroot/admin/settings.js
+msgid "Inactive"
+msgstr "Inactive"

@@ -1,0 +1,332 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: netpress.query-monitor 1.0\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: plugins/QueryMonitor/plugin.json
+msgid "开发者请求面板，查看 SQL、钩子、HTTP 调用、区块、模板和缓存。"
+msgstr "开发者请求面板，查看 SQL、钩子、HTTP 调用、区块、模板和缓存。"
+
+#: plugins/QueryMonitor/QueryMonitorPlugin.cs
+msgid "查看请求诊断"
+msgstr "查看请求诊断"
+
+#: plugins/QueryMonitor/QueryMonitorPlugin.cs
+msgid "Query Monitor"
+msgstr "Query Monitor"
+
+#: plugins/QueryMonitor/QueryMonitorPlugin.cs
+msgid "主查询"
+msgstr "主查询"
+
+#: plugins/QueryMonitor/QueryMonitorPlugin.cs
+msgid "内容查询"
+msgstr "内容查询"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "未知主机"
+msgstr "未知主机"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏非文本命令"
+msgstr "已隐藏非文本命令"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏包含方言注释的命令"
+msgstr "已隐藏包含方言注释的命令"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏非数据查询命令"
+msgstr "已隐藏非数据查询命令"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏包含未识别引号的命令"
+msgstr "已隐藏包含未识别引号的命令"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏包含美元引号的命令"
+msgstr "已隐藏包含美元引号的命令"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏包含未识别字符的命令"
+msgstr "已隐藏包含未识别字符的命令"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Recent requests"
+msgstr "最近请求"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Choose a request"
+msgstr "选择请求"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "View in admin"
+msgstr "在后台查看"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Show less"
+msgstr "收起"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Loading diagnostics…"
+msgstr "正在加载诊断…"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "No completed requests to show yet."
+msgstr "暂无已完成的请求。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "No diagnostic events recorded for this request."
+msgstr "此请求暂无诊断事件。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "No events match these filters."
+msgstr "没有符合筛选条件的事件。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Diagnostics could not be loaded."
+msgstr "无法加载诊断。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "You do not have permission to view these diagnostics."
+msgstr "你没有查看诊断的权限。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "This request is no longer available."
+msgstr "此请求已过期或不可用。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Refresh"
+msgstr "刷新"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Retry"
+msgstr "重试"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Close"
+msgstr "关闭"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Started"
+msgstr "开始时间"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Duration"
+msgstr "耗时"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL queries"
+msgstr "SQL 查询"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL time"
+msgstr "SQL 耗时"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Events omitted"
+msgstr "省略的事件"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Status"
+msgstr "状态"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Activity"
+msgstr "活动"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Timeline"
+msgstr "时间线"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL breakdown"
+msgstr "SQL 汇总"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Environment"
+msgstr "环境"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Event"
+msgstr "事件"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Component"
+msgstr "组件"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Caller"
+msgstr "调用者"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Category"
+msgstr "类别"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL type"
+msgstr "SQL 类型"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL source"
+msgstr "SQL 来源"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL status"
+msgstr "SQL 状态"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Process memory during this request"
+msgstr "请求期间的进程内存"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Sampled process heap peak"
+msgstr "进程托管堆采样峰值"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Managed heap at start"
+msgstr "起始托管堆"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Managed heap at end"
+msgstr "结束托管堆"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Estimated managed allocations"
+msgstr "托管分配量估算"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Samples"
+msgstr "采样数"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Measurements start after authentication. They include concurrent requests and background work in the same process. Sampling can miss brief peaks."
+msgstr "从身份验证后开始采样，包含同一进程内的并行请求和后台任务。短暂峰值可能落在两次采样之间。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "All"
+msgstr "全部"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Unattributed"
+msgstr "未归属"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Count"
+msgstr "次数"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Total time"
+msgstr "总耗时"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Failed"
+msgstr "失败"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Slow (≥ 50 ms)"
+msgstr "慢查询（≥ 50 毫秒）"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Duplicate SQL command"
+msgstr "重复 SQL 命令"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Anonymous request diagnostics"
+msgstr "匿名请求诊断"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Inspect anonymous requests from this browser for up to 48 hours."
+msgstr "可在此浏览器中诊断匿名请求，最长 48 小时。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Enable anonymous diagnostics"
+msgstr "启用匿名诊断"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "End anonymous diagnostics"
+msgstr "结束匿名诊断"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Anonymous diagnostics enabled."
+msgstr "匿名诊断已启用。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Anonymous diagnostics disabled."
+msgstr "匿名诊断已关闭。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Reload the page to refresh the security token."
+msgstr "请重新加载页面以刷新安全令牌。"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Outbound HTTP"
+msgstr "出站 HTTP"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Hooks"
+msgstr "钩子"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Blocks"
+msgstr "区块"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Routing"
+msgstr "路由"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Templates"
+msgstr "模板"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Assets"
+msgstr "资源"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Cache"
+msgstr "缓存"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Authorization"
+msgstr "授权"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Errors"
+msgstr "错误"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Logs"
+msgstr "日志"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Dock"
+msgstr "停靠"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Bottom"
+msgstr "底部"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Left"
+msgstr "左侧"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Right"
+msgstr "右侧"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Drag to a screen edge to dock"
+msgstr "拖到屏幕边缘停靠"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Resize diagnostics"
+msgstr "调整诊断面板大小"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Drag or use arrow keys to resize"
+msgstr "拖动或使用方向键调整大小"

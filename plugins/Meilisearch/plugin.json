@@ -6,7 +6,7 @@
   "description": "接入 Meilisearch 提供高速全文搜索，支持中文分词、拼写容错与摘要高亮；服务异常时自动回退至内置数据库。",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.822.57" },
+  "requires": { "netpress": ">=1.0.0-preview.0.822.60" },
   "replaces": ["NetPress.Search.ISearchProvider"],
   "permissions": ["sdk:http.outbound", "sdk:jobs"],
   "settingsTabs": { "/admin/search-engines/meilisearch": "Meilisearch" },

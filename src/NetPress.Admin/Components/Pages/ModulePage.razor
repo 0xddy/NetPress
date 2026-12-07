@@ -21,90 +21,49 @@
 }
 @if (_selected is { } selected)
 {
-  if (IsCacheConnections)
-  {
-    <NpTabs Id="settings-group" Label="@_title" Value="@selected.Url" class="pg-cache-connections">
+  <div class="np-admin-page pg-settings-group" data-np-settings-group data-np-settings-group-url="@_group!.Url">
+    <NpTabs Id="settings-group" Label="@_title" Value="@selected.Url" class="np-tabs--line">
       @foreach (var member in _members)
       {
         <NpTab Value="@member.Url" Label="@Admin.Localize(member.PluginId, member.Title)" Href="@member.Url">
-          @if (member == selected)
+          @if (member.Page is not null)
           {
-            if (member.Page is not null)
-            {
-              @Mount
-            }
-            else
-            {
-              <NpAlert>@T["AdminSettings.PluginInactive", member.InactivePluginName!].Value</NpAlert>
-            }
+            @RenderMount(member.Url, member == selected)
+          }
+          else
+          {
+            <NpAlert>@T["AdminSettings.PluginInactive", member.InactivePluginName!].Value</NpAlert>
           }
         </NpTab>
       }
     </NpTabs>
-  }
-  else
-  {
-    <div class="np-admin-page pg-settings-group">
-      <NpTabs Id="settings-group" Label="@_title" Value="@selected.Url" class="np-tabs--line">
-        @foreach (var member in _members)
-        {
-          <NpTab Value="@member.Url" Label="@Admin.Localize(member.PluginId, member.Title)" Href="@member.Url">
-            @if (member == selected)
-            {
-              if (member.Page is not null)
-              {
-                @Mount
-              }
-              else
-              {
-                <NpAlert>@T["AdminSettings.PluginInactive", member.InactivePluginName!].Value</NpAlert>
-              }
-            }
-          </NpTab>
-        }
-      </NpTabs>
-    </div>
-  }
+  </div>
 }
 else
 {
-  @Mount
+  @RenderMount(_page!.Url, active: true)
 }
 
 @code {
+    private sealed record ResolvedMount(string? Module, string? Style, string Ctx);
+
     private AdminModulePage? _page;
     private AdminSettingsGroup? _group;
     private AdminSettingsTab? _selected;
     private IReadOnlyList<AdminSettingsTab> _members = [];
+    private readonly Dictionary<string, ResolvedMount> _mounts = new(StringComparer.OrdinalIgnoreCase);
     private string _title = "";
-    private string? _module;
-    private string? _style;
-    private string _ctx = "{}";
     private string _nonce = "";
-    private bool IsCacheConnections => _group?.Url == AdminSettingsGroups.CacheConnections.Url;
 
-    private RenderFragment Mount => @<text>
-      @if (_module is null)
+    private RenderFragment RenderMount(string url, bool active) => @<text>
+      @if (!_mounts.TryGetValue(url, out var resolved) || resolved.Module is null)
       {
         <NpAlert Tone="NpTone.Danger" Alert>@T["Module.ThePageScriptDidNotLoad"].Value</NpAlert>
       }
       else
       {
-        <div class="pg-module" data-np-mount="module" data-np-module="@_module" data-np-style="@_style" data-enhance-nav="false">
-          <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_ctx)</script>
-          @if (IsCacheConnections)
-          {
-            <div class="pg-cache-connections__loading np-settings">
-              <NpSpinner class="np-sr" />
-              @for (var row = 0; row < 2; row++)
-              {
-                <div class="np-settings__row" aria-hidden="true">
-                  <div class="np-settings__label"><NpSkeleton class="pg-cache-connections__loading-label" Box /></div>
-                  <div class="np-settings__control"><NpSkeleton class="pg-cache-connections__loading-input" Box /></div>
-                </div>
-              }
-            </div>
-          }
+        <div class="pg-module" data-np-mount="@(active ? "module" : "module-lazy")" data-np-module="@resolved.Module" data-np-style="@resolved.Style" data-enhance-nav="false">
+          <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)resolved.Ctx)</script>
         </div>
       }
     </text>;
@@ -134,10 +93,25 @@ else
             }
 
             _page = _selected.Page;
-            if (_page is null)
+            if (_page is not null
+                && !string.Equals(url, _page.Url, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(url, _group.Url, StringComparison.OrdinalIgnoreCase))
             {
+                Navigation.NavigateTo(_page.Url, replace: true);
                 return;
             }
+
+            _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
+            var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+            foreach (var member in _members)
+            {
+                if (member.Page is { } memberPage)
+                {
+                    await ResolveMemberAsync(member.Url, memberPage, cancellationToken);
+                }
+            }
+
+            return;
         }
         else if (_page is not null)
         {
@@ -153,21 +127,28 @@ else
             return;
         }
 
-        if (!string.Equals(url, _page.Url, StringComparison.OrdinalIgnoreCase) && !string.Equals(url, _group?.Url, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(url, _page.Url, StringComparison.OrdinalIgnoreCase))
         {
             Navigation.NavigateTo(_page.Url, replace: true);
             return;
         }
 
-        _module = AdminModuleUrls.Resolve(_page.Module, _page.PluginId, Plugins);
-        if (_module is null)
+        _nonce = HttpContext is { } currentHttp ? AdminNonce.For(currentHttp) : Nonce.Value;
+        await ResolveMemberAsync(_page.Url, _page, HttpContext?.RequestAborted ?? CancellationToken.None);
+    }
+
+    private async Task ResolveMemberAsync(string key, AdminModulePage page, CancellationToken cancellationToken)
+    {
+        var module = AdminModuleUrls.Resolve(page.Module, page.PluginId, Plugins);
+        if (module is null)
         {
-            AdminLog.ModuleUnresolved(Logger, _page.Url, _page.PluginId, _page.Module);
+            AdminLog.ModuleUnresolved(Logger, page.Url, page.PluginId, page.Module);
+            _mounts[key] = new ResolvedMount(null, null, "{}");
             return;
         }
 
-        _style = AdminModuleUrls.Resolve(_page.Style, _page.PluginId, Plugins);
-        _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
-        _ctx = await ModuleContext.WriteAsync(Admin, HttpContext, _page.Url, Admin.Localize(_page.PluginId, _page.Title), _page.PluginId, HttpContext?.RequestAborted ?? CancellationToken.None);
+        var style = AdminModuleUrls.Resolve(page.Style, page.PluginId, Plugins);
+        var ctx = await ModuleContext.WriteAsync(Admin, HttpContext, page.Url, Admin.Localize(page.PluginId, page.Title), page.PluginId, cancellationToken);
+        _mounts[key] = new ResolvedMount(module, style, ctx);
     }
 }

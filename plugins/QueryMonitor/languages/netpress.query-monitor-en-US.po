@@ -1,0 +1,332 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: netpress.query-monitor 1.0\n"
+"Language: en-US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: plugins/QueryMonitor/plugin.json
+msgid "开发者请求面板，查看 SQL、钩子、HTTP 调用、区块、模板和缓存。"
+msgstr "Per-request developer panel inspecting SQL queries, hooks, outbound HTTP, blocks, templates, and cache."
+
+#: plugins/QueryMonitor/QueryMonitorPlugin.cs
+msgid "查看请求诊断"
+msgstr "View request diagnostics"
+
+#: plugins/QueryMonitor/QueryMonitorPlugin.cs
+msgid "Query Monitor"
+msgstr "Query Monitor"
+
+#: plugins/QueryMonitor/QueryMonitorPlugin.cs
+msgid "主查询"
+msgstr "Main query"
+
+#: plugins/QueryMonitor/QueryMonitorPlugin.cs
+msgid "内容查询"
+msgstr "Content query"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "未知主机"
+msgstr "Unknown host"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏非文本命令"
+msgstr "Non-text SQL command redacted"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏包含方言注释的命令"
+msgstr "SQL command with dialect comments redacted"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏非数据查询命令"
+msgstr "Non-data SQL command redacted"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏包含未识别引号的命令"
+msgstr "SQL command with unrecognized quotes redacted"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏包含美元引号的命令"
+msgstr "SQL command with dollar quoting redacted"
+
+#: plugins/QueryMonitor/MonitorCollector.cs
+msgid "已隐藏包含未识别字符的命令"
+msgstr "SQL command with unrecognized characters redacted"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Recent requests"
+msgstr "Recent requests"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Choose a request"
+msgstr "Choose a request"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "View in admin"
+msgstr "View in admin"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Show less"
+msgstr "Show less"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Loading diagnostics…"
+msgstr "Loading diagnostics…"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "No completed requests to show yet."
+msgstr "No completed requests to show yet."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "No diagnostic events recorded for this request."
+msgstr "No diagnostic events recorded for this request."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "No events match these filters."
+msgstr "No events match these filters."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Diagnostics could not be loaded."
+msgstr "Diagnostics could not be loaded."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "You do not have permission to view these diagnostics."
+msgstr "You do not have permission to view these diagnostics."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "This request is no longer available."
+msgstr "This request is no longer available."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Refresh"
+msgstr "Refresh"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Retry"
+msgstr "Retry"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Close"
+msgstr "Close"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Started"
+msgstr "Started"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Duration"
+msgstr "Duration"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL queries"
+msgstr "SQL queries"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL time"
+msgstr "SQL time"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Events omitted"
+msgstr "Events omitted"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Status"
+msgstr "Status"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Activity"
+msgstr "Activity"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Timeline"
+msgstr "Timeline"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL breakdown"
+msgstr "SQL breakdown"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Environment"
+msgstr "Environment"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Event"
+msgstr "Event"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Component"
+msgstr "Component"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Caller"
+msgstr "Caller"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Category"
+msgstr "Category"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL type"
+msgstr "SQL type"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL source"
+msgstr "SQL source"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "SQL status"
+msgstr "SQL status"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Process memory during this request"
+msgstr "Process memory during this request"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Sampled process heap peak"
+msgstr "Sampled process heap peak"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Managed heap at start"
+msgstr "Managed heap at start"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Managed heap at end"
+msgstr "Managed heap at end"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Estimated managed allocations"
+msgstr "Estimated managed allocations"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Samples"
+msgstr "Samples"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Measurements start after authentication. They include concurrent requests and background work in the same process. Sampling can miss brief peaks."
+msgstr "Measurements start after authentication. They include concurrent requests and background work in the same process. Sampling can miss brief peaks."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "All"
+msgstr "All"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Unattributed"
+msgstr "Unattributed"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Count"
+msgstr "Count"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Total time"
+msgstr "Total time"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Failed"
+msgstr "Failed"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Slow (≥ 50 ms)"
+msgstr "Slow (≥ 50 ms)"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Duplicate SQL command"
+msgstr "Duplicate SQL command"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Anonymous request diagnostics"
+msgstr "Anonymous request diagnostics"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Inspect anonymous requests from this browser for up to 48 hours."
+msgstr "Inspect anonymous requests from this browser for up to 48 hours."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Enable anonymous diagnostics"
+msgstr "Enable anonymous diagnostics"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "End anonymous diagnostics"
+msgstr "End anonymous diagnostics"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Anonymous diagnostics enabled."
+msgstr "Anonymous diagnostics enabled."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Anonymous diagnostics disabled."
+msgstr "Anonymous diagnostics disabled."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Reload the page to refresh the security token."
+msgstr "Reload the page to refresh the security token."
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Outbound HTTP"
+msgstr "Outbound HTTP"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Hooks"
+msgstr "Hooks"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Blocks"
+msgstr "Blocks"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Routing"
+msgstr "Routing"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Templates"
+msgstr "Templates"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Assets"
+msgstr "Assets"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Cache"
+msgstr "Cache"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Authorization"
+msgstr "Authorization"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Errors"
+msgstr "Errors"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Logs"
+msgstr "Logs"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Dock"
+msgstr "Dock"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Bottom"
+msgstr "Bottom"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Left"
+msgstr "Left"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Right"
+msgstr "Right"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Drag to a screen edge to dock"
+msgstr "Drag to a screen edge to dock"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Resize diagnostics"
+msgstr "Resize diagnostics"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Drag or use arrow keys to resize"
+msgstr "Drag or use arrow keys to resize"

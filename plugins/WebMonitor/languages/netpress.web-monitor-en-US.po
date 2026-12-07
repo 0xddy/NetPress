@@ -262,3 +262,115 @@ msgstr "Web Monitor settings saved. Reload page if you changed activation state.
 #: plugins/WebMonitor/wwwroot/admin/web-monitor.js
 msgid "When hidden, diagnostics remain available via window.__npWebMonitor for Playwright and DevTools."
 msgstr "When hidden, diagnostics remain available via window.__npWebMonitor for Playwright and DevTools."
+
+#: plugins/WebMonitor/plugin.json
+msgid "开发期浏览器端实时监控插件：在后台与前台交互时自动预警点击卡顿、裸原生控件、布局溢出、图片失真、JS 报错与异常接口。"
+msgstr "Development-time live browser diagnostics monitoring slow interactions, unstyled controls, layout overflow, broken media, JS errors, and slow/failing APIs."
+
+#: plugins/WebMonitor/WebMonitorPlugin.cs
+msgid "使用与配置 Web Monitor 前端实时监控"
+msgstr "Use and configure Web Monitor real-time browser diagnostics"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Web Monitor sections"
+msgstr "Web Monitor sections"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "All"
+msgstr "All"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Interaction"
+msgstr "Interaction"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "NPUI"
+msgstr "NPUI"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Layout"
+msgstr "Layout"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Runtime"
+msgstr "Runtime"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Error"
+msgstr "Error"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Warn"
+msgstr "Warn"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Hint"
+msgstr "Hint"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Broken image (naturalWidth = 0)"
+msgstr "Broken image (naturalWidth = 0)"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Occurred within 600 ms of user input"
+msgstr "Occurred within 600 ms of user input"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Image failed to load"
+msgstr "Image failed to load"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Toggle Web Monitor panel"
+msgstr "Toggle Web Monitor panel"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Web Monitor diagnostics"
+msgstr "Web Monitor diagnostics"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Scan"
+msgstr "Scan"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Copy"
+msgstr "Copy"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Copied"
+msgstr "Copied"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Logged"
+msgstr "Logged"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Clear"
+msgstr "Clear"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Settings"
+msgstr "Settings"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Close panel"
+msgstr "Close panel"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "This page"
+msgstr "This page"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Reset ignored"
+msgstr "Reset ignored"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "No frontend issues found in current filter."
+msgstr "No frontend issues found in current filter."
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Locate"
+msgstr "Locate"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Ignore"
+msgstr "Ignore"

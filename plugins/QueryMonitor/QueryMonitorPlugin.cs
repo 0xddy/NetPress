@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin;
 using NetPress.Api;
 using NetPress.Assets;
@@ -18,12 +19,14 @@ namespace NetPress.Plugins.QueryMonitor;
 /// <summary>请求级开发者面板。采集器、调试授权和短期历史均属于启用插件的 Shell。</summary>
 public sealed class QueryMonitorPlugin : Plugin
 {
+    internal const string Id = "netpress.query-monitor";
     internal const string View = "query-monitor:view";
     private const string Page = "/admin/query-monitor";
     private const string Prefix = "/api/netpress.query-monitor/v1";
     private const string Style = "np-query-monitor-style";
     private const string Module = "np-query-monitor-panel";
     private IHttpContextAccessor? _http;
+    private IStringLocalizer? _localizer;
 
     /// <inheritdoc />
     public override void ConfigureServices(IServiceCollection services, PluginContext context)
@@ -68,6 +71,7 @@ public sealed class QueryMonitorPlugin : Plugin
         shell.Hooks.On(ShellHooks.Ready, (_, context) =>
         {
             _http = context.Services.GetService<IHttpContextAccessor>();
+            _localizer = context.Services.GetService<IStringLocalizerFactory>()?.Create(Id, "");
             context.Services.GetRequiredService<MonitorCollector>();
             return ValueTask.CompletedTask;
         }, id: "listen");
@@ -86,7 +90,8 @@ public sealed class QueryMonitorPlugin : Plugin
         }, id: "route");
         shell.Hooks.Filter(QueryHooks.Building, (query, args) =>
         {
-            Current?.Add("route", args.IsMain ? "主查询" : "内容查询", "NetPress.Routing", "query.building", 0,
+            var queryLabel = args.IsMain ? L("主查询") : L("内容查询");
+            Current?.Add("route", queryLabel, "NetPress.Routing", "query.building", 0,
                 detail: FormattableString.Invariant($"{string.Join(", ", query.Types)} · page={query.Page} · size={query.PageSize} · {query.Order}"));
             return query;
         }, priority: int.MaxValue, id: "query");
@@ -122,6 +127,9 @@ public sealed class QueryMonitorPlugin : Plugin
     }
 
     private RequestTrace? Current => _http?.HttpContext?.Features.Get<RequestTrace>();
+
+    private string L(string key) =>
+        _localizer is not null && _localizer[key] is { ResourceNotFound: false } found ? found.Value : key;
 
     private static RequestTrace? TraceOf(IServiceProvider services) =>
         services.GetService<IHttpContextAccessor>()?.HttpContext?.Features.Get<RequestTrace>();

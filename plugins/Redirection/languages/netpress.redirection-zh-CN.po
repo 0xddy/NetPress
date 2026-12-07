@@ -2788,6 +2788,7 @@ msgid "These logs do not record whether the IP was anonymized. Review the addres
 msgstr "这些日志未记录 IP 是否经过匿名化。请检查地址并手动创建 IP 规则。"
 
 #: Transfer/RedirectionTransfer.Json.cs:16
+#: plugins/Redirection/wwwroot/admin/transfer.js
 msgid "This JSON does not contain Redirection data sections."
 msgstr "此 JSON 不包含 Redirection 数据分区。"
 
@@ -3694,3 +3695,15 @@ msgstr "无法读取最后访问日期，已省略"
 #: wwwroot/admin/shared.js:96 wwwroot/admin/transfer.js:89
 msgid "{0} ({1})"
 msgstr "{0}（{1}）"
+
+#: plugins/Redirection/plugin.json
+msgid "重定向管理、404 日志、内容 URL 监测、站点迁移与多语言后台。"
+msgstr "重定向管理、404 日志、内容 URL 监测、站点迁移与多语言后台。"
+
+#: plugins/Redirection/RedirectionPlugin.cs
+msgid "查看重定向日志"
+msgstr "查看重定向日志"
+
+#: plugins/Redirection/RedirectionPlugin.cs
+msgid "清理重定向日志"
+msgstr "清理重定向日志"

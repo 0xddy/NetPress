@@ -340,6 +340,12 @@ export default function mount(root, ctx) {
   }, { signal });
 
   void loadStatus();
+  const panel = root.closest('[role="tabpanel"]');
+  if (panel) {
+    panel.addEventListener("np:tab-activated", () => {
+      void loadStatus({ clearNotice: false, showSpinner: false });
+    }, { signal });
+  }
 
   return () => {
     controller.abort();

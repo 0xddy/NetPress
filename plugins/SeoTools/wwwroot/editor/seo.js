@@ -5,7 +5,7 @@ import { watchAssessment } from "./assessment-request.js";
 const { __: t, sprintf } = createLocalizer("netpress.seo-tools");
 const pageTypes = ["WebPage", "ItemPage", "AboutPage", "FAQPage", "QAPage", "ProfilePage", "ContactPage", "CollectionPage", "MedicalWebPage", "CheckoutPage", "SearchResultsPage", "RealEstateListing"];
 const articleTypes = ["None", "Article", "BlogPosting", "NewsArticle", "AdvertiserContentArticle", "SatiricalArticle", "ScholarlyArticle", "TechArticle", "Report", "SocialMediaPosting"];
-const variables = ["%%title%%", "%%page%%", "%%sep%%", "%%sitename%%", "%%sitedesc%%", "%%excerpt%%"];
+const variables = ["%%title%%", "%%page%%", "%%sep%%", "%%sitename%%", "%%sitedesc%%", "%%excerpt%%", "%%tags%%"];
 const defaultTitle = "%%title%% %%page%% %%sep%% %%sitename%%";
 const values = (options) => options.map((value) => [value, value]);
 const levelTones = { good: "good", ok: "improvements", bad: "problems", unscored: "pending" };
@@ -31,6 +31,28 @@ export default function mount(el, ctx) {
   const assessmentUpdates = [];
   const termRequests = new view.AbortController();
   let categoryNames;
+  const tagTaxonomy = ctx.taxonomies?.find((item) => item.name === "tag");
+  const tagNames = new Map((tagTaxonomy?.terms ?? []).map(({ id: termId, name }) => [String(termId), name]));
+  const pendingTagRequests = new Set();
+
+  async function loadTagName(termId) {
+    pendingTagRequests.add(termId);
+    try {
+      const response = await view.fetch(`/api/v1/terms/tag/${encodeURIComponent(termId)}`, {
+        mode: "same-origin",
+        signal: termRequests.signal,
+      });
+      if (!response.ok) return;
+      const term = await response.json();
+      if (termRequests.signal.aborted || String(term.id) !== termId || typeof term.name !== "string" || !term.name) return;
+      tagNames.set(termId, term.name);
+      schedule();
+    } catch {
+      // 忽略单个标签名称加载失败，保留未缓存状态以便后续重试。
+    } finally {
+      pendingTagRequests.delete(termId);
+    }
+  }
   const plainText = doc.createElement("textarea");
   let renderFrame = null;
   let assessmentSignature = null;
@@ -405,8 +427,15 @@ export default function mount(el, ctx) {
     const separator = data.separator ?? "-";
     const categoryId = String(state.fields[data.primaryFields?.category] ?? "");
     const primaryCategory = state.terms?.category?.some((termId) => String(termId) === categoryId) ? categoryNames?.get(categoryId) : "";
+    const assignedTags = (state.terms?.tag ?? []).map(String);
+    for (const termId of assignedTags) {
+      if (!tagNames.has(termId) && !pendingTagRequests.has(termId)) {
+        void loadTagName(termId);
+      }
+    }
+    const tags = assignedTags.map((termId) => tagNames.get(termId)).filter(Boolean).join(", ");
     const parts = { title: state.title, page: "", sep: separator, sitename: siteName, sitedesc: data.siteDescription,
-      excerpt: state.excerpt, excerpt_only: state.excerpt, primary_category: primaryCategory };
+      excerpt: state.excerpt, excerpt_only: state.excerpt, primary_category: primaryCategory, tags };
     const expand = (pattern) => {
       if (!pattern) return "";
       let output = plain(pattern.replace(/%%([a-z_][a-z0-9_]*)%%/giu, (_, key) => parts[key.toLowerCase()] ?? ""));
@@ -450,6 +479,12 @@ export default function mount(el, ctx) {
   if (features.inclusiveLanguage === true) root.append(analysisPanel(t("Inclusive language"), ({ body, title }) =>
     inclusiveChecks(`${title ?? ""} ${body.text}`, ctx.locale, t), t("Add text to see inclusive language suggestions.")));
   root.append(node("div", { class: "npseo-panel-action" }, search.open), search.dialog);
+  if (features.metaKeywords === true) {
+    const keywords = textField("seo_keywords", t("Meta keywords"), 300);
+    keywords.input.placeholder = rule.keywords ?? "";
+    const keywordsHelp = node("p", { class: "np-help" }, t("Separate keywords with commas. Does not affect focus keyphrase scoring."));
+    root.append(node("div", { class: "npseo-stack" }, keywords.root, node("div", { class: "npseo-field-actions" }, variablesFor(keywords)), keywordsHelp));
+  }
   root.append(...primaryTermFields());
 
   if (features.openGraph !== false || features.twitter !== false) {

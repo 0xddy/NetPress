@@ -101,12 +101,13 @@ async function authorPage(app, author) {
   const publicArchive = safeUrl(archiveUrl);
   const title = input("title", settings.title, { maxLength: 300 });
   const description = textarea("description", settings.description, { maxLength: 1000 });
+  const keywords = input("keywords", settings.keywords ?? "", { maxLength: 300 });
   const index = toggle("noIndex", t("Exclude this author archive from search results"), settings.noIndex);
   const pronouns = input("pronouns", settings.pronouns, { maxLength: 100 });
   const profiles = textarea("profiles", settings.profiles.join("\n"), { rows: 5 });
   const social = socialFields(settings.social);
   const read = (data) => ({
-    title: data.get("title"), description: data.get("description"), noIndex: data.has("noIndex"),
+    title: data.get("title"), description: data.get("description"), keywords: data.get("keywords"), noIndex: data.has("noIndex"),
     pronouns: data.get("pronouns"), profiles: lines(data.get("profiles")), social: social.read(),
   });
   return stack(card(t("Selected author"), stack(
@@ -115,13 +116,15 @@ async function authorPage(app, author) {
   )), saveForm(app, path, settings, read, (saved) => {
     title.value = saved.title;
     description.value = saved.description;
+    keywords.value = saved.keywords ?? "";
     index.querySelector("input").checked = saved.noIndex;
     pronouns.value = saved.pronouns;
     profiles.value = saved.profiles.join("\n");
     social.update(saved.social);
   }, card(t("Search appearance"), stack(
     help(t("Leave the title and description blank to use the site’s author archive defaults.")),
-    field(t("SEO title"), title), field(t("Meta description"), description), index,
+    field(t("SEO title"), title), field(t("Meta description"), description),
+    field(t("Meta keywords"), keywords, t("Separate keywords with commas. Used only when Meta keywords output is enabled.")), index,
   )), card(t("Public author profile"), stack(
     help(t("These details can appear in structured data for the author archive and public articles.")),
     field(t("Pronouns"), pronouns),

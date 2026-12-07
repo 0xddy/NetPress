@@ -36,6 +36,9 @@ public sealed record MarketplacePluginVersionInfo
     /// <summary>一句话描述。</summary>
     public string? Description { get; init; }
 
+    /// <summary>英文一句话描述（可选）。</summary>
+    public string? DescriptionEn { get; init; }
+
     /// <summary>作者列表。</summary>
     public IReadOnlyList<string> Authors { get; init; } = [];
 
@@ -84,6 +87,9 @@ public sealed record MarketplacePluginDetail
 
     /// <summary>简介。</summary>
     public string? Description { get; init; }
+
+    /// <summary>英文简介（可选）。</summary>
+    public string? DescriptionEn { get; init; }
 
     /// <summary>作者列表。</summary>
     public IReadOnlyList<string> Authors { get; init; } = [];
@@ -158,6 +164,7 @@ internal sealed class MarketplacePackageDocument
     public string Kind { get; set; } = "";
     public string Name { get; set; } = "";
     public string? Description { get; set; }
+    public string? DescriptionEn { get; set; }
     public List<string> Authors { get; set; } = [];
     public string? License { get; set; }
     public string? Homepage { get; set; }
@@ -182,6 +189,7 @@ internal sealed class MarketplaceDetailDocument
     public string Kind { get; set; } = "";
     public string Name { get; set; } = "";
     public string? Description { get; set; }
+    public string? DescriptionEn { get; set; }
     public List<string> Authors { get; set; } = [];
     public string? License { get; set; }
     public string? Homepage { get; set; }
@@ -206,6 +214,7 @@ internal sealed class MarketplaceVersionDocument
     public string? Tag { get; set; }
     public long? AssetId { get; set; }
     public string? Description { get; set; }
+    public string? DescriptionEn { get; set; }
     public List<string>? Authors { get; set; }
     public string? License { get; set; }
     public string? Homepage { get; set; }

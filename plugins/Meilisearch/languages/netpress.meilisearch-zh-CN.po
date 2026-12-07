@@ -236,3 +236,115 @@ msgstr "重建索引失败。"
 #: plugins/Meilisearch/wwwroot/admin/meilisearch.js
 msgid "Reset failed."
 msgstr "清除配置失败。"
+
+#: plugins/Meilisearch/plugin.json
+msgid "接入 Meilisearch 提供高速全文搜索，支持中文分词、拼写容错与摘要高亮；服务异常时自动回退至内置数据库。"
+msgstr "接入 Meilisearch 提供高速全文搜索，支持中文分词、拼写容错与摘要高亮；服务异常时自动回退至内置数据库。"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Meilisearch 请求超时（超过 {0} 秒）。"
+msgstr "Meilisearch 请求超时（超过 {0} 秒）。"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "HTTP {0}: {1}"
+msgstr "HTTP {0}：{1}"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Meilisearch status: {0}"
+msgstr "Meilisearch 状态：{0}"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Index stats HTTP {0}: {1}"
+msgstr "索引统计接口 HTTP {0}：{1}"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to sync Meilisearch index settings"
+msgstr "同步 Meilisearch 索引设置失败"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Syncing Meilisearch index settings"
+msgstr "同步 Meilisearch 索引设置"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to create Meilisearch index"
+msgstr "创建 Meilisearch 索引失败"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Creating Meilisearch index"
+msgstr "创建 Meilisearch 索引"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to index Meilisearch documents"
+msgstr "写入 Meilisearch 文档失败"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Indexing Meilisearch documents"
+msgstr "写入 Meilisearch 文档"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to delete Meilisearch documents"
+msgstr "删除 Meilisearch 文档失败"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Deleting Meilisearch documents"
+msgstr "删除 Meilisearch 文档"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to clear Meilisearch index"
+msgstr "清空 Meilisearch 索引失败"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Clearing Meilisearch index"
+msgstr "清空 Meilisearch 索引"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to swap Meilisearch indexes"
+msgstr "原子切换 Meilisearch 索引失败"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Swapping Meilisearch indexes"
+msgstr "原子切换 Meilisearch 索引"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to delete temporary Meilisearch index"
+msgstr "删除 Meilisearch 临时索引失败"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Deleting temporary Meilisearch index"
+msgstr "删除 Meilisearch 临时索引"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Meilisearch search request failed"
+msgstr "Meilisearch 检索请求失败"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Meilisearch suggestion request failed"
+msgstr "Meilisearch 建议检索失败"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "{0} (HTTP {1}): {2}"
+msgstr "{0}（HTTP {1}）：{2}"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "Failed to query Meilisearch task #{0} status"
+msgstr "查询 Meilisearch 任务 #{0} 状态失败"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "unknown error"
+msgstr "未知错误"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "{0} failed in Meilisearch remote task #{1}: {2}"
+msgstr "{0}在 Meilisearch 远端任务 #{1} 失败：{2}"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "unknown"
+msgstr "未知"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "{0} timed out waiting for Meilisearch remote task #{1} (status: {2})."
+msgstr "{0}等待 Meilisearch 远端任务 #{1} 超时（当前状态：{2}）。"
+
+#: plugins/Meilisearch/MeilisearchHttpClient.cs
+msgid "empty response"
+msgstr "空响应"

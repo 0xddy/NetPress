@@ -208,7 +208,7 @@
                 }
               </div>
               <div class="pg-card__desc">
-                @if (package.Description is { Length: > 0 } description)
+                @if (ResolveDescription(package, local) is { Length: > 0 } description)
                 {
                   <p>@description</p>
                 }
@@ -682,6 +682,21 @@
         }
 
         return category.Length > 0 ? url + "&category=" + Uri.EscapeDataString(category) : url;
+    }
+
+    private string? ResolveDescription(PluginPackageInfo package, PluginCardLocalState local)
+    {
+        var isEnglish = System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+        if (local.HasLocal && package.Description is { Length: > 0 } localSource)
+        {
+            var localized = Admin.Localize(package.Id, localSource);
+            if (!isEnglish || !string.Equals(localized, localSource, StringComparison.Ordinal) || string.IsNullOrEmpty(package.DescriptionEn))
+            {
+                return localized;
+            }
+        }
+
+        return isEnglish && package.DescriptionEn is { Length: > 0 } enDesc ? enDesc : package.Description;
     }
 
     private string InstallUrl(PluginPackageInfo package)

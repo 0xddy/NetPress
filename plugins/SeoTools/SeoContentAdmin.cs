@@ -257,6 +257,7 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         var fields = new Dictionary<string, JsonElement>(content.Fields, StringComparer.Ordinal);
         Set(SeoFields.Title, item.SeoTitle);
         Set(SeoFields.Description, item.Description);
+        Set(SeoFields.Keywords, item.Keywords);
         Set(SeoFields.OpenGraphTitle, item.OgTitle);
         Set(SeoFields.OpenGraphDescription, item.OgDescription);
         if (settings.Features.SeoAnalysis)
@@ -315,6 +316,7 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         },
         ["seoTitle"] = content.Fields.GetText(SeoFields.Title) ?? "",
         ["description"] = content.Fields.GetText(SeoFields.Description) ?? "",
+        ["keywords"] = content.Fields.GetText(SeoFields.Keywords) ?? "",
         ["keyphrase"] = content.Fields.GetText(SeoFields.Keyphrase) ?? "",
         ["ogTitle"] = content.Fields.GetText(SeoFields.OpenGraphTitle) ?? "",
         ["ogDescription"] = content.Fields.GetText(SeoFields.OpenGraphDescription) ?? "",
@@ -365,6 +367,7 @@ internal sealed class SeoBulkItem
     public int? Version { get; set; }
     public string? SeoTitle { get; set; }
     public string? Description { get; set; }
+    public string? Keywords { get; set; }
     public string? Keyphrase { get; set; }
     public string? OgTitle { get; set; }
     public string? OgDescription { get; set; }

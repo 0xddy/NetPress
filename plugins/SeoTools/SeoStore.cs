@@ -75,6 +75,7 @@ internal sealed class SeoStore(ISettingStore store, ISiteInfo site, IDistributed
                 throw new InvalidDataException("Select a valid schema type.");
             Text(rule.Title, 1000);
             Text(rule.Description, 1000);
+            Text(rule.Keywords, 1000);
             Text(rule.SocialTitle, 300);
             Text(rule.SocialDescription, 1000);
             Link(rule.SocialImage);

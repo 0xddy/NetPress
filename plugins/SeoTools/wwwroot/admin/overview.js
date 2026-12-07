@@ -156,7 +156,9 @@ export async function overviewPage(app, active) {
   });
   filters.addEventListener("submit", (event) => {
     event.preventDefault();
-    location.assign(route + query({ type: typeControl.value, taxonomy: taxControl.value, term: termControl.disabled ? "" : termControl.value }));
+    const target = route + query({ type: typeControl.value, taxonomy: taxControl.value, term: termControl.disabled ? "" : termControl.value });
+    if (app.navigate) void app.navigate(target);
+    else location.assign(target);
   });
   const siteUrl = safeSiteLink(site);
   return stack(
@@ -225,7 +227,11 @@ export function setupPage(app) {
       try { await app.saveSettings(draft); }
       finally { controls.disabled = false; }
       if (app.disposed) return;
-      if (current < 4) location.assign(setupUrl(current + 1));
+      if (current < 4) {
+        const nextUrl = setupUrl(current + 1);
+        if (app.navigate) void app.navigate(nextUrl);
+        else location.assign(nextUrl);
+      }
       else form.replaceChildren(notice(t("Site SEO setup is complete."), "success"),
         row(action(t("Go to overview"), base, true), action(t("Open settings"), settingsUrl("features"))));
     });

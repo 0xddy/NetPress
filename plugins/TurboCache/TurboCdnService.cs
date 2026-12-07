@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using NetPress.Sites;
 
@@ -130,8 +131,10 @@ internal sealed partial class TurboCdnService(
     IDataProtectionProvider protection,
     ISiteInfo site,
     ITurboCdnHttpSender sender,
-    ILogger<TurboCdnService> logger)
+    ILogger<TurboCdnService> logger,
+    IStringLocalizerFactory? localizers = null)
 {
+    private readonly IStringLocalizer? _localizer = localizers?.Create(TurboCachePlugin.Id, "");
     private const string CloudflareEndpoint = "https://api.cloudflare.com/client/v4/zones/";
     private const string BunnyEndpoint = "https://api.bunny.net/";
     private const string FastlyEndpoint = "https://api.fastly.com/";
@@ -159,7 +162,7 @@ internal sealed partial class TurboCdnService(
         var provider = TurboSettingsStore.NormalizeCdnProvider(config.CdnProvider);
         if (provider == "none")
         {
-            return Task.FromResult(new TurboCdnPurgeView(false, "none", "No CDN provider is selected for edge purging."));
+            return Task.FromResult(new TurboCdnPurgeView(false, "none", L("No CDN provider is selected for edge purging.")));
         }
 
         var targeted = paths is not null;
@@ -167,7 +170,7 @@ internal sealed partial class TurboCdnService(
         var (targetPaths, targetUrls) = NormalizeTargets(rawTargets);
         if (targeted && (rawTargets.Length == 0 || (provider == "webhook" ? targetPaths.Length == 0 && targetUrls.Length == 0 : targetUrls.Length == 0)))
         {
-            return Task.FromResult(new TurboCdnPurgeView(false, provider, "At least one valid site path or HTTPS URL is required for targeted CDN purge."));
+            return Task.FromResult(new TurboCdnPurgeView(false, provider, L("At least one valid site path or HTTPS URL is required for targeted CDN purge.")));
         }
 
         var maxUrls = provider switch
@@ -180,7 +183,7 @@ internal sealed partial class TurboCdnService(
         if (targeted && maxUrls > 0 && targetUrls.Length > maxUrls)
         {
             return Task.FromResult(new TurboCdnPurgeView(false, provider,
-                $"Too many URLs for {provider} purge: received {targetUrls.Length}, maximum allowed per request is {maxUrls}."));
+                L("Too many URLs for {0} purge: received {1}, maximum allowed per request is {2}.", provider, targetUrls.Length, maxUrls)));
         }
 
         return provider switch
@@ -189,7 +192,7 @@ internal sealed partial class TurboCdnService(
             "bunny" => PurgeBunnyAsync(config, targetUrls, cancellationToken),
             "fastly" => PurgeFastlyAsync(config, targetUrls, cancellationToken),
             "webhook" => PurgeWebhookAsync(config, targetPaths, targetUrls, cancellationToken),
-            _ => Task.FromResult(new TurboCdnPurgeView(false, provider, "Unsupported CDN provider.")),
+            _ => Task.FromResult(new TurboCdnPurgeView(false, provider, L("Unsupported CDN provider."))),
         };
     }
 
@@ -199,7 +202,7 @@ internal sealed partial class TurboCdnService(
         var token = ResolveToken(config, "cloudflare");
         if (string.IsNullOrWhiteSpace(zoneId) || string.IsNullOrWhiteSpace(token))
         {
-            return new TurboCdnPurgeView(false, "cloudflare", "Cloudflare Zone ID or API token is not configured.");
+            return new TurboCdnPurgeView(false, "cloudflare", L("Cloudflare Zone ID or API token is not configured."));
         }
 
         var endpoint = CloudflareEndpoint + Uri.EscapeDataString(zoneId) + "/purge_cache";
@@ -208,8 +211,8 @@ internal sealed partial class TurboCdnService(
             : JsonSerializer.Serialize(new TurboCloudflarePurgeAll(true), TurboCacheJson.Default.TurboCloudflarePurgeAll);
 
         var successMessage = urls.Length > 0
-            ? $"Cloudflare accepted purge for {urls.Length} URLs."
-            : "Cloudflare accepted full-zone cache purge.";
+            ? L("Cloudflare accepted purge for {0} URLs.", urls.Length)
+            : L("Cloudflare accepted full-zone cache purge.");
 
         return await SendRequestAsync("cloudflare", "Cloudflare", endpoint, payload,
             request => request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token),
@@ -222,7 +225,7 @@ internal sealed partial class TurboCdnService(
         var token = ResolveToken(config, "bunny");
         if (string.IsNullOrWhiteSpace(pullZoneId) || string.IsNullOrWhiteSpace(token))
         {
-            return new TurboCdnPurgeView(false, "bunny", "Bunny Pull Zone ID or API key is not configured.");
+            return new TurboCdnPurgeView(false, "bunny", L("Bunny Pull Zone ID or API key is not configured."));
         }
 
         if (urls.Length == 0)
@@ -230,7 +233,7 @@ internal sealed partial class TurboCdnService(
             var endpoint = BunnyEndpoint + "pullzone/" + Uri.EscapeDataString(pullZoneId) + "/purgeCache";
             return await SendRequestAsync("bunny", "Bunny.net", endpoint, null,
                 request => request.Headers.TryAddWithoutValidation("AccessKey", token),
-                "Bunny.net accepted full pull-zone cache purge.", cancellationToken);
+                L("Bunny.net accepted full pull-zone cache purge."), cancellationToken);
         }
 
         var count = 0;
@@ -245,7 +248,7 @@ internal sealed partial class TurboCdnService(
             count++;
         }
 
-        return new TurboCdnPurgeView(true, "bunny", $"Bunny.net accepted purge for {count} URLs.");
+        return new TurboCdnPurgeView(true, "bunny", L("Bunny.net accepted purge for {0} URLs.", count));
     }
 
     private async Task<TurboCdnPurgeView> PurgeFastlyAsync(TurboConfiguration config, string[] urls, CancellationToken cancellationToken)
@@ -254,7 +257,7 @@ internal sealed partial class TurboCdnService(
         var token = ResolveToken(config, "fastly");
         if (string.IsNullOrWhiteSpace(serviceId) || string.IsNullOrWhiteSpace(token))
         {
-            return new TurboCdnPurgeView(false, "fastly", "Fastly Service ID or API token is not configured.");
+            return new TurboCdnPurgeView(false, "fastly", L("Fastly Service ID or API token is not configured."));
         }
 
         if (urls.Length == 0)
@@ -266,7 +269,7 @@ internal sealed partial class TurboCdnService(
                     request.Headers.TryAddWithoutValidation("Fastly-Key", token);
                     request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                 },
-                "Fastly accepted full-service cache purge.", cancellationToken);
+                L("Fastly accepted full-service cache purge."), cancellationToken);
         }
 
         var count = 0;
@@ -289,8 +292,8 @@ internal sealed partial class TurboCdnService(
         }
 
         return count > 0
-            ? new TurboCdnPurgeView(true, "fastly", $"Fastly accepted purge for {count} URLs.")
-            : new TurboCdnPurgeView(false, "fastly", "No valid URLs were resolved for Fastly purge.");
+            ? new TurboCdnPurgeView(true, "fastly", L("Fastly accepted purge for {0} URLs.", count))
+            : new TurboCdnPurgeView(false, "fastly", L("No valid URLs were resolved for Fastly purge."));
     }
 
     private async Task<TurboCdnPurgeView> PurgeWebhookAsync(
@@ -304,7 +307,7 @@ internal sealed partial class TurboCdnService(
             || (webhookUri.Scheme != Uri.UriSchemeHttps && !(webhookUri.Scheme == Uri.UriSchemeHttp && webhookUri.IsLoopback))
             || webhookUri.UserInfo.Length > 0)
         {
-            return new TurboCdnPurgeView(false, "webhook", "CDN purge webhook URL is not configured or invalid.");
+            return new TurboCdnPurgeView(false, "webhook", L("CDN purge webhook URL is not configured or invalid."));
         }
 
         var token = ResolveToken(config, "webhook");
@@ -313,8 +316,8 @@ internal sealed partial class TurboCdnService(
             new TurboWebhookPurgePayload("purge", mode, site.Current.Url ?? "", paths, urls),
             TurboCacheJson.Default.TurboWebhookPurgePayload);
         var successMessage = mode == "urls"
-            ? $"CDN purge webhook accepted {Math.Max(paths.Length, urls.Length)} targets."
-            : "CDN purge webhook accepted full purge request.";
+            ? L("CDN purge webhook accepted {0} targets.", Math.Max(paths.Length, urls.Length))
+            : L("CDN purge webhook accepted full purge request.");
 
         return await SendRequestAsync("webhook", "CDN webhook", endpoint, payload,
             request =>
@@ -345,7 +348,7 @@ internal sealed partial class TurboCdnService(
             if (response.IsSuccessStatusCode)
                 return new TurboCdnPurgeView(true, provider, successMessage);
 
-            return new TurboCdnPurgeView(false, provider, $"{label} responded with HTTP {(int)response.StatusCode}.");
+            return new TurboCdnPurgeView(false, provider, L("{0} responded with HTTP {1}.", label, (int)response.StatusCode));
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
@@ -435,4 +438,14 @@ internal sealed partial class TurboCdnService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "解密 CDN 服务商 {Provider} 的已保存凭据失败，将回退到部署配置。")]
     private static partial void TokenDecryptFailed(ILogger logger, string provider, Exception error);
+
+    private string L(string key, params object[] args)
+    {
+        if (_localizer is not null)
+        {
+            return args.Length == 0 ? _localizer[key].Value : _localizer[key, args].Value;
+        }
+
+        return args.Length == 0 ? key : string.Format(System.Globalization.CultureInfo.InvariantCulture, key, args);
+    }
 }

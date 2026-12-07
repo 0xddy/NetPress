@@ -706,3 +706,91 @@ msgstr "{0} ({1}) · 淘汰 {2} 槽位"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "{0} L0 hits · {1} 304"
 msgstr "{0} 次 L0 命中 · {1} 次 304"
+
+#: plugins/TurboCache/plugin.json
+msgid "入口级零拷贝预压缩页面缓存、O(1) 标签失效、SWR、Auto-LCP、Early Hints、Speculation Rules 与前端媒体极速优化。"
+msgstr "入口级零拷贝预压缩页面缓存、O(1) 标签失效、SWR、Auto-LCP、Early Hints、Speculation Rules 与前端媒体极速优化。"
+
+#: plugins/TurboCache/TurboCachePlugin.cs
+msgid "Manage TurboCache settings"
+msgstr "管理 TurboCache 缓存设置"
+
+#: plugins/TurboCache/TurboCachePlugin.cs
+msgid "Purge TurboCache entries"
+msgstr "清理 TurboCache 缓存条目"
+
+#: plugins/TurboCache/TurboApi.cs
+msgid "Invalid JSON payload for CDN purge."
+msgstr "CDN 清理请求 JSON 格式无效。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "No CDN provider is selected for edge purging."
+msgstr "尚未选择用于边缘清理的 CDN 服务商。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "At least one valid site path or HTTPS URL is required for targeted CDN purge."
+msgstr "按路径定向清理至少需要一个有效的站内路径或 HTTPS 地址。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Too many URLs for {0} purge: received {1}, maximum allowed per request is {2}."
+msgstr "{0} 单次清理 URL 过多：收到 {1} 条，上限为 {2} 条。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Unsupported CDN provider."
+msgstr "不支持的 CDN 服务商。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Cloudflare Zone ID or API token is not configured."
+msgstr "尚未配置 Cloudflare Zone ID 或 API 令牌。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Cloudflare accepted purge for {0} URLs."
+msgstr "Cloudflare 已接收 {0} 条 URL 的清理请求。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Cloudflare accepted full-zone cache purge."
+msgstr "Cloudflare 已接收全区域缓存清理请求。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Bunny Pull Zone ID or API key is not configured."
+msgstr "尚未配置 Bunny Pull Zone ID 或 API 密钥。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Bunny.net accepted full pull-zone cache purge."
+msgstr "Bunny.net 已接收全拉取区域缓存清理请求。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Bunny.net accepted purge for {0} URLs."
+msgstr "Bunny.net 已接收 {0} 条 URL 的清理请求。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Fastly Service ID or API token is not configured."
+msgstr "尚未配置 Fastly Service ID 或 API 令牌。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Fastly accepted full-service cache purge."
+msgstr "Fastly 已接收全服务缓存清理请求。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Fastly accepted purge for {0} URLs."
+msgstr "Fastly 已接收 {0} 条 URL 的清理请求。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "No valid URLs were resolved for Fastly purge."
+msgstr "未能解析出可用于 Fastly 清理的有效 URL。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "CDN purge webhook URL is not configured or invalid."
+msgstr "CDN 清理 Webhook 地址未配置或格式无效。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "CDN purge webhook accepted {0} targets."
+msgstr "CDN 清理 Webhook 已接收 {0} 个清理目标。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "CDN purge webhook accepted full purge request."
+msgstr "CDN 清理 Webhook 已接收全站清理请求。"
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "{0} responded with HTTP {1}."
+msgstr "{0} 返回 HTTP {1}。"

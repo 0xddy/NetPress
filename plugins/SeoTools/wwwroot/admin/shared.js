@@ -23,7 +23,7 @@ export function node(tag, attrs = {}, ...children) {
 export const stack = (...children) => node("div", { class: "seo-stack" }, children);
 export const row = (...children) => node("div", { class: "seo-row" }, children);
 export const help = (message) => node("p", { class: "np-help" }, message);
-export const statusHost = () => node("div", { class: "seo-status", "aria-live": "polite" });
+export const statusHost = () => node("div", { class: "np-admin-status seo-status", "aria-live": "polite" });
 export const heading = (title) => node("h2", { class: "seo-heading" }, title);
 export const subheading = (title) => node("h3", { class: "seo-subheading" }, title);
 export const link = (label, href, attrs = {}) => node("a", { href, "data-enhance-nav": "false", ...attrs }, label);

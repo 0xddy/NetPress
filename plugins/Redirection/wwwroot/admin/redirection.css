@@ -1,7 +1,6 @@
 /* 布局补充只作用于插件挂载点；颜色、表格、控件与通知沿用 NetPress 标准样式。 */
 .rd-admin { min-width: 0; }
 .rd-admin [hidden] { display: none !important; }
-.rd-admin .rd-nav { margin-bottom: 18px; }
 .rd-admin .rd-content { min-width: 0; }
 .rd-admin .rd-stack { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
 .rd-admin .rd-stack > .np-btn { align-self: flex-start; }

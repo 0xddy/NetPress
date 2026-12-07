@@ -262,3 +262,115 @@ msgstr "Web Monitor 配置已保存；若切换了启停或环境开关，刷新
 #: plugins/WebMonitor/wwwroot/admin/web-monitor.js
 msgid "When hidden, diagnostics remain available via window.__npWebMonitor for Playwright and DevTools."
 msgstr "关闭悬浮胶囊后，仍可通过 window.__npWebMonitor 在控制台或 Playwright 中读取诊断结果。"
+
+#: plugins/WebMonitor/plugin.json
+msgid "开发期浏览器端实时监控插件：在后台与前台交互时自动预警点击卡顿、裸原生控件、布局溢出、图片失真、JS 报错与异常接口。"
+msgstr "开发期浏览器端实时监控插件：在后台与前台交互时自动预警点击卡顿、裸原生控件、布局溢出、图片失真、JS 报错与异常接口。"
+
+#: plugins/WebMonitor/WebMonitorPlugin.cs
+msgid "使用与配置 Web Monitor 前端实时监控"
+msgstr "使用与配置 Web Monitor 前端实时监控"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Web Monitor sections"
+msgstr "Web Monitor 分区"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "All"
+msgstr "全部"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Interaction"
+msgstr "交互"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "NPUI"
+msgstr "NPUI 契约"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Layout"
+msgstr "布局与媒体"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Runtime"
+msgstr "运行与接口"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Error"
+msgstr "错误"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Warn"
+msgstr "警告"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Hint"
+msgstr "提示"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Broken image (naturalWidth = 0)"
+msgstr "图片加载失败（naturalWidth = 0）"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Occurred within 600 ms of user input"
+msgstr "发生在用户交互后 600 ms 内"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Image failed to load"
+msgstr "图片加载失败"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Toggle Web Monitor panel"
+msgstr "切换 Web Monitor 面板"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Web Monitor diagnostics"
+msgstr "Web Monitor 诊断列表"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Scan"
+msgstr "重扫"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Copy"
+msgstr "复制报告"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Copied"
+msgstr "已复制"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Logged"
+msgstr "已输出控制台"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Clear"
+msgstr "清空"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Settings"
+msgstr "设置"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Close panel"
+msgstr "关闭面板"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "This page"
+msgstr "仅本页"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Reset ignored"
+msgstr "恢复已忽略规则"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "No frontend issues found in current filter."
+msgstr "当前筛选范围内未发现前端问题。"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Locate"
+msgstr "定位"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Ignore"
+msgstr "忽略此类"

@@ -9,6 +9,7 @@ internal static class SeoFields
 {
     public const string Title = "seo_title";
     public const string Description = "seo_description";
+    public const string Keywords = "seo_keywords";
     public const string Keyphrase = "seo_focus_keyphrase";
     public const string Index = "seo_index";
     public const string Follow = "seo_follow";
@@ -33,7 +34,7 @@ internal static class SeoFields
         I18n.Mark("Report"), I18n.Mark("SocialMediaPosting")];
     public static readonly string[] Directives = ["noimageindex", "noarchive", "nosnippet"];
     public static readonly string[] Advanced = [Index, Follow, Robots, Canonical, Breadcrumb];
-    public static readonly string[] All = [Title, Description, Keyphrase, Index, Follow, Robots, Canonical, Breadcrumb, Cornerstone,
+    public static readonly string[] All = [Title, Description, Keywords, Keyphrase, Index, Follow, Robots, Canonical, Breadcrumb, Cornerstone,
         OpenGraphTitle, OpenGraphDescription, OpenGraphImage, TwitterTitle, TwitterDescription, TwitterImage, PageType, ArticleType];
     private static readonly string SiteDefault = I18n.Mark("Use site default");
 
@@ -41,6 +42,7 @@ internal static class SeoFields
     {
         fields.Text(Title, "SEO title", maxLength: 300)
             .Textarea(Description, "Meta description", maxLength: 1000)
+            .Text(Keywords, "Meta keywords", maxLength: 300)
             .Text(Keyphrase, "Focus keyphrase", indexed: true, maxLength: 120)
             .Add(Choice(Index, "Search engine indexing", [("inherit", SiteDefault), ("index", I18n.Mark("Allow indexing")), ("noindex", I18n.Mark("Prevent indexing"))], indexed: true))
             .Add(Choice(Follow, "Follow links", [("follow", I18n.Mark("Follow links")), ("nofollow", I18n.Mark("Do not follow links"))]))

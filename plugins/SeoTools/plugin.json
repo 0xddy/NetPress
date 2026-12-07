@@ -3,10 +3,10 @@
   "id": "netpress.seo-tools",
   "name": "Site SEO",
   "version": "0.0.0",
-  "description": "Search appearance, content analysis, structured data, sitemaps and SEO migration.",
+  "description": "搜索外观、内容分析、结构化数据、站点地图与 SEO 迁移工具。",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.816" },
+  "requires": { "netpress": ">=1.0.0-preview.0.822.59" },
   "dependencies": { "netpress.posts": "*" },
   "assembly": "NetPress.Plugins.SeoTools.dll",
   "category": "seo"

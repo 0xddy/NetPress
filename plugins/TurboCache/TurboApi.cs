@@ -2,6 +2,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Api;
 using NetPress.Caching;
 using NetPress.Users;
@@ -161,7 +163,10 @@ internal static class TurboApi
             }
             catch (JsonException)
             {
-                return Results.BadRequest(new TurboCdnPurgeView(false, "none", "Invalid JSON payload for CDN purge."));
+                var localizer = http.RequestServices.GetService<IStringLocalizerFactory>()?.Create(TurboCachePlugin.Id, "");
+                const string key = "Invalid JSON payload for CDN purge.";
+                var message = localizer is not null && localizer[key] is { ResourceNotFound: false } found ? found.Value : key;
+                return Results.BadRequest(new TurboCdnPurgeView(false, "none", message));
             }
         }
 

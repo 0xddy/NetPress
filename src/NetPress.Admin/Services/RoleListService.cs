@@ -203,7 +203,7 @@ public sealed class RoleListService(IRoleDirectory roles, IUserDirectory users, 
             if (capabilities.Contains(name) && taken.Add(name))
             {
                 var locked = IsLocked(role.Name, name);
-                items.Add(new RoleCapabilityItem(name, capabilities.GetDescription(name, translator), granted.Contains(name) || locked, locked));
+                items.Add(new RoleCapabilityItem(name, AdminContext.DescribeCapability(capabilities, localizers, name, translator), granted.Contains(name) || locked, locked));
             }
         }
 

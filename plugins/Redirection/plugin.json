@@ -6,7 +6,7 @@
   "description": "重定向管理、404 日志、内容 URL 监测、站点迁移与多语言后台。",
   "authors": [ "NetPress" ],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=0.1.0" },
+  "requires": { "netpress": ">=1.0.0-preview.0.822.59" },
   "assembly": "NetPress.Plugins.Redirection.dll",
   "exports": [ "NetPress.Plugins.Redirection.Contracts" ],
   "category": "tools"

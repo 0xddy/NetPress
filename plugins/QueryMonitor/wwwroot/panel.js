@@ -2,7 +2,32 @@ const apiUrl = "/api/netpress.query-monitor/v1";
 const adminUrl = "/admin/query-monitor";
 const slowMs = 50;
 const chinese = document.documentElement.lang.toLowerCase().startsWith("zh");
-const tr = (english, zh) => chinese ? zh : english;
+let cachedI18nSource = null;
+let cachedPluginMessages = null;
+const readPluginMessages = (domain) => {
+  const raw = document.getElementById("np-i18n")?.textContent ?? null;
+  if (raw === cachedI18nSource) return cachedPluginMessages;
+  cachedI18nSource = raw;
+  cachedPluginMessages = null;
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    const messages = parsed?.domains?.[domain]?.messages;
+    if (messages && typeof messages === "object" && !Array.isArray(messages)) {
+      cachedPluginMessages = messages;
+    }
+  } catch {
+    cachedPluginMessages = null;
+  }
+  return cachedPluginMessages;
+};
+const tr = (english, zh) => {
+  const messages = readPluginMessages("netpress.query-monitor");
+  if (messages && Object.hasOwn(messages, english) && typeof messages[english] === "string" && messages[english].length > 0) {
+    return messages[english];
+  }
+  return chinese ? zh : english;
+};
 const text = {
   title: "Query Monitor",
   requests: tr("Recent requests", "最近请求"),

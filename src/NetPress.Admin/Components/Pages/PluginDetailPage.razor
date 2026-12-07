@@ -184,7 +184,7 @@
           default:
             @if (m.Description is { } description)
             {
-              <p>@description</p>
+              <p>@Admin.Localize(Id, description)</p>
             }
             else
             {

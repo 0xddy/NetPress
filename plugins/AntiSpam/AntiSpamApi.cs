@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Api;
 using NetPress.Comments;
 using NetPress.Contents;
@@ -312,18 +314,19 @@ internal static class AntiSpamApi
         }
 
         AntiSpamSettingsUpdateRequest? edit;
+        var localizer = http.RequestServices.GetService<IStringLocalizerFactory>()?.Create(AntiSpamIds.Plugin, "");
         try
         {
             edit = await http.Request.ReadFromJsonAsync(AntiSpamJson.Default.AntiSpamSettingsUpdateRequest, http.RequestAborted);
         }
         catch (JsonException)
         {
-            return Results.Problem(detail: "Invalid JSON payload.", statusCode: StatusCodes.Status400BadRequest);
+            return Results.Problem(detail: L(localizer, "Invalid JSON payload."), statusCode: StatusCodes.Status400BadRequest);
         }
 
         if (edit is null)
         {
-            return Results.Problem(detail: "Empty request body.", statusCode: StatusCodes.Status400BadRequest);
+            return Results.Problem(detail: L(localizer, "Empty request body."), statusCode: StatusCodes.Status400BadRequest);
         }
 
         try
@@ -331,7 +334,7 @@ internal static class AntiSpamApi
             var updated = await settingsStore.UpdateAsync(edit, http.RequestAborted);
             if (updated is null)
             {
-                return Results.Problem(detail: "Settings were updated by another user. Refresh and try again.", statusCode: StatusCodes.Status409Conflict);
+                return Results.Problem(detail: L(localizer, "Settings were updated by another user. Refresh and try again."), statusCode: StatusCodes.Status409Conflict);
             }
 
             var canModerate = await capabilities.HasAsync(http.User, Capabilities.CommentsModerate, http.RequestAborted);
@@ -367,8 +370,9 @@ internal static class AntiSpamApi
 
         try
         {
+            var localizer = http.RequestServices.GetService<IStringLocalizerFactory>()?.Create(AntiSpamIds.Plugin, "");
             await settingsStore.AddListEntryAsync(req.ListType, req.Value, http.RequestAborted);
-            return Results.Json(new AntiSpamStatusMessage { Ok = true, Message = "Added" }, AntiSpamJson.Default.AntiSpamStatusMessage);
+            return Results.Json(new AntiSpamStatusMessage { Ok = true, Message = L(localizer, "Added") }, AntiSpamJson.Default.AntiSpamStatusMessage);
         }
         catch (InvalidDataException ex)
         {
@@ -403,8 +407,9 @@ internal static class AntiSpamApi
             : settingsStore.ResolveApiKey(settings);
         if (string.IsNullOrEmpty(candidateKey))
         {
+            var localizer = http.RequestServices.GetService<IStringLocalizerFactory>()?.Create(AntiSpamIds.Plugin, "");
             return Results.Json(
-                new AkismetVerifyResponse { Valid = false, Status = "unconfigured", Message = "No Akismet API key configured." },
+                new AkismetVerifyResponse { Valid = false, Status = "unconfigured", Message = L(localizer, "No Akismet API key configured.") },
                 AntiSpamJson.Default.AkismetVerifyResponse);
         }
 
@@ -553,4 +558,7 @@ internal static class AntiSpamApi
             return [];
         }
     }
+
+    private static string L(IStringLocalizer? localizer, string key) =>
+        localizer is not null && localizer[key] is { ResourceNotFound: false } found ? found.Value : key;
 }

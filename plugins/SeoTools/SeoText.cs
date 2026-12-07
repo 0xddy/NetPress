@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using NetPress.Blocks;
@@ -66,6 +67,45 @@ internal static partial class SeoText
         if (expanded.EndsWith(" " + separator, StringComparison.Ordinal))
             expanded = expanded[..^(separator.Length + 1)];
         return expanded == separator || expanded.Length == 0 ? null : expanded;
+    }
+
+    public static string? Keywords(string? value, int maxLength = 300)
+    {
+        if (maxLength <= 0 || Plain(value) is not { } plain)
+            return null;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var builder = new StringBuilder();
+        foreach (var raw in plain.Split([',', '，', '、'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var token = raw.Trim();
+            if (token.Length == 0 || !seen.Add(token))
+                continue;
+
+            if (builder.Length == 0)
+            {
+                if (token.Length <= maxLength)
+                {
+                    builder.Append(token);
+                    continue;
+                }
+
+                var cut = maxLength;
+                if (cut > 0 && char.IsHighSurrogate(token[cut - 1]))
+                    cut--;
+                var head = token[..cut].TrimEnd();
+                if (head.Length > 0)
+                    builder.Append(head);
+                break;
+            }
+
+            if (builder.Length + 2 + token.Length > maxLength)
+                break;
+
+            builder.Append(", ").Append(token);
+        }
+
+        return builder.Length > 0 ? builder.ToString() : null;
     }
 
     [GeneratedRegex("<[^>]+>")]

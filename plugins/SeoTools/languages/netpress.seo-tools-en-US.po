@@ -215,6 +215,7 @@ msgid "Break up some long sentences into shorter, clearer ones."
 msgstr "Break up some long sentences into shorter, clearer ones."
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:84
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "Bulk SEO editor"
 msgstr "Bulk SEO editor"
 
@@ -579,6 +580,7 @@ msgid "Finish"
 msgstr "Finish"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:83
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "First-time SEO configuration"
 msgstr "First-time SEO configuration"
 
@@ -1167,6 +1169,7 @@ msgid "Rules saved."
 msgstr "Rules saved."
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:82
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "SEO alerts"
 msgstr "SEO alerts"
 
@@ -1187,6 +1190,7 @@ msgid "SEO fields will be updated."
 msgstr "SEO fields will be updated."
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:85
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "SEO import and export"
 msgstr "SEO import and export"
 
@@ -1199,6 +1203,7 @@ msgid "SEO quality"
 msgstr "SEO quality"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:83
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "SEO settings"
 msgstr "SEO settings"
 
@@ -1215,6 +1220,7 @@ msgid "SEO task list"
 msgstr "SEO task list"
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:82
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "SEO tasks"
 msgstr "SEO tasks"
 
@@ -1282,6 +1288,7 @@ msgid "Search engine indexing is disabled for this site."
 msgstr "Search engine indexing is disabled for this site."
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:112
+#: plugins/SeoTools/wwwroot/editor/seo.js
 msgid "Search engine optimization"
 msgstr "Search engine optimization"
 
@@ -1366,6 +1373,7 @@ msgid "Show writing and readability feedback in the editor."
 msgstr "Show writing and readability feedback in the editor."
 
 #: plugins/SeoTools/SeoToolsPlugin.cs:82
+#: plugins/SeoTools/wwwroot/admin/seo.js
 msgid "Site SEO"
 msgstr "Site SEO"
 
@@ -2672,3 +2680,39 @@ msgstr "The WordPress export contains an invalid value for {0}."
 
 msgid "The WordPress primary term cannot be mapped to an assigned local term: {0}."
 msgstr "The WordPress primary term cannot be mapped to an assigned local term: {0}."
+
+#: plugins/SeoTools/plugin.json
+msgid "搜索外观、内容分析、结构化数据、站点地图与 SEO 迁移工具。"
+msgstr "Search appearance, content analysis, structured data, sitemaps and SEO migration."
+
+#: plugins/SeoTools/SeoBreadcrumbs.cs
+msgid "Home"
+msgstr "Home"
+
+#: plugins/SeoTools/SeoBreadcrumbs.cs
+msgid "Page not found"
+msgstr "Page not found"
+
+#: plugins/SeoTools/SeoFields.cs plugins/SeoTools/SeoToolsPlugin.cs plugins/SeoTools/wwwroot/admin/settings.js plugins/SeoTools/wwwroot/admin/account.js plugins/SeoTools/wwwroot/admin/bulk.js plugins/SeoTools/wwwroot/editor/seo.js
+msgid "Meta keywords"
+msgstr "Meta keywords"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js
+msgid "Meta keywords template"
+msgstr "Meta keywords template"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js
+msgid "Output a <meta name=\"keywords\"> tag on indexable public pages."
+msgstr "Output a <meta name=\"keywords\"> tag on indexable public pages."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js
+msgid "Separate keywords with commas. Supports template variables such as %%title%%, %%primary_category%% and %%tags%%. Used only when Meta keywords output is enabled."
+msgstr "Separate keywords with commas. Supports template variables such as %%title%%, %%primary_category%% and %%tags%%. Used only when Meta keywords output is enabled."
+
+#: plugins/SeoTools/wwwroot/admin/account.js
+msgid "Separate keywords with commas. Used only when Meta keywords output is enabled."
+msgstr "Separate keywords with commas. Used only when Meta keywords output is enabled."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js
+msgid "Separate keywords with commas. Does not affect focus keyphrase scoring."
+msgstr "Separate keywords with commas. Does not affect focus keyphrase scoring."

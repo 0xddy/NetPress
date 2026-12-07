@@ -29,20 +29,22 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         var current = request.Content;
         if (current is null && request.IsPostsPage && request.Route.ContentId is { } postsId)
             current = await contents.GetAsync(postsId, cancellationToken);
-        return await BuildAsync(new SeoPage(request.Route, args.Defaults, current, request.Term, request.Author, request.Attachment)
+        return (await BuildResultAsync(new SeoPage(request.Route, args.Defaults, current, request.Term, request.Author, request.Attachment)
         {
             NotFound = request.Is404,
             Home = request.IsFrontPage,
             Search = request.IsSearch,
             ArchiveHasContent = request.Contents.Total > 0,
             Preview = http.HttpContext?.Request.Path.StartsWithSegments(ContentPreview.Prefix.TrimEnd('/')) == true,
-        }, cancellationToken);
+        }, cancellationToken)).Page;
     }
 
-    public async Task<PageMetadata?> ForContentAsync(Content content, int page, CancellationToken cancellationToken)
+    public async Task<SeoResolvedMetadata?> ForContentAsync(Content content, int page, CancellationToken cancellationToken)
     {
         var reading = await options.ReadingAsync(cancellationToken);
-        return CreateContentPage(content, page, reading, sites.Current.ForPublic()) is { } target ? await BuildAsync(target, cancellationToken) : null;
+        return CreateContentPage(content, page, reading, sites.Current.ForPublic()) is { } target
+            ? await BuildResultAsync(target, cancellationToken)
+            : null;
     }
 
     /// <summary>为公开分片生成与前台相同的 Schema 节点。</summary>
@@ -52,7 +54,8 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
             return null;
 
         var rule = Rule(page, settings);
-        var presentation = Describe(page, settings, site, rule, primaryCategory: await PrimaryCategoryAsync(content, cancellationToken));
+        var tags = await TagsAsync(content, rule, content.Fields, cancellationToken);
+        var presentation = Describe(page, settings, site, rule, primaryCategory: await PrimaryCategoryAsync(content, cancellationToken), tags: tags);
         var image = await ImageAsync(page, settings, site, cancellationToken);
         return await BuildGraphAsync(page, settings, site, rule, presentation, image, cancellationToken);
     }
@@ -84,15 +87,16 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         return new SeoPage(route, defaults, content, null, null, null) { Home = home };
     }
 
-    private async Task<PageMetadata> BuildAsync(SeoPage page, CancellationToken cancellationToken)
+    private async Task<SeoResolvedMetadata> BuildResultAsync(SeoPage page, CancellationToken cancellationToken)
     {
         var settings = await store.GetAsync(cancellationToken);
         var site = sites.Current.ForPublic();
         var visible = (await options.ReadingAsync(cancellationToken)).SearchEngineVisible;
+        var responseNoIndex = http.HttpContext is { } ctx && HasUnqualifiedNoIndex(ctx.Response.Headers["X-Robots-Tag"]);
         if (page.Preview || page.Content is { IsPublished: false } or { IsProtected: true } || page.Route.Kind == RouteKind.Custom
-            || (page.Attachment is not null && http.HttpContext?.Response.Headers["X-Robots-Tag"].ToString().Contains("noindex", StringComparison.OrdinalIgnoreCase) == true))
+            || responseNoIndex)
         {
-            return page.Defaults with { Description = null, Canonical = null, Extra = new Html("<meta name=\"robots\" content=\"noindex,nofollow\">\n") };
+            return new SeoResolvedMetadata(page.Defaults with { Description = null, Canonical = null, Extra = new Html("<meta name=\"robots\" content=\"noindex,nofollow\">\n") }, null);
         }
 
         var rule = Rule(page, settings);
@@ -100,8 +104,9 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         var authorProfile = page.Author is { } author
             ? (await accounts.ReadAsync(author.Id, cancellationToken)).Author : null;
         var primaryCategory = await PrimaryCategoryAsync(page.Content, cancellationToken);
-        var presentation = Describe(page, settings, site, rule, authorProfile, primaryCategory);
-        var (title, description, url, siteName, excerpt, expand) = presentation;
+        var tags = await TagsAsync(page.Content, rule, fields, cancellationToken);
+        var presentation = Describe(page, settings, site, rule, authorProfile, primaryCategory, tags);
+        var (title, description, url, siteName, excerpt, _, expand) = presentation;
         var index = visible && !page.NotFound && !page.Search && (!settings.NoIndexPaged || page.Route.Page <= 1)
             && (page.Route.Kind != RouteKind.AuthorArchive || page.ArchiveHasContent || settings.IndexEmptyAuthorArchive)
             && authorProfile?.NoIndex != true
@@ -110,7 +115,10 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         var html = new StringBuilder();
         Meta(html, "name", "robots", Robots(fields, index, follow));
         if (page.NotFound)
-            return new PageMetadata(title, description, null, new Html(html.ToString()));
+            return new SeoResolvedMetadata(new PageMetadata(title, description, null, new Html(html.ToString())), null);
+
+        var keywords = settings.Features.MetaKeywords && index ? presentation.Keywords : null;
+        Meta(html, "name", "keywords", keywords);
 
         if (page.Home && page.Route.Page == 1)
         {
@@ -162,7 +170,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
             var document = new JsonObject { ["@context"] = SeoGraph.ContextUrl, ["@graph"] = graph };
             html.Append("<script type=\"application/ld+json\">").Append(document.ToJsonString()).Append("</script>\n");
         }
-        return new PageMetadata(title, description, index ? url : null, new Html(html.ToString()));
+        return new SeoResolvedMetadata(new PageMetadata(title, description, index ? url : null, new Html(html.ToString())), keywords);
     }
 
     internal (string Title, string? Description, string? Url) TermSearch(Term term, SeoSettings settings, SiteInfo site)
@@ -181,8 +189,31 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         return id > 0 ? (await terms.GetAsync(id, cancellationToken))?.Name : null;
     }
 
+    private async Task<string?> TagsAsync(Content? content, SeoRule rule, IReadOnlyDictionary<string, JsonElement>? fields, CancellationToken cancellationToken)
+    {
+        if (content is null || !content.Terms.TryGetValue("tag", out var ids) || ids.Count == 0 || !UsesTagsToken(rule, fields))
+            return null;
+        var assigned = await terms.ForContentAsync(content.Id, cancellationToken);
+        if (!assigned.TryGetValue("tag", out var items) || items.Count == 0)
+            return null;
+        var names = items.Select(static term => SeoText.Plain(term.Name)).Where(static name => name is { Length: > 0 }).ToArray();
+        return names.Length > 0 ? string.Join(", ", names) : null;
+    }
+
+    private static bool UsesTagsToken(SeoRule rule, IReadOnlyDictionary<string, JsonElement>? fields)
+    {
+        return ContainsTags(rule.Title) || ContainsTags(rule.Description) || ContainsTags(rule.Keywords)
+            || ContainsTags(rule.SocialTitle) || ContainsTags(rule.SocialDescription)
+            || ContainsTags(fields?.GetText(SeoFields.Title)) || ContainsTags(fields?.GetText(SeoFields.Description))
+            || ContainsTags(fields?.GetText(SeoFields.Keywords)) || ContainsTags(fields?.GetText(SeoFields.OpenGraphTitle))
+            || ContainsTags(fields?.GetText(SeoFields.OpenGraphDescription)) || ContainsTags(fields?.GetText(SeoFields.TwitterTitle))
+            || ContainsTags(fields?.GetText(SeoFields.TwitterDescription));
+
+        static bool ContainsTags(string? value) => value?.Contains("%%tags%%", StringComparison.OrdinalIgnoreCase) == true;
+    }
+
     private SeoPresentation Describe(SeoPage page, SeoSettings settings, SiteInfo site, SeoRule rule,
-        SeoAuthorProfile? author = null, string? primaryCategory = null)
+        SeoAuthorProfile? author = null, string? primaryCategory = null, string? tags = null)
     {
         var fields = page.Content?.Fields ?? page.Term?.Fields;
         var siteName = SeoText.Plain(settings.SiteName) ?? site.Name;
@@ -200,6 +231,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
             ["term_title"] = page.Term?.Name,
             ["term_description"] = page.Term?.Description,
             ["primary_category"] = primaryCategory,
+            ["tags"] = tags,
             ["name"] = page.Author?.DisplayName,
             ["searchphrase"] = page.Route.Search,
             ["date"] = page.Content?.PublishedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? ArchiveDate(page.Route),
@@ -208,9 +240,11 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         string? Expand(string? pattern) => SeoText.Expand(pattern, variables, settings.Separator);
         var title = Expand(fields?.GetText(SeoFields.Title) ?? author?.Title) ?? Expand(rule.Title) ?? page.Defaults.Title;
         var description = Expand(fields?.GetText(SeoFields.Description) ?? author?.Description) ?? Expand(rule.Description);
+        var keywords = SeoText.Keywords(Expand(fields?.GetText(SeoFields.Keywords) ?? author?.Keywords))
+            ?? SeoText.Keywords(Expand(rule.Keywords));
         var address = SeoText.Url(site, Address(page, router), canonical: true) ?? site.Absolute(page.Route.Path);
         var url = SeoText.Url(site, fields?.GetText(SeoFields.Canonical), canonical: true) ?? address;
-        return new SeoPresentation(title, description, url, siteName, excerpt, Expand);
+        return new SeoPresentation(title, description, url, siteName, excerpt, keywords, Expand);
     }
 
     private async Task<JsonArray> BuildGraphAsync(SeoPage page, SeoSettings settings, SiteInfo site, SeoRule rule,
@@ -256,7 +290,56 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
             SeoText.Url(site, profile.Social?.GetValueOrDefault("facebook")), x);
     }
 
-    private sealed record SeoPresentation(string Title, string? Description, string Url, string SiteName, string? Excerpt, Func<string?, string?> Expand);
+    private static readonly HashSet<string> ParameterizedRobotsDirectives = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "max-snippet", "max-image-preview", "max-video-preview", "unavailable_after",
+    };
+
+    private static bool IsBotPrefix(string prefix)
+    {
+        if (prefix.Length == 0 || ParameterizedRobotsDirectives.Contains(prefix))
+            return false;
+        if (!char.IsAsciiLetter(prefix[0]))
+            return false;
+        foreach (var ch in prefix)
+        {
+            if (!(char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_' or '.'))
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>仅当响应的 <c>X-Robots-Tag</c> 包含未限定爬虫（全局）的 <c>noindex</c> / <c>none</c> 指令时返回 <see langword="true"/>。</summary>
+    internal static bool HasUnqualifiedNoIndex(Microsoft.Extensions.Primitives.StringValues headerValues)
+    {
+        foreach (var raw in headerValues)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                continue;
+            foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var colon = part.IndexOf(':');
+                if (colon >= 0)
+                {
+                    var prefix = part[..colon].Trim();
+                    if (IsBotPrefix(prefix))
+                        break;
+                }
+
+                var token = colon >= 0 ? part[..colon].Trim() : part;
+                if (token.Equals("noindex", StringComparison.OrdinalIgnoreCase)
+                    || token.Equals("none", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private sealed record SeoPresentation(string Title, string? Description, string Url, string SiteName, string? Excerpt, string? Keywords, Func<string?, string?> Expand);
 
     internal static string? Address(SeoPage page, IPermalinkRouter router) => page switch
     {
@@ -341,6 +424,8 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
 
     private static string? Iso(DateTimeOffset? date) => date?.ToString("O", CultureInfo.InvariantCulture);
 }
+
+internal sealed record SeoResolvedMetadata(PageMetadata Page, string? Keywords);
 
 internal sealed record SeoPage(RouteValues Route, PageMetadata Defaults, Content? Content, Term? Term, User? Author, MediaItem? Attachment)
 {

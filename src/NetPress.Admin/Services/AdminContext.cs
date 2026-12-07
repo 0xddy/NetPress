@@ -19,6 +19,39 @@ public sealed class AdminContext(ICurrentUser currentUser, ICapabilityChecker ca
     /// <returns>当前请求语言的显示文本。</returns>
     public string Localize(string pluginId, string key) => localizers.Create(pluginId, string.Empty)[key].Value;
 
+    /// <summary>按插件所属文本域优先本地化能力说明，缺译时回退至核心翻译表。</summary>
+    /// <param name="registry">能力注册表。</param>
+    /// <param name="name">能力名。</param>
+    /// <param name="coreTranslator">核心翻译器。</param>
+    /// <returns>当前请求语言的能力说明。</returns>
+    public string DescribeCapability(ICapabilityRegistry registry, string name, IStringLocalizer coreTranslator) =>
+        DescribeCapability(registry, localizers, name, coreTranslator);
+
+    /// <summary>按插件所属文本域优先本地化能力说明，缺译时回退至核心翻译表。</summary>
+    /// <param name="registry">能力注册表。</param>
+    /// <param name="localizers">翻译器工厂。</param>
+    /// <param name="name">能力名。</param>
+    /// <param name="coreTranslator">核心翻译器。</param>
+    /// <returns>当前请求语言的能力说明。</returns>
+    public static string DescribeCapability(ICapabilityRegistry registry, IStringLocalizerFactory localizers, string name, IStringLocalizer coreTranslator)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(localizers);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(coreTranslator);
+        if (registry.Find(name) is { Description.Length: > 0, PluginId: { Length: > 0 } pluginId } cap
+            && !string.Equals(pluginId, "netpress", StringComparison.Ordinal))
+        {
+            var localized = localizers.Create(pluginId, string.Empty)[cap.Description];
+            if (!localized.ResourceNotFound)
+            {
+                return localized.Value;
+            }
+        }
+
+        return registry.GetDescription(name, coreTranslator);
+    }
+
     /// <summary>当前身份。</summary>
     public ClaimsPrincipal Principal => currentUser.Principal;
 

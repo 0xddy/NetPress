@@ -85,3 +85,19 @@ msgstr "正在测试 Memcached 连接…"
 #: plugins/MemcachedCache/wwwroot/admin/settings.js:151
 msgid "The Memcached connection test could not be completed."
 msgstr "无法完成 Memcached 连接测试。"
+
+#: plugins/MemcachedCache/plugin.json
+msgid "为站点对象缓存与页面输出缓存提供共享 Memcached 存储。"
+msgstr "为站点对象缓存与页面输出缓存提供共享 Memcached 存储。"
+
+#: plugins/MemcachedCache/wwwroot/admin/settings.js
+msgid "Connection Settings"
+msgstr "连接设置"
+
+#: plugins/MemcachedCache/wwwroot/admin/settings.js
+msgid "Active"
+msgstr "运行中"
+
+#: plugins/MemcachedCache/wwwroot/admin/settings.js
+msgid "Inactive"
+msgstr "未启用"

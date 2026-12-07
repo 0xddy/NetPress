@@ -968,6 +968,7 @@ internal sealed class MarketplaceFeed(IOptions<PluginOptions> options, TimeProvi
             }
 
             if ((pkg.Description?.Contains(token, StringComparison.OrdinalIgnoreCase) == true)
+                || (pkg.DescriptionEn?.Contains(token, StringComparison.OrdinalIgnoreCase) == true)
                 || authors.Contains(token, StringComparison.OrdinalIgnoreCase))
             {
                 tokenScore = Math.Max(tokenScore, 10);
@@ -1009,6 +1010,7 @@ internal sealed class MarketplaceFeed(IOptions<PluginOptions> options, TimeProvi
             Size = version.Size,
             PublishedAt = version.PublishedAt,
             DetailUrl = pkg.DetailUrl,
+            DescriptionEn = pkg.DescriptionEn,
         };
     }
 
@@ -1020,6 +1022,7 @@ internal sealed class MarketplaceFeed(IOptions<PluginOptions> options, TimeProvi
             Kind = pkg.Kind,
             Name = pkg.Name,
             Description = pkg.Description,
+            DescriptionEn = pkg.DescriptionEn,
             Authors = pkg.Authors,
             License = pkg.License,
             Homepage = SanitizeSafeHttpUrl(pkg.Homepage),
@@ -1039,6 +1042,7 @@ internal sealed class MarketplaceFeed(IOptions<PluginOptions> options, TimeProvi
             Kind = doc.Kind,
             Name = doc.Name,
             Description = doc.Description,
+            DescriptionEn = doc.DescriptionEn,
             Authors = doc.Authors,
             License = doc.License,
             Homepage = SanitizeSafeHttpUrl(doc.Homepage),
@@ -1068,6 +1072,7 @@ internal sealed class MarketplaceFeed(IOptions<PluginOptions> options, TimeProvi
             Sha256 = v.Sha256.ToLowerInvariant(),
             Size = v.Size,
             Description = v.Description,
+            DescriptionEn = v.DescriptionEn,
             Authors = v.Authors ?? [],
             License = v.License,
             Homepage = SanitizeSafeHttpUrl(v.Homepage),

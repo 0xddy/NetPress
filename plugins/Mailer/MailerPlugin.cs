@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin;
 using NetPress.Data;
 using NetPress.Hooks;
@@ -49,7 +50,8 @@ public sealed class MailerPlugin : Plugin
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetRequiredService<MailerProviderDispatcher>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MailerTransport>>(),
-            sp.GetService<IHostMailTransport>()));
+            sp.GetService<IHostMailTransport>(),
+            sp.GetService<IStringLocalizerFactory>()));
         services.AddSingleton<IMailTransport>(static sp => sp.GetRequiredService<MailerTransport>());
     }
 

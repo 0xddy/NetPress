@@ -137,6 +137,9 @@ public sealed record PluginPackageInfo(string Id, string Version, string? Title,
 
     /// <summary>市场单包详情相对路径或标识。</summary>
     public string? DetailUrl { get; init; }
+
+    /// <summary>英文简介（应用市场双语展示用，可选）。</summary>
+    public string? DescriptionEn { get; init; }
 }
 
 /// <summary>已安装包的元数据（<c>install.json</c>）。</summary>

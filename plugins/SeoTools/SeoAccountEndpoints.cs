@@ -117,6 +117,7 @@ internal static class SeoAccountEndpoints
             return Results.NotFound();
         var profile = await SeoApi.ReadAsync(http, SeoJson.Default.SeoAuthorProfile, 48 * 1024);
         if (profile.Title is not { Length: <= 300 } || profile.Description is not { Length: <= 1000 }
+            || profile.Keywords is not { Length: <= 300 }
             || profile.Pronouns is not { Length: <= 100 } || profile.Profiles is not { Length: <= 10 })
         {
             throw new InvalidDataException("One or more author SEO settings are invalid.");
@@ -130,6 +131,7 @@ internal static class SeoAccountEndpoints
         }
         profile.Title = profile.Title.Trim();
         profile.Description = profile.Description.Trim();
+        profile.Keywords = profile.Keywords.Trim();
         profile.Pronouns = SeoText.Plain(profile.Pronouns) ?? "";
         profile.Profiles = [.. urls.Distinct(StringComparer.Ordinal)];
         if (profile.Social is not null)

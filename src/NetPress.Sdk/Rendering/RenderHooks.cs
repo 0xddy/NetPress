@@ -21,6 +21,9 @@ public static class TemplateHooks
 /// <summary>渲染钩子。<c>{% head %}</c> 与 <c>{% footer %}</c> 输出这两个过滤器累积的 HTML（相当于 <c>wp_head</c> / <c>wp_footer</c>）。</summary>
 public static class RenderHooks
 {
+    /// <summary>在元数据接管前异步微调主题默认 <see cref="PageMetadata.Title"/>、<see cref="PageMetadata.Description"/> 与 <see cref="PageMetadata.Canonical"/>，不阻断后续 <see cref="Metadata"/> 接管。</summary>
+    public static readonly AsyncFilterHook<PageMetadata, IRequestContext> MetadataDefaults = new("render.metadata-defaults");
+
     /// <summary>生成整个页面 SEO 元数据。可在默认 SEO 生成器之前接管，避免输出重复标签。</summary>
     public static readonly TakeoverHook<PageMetadataArgs, PageMetadata> Metadata = new("render.metadata");
 

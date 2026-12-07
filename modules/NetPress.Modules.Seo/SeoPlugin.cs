@@ -13,7 +13,7 @@ public sealed class SeoPlugin : Plugin
         ArgumentNullException.ThrowIfNull(shell);
         shell.Hooks.Takeover(RenderHooks.Metadata, static async (args, context) => Takeover.Handled(args.Defaults with
         {
-            Extra = new Html(await SeoHead.BuildAsync(args.Request, context)),
+            Extra = new Html(args.Defaults.Extra.Value + await SeoHead.BuildAsync(args.Request, args.Defaults, context)),
         }), priority: HookPriority.Late, id: "metadata");
 
         // 后台设置页（35 P23）：字段名 = SeoSettings 的 camelCase JSON 属性名，值存通用设置存储的同一行

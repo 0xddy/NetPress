@@ -69,6 +69,7 @@ internal sealed class SeoFeatures
     public bool TextLinkCounter { get; set; } = true;
     public bool OpenGraph { get; set; } = true;
     public bool Twitter { get; set; } = true;
+    public bool MetaKeywords { get; set; }
     public bool Schema { get; set; } = true;
     public bool SchemaAggregation { get; set; }
     public bool Sitemap { get; set; } = true;
@@ -89,6 +90,7 @@ internal sealed class SeoRule
 {
     public string Title { get; set; } = "%%title%% %%page%% %%sep%% %%sitename%%";
     public string Description { get; set; } = "";
+    public string Keywords { get; set; } = "";
     public bool Index { get; set; } = true;
     public bool Controls { get; set; } = true;
     public string PageType { get; set; } = "WebPage";

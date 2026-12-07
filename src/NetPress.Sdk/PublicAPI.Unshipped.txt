@@ -3813,6 +3813,7 @@ static NetPress.Sites.FeedEntryText.operator !=(NetPress.Sites.FeedEntryText? le
 static NetPress.Sites.FeedEntryText.operator ==(NetPress.Sites.FeedEntryText? left, NetPress.Sites.FeedEntryText? right) -> bool
 static readonly NetPress.Rendering.ContentEditorHooks.Panels -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Rendering.ContentEditorPanel!>!, NetPress.Contents.ContentTypeDefinition!>!
 static readonly NetPress.Rendering.RenderHooks.Metadata -> NetPress.Hooks.TakeoverHook<NetPress.Rendering.PageMetadataArgs!, NetPress.Rendering.PageMetadata!>!
+static readonly NetPress.Rendering.RenderHooks.MetadataDefaults -> NetPress.Hooks.AsyncFilterHook<NetPress.Rendering.PageMetadata!, NetPress.Routing.IRequestContext!>!
 static readonly NetPress.Sites.FeedHooks.Entry -> NetPress.Hooks.AsyncFilterHook<NetPress.Sites.FeedEntryText!, NetPress.Sites.FeedEntryArgs!>!
 static readonly NetPress.Routing.RequestHooks.AttachmentPages -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Contents.ContentRef>!
 NetPress.Caching.IPublicPageCachePolicy

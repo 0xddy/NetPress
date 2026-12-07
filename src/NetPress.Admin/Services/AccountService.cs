@@ -258,7 +258,7 @@ public sealed class AccountService(
             AvatarName = name,
             Roles = [.. user.Roles.Select(r => all.FirstOrDefault(role => string.Equals(role.Name, r, StringComparison.Ordinal))?.Label is { Length: > 0 } label ? label : r)],
             Tokens = await RowsAsync(user.Id, cancellationToken),
-            Capabilities = [.. capabilities.All.Where(c => owned.Contains(c.Name)).OrderBy(c => c.Name, StringComparer.Ordinal).Select(c => new NpOption(c.Name, c.Name) { Description = capabilities.GetDescription(c.Name, translator) })],
+            Capabilities = [.. capabilities.All.Where(c => owned.Contains(c.Name)).OrderBy(c => c.Name, StringComparer.Ordinal).Select(c => new NpOption(c.Name, c.Name) { Description = admin.DescribeCapability(capabilities, c.Name, translator) })],
             TokenSession = UserSecurityPolicy.IsTokenAuthenticated(admin.Principal),
         };
     }

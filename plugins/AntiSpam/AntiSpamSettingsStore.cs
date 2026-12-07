@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Localization;
 using NetPress.Settings;
 
 namespace NetPress.Plugins.AntiSpam;
@@ -12,9 +13,11 @@ internal sealed class AntiSpamSettingsStore(
     ISettingStore store,
     IDistributedLock locks,
     IDataProtectionProvider dataProtection,
-    IConfiguration? configuration = null)
+    IConfiguration? configuration = null,
+    IStringLocalizerFactory? localizers = null)
 {
     private readonly IDataProtector _protector = dataProtection.CreateProtector(AntiSpamIds.KeyProtectionPurpose);
+    private readonly IStringLocalizer? _localizer = localizers?.Create(AntiSpamIds.Plugin, "");
 
     /// <summary>读取当前站点配置；无记录时返回均衡默认配置。</summary>
     public async Task<AntiSpamSettings> ReadAsync(CancellationToken cancellationToken = default)
@@ -92,7 +95,7 @@ internal sealed class AntiSpamSettingsStore(
         var value = rawValue.Trim().ToLowerInvariant();
         if (value.Length == 0 || value.Length > 200)
         {
-            throw new InvalidDataException("Invalid list entry value.");
+            throw new InvalidDataException(L("Invalid list entry value."));
         }
 
         return await MutateAsync(settings =>
@@ -100,11 +103,11 @@ internal sealed class AntiSpamSettingsStore(
             switch (listType)
             {
                 case "allow_ip":
-                    ValidateIpOrCidr(value);
+                    ValidateIpOrCidr(value, _localizer);
                     settings.AllowIps = AppendDistinct(settings.AllowIps, value);
                     break;
                 case "block_ip":
-                    ValidateIpOrCidr(value);
+                    ValidateIpOrCidr(value, _localizer);
                     settings.BlockIps = AppendDistinct(settings.BlockIps, value);
                     break;
                 case "allow_email":
@@ -117,7 +120,7 @@ internal sealed class AntiSpamSettingsStore(
                     settings.BlockDomains = AppendDistinct(settings.BlockDomains, NormalizeDomainEntry(value));
                     break;
                 default:
-                    throw new InvalidDataException("Unknown list type.");
+                    throw new InvalidDataException(L("Unknown list type."));
             }
         }, cancellationToken);
     }
@@ -268,7 +271,7 @@ internal sealed class AntiSpamSettingsStore(
             {
                 if (trimmed.Length > 128 || trimmed.Any(char.IsWhiteSpace) || trimmed.Any(char.IsControl))
                 {
-                    throw new InvalidDataException("Akismet API key format is invalid.");
+                    throw new InvalidDataException(L("Akismet API key format is invalid."));
                 }
 
                 target.ProtectedAkismetApiKey = _protector.Protect(trimmed);
@@ -330,21 +333,21 @@ internal sealed class AntiSpamSettingsStore(
         _ => AntiSpamIds.Presets.Custom,
     };
 
-    private static void Validate(AntiSpamSettings settings)
+    private void Validate(AntiSpamSettings settings)
     {
         if (!AntiSpamIds.Modes.IsKnown(settings.Mode))
         {
-            throw new InvalidDataException("Invalid engine mode.");
+            throw new InvalidDataException(L("Invalid engine mode."));
         }
 
         if (!AntiSpamIds.Presets.IsKnown(settings.Preset))
         {
-            throw new InvalidDataException("Invalid sensitivity preset.");
+            throw new InvalidDataException(L("Invalid sensitivity preset."));
         }
 
         if (!AntiSpamIds.Fallbacks.IsKnown(settings.AkismetFallback))
         {
-            throw new InvalidDataException("Invalid Akismet fallback policy.");
+            throw new InvalidDataException(L("Invalid Akismet fallback policy."));
         }
 
         if (!(settings.SuspectThreshold > 0
@@ -352,33 +355,33 @@ internal sealed class AntiSpamSettingsStore(
               && settings.SpamThreshold < settings.DiscardThreshold
               && settings.DiscardThreshold <= 100))
         {
-            throw new InvalidDataException("Thresholds must satisfy 0 < Suspect < Spam < Discard <= 100.");
+            throw new InvalidDataException(L("Thresholds must satisfy 0 < Suspect < Spam < Discard <= 100."));
         }
 
         if (settings.SpamRetentionDays is < 0 or > 3650)
         {
-            throw new InvalidDataException("Spam retention days must be between 0 and 3650.");
+            throw new InvalidDataException(L("Spam retention days must be between 0 and 3650."));
         }
 
         if (settings.LogRetentionDays is < 1 or > 3650)
         {
-            throw new InvalidDataException("Log retention days must be between 1 and 3650.");
+            throw new InvalidDataException(L("Log retention days must be between 1 and 3650."));
         }
 
         foreach (var entry in settings.AllowIps.Concat(settings.BlockIps))
         {
-            ValidateIpOrCidr(entry);
+            ValidateIpOrCidr(entry, _localizer);
         }
     }
 
-    private static void ValidateIpOrCidr(string entry)
+    private static void ValidateIpOrCidr(string entry, IStringLocalizer? localizer)
     {
         var slash = entry.IndexOf('/', StringComparison.Ordinal);
         if (slash < 0)
         {
             if (!IPAddress.TryParse(entry, out _))
             {
-                throw new InvalidDataException($"Invalid IP address: {entry}");
+                throw new InvalidDataException(LWith(localizer, "Invalid IP address: {0}", entry));
             }
 
             return;
@@ -388,15 +391,27 @@ internal sealed class AntiSpamSettingsStore(
         var prefixPart = entry[(slash + 1)..];
         if (!IPAddress.TryParse(ipPart, out var ip) || !int.TryParse(prefixPart, out var prefix))
         {
-            throw new InvalidDataException($"Invalid CIDR range: {entry}");
+            throw new InvalidDataException(LWith(localizer, "Invalid CIDR range: {0}", entry));
         }
 
         var normalized = ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip;
         var maxBits = normalized.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 32 : 128;
         if (prefix < 0 || prefix > maxBits)
         {
-            throw new InvalidDataException($"Invalid CIDR prefix: {entry}");
+            throw new InvalidDataException(LWith(localizer, "Invalid CIDR prefix: {0}", entry));
         }
+    }
+
+    private string L(string key) => LWith(_localizer, key);
+
+    private static string LWith(IStringLocalizer? localizer, string key, params object[] args)
+    {
+        if (localizer is not null)
+        {
+            return args.Length == 0 ? localizer[key].Value : localizer[key, args].Value;
+        }
+
+        return args.Length == 0 ? key : string.Format(System.Globalization.CultureInfo.InvariantCulture, key, args);
     }
 
     private static string[] CleanLines(IEnumerable<string> values, int maxCount, bool lower) =>

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Sites;
 
@@ -40,6 +41,11 @@ public static class ServiceCollectionExtensions
                 plugins[plugin.Id] = plugin.Directory;
             }
 
+            var catalog = host.GetService<IPluginCatalog>();
+            Func<string, string?>? fallbackPluginDirectory = catalog is null
+                ? null
+                : id => catalog.Find(id) is { Count: > 0 } candidates ? candidates[0].Directory : null;
+
             var resourceDomains = context.Plugins.Zip(context.PluginAssemblies, static (plugin, assembly) => (Plugin: plugin, Assembly: assembly))
                 .GroupBy(static pair => pair.Assembly)
                 .Where(static group => group.Count() == 1 || group.All(static pair => pair.Plugin.IsBuiltIn))
@@ -49,7 +55,8 @@ public static class ServiceCollectionExtensions
                 options,
                 plugins,
                 provider.GetRequiredService<ILoggerFactory>().CreateLogger("NetPress.Localization"),
-                provider.GetService<TimeProvider>() ?? TimeProvider.System));
+                provider.GetService<TimeProvider>() ?? TimeProvider.System,
+                fallbackPluginDirectory));
             shell.AddSingleton<IStringLocalizerFactory>(provider => new PoLocalizerFactory(
                 provider.GetRequiredService<TranslationCatalogs>(), provider.GetService<ISiteInfo>(), options,
                 context.Plugins.Where(static plugin => plugin.IsBuiltIn).Select(static plugin => plugin.Id).ToHashSet(StringComparer.Ordinal), host.GetRequiredService<IHttpContextAccessor>(), resourceDomains));

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AngleSharp.Html.Parser;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -10,6 +11,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Jobs;
 using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Posts;
 using NetPress.Modules.Seo;
@@ -32,7 +34,14 @@ public sealed class SeoToolsScenarioTests
         TypePluginSource.Entry[] builtins = [typeof(PostsPlugin), typeof(SeoPlugin), typeof(SitemapsPlugin), typeof(FeedsPlugin)];
         TypePluginSource.Entry[] enabled = [.. builtins, new(typeof(SeoToolsPlugin), Origin: PluginOrigin.Development)];
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync(enabled, cancellationToken: Ct);
+        await using var site = await factory.CreateAsync(
+            enabled,
+            configure: null,
+            theme: null,
+            themesPath: null,
+            install: true,
+            cancellationToken: Ct,
+            hostServices: static services => services.AddSingleton<IShellPipelineContributor, RobotsHeaderPipelineStub>());
         await site.HostServices.GetRequiredService<SiteStore>().SaveAsync("Test SEO", Url, "en-US", "UTC", cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, Api + "/settings", users.Author, cancellationToken: Ct)).StatusCode);
@@ -194,9 +203,160 @@ public sealed class SeoToolsScenarioTests
         var stale = await ApiClient.SendAsync(site, "POST", Api + "/bulk", edit, users.Admin, cancellationToken: Ct);
         Assert.Equal("conflict", ApiClient.Json(stale).GetProperty("items")[0].GetProperty("status").GetString());
 
+        // —— 步骤：<meta name="keywords"> 默认关闭、模板/字段优先级、多语种分隔符清洗去重、评分隔离、批量与迁移、受保护与 noindex 抑制 ——
+        var tagAsmr = (await site.Terms.SaveAsync(new TermDraft("tag") { Name = "ASMR", Slug = "asmr" }, Ct)).Term!;
+        var tagSleep = (await site.Terms.SaveAsync(new TermDraft("tag") { Name = "助眠", Slug = "sleep" }, Ct)).Term!;
+        NetPress.Users.User authorUser;
+        await using (var kwScope = site.CreateScope())
+        {
+            authorUser = (await kwScope.ServiceProvider.GetRequiredService<NetPress.Users.IUserDirectory>().FindByNameAsync("author", Ct))!;
+            var store = kwScope.ServiceProvider.GetRequiredService<IContentStore>();
+            var latestEmpty = (await store.GetAsync(emptyDescription.Id, Ct))!;
+            var emptyFields = new Dictionary<string, JsonElement>(latestEmpty.Fields, StringComparer.Ordinal)
+            {
+                ["seo_primary_category"] = JsonSerializer.SerializeToElement(category.Id),
+            };
+            _ = await store.SaveAsync(latestEmpty.ToDraft() with
+            {
+                Fields = emptyFields,
+                Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
+                {
+                    ["category"] = [category.Id],
+                    ["tag"] = [tagAsmr.Id, tagSleep.Id],
+                },
+            }, Ct);
+            var latestHidden = (await store.GetAsync(hidden.Id, Ct))!;
+            var hiddenFields = new Dictionary<string, JsonElement>(latestHidden.Fields, StringComparer.Ordinal)
+            {
+                ["seo_keywords"] = Text("私有敏感词"),
+            };
+            _ = await store.SaveAsync(latestHidden.ToDraft() with { Fields = hiddenFields }, Ct);
+        }
+
+        var kwOffSettings = JsonNode.Parse((await ApiClient.GetAsync(site, Api + "/settings", users.Admin, cancellationToken: Ct)).Body)!;
+        Assert.False(kwOffSettings["features"]!["metaKeywords"]!.GetValue<bool>());
+        kwOffSettings["home"]!["keywords"] = "首页，ASMR、精选, asmr";
+        kwOffSettings["contentTypes"]!["post"]!["keywords"] = "%%title%%, %%primary_category%%, %%tags%%";
+        kwOffSettings["taxonomies"]!["category"]!["keywords"] = "%%term_title%%, 分类合集";
+        kwOffSettings["author"]!["keywords"] = "%%name%%, 作者归档";
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Api + "/settings", kwOffSettings, users.Admin, cancellationToken: Ct)).StatusCode);
+
+        using (var homeOff = new HtmlParser().ParseDocument((await site.SendAsync("/", Ct)).Body))
+        {
+            Assert.Empty(homeOff.QuerySelectorAll("head meta[name=keywords]"));
+        }
+        var headOff = JsonNode.Parse((await site.SendAsync(Api + "/head?id=" + post.Id, Ct)).Body)!;
+        Assert.Null(headOff["keywords"]?.GetValue<string?>());
+        Assert.DoesNotContain("name=\"keywords\"", headOff["html"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        var scoreBeforeKeywords = ApiClient.Json(await ApiClient.GetAsync(site, Api + $"/assessment/{post.Id}", users.Admin, cancellationToken: Ct)).GetProperty("seoScore").GetInt32();
+        var latestPostForBulk = (await site.Content.GetAsync(post.Id, Ct))!;
+        var bulkKwSave = await ApiClient.SendAsync(site, "POST", Api + "/bulk", new
+        {
+            items = new[] { new { latestPostForBulk.Id, latestPostForBulk.Version, Keywords = "ASMR，助眠、双耳录音, ASMR" } },
+        }, users.Admin, cancellationToken: Ct);
+        Assert.Equal("saved", ApiClient.Json(bulkKwSave).GetProperty("items")[0].GetProperty("status").GetString());
+        var scoreAfterKeywords = ApiClient.Json(await ApiClient.GetAsync(site, Api + $"/assessment/{post.Id}", users.Admin, cancellationToken: Ct)).GetProperty("seoScore").GetInt32();
+        Assert.Equal(scoreBeforeKeywords, scoreAfterKeywords);
+
+        var kwOnSettings = JsonNode.Parse((await ApiClient.GetAsync(site, Api + "/settings", users.Admin, cancellationToken: Ct)).Body)!;
+        kwOnSettings["features"]!["metaKeywords"] = true;
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Api + "/settings", kwOnSettings, users.Admin, cancellationToken: Ct)).StatusCode);
+
+        using (var homeOn = new HtmlParser().ParseDocument((await site.SendAsync("/", Ct)).Body))
+        {
+            Assert.Equal("首页, ASMR, 精选", Assert.Single(homeOn.QuerySelectorAll("head meta[name=keywords]")).GetAttribute("content"));
+        }
+
+        var sitePreview = await ApiClient.GetAsync(site, "/_np/site-preview", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, sitePreview.StatusCode);
+        Assert.Equal("noindex", sitePreview.Headers["X-Robots-Tag"].ToString());
+        using (var previewDoc = new HtmlParser().ParseDocument(sitePreview.Body))
+        {
+            Assert.Equal("noindex,nofollow", previewDoc.QuerySelector("head meta[name=robots]")!.GetAttribute("content"));
+            Assert.Empty(previewDoc.QuerySelectorAll("head meta[name=keywords]"));
+        }
+
+        using (var googlebotDoc = new HtmlParser().ParseDocument((await site.SendAsync("/?np_test_robots=googlebot", Ct)).Body))
+        {
+            Assert.Equal("首页, ASMR, 精选", Assert.Single(googlebotDoc.QuerySelectorAll("head meta[name=keywords]")).GetAttribute("content"));
+        }
+
+        using (var joinedGooglebotDoc = new HtmlParser().ParseDocument((await site.SendAsync("/?np_test_robots=joined_googlebot", Ct)).Body))
+        {
+            Assert.Equal("首页, ASMR, 精选", Assert.Single(joinedGooglebotDoc.QuerySelectorAll("head meta[name=keywords]")).GetAttribute("content"));
+        }
+
+        using (var noneDoc = new HtmlParser().ParseDocument((await site.SendAsync("/?np_test_robots=max_snippet_none", Ct)).Body))
+        {
+            Assert.Equal("noindex,nofollow", noneDoc.QuerySelector("head meta[name=robots]")!.GetAttribute("content"));
+            Assert.Empty(noneDoc.QuerySelectorAll("head meta[name=keywords]"));
+        }
+        using (var postOn = new HtmlParser().ParseDocument((await site.SendAsync("/public-guide", Ct)).Body))
+        {
+            Assert.Equal("ASMR, 助眠, 双耳录音", Assert.Single(postOn.QuerySelectorAll("head meta[name=keywords]")).GetAttribute("content"));
+        }
+        var headOn = JsonNode.Parse((await site.SendAsync(Api + "/head?id=" + post.Id, Ct)).Body)!;
+        Assert.Equal("ASMR, 助眠, 双耳录音", headOn["keywords"]!.GetValue<string>());
+        Assert.Contains("<meta name=\"keywords\" content=\"ASMR, 助眠, 双耳录音\">", headOn["html"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        using (var templatePost = new HtmlParser().ParseDocument((await site.SendAsync("/unfinished-metadata", Ct)).Body))
+        {
+            Assert.Equal("Unfinished metadata, SEO guides, ASMR, 助眠", Assert.Single(templatePost.QuerySelectorAll("head meta[name=keywords]")).GetAttribute("content"));
+        }
+        using (var termDefault = new HtmlParser().ParseDocument((await site.SendAsync("/category/seo-guides", Ct)).Body))
+        {
+            Assert.Equal("SEO guides, 分类合集", Assert.Single(termDefault.QuerySelectorAll("head meta[name=keywords]")).GetAttribute("content"));
+        }
+        _ = await site.Terms.SaveAsync(category.ToDraft() with
+        {
+            Fields = new Dictionary<string, JsonElement>(category.Fields, StringComparer.Ordinal) { ["seo_keywords"] = Text("术语专有，术语专有、精选") },
+        }, Ct);
+        using (var termOverride = new HtmlParser().ParseDocument((await site.SendAsync("/category/seo-guides", Ct)).Body))
+        {
+            Assert.Equal("术语专有, 精选", Assert.Single(termOverride.QuerySelectorAll("head meta[name=keywords]")).GetAttribute("content"));
+        }
+
+        _ = (await site.Content.SaveAsync(new ContentDraft("post")
+        {
+            Title = "Author Seed",
+            Slug = "author-seed",
+            Status = ContentStatus.Published,
+            AuthorId = authorUser.Id,
+        }, Ct)).Content!;
+        using (var authorDefault = new HtmlParser().ParseDocument((await site.SendAsync("/author/" + authorUser.Slug, Ct)).Body))
+        {
+            Assert.Equal($"{authorUser.DisplayName}, 作者归档", Assert.Single(authorDefault.QuerySelectorAll("head meta[name=keywords]")).GetAttribute("content"));
+        }
+        var authorEntry = JsonNode.Parse((await ApiClient.GetAsync(site, Api + $"/authors/{authorUser.Id}", users.Admin, cancellationToken: Ct)).Body)!["settings"]!;
+        authorEntry["keywords"] = "作者专词，助眠, 作者专词";
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Api + $"/authors/{authorUser.Id}", authorEntry, users.Admin, cancellationToken: Ct)).StatusCode);
+        using (var authorOverride = new HtmlParser().ParseDocument((await site.SendAsync("/author/" + authorUser.Slug, Ct)).Body))
+        {
+            Assert.Equal("作者专词, 助眠", Assert.Single(authorOverride.QuerySelectorAll("head meta[name=keywords]")).GetAttribute("content"));
+        }
+
+        Assert.DoesNotContain("name=\"keywords\"", (await site.SendAsync("/protected-seo", Ct)).Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("私有敏感词", (await site.SendAsync("/protected-seo", Ct)).Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"keywords\"", (await site.SendAsync("/search?q=guide", Ct)).Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"keywords\"", (await site.SendAsync("/nope", Ct)).Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"keywords\"", (await site.SendAsync(ContentPreview.Path(post.Id), users.Admin, Ct)).Body, StringComparison.Ordinal);
+
+        var bulkRow = Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, Api + $"/bulk?type=post&ids={post.Id}", users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+        Assert.Equal("ASMR，助眠、双耳录音, ASMR", bulkRow.GetProperty("keywords").GetString());
+
+        var exportedSettings = await ApiClient.GetAsync(site, Api + "/export", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, exportedSettings.StatusCode);
+        var exportNode = JsonNode.Parse(exportedSettings.Body)!;
+        Assert.True(exportNode["settings"]!["features"]!["metaKeywords"]!.GetValue<bool>());
+        Assert.Equal("首页，ASMR、精选, asmr", exportNode["settings"]!["home"]!["keywords"]!.GetValue<string>());
+        var exportPreview = await ApiClient.SendAsync(site, "POST", Api + "/import/preview", new { format = "settings", content = exportedSettings.Body }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, exportPreview.StatusCode);
+
         const string wxr = """
             <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/"><channel>
             <wp:wxr_version>1.2</wp:wxr_version><item><title>Guide</title><wp:post_type>post</wp:post_type><wp:post_name>public-guide</wp:post_name>
+            <wp:postmeta><wp:meta_key>_yoast_wpseo_metakeywords</wp:meta_key><wp:meta_value>迁移词一，迁移词二, 迁移词一</wp:meta_value></wp:postmeta>
             <wp:postmeta><wp:meta_key>_yoast_wpseo_meta-robots-noindex</wp:meta_key><wp:meta_value>1</wp:meta_value></wp:postmeta></item></channel></rss>
             """;
         var preview = await ApiClient.SendAsync(site, "POST", Api + "/import/preview", new { format = "wxr", content = wxr }, users.Admin, cancellationToken: Ct);
@@ -206,12 +366,17 @@ public sealed class SeoToolsScenarioTests
         Assert.Contains("public-guide", (await site.SendAsync("/post-sitemap.xml", Ct)).Body, StringComparison.Ordinal);
         var applied = await ApiClient.SendAsync(site, "POST", Api + "/import", new { format = "wxr", content = wxr, token }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, applied.StatusCode);
+        var importedPost = (await site.Content.GetAsync(post.Id, Ct))!;
+        Assert.Equal("迁移词一，迁移词二, 迁移词一", importedPost.Fields.GetText("seo_keywords"));
+        Assert.Equal("custom", importedPost.Fields.GetText("seo_focus_keyphrase"));
 
         using (var html = new HtmlParser().ParseDocument((await site.SendAsync("/public-guide", Ct)).Body))
         {
             Assert.Null(html.QuerySelector("head link[rel=canonical]"));
             Assert.Equal("noindex, follow", html.QuerySelector("head meta[name=robots]")!.GetAttribute("content"));
+            Assert.Empty(html.QuerySelectorAll("head meta[name=keywords]"));
         }
+        Assert.Null(JsonNode.Parse((await site.SendAsync(Api + "/head?id=" + post.Id, Ct)).Body)!["keywords"]?.GetValue<string?>());
         Assert.DoesNotContain("public-guide", (await site.SendAsync("/post-sitemap.xml", Ct)).Body, StringComparison.Ordinal);
 
         var selectedTerm = (await site.Terms.SaveAsync(new TermDraft("category") { Name = "Field notes", Slug = "field-notes" }, Ct)).Term!;
@@ -437,6 +602,30 @@ public sealed class SeoToolsScenarioTests
         }, users.Admin, cancellationToken: Ct);
         Assert.Equal(200, extAssessment.StatusCode);
         Assert.Equal(-1, ApiClient.Json(extAssessment).GetProperty("contentVersion").GetInt32());
+    }
+
+    private sealed class RobotsHeaderPipelineStub : IShellPipelineContributor
+    {
+        public int Order => int.MaxValue - 2;
+
+        public void Configure(IApplicationBuilder app, ShellBuildContext context)
+        {
+            app.Use(async (http, next) =>
+            {
+                if (http.Request.Query.TryGetValue("np_test_robots", out var mode))
+                {
+                    http.Response.Headers.CacheControl = "no-store";
+                    http.Response.Headers["X-Robots-Tag"] = mode.ToString() switch
+                    {
+                        "googlebot" => "googlebot: noindex",
+                        "joined_googlebot" => "max-snippet: -1, googlebot: nofollow, noindex",
+                        _ => "max-snippet: -1, none",
+                    };
+                }
+
+                await next(http);
+            });
+        }
     }
 
     private sealed class AssessmentInterceptor : IInterceptor;

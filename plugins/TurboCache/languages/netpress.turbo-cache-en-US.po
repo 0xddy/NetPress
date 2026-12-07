@@ -706,3 +706,91 @@ msgstr "{0} ({1}) · {2} slots"
 #: plugins/TurboCache/wwwroot/admin/turbo-cache.js
 msgid "{0} L0 hits · {1} 304"
 msgstr "{0} L0 hits · {1} 304"
+
+#: plugins/TurboCache/plugin.json
+msgid "入口级零拷贝预压缩页面缓存、O(1) 标签失效、SWR、Auto-LCP、Early Hints、Speculation Rules 与前端媒体极速优化。"
+msgstr "Edge zero-copy pre-compressed page cache with O(1) tag invalidation, SWR, Auto-LCP, Early Hints, Speculation Rules, and frontend media optimization."
+
+#: plugins/TurboCache/TurboCachePlugin.cs
+msgid "Manage TurboCache settings"
+msgstr "Manage TurboCache settings"
+
+#: plugins/TurboCache/TurboCachePlugin.cs
+msgid "Purge TurboCache entries"
+msgstr "Purge TurboCache entries"
+
+#: plugins/TurboCache/TurboApi.cs
+msgid "Invalid JSON payload for CDN purge."
+msgstr "Invalid JSON payload for CDN purge."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "No CDN provider is selected for edge purging."
+msgstr "No CDN provider is selected for edge purging."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "At least one valid site path or HTTPS URL is required for targeted CDN purge."
+msgstr "At least one valid site path or HTTPS URL is required for targeted CDN purge."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Too many URLs for {0} purge: received {1}, maximum allowed per request is {2}."
+msgstr "Too many URLs for {0} purge: received {1}, maximum allowed per request is {2}."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Unsupported CDN provider."
+msgstr "Unsupported CDN provider."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Cloudflare Zone ID or API token is not configured."
+msgstr "Cloudflare Zone ID or API token is not configured."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Cloudflare accepted purge for {0} URLs."
+msgstr "Cloudflare accepted purge for {0} URLs."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Cloudflare accepted full-zone cache purge."
+msgstr "Cloudflare accepted full-zone cache purge."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Bunny Pull Zone ID or API key is not configured."
+msgstr "Bunny Pull Zone ID or API key is not configured."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Bunny.net accepted full pull-zone cache purge."
+msgstr "Bunny.net accepted full pull-zone cache purge."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Bunny.net accepted purge for {0} URLs."
+msgstr "Bunny.net accepted purge for {0} URLs."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Fastly Service ID or API token is not configured."
+msgstr "Fastly Service ID or API token is not configured."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Fastly accepted full-service cache purge."
+msgstr "Fastly accepted full-service cache purge."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "Fastly accepted purge for {0} URLs."
+msgstr "Fastly accepted purge for {0} URLs."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "No valid URLs were resolved for Fastly purge."
+msgstr "No valid URLs were resolved for Fastly purge."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "CDN purge webhook URL is not configured or invalid."
+msgstr "CDN purge webhook URL is not configured or invalid."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "CDN purge webhook accepted {0} targets."
+msgstr "CDN purge webhook accepted {0} targets."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "CDN purge webhook accepted full purge request."
+msgstr "CDN purge webhook accepted full purge request."
+
+#: plugins/TurboCache/TurboCdnService.cs
+msgid "{0} responded with HTTP {1}."
+msgstr "{0} responded with HTTP {1}."

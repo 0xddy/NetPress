@@ -20,11 +20,51 @@ function input(name, type) {
 function row(title, control) {
   const element = node("div", "np-settings__row");
   const label = node("label", "np-settings__label", title);
-  label.htmlFor = control.id;
+  const targetId = control.id || control.querySelector("input, select, textarea")?.id || "";
+  if (targetId) label.htmlFor = targetId;
   const body = node("div", "np-settings__control");
   body.append(control);
   element.append(label, body);
   return element;
+}
+
+function switchControl(control) {
+  control.className = "np-switch__input";
+  control.setAttribute("role", "switch");
+  const label = node("label", "np-switch");
+  const track = node("span", "np-switch__track");
+  track.setAttribute("aria-hidden", "true");
+  label.append(control, track);
+  return label;
+}
+
+function button(text, { type = "button", primary = false } = {}) {
+  const control = node("button", primary ? "np-btn np-btn--primary" : "np-btn", text);
+  control.type = type;
+  control.dataset.npLabel = text;
+  return control;
+}
+
+function setButtonLoading(btn, loading, loadingLabel = "") {
+  const orig = btn.dataset.npLabel ?? btn.textContent ?? "";
+  if (loading) {
+    if (!btn.classList.contains("is-loading")) {
+      const rect = btn.getBoundingClientRect();
+      if (rect.width > 0) btn.style.minWidth = `${Math.ceil(rect.width)}px`;
+    }
+    btn.disabled = true;
+    btn.classList.add("is-loading");
+    btn.setAttribute("aria-busy", "true");
+    const spinner = node("span", "np-spinner");
+    spinner.setAttribute("aria-hidden", "true");
+    btn.replaceChildren(spinner, document.createTextNode(loadingLabel || orig));
+  } else {
+    btn.classList.remove("is-loading");
+    btn.removeAttribute("aria-busy");
+    btn.style.minWidth = "";
+    btn.textContent = orig;
+    btn.disabled = false;
+  }
 }
 
 export default function mount(element, context) {
@@ -33,53 +73,67 @@ export default function mount(element, context) {
   const api = pluginApi(context, context.page);
   const request = (path, method = "GET", body) => apiFetch(context, api + path, { method, body, signal });
 
-  const panel = node("div", "memcached-cache-settings");
-  const status = node("div");
+  const outerClass = element.closest(".np-admin-page")
+    ? "np-admin-stack memcached-cache-settings"
+    : "np-admin-page memcached-cache-settings";
+  const panel = node("div", outerClass);
+  const status = node("div", "np-admin-status");
   status.id = "memcached-cache-feedback";
   status.setAttribute("aria-live", "polite");
-  const retry = node("button", "np-btn", __("Retry"));
-  retry.type = "button";
-  retry.hidden = true;
-  const form = node("form");
+  const retryWrap = node("div", "memcached-cache-settings__retry");
+  retryWrap.hidden = true;
+  const retry = button(__("Retry"));
+  retryWrap.append(retry);
+
+  const form = node("form", "np-admin-stack");
   form.autocomplete = "off";
   form.hidden = true;
+
+  const card = node("section", "np-card");
+  const cardHead = node("div", "np-card__head");
+  const activeBadge = node("span", "np-badge", __("Inactive"));
+  cardHead.append(node("h2", "np-card__title", __("Connection Settings")), activeBadge);
+  const cardBody = node("div", "np-card__body");
 
   const host = input("host", "text");
   host.maxLength = 253;
   host.spellcheck = false;
   host.autocapitalize = "none";
+  host.placeholder = "127.0.0.1";
   const port = input("port", "number");
   port.required = true;
   port.min = "1";
   port.max = "65535";
   port.step = "1";
   const enabled = input("enabled", "checkbox");
-  const enabledLabel = node("label", "np-check memcached-cache-settings__enabled");
-  enabledLabel.append(enabled, node("span", "np-check__text", __("Enable Memcached cache")));
 
   const fields = node("fieldset", "np-fieldset np-settings");
   fields.append(
+    row(__("Enable Memcached cache"), switchControl(enabled)),
     row(__("Hostname or IP address"), host),
     row(__("Port"), port),
-    enabledLabel,
   );
+  cardBody.append(fields);
+  card.append(cardHead, cardBody);
 
-  const save = node("button", "np-btn np-btn--primary", __("Save changes"));
-  save.type = "submit";
-  const test = node("button", "np-btn", __("Test connection"));
-  test.type = "button";
-  const actions = node("div", "np-savebar np-savebar--static");
-  actions.append(save, test);
-  form.append(fields, actions);
-  panel.append(status, retry, form);
+  const save = button(__("Save changes"), { type: "submit", primary: true });
+  const test = button(__("Test connection"));
+  const actionsWrap = node("div", "np-savebar np-savebar--static");
+  const actionsRight = node("div", "np-savebar__actions");
+  actionsRight.append(test, save);
+  actionsWrap.append(node("span", "np-savebar__status"), actionsRight);
+  form.append(card, actionsWrap);
+  panel.append(status, retryWrap, form);
 
   const inputs = { host, port };
   let pending = false;
 
   function feedback(text, tone = "info") {
-    status.className = `np-inline-alert np-inline-alert--${tone}`;
-    status.textContent = text;
-    status.hidden = text.length === 0;
+    status.replaceChildren();
+    if (!text) return;
+    const alert = node("div", `np-inline-alert np-inline-alert--${tone}`, text);
+    alert.setAttribute("role", tone === "danger" ? "alert" : "status");
+    status.append(alert);
   }
 
   function showError(error, message) {
@@ -102,8 +156,10 @@ export default function mount(element, context) {
 
   function updateControls() {
     fields.disabled = pending;
-    save.disabled = pending;
-    test.disabled = pending || host.value.trim().length === 0;
+    if (!pending) {
+      save.disabled = false;
+      test.disabled = host.value.trim().length === 0;
+    }
     host.required = enabled.checked;
   }
 
@@ -111,11 +167,13 @@ export default function mount(element, context) {
     host.value = settings.host;
     port.value = String(settings.port);
     enabled.checked = settings.enabled;
+    activeBadge.className = settings.enabled ? "np-badge np-badge--success" : "np-badge";
+    activeBadge.textContent = settings.enabled ? __("Active") : __("Inactive");
     updateControls();
   }
 
   async function load() {
-    retry.hidden = true;
+    retryWrap.hidden = true;
     feedback(__("Loading Memcached settings…"));
     try {
       showSettings(await request("/settings"));
@@ -124,9 +182,8 @@ export default function mount(element, context) {
     } catch (error) {
       if (signal.aborted) return;
       showError(error, __("Memcached settings could not be loaded."));
-      retry.hidden = false;
+      retryWrap.hidden = false;
     }
-    if (!signal.aborted && !panel.isConnected) element.append(panel);
   }
 
   async function submit(isTest) {
@@ -134,8 +191,9 @@ export default function mount(element, context) {
     const edit = { host: host.value.trim(), port: port.valueAsNumber, enabled: enabled.checked };
     clearFeedback();
     pending = true;
+    setButtonLoading(isTest ? test : save, true, isTest ? __("Testing the Memcached connection…") : __("Saving Memcached settings…"));
+    (isTest ? save : test).disabled = true;
     updateControls();
-    feedback(isTest ? __("Testing the Memcached connection…") : __("Saving Memcached settings…"));
 
     try {
       if (isTest) {
@@ -151,6 +209,7 @@ export default function mount(element, context) {
       showError(error, isTest ? __("The Memcached connection test could not be completed.") : __("Memcached settings could not be saved."));
     } finally {
       pending = false;
+      setButtonLoading(isTest ? test : save, false);
       updateControls();
     }
   }
@@ -165,6 +224,7 @@ export default function mount(element, context) {
   });
   test.addEventListener("click", () => void submit(true));
   retry.addEventListener("click", () => void load());
+  element.append(panel);
   void load();
 
   return () => {
