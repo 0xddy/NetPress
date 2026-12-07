@@ -403,6 +403,7 @@ public sealed class TwentyTwentyFiveTests
         Assert.DoesNotContain("Nested element rules are compiled in styles.css", runtime.StylesCss, StringComparison.Ordinal);
         Assert.Contains("@scope (.np-block-list){:scope{& li{margin-top: 0.5rem;}", runtime.StylesCss, StringComparison.Ordinal);
         var baseCanvas = await EditorStylesPipeline.BuildAsync(runtime, Ct);
+        Assert.Contains(".npe-canvas :where(.np-post-content,.entry-content,", baseCanvas, StringComparison.Ordinal);
         Assert.Contains("var(--npe-preview-viewport-unit,1vw)", baseCanvas, StringComparison.Ordinal);
         Assert.Contains($"/_themes/{Theme}/{runtime.Theme!.AssetVersion}/fonts/", baseCanvas, StringComparison.Ordinal);
         Assert.DoesNotContain("/current/fonts/", baseCanvas, StringComparison.Ordinal);

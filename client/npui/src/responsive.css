@@ -51,8 +51,9 @@
   .np-input, .np-select, .np-textarea { font-size: var(--npa-fs-xl); }
   .np-page-head__actions .np-btn { height: var(--npa-h-md); padding: 0 14px; font-size: var(--npa-fs-lg); }
   .np-row-actions { visibility: visible; }
-  .np-settings__row { grid-template-columns: minmax(0, 1fr); }
-  .np-settings__label { padding: 10px 0 0; }
+  .np-settings { grid-template-columns: minmax(0, 1fr); }
+  .np-settings__row, .np-settings > .np-settings__row { grid-template-columns: minmax(0, 1fr); }
+  .np-settings__label { max-width: none; padding: 10px 0 0; text-wrap: wrap; }
   .np-settings__control { padding: 8px 0 16px; }
   /* 手机上控件撑满（WordPress ≤782 的 .form-table td input / textarea / select { width: 100% }），包在 NpField 里的也一样 */
   .np-settings__control > .np-field { align-self: stretch; max-width: 100%; }

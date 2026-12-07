@@ -426,6 +426,10 @@ public static class BlockBaseCss
         .np-post-author-biography{box-sizing:border-box;white-space:pre-wrap}
         .np-post-comments-count,.np-post-comments-link,.np-post-time-to-read{box-sizing:border-box}
         .np-post-content{display:flow-root}
+        :where(img[class*=wp-image-]){max-width:100%;height:auto}
+        :where(.wp-caption){max-width:100%}
+        :where(.np-post-content,.entry-content,.entry,.np-region,.np-group,.np-column,.np-block-latest-posts__post-full-content,.np-term-description,.np-comment-content,.wp-block-comment-content,.npe-doc) :where(img:not(.avatar,.comment-avatar,.np-block-avatar__image),video){max-width:100%;height:auto}
+        :where(.np-post-content,.entry-content,.entry,.np-region,.np-group,.np-column,.np-block-latest-posts__post-full-content,.np-term-description,.np-comment-content,.wp-block-comment-content,.npe-doc) :where(audio,iframe){max-width:100%}
         .np-post-author{display:flex;flex-wrap:wrap;box-sizing:border-box}
         .np-post-author__byline{width:100%;margin-top:0;margin-bottom:0;font-size:.5em}
         .np-post-author__avatar{margin-right:1em}

@@ -242,7 +242,8 @@
   --npa-read-max: 720px;
   --npa-aside-w: 280px;
   --npa-md-side: 35%;     /* 主从布局（分类目录、角色）的左栏，同 WordPress 的 #col-left */
-  --npa-th-w: 200px;      /* 设置表的标签列 */
+  --npa-th-w: 200px;      /* 设置表的标签列最小宽 */
+  --npa-th-max-w: 300px;  /* 设置表的标签列最大宽（超出时再折行） */
 
   /* 层级 */
   --npa-z-raise: 1;

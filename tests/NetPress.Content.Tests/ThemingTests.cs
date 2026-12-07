@@ -253,6 +253,12 @@ public sealed class ThemingTests
             Assert.Contains(".np-navigation>.np-navigation__list.is-layout-flex{flex-grow:1}", BlockBaseCss.Css, StringComparison.Ordinal);
             Assert.Contains(".np-navigation__dialog>.np-navigation__list{display:flex;flex-direction:column;justify-content:flex-start;",
                 BlockBaseCss.Css, StringComparison.Ordinal);
+            Assert.Contains(":where(img[class*=wp-image-]){max-width:100%;height:auto}", BlockBaseCss.Css, StringComparison.Ordinal);
+            Assert.Contains(":where(.wp-caption){max-width:100%}", BlockBaseCss.Css, StringComparison.Ordinal);
+            Assert.Contains(":where(.np-post-content,.entry-content,.entry,.np-region,.np-group,.np-column,.np-block-latest-posts__post-full-content,.np-term-description,.np-comment-content,.wp-block-comment-content,.npe-doc) :where(img:not(.avatar,.comment-avatar,.np-block-avatar__image),video){max-width:100%;height:auto}",
+                BlockBaseCss.Css, StringComparison.Ordinal);
+            Assert.Contains(":where(.np-post-content,.entry-content,.entry,.np-region,.np-group,.np-column,.np-block-latest-posts__post-full-content,.np-term-description,.np-comment-content,.wp-block-comment-content,.npe-doc) :where(audio,iframe){max-width:100%}",
+                BlockBaseCss.Css, StringComparison.Ordinal);
             foreach (var (justification, crossAxis, mainAxis) in new[]
             {
                 ("right", "flex-end", "flex-end"),
