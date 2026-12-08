@@ -248,8 +248,8 @@ msgid "Warn when click/input handling exceeds this duration (30–2000 ms)."
 msgstr "点击或输入响应超过该耗时即预警（30–2000 毫秒）。"
 
 #: plugins/WebMonitor/wwwroot/admin/web-monitor.js
-msgid "Warn when fetch requests exceed this duration (100–10000 ms)."
-msgstr "fetch 请求超过该耗时即预警（100–10000 毫秒）。"
+msgid "Warn when ordinary fetch requests exceed this duration (100–10000 ms); long-running maintenance operations are excluded."
+msgstr "普通 fetch 请求超过该耗时即预警（100–10000 毫秒）；插件更新、导入导出、索引重建等长耗时运维操作自动排除。"
 
 #: plugins/WebMonitor/wwwroot/admin/web-monitor.js
 msgid "Web Monitor runtime is currently paused. Enable and save settings, then reload the page."

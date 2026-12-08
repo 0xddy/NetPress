@@ -244,6 +244,9 @@ public sealed class ShellHost : IAsyncDisposable
     public Task<ShellContext> GetPreviewAsync(string themeId, CancellationToken cancellationToken = default) =>
         GetPreviewAsync(themeId, [], cancellationToken);
 
+    /// <summary>在 <see cref="Microsoft.AspNetCore.Http.HttpContext.Items"/> 中传递本次预览请求是否新建或等待了预览 Shell 构建。</summary>
+    public const string PreviewBuiltOrAwaitedItemKey = "NetPress.ShellHost.PreviewBuiltOrAwaited";
+
     /// <summary>
     /// 同 <see cref="GetPreviewAsync(string, CancellationToken)"/>，但预览描述里再加上几个插件（主题要求而当前没启用的，见 <see cref="ThemeRequirementResolver"/>）：
     /// 同 ID 已在描述里的换成给的版本。缓存键带上这些插件，加不加、加哪些各是一个预览 Shell。
@@ -252,7 +255,17 @@ public sealed class ShellHost : IAsyncDisposable
     /// <param name="extraPlugins">预览时一并启用的插件。</param>
     /// <param name="cancellationToken">取消令牌（只取消等待，不取消构建）。</param>
     /// <returns>预览 Shell。</returns>
-    public async Task<ShellContext> GetPreviewAsync(string themeId, IReadOnlyList<PluginRef> extraPlugins, CancellationToken cancellationToken = default)
+    public async Task<ShellContext> GetPreviewAsync(string themeId, IReadOnlyList<PluginRef> extraPlugins, CancellationToken cancellationToken = default) =>
+        (await GetPreviewWithStatusAsync(themeId, extraPlugins, cancellationToken)).Shell;
+
+    /// <summary>
+    /// 获取或构建预览 Shell，并返回本次请求是否新建了构建或等待了在途构建（已完成的缓存命中返回 <see langword="false"/>）。
+    /// </summary>
+    /// <param name="themeId">候选主题。</param>
+    /// <param name="extraPlugins">预览时一并启用的插件。</param>
+    /// <param name="cancellationToken">取消令牌（只取消等待，不取消构建）。</param>
+    /// <returns>预览 Shell 及是否发生或等待了构建。</returns>
+    public async Task<(ShellContext Shell, bool BuiltOrAwaited)> GetPreviewWithStatusAsync(string themeId, IReadOnlyList<PluginRef> extraPlugins, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentNullException.ThrowIfNull(extraPlugins);
@@ -260,6 +273,7 @@ public sealed class ShellHost : IAsyncDisposable
         PreviewKey key;
         TaskCompletionSource<ShellContext> entry;
         ShellDescriptor? descriptor = null;
+        bool builtOrAwaited;
         lock (_previewGate)
         {
             var current = Current;
@@ -276,6 +290,11 @@ public sealed class ShellHost : IAsyncDisposable
                 _previews.Add(key, entry);
                 var plugins = current.Descriptor.Plugins.Where(p => !extras.Any(e => e.Id == p.Id)).Concat(extras).ToList();
                 descriptor = current.Descriptor with { Theme = themeId, Plugins = plugins };
+                builtOrAwaited = true;
+            }
+            else
+            {
+                builtOrAwaited = !entry.Task.IsCompletedSuccessfully;
             }
         }
 
@@ -284,7 +303,7 @@ public sealed class ShellHost : IAsyncDisposable
             _ = BuildPreviewAsync(key, descriptor, themeId, entry);
         }
 
-        return await entry.Task.WaitAsync(cancellationToken);
+        return (await entry.Task.WaitAsync(cancellationToken), builtOrAwaited);
     }
 
     /// <summary>当前有几个预览 Shell（含正在构建的）。</summary>

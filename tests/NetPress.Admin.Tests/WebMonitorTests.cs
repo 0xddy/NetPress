@@ -45,7 +45,7 @@ public sealed partial class WebMonitorTests
         try
         {
             await using var site = await AdminSite.CreateAsync(
-                [typeof(PostsPlugin), typeof(WebMonitorPlugin), typeof(AssetSanitizationPlugin)],
+                [typeof(PostsPlugin), new TypePluginSource.Entry(typeof(WebMonitorPlugin), Origin: PluginOrigin.Bundled), typeof(AssetSanitizationPlugin)],
                 themesPath: AdminSite.ThemesPath,
                 theme: "aurora",
                 cancellationToken: Ct,
@@ -239,6 +239,9 @@ public sealed partial class WebMonitorTests
             Assert.True(WebMonitorSettings.IsEffectiveActive(new WebMonitorSettings { Enabled = true, AllowInProduction = false }, isDevelopment: true, configAllowsProduction: false));
             Assert.True(WebMonitorSettings.IsEffectiveActive(new WebMonitorSettings { Enabled = true, AllowInProduction = false }, isDevelopment: false, configAllowsProduction: true));
             Assert.False(WebMonitorSettings.IsEffectiveActive(new WebMonitorSettings { Enabled = true, AllowInProduction = false }, isDevelopment: false, configAllowsProduction: false));
+
+            // 7b. 第一层长操作契约（X-NetPress-Long-Op: 1）：授权长操作必须输出标记头；快分支、仅入队接口与权限拒绝绝不输出。
+            await VerifyLongOperationHeadersAsync(site, Ct);
 
             // 8. 完整站点动态插件热重载卸载回归：同时验证真实限流定时器 + GlobalLimiter、双 ParameterBindingMethodCache（Minimal API + OpenAPI）、
             // ShellApplicationLifetime 退役通知顺序、无延时确定性回收，以及未知限流策略 fail-closed 拦截。
@@ -597,6 +600,440 @@ public sealed partial class WebMonitorTests
 
     [GeneratedRegex("<script\\s+type=\"module\"\\s+id=\"np-web-monitor-runtime-js\"[^>]*nonce=\"([^\"]+)\"[^>]*>", RegexOptions.CultureInvariant)]
     private static partial Regex FrontendMonitorScriptPattern();
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"", RegexOptions.CultureInvariant)]
+    private static partial Regex RequestVerificationTokenPattern();
+
+    private static async Task VerifyLongOperationHeadersAsync(AdminSite site, CancellationToken cancellationToken)
+    {
+        static string? GetLongOpHeader(TestResponse response) =>
+            response.Headers.TryGetValue("X-NetPress-Long-Op", out var values) ? values.ToString() : null;
+
+        static async Task<(string Token, Dictionary<string, string> Headers)> ReadCsrfAsync(
+            AdminSite s,
+            System.Security.Claims.ClaimsPrincipal user,
+            string pagePath,
+            CancellationToken ct)
+        {
+            var page = await s.GetAsync(pagePath, user, ct);
+            Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+            var tokenMatch = RequestVerificationTokenPattern().Match(page.Body);
+            Assert.True(tokenMatch.Success, $"{pagePath} 应输出防伪令牌隐藏字段");
+            var cookie = page.Headers.SetCookie
+                .Select(static c => c!.Split(';')[0])
+                .First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+            return (tokenMatch.Groups[1].Value, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie });
+        }
+
+        // 授权长操作端点（REST API）应返回 X-NetPress-Long-Op: 1
+        var checkUpdates = await site.Site.SendAsync(new TestRequest("/api/v1/admin/plugins/updates/check")
+        {
+            Method = "POST",
+            User = site.Admin,
+        }, cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, checkUpdates.StatusCode);
+        Assert.Equal("1", GetLongOpHeader(checkUpdates));
+
+        var syncRebuild = await site.Site.SendAsync(new TestRequest("/api/v1/admin/search/rebuild")
+        {
+            Method = "POST",
+            User = site.Admin,
+        }, cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, syncRebuild.StatusCode);
+        Assert.Equal("1", GetLongOpHeader(syncRebuild));
+
+        var auditCsv = await site.GetAsync("/api/v1/admin/audit.csv", site.Admin, cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, auditCsv.StatusCode);
+        Assert.Equal("1", GetLongOpHeader(auditCsv));
+
+        // 仅入队或普通检索测试分支不应输出 X-NetPress-Long-Op
+        var asyncRebuild = await site.Site.SendAsync(new TestRequest("/api/v1/admin/search/rebuild?async=true")
+        {
+            Method = "POST",
+            User = site.Admin,
+        }, cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, asyncRebuild.StatusCode);
+        Assert.Equal("0", GetLongOpHeader(asyncRebuild));
+
+        var searchTest = await site.Site.SendAsync(new TestRequest("/api/v1/admin/search/test")
+        {
+            Method = "POST",
+            User = site.Admin,
+            Body = "{\"query\":\"hello\"}",
+            ContentType = "application/json",
+        }, cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, searchTest.StatusCode);
+        Assert.Null(GetLongOpHeader(searchTest));
+
+        // 后台插件动作表单：check-updates 输出标记；auto-update 快分支与无效版本号拒绝不输出
+        var (adminToken, adminCookieHeaders) = await ReadCsrfAsync(site, site.Admin, "/admin/plugins", cancellationToken);
+        var checkFormResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", "check-updates"),
+                new("returnUrl", "/admin/plugins"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status302Found, checkFormResp.StatusCode);
+        Assert.Equal("1", GetLongOpHeader(checkFormResp));
+
+        var autoUpdateResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", $"auto-update:{WebMonitorIds.Plugin}"),
+                new("enabled", "1"),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, autoUpdateResp.StatusCode);
+        Assert.Equal("0", GetLongOpHeader(autoUpdateResp));
+
+        var invalidUpdateResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", $"update:{WebMonitorIds.Plugin}"),
+                new("version", "invalid-semver"),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, invalidUpdateResp.StatusCode);
+        Assert.Equal("0", GetLongOpHeader(invalidUpdateResp));
+
+        // 同版本插件更新在前置版本比对时直接终止（same-version），必须显式返回 0 覆盖兜底白名单
+        var currentWebMonitorVersion = site.Site.Shell.Plugins
+            .First(static p => p.Context.Id == WebMonitorIds.Plugin)
+            .Context.Version.ToNormalizedString();
+        var sameVersionUpdateResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", $"update:{WebMonitorIds.Plugin}"),
+                new("version", currentWebMonitorVersion),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, sameVersionUpdateResp.StatusCode);
+        using var sameVersionDoc = JsonDocument.Parse(sameVersionUpdateResp.Body);
+        Assert.False(sameVersionDoc.RootElement.GetProperty("success").GetBoolean());
+        Assert.Contains(currentWebMonitorVersion, sameVersionUpdateResp.Body, StringComparison.Ordinal);
+        Assert.Equal("0", GetLongOpHeader(sameVersionUpdateResp));
+
+        // 权限拒绝（403）绝不输出 X-NetPress-Long-Op
+        var deniedApi = await site.Site.SendAsync(new TestRequest("/api/v1/admin/plugins/updates/check")
+        {
+            Method = "POST",
+            User = site.Editor,
+        }, cancellationToken);
+        Assert.Equal(StatusCodes.Status403Forbidden, deniedApi.StatusCode);
+        Assert.Null(GetLongOpHeader(deniedApi));
+
+        var deniedCsv = await site.GetAsync("/api/v1/admin/audit.csv", site.Editor, cancellationToken);
+        Assert.Equal(StatusCodes.Status403Forbidden, deniedCsv.StatusCode);
+        Assert.Null(GetLongOpHeader(deniedCsv));
+
+        var (editorToken, editorCookieHeaders) = await ReadCsrfAsync(site, site.Editor, "/admin", cancellationToken);
+        var deniedForm = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", "check-updates"),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", editorToken),
+            ],
+            site.Editor,
+            editorCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status403Forbidden, deniedForm.StatusCode);
+        Assert.Null(GetLongOpHeader(deniedForm));
+
+        // 校验失败提前终止的直连 AJAX 主题安装显式返回 0（覆盖兜底白名单）；全空媒体上传（302）不输出 1
+        var themeMissingArchive = await site.FormAsync(
+            Endpoints.ThemeActionEndpoints.ThemesPath,
+            [
+                new("action", "install"),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, themeMissingArchive.StatusCode);
+        Assert.Equal("0", GetLongOpHeader(themeMissingArchive));
+
+        var mediaEmptyUpload = await site.MultipartAsync(
+            Endpoints.MediaActionEndpoints.MediaPath,
+            [("file", "empty.txt", [], "text/plain")],
+            [
+                new("action", "upload"),
+                new("returnUrl", Endpoints.MediaActionEndpoints.ListPath),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status302Found, mediaEmptyUpload.StatusCode);
+        Assert.Null(GetLongOpHeader(mediaEmptyUpload));
+
+        var mediaEmptyDelete = await site.FormAsync(
+            Endpoints.MediaActionEndpoints.MediaPath,
+            [
+                new("action", "delete"),
+                new("returnUrl", Endpoints.MediaActionEndpoints.ListPath),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status302Found, mediaEmptyDelete.StatusCode);
+        Assert.Null(GetLongOpHeader(mediaEmptyDelete));
+
+        // 其余预检提前拒绝分支（插件 restore-bundled / claim-source，主题 update / delete）同样显式返回 0
+        var restoreBundledResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", $"restore-bundled:{WebMonitorIds.Plugin}"),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, restoreBundledResp.StatusCode);
+        using (var restoreDoc = JsonDocument.Parse(restoreBundledResp.Body))
+        {
+            Assert.False(restoreDoc.RootElement.GetProperty("success").GetBoolean());
+        }
+        Assert.Equal("0", GetLongOpHeader(restoreBundledResp));
+
+        var claimSourceResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", $"claim-source:{WebMonitorIds.Plugin}"),
+                new("source", "nonexistent-source"),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, claimSourceResp.StatusCode);
+        using (var claimDoc = JsonDocument.Parse(claimSourceResp.Body))
+        {
+            Assert.False(claimDoc.RootElement.GetProperty("success").GetBoolean());
+        }
+        Assert.Equal("0", GetLongOpHeader(claimSourceResp));
+
+        var bundledThemeUpdateResp = await site.FormAsync(
+            Endpoints.ThemeActionEndpoints.ThemesPath,
+            [
+                new("action", "update:aurora"),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, bundledThemeUpdateResp.StatusCode);
+        using (var themeUpdateDoc = JsonDocument.Parse(bundledThemeUpdateResp.Body))
+        {
+            Assert.False(themeUpdateDoc.RootElement.GetProperty("success").GetBoolean());
+        }
+        Assert.Equal("0", GetLongOpHeader(bundledThemeUpdateResp));
+
+        var bundledThemeDeleteResp = await site.FormAsync(
+            Endpoints.ThemeActionEndpoints.ThemesPath,
+            [
+                new("action", "delete:aurora"),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, bundledThemeDeleteResp.StatusCode);
+        using (var themeDeleteDoc = JsonDocument.Parse(bundledThemeDeleteResp.Body))
+        {
+            Assert.False(themeDeleteDoc.RootElement.GetProperty("success").GetBoolean());
+        }
+        Assert.Equal("0", GetLongOpHeader(bundledThemeDeleteResp));
+
+        // 未配置 InstallDirectory 时的插件从源安装预检拒绝（install-directory 已从 Findings 移出到 ErrorCode）也显式返回 0
+        var pluginMissingInstallDirResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", "install:acme.demo"),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, pluginMissingInstallDirResp.StatusCode);
+        using (var installDirDoc = JsonDocument.Parse(pluginMissingInstallDirResp.Body))
+        {
+            Assert.False(installDirDoc.RootElement.GetProperty("success").GetBoolean());
+        }
+        Assert.Equal("0", GetLongOpHeader(pluginMissingInstallDirResp));
+
+        // 幂等无变更的 REST 启停与主题激活（ShellChangeKind.Unchanged）返回 200 且显式输出 0
+        var unchangedEnablePluginApi = await site.Site.SendAsync(new TestRequest($"/api/v1/admin/plugins/{WebMonitorIds.Plugin}/enable")
+        {
+            Method = "POST",
+            User = site.Admin,
+        }, cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, unchangedEnablePluginApi.StatusCode);
+        Assert.Equal("0", GetLongOpHeader(unchangedEnablePluginApi));
+
+        var unchangedActivateThemeApi = await site.Site.SendAsync(new TestRequest("/api/v1/admin/themes/aurora/activate")
+        {
+            Method = "POST",
+            User = site.Admin,
+        }, cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, unchangedActivateThemeApi.StatusCode);
+        Assert.Equal("0", GetLongOpHeader(unchangedActivateThemeApi));
+
+        // 插件表单 resume 预检拒绝与全项预检拒绝的 bulk-delete 均返回 302 且标记 0
+        var notSuspendedResumeResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", $"resume:{WebMonitorIds.Plugin}"),
+                new("returnUrl", "/admin/plugins"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status302Found, notSuspendedResumeResp.StatusCode);
+        Assert.Equal("0", GetLongOpHeader(notSuspendedResumeResp));
+
+        var refusedBulkDeleteResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", "bulk-delete"),
+                new("ids", WebMonitorIds.Plugin),
+                new("returnUrl", "/admin/plugins"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status302Found, refusedBulkDeleteResp.StatusCode);
+        Assert.Equal("0", GetLongOpHeader(refusedBulkDeleteResp));
+
+        // 上传真实媒体（201 + 1）后立即幂等还原未编辑媒体（OriginalPath == null），返回 200 且显式标记 0
+        var uploadedMediaResp = await site.MultipartAsync(
+            "/api/v1/media",
+            [("file", "note.txt", "hello world"u8.ToArray(), "text/plain")],
+            [],
+            site.Admin,
+            cancellationToken: cancellationToken);
+        Assert.Equal(StatusCodes.Status201Created, uploadedMediaResp.StatusCode);
+        Assert.Equal("1", GetLongOpHeader(uploadedMediaResp));
+        using var uploadedDoc = JsonDocument.Parse(uploadedMediaResp.Body);
+        var uploadedMediaId = uploadedDoc.RootElement.GetProperty("id").GetInt64();
+
+        var idempotentRestoreResp = await site.Site.SendAsync(new TestRequest($"/api/v1/media/{uploadedMediaId}/restore")
+        {
+            Method = "POST",
+            User = site.Admin,
+        }, cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, idempotentRestoreResp.StatusCode);
+        Assert.Equal("0", GetLongOpHeader(idempotentRestoreResp));
+
+        // 未配置 InstallDirectory 时的插件更新（单条与批量）及 REST resume 标志位快速恢复均显式返回 0
+        var missingDirUpdateResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", $"update:{WebMonitorIds.Plugin}"),
+                new("ajax", "1"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, missingDirUpdateResp.StatusCode);
+        using (var missingDirDoc = JsonDocument.Parse(missingDirUpdateResp.Body))
+        {
+            Assert.False(missingDirDoc.RootElement.GetProperty("success").GetBoolean());
+        }
+        Assert.Equal("0", GetLongOpHeader(missingDirUpdateResp));
+
+        var missingDirBulkUpdateResp = await site.FormAsync(
+            Endpoints.PluginActionEndpoints.PluginsPath,
+            [
+                new("action", "bulk-update"),
+                new("ids", WebMonitorIds.Plugin),
+                new("returnUrl", "/admin/plugins"),
+                new("__RequestVerificationToken", adminToken),
+            ],
+            site.Admin,
+            adminCookieHeaders,
+            cancellationToken);
+        Assert.Equal(StatusCodes.Status302Found, missingDirBulkUpdateResp.StatusCode);
+        Assert.Equal("0", GetLongOpHeader(missingDirBulkUpdateResp));
+
+        // 主题预览：首次冷构建（以及清理缓存后重开）标记 1，已完成的缓存命中复用（REST 与表单）均显式标记 0
+        site.Site.ShellHost.DropPreviews("aurora");
+        try
+        {
+            var coldPreviewApiResp = await site.Site.SendAsync(new TestRequest("/api/v1/admin/themes/aurora/preview")
+            {
+                Method = "POST",
+                User = site.Admin,
+            }, cancellationToken);
+            Assert.Equal(StatusCodes.Status200OK, coldPreviewApiResp.StatusCode);
+            Assert.Equal("1", GetLongOpHeader(coldPreviewApiResp));
+
+            var cachedPreviewApiResp = await site.Site.SendAsync(new TestRequest("/api/v1/admin/themes/aurora/preview")
+            {
+                Method = "POST",
+                User = site.Admin,
+            }, cancellationToken);
+            Assert.Equal(StatusCodes.Status200OK, cachedPreviewApiResp.StatusCode);
+            Assert.Equal("0", GetLongOpHeader(cachedPreviewApiResp));
+
+            var cachedPreviewFormResp = await site.FormAsync(
+                Endpoints.ThemeActionEndpoints.ThemesPath,
+                [
+                    new("action", "preview:aurora"),
+                    new("returnUrl", Endpoints.ThemeActionEndpoints.ListPath),
+                    new("__RequestVerificationToken", adminToken),
+                ],
+                site.Admin,
+                adminCookieHeaders,
+                cancellationToken);
+            Assert.Equal(StatusCodes.Status302Found, cachedPreviewFormResp.StatusCode);
+            Assert.Equal("0", GetLongOpHeader(cachedPreviewFormResp));
+
+            site.Site.ShellHost.DropPreviews("aurora");
+            var coldPreviewFormResp = await site.FormAsync(
+                Endpoints.ThemeActionEndpoints.ThemesPath,
+                [
+                    new("action", "preview:aurora"),
+                    new("returnUrl", Endpoints.ThemeActionEndpoints.ListPath),
+                    new("__RequestVerificationToken", adminToken),
+                ],
+                site.Admin,
+                adminCookieHeaders,
+                cancellationToken);
+            Assert.Equal(StatusCodes.Status302Found, coldPreviewFormResp.StatusCode);
+            Assert.Equal("1", GetLongOpHeader(coldPreviewFormResp));
+        }
+        finally
+        {
+            site.Site.ShellHost.DropPreviews("aurora");
+        }
+    }
 
     private sealed class AssetSanitizationPlugin : Plugin
     {

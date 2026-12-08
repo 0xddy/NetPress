@@ -109,34 +109,40 @@ internal sealed partial class RedisBackend(IServiceScopeFactory scopes, IDataPro
         }
     }
 
-    public async Task<bool> TestAsync(RedisConfiguration configuration, CancellationToken token)
+    public async Task<bool> TestAsync(RedisConfiguration configuration, CancellationToken token) =>
+        (await TryTestAsync(configuration, token)).Success;
+
+    /// <summary>探测 Redis 连接与标签缓存读写，并返回是否成功及是否已完成本地配置解密并实际发起过 Redis 请求。</summary>
+    public async Task<(bool Success, bool Attempted)> TryTestAsync(RedisConfiguration configuration, CancellationToken token)
     {
+        var attempted = false;
         try
         {
             // 使用独立命名空间和短 TTL，测试草稿不会改动运行中的缓存。
             using var probe = Create(configuration, Guid.NewGuid());
+            attempted = true;
             const string key = "connection-test";
             byte[] value = [42];
             var ttl = TimeSpan.FromSeconds(30);
             await probe.Objects.SetAsync(key, value, new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl }, token);
             if (await probe.Objects.GetAsync(key, token) is not [42])
-                return false;
+                return (false, true);
             await probe.Objects.RemoveAsync(key, token);
             if (await probe.Objects.GetAsync(key, token) is not null)
-                return false;
+                return (false, true);
 
             var pageKey = "page-test-" + Guid.NewGuid().ToString("N");
             var pageTag = "tag-test-" + Guid.NewGuid().ToString("N");
             await probe.Pages.SetAsync(pageKey, value, [pageTag], ttl, token);
             if (await probe.Pages.GetAsync(pageKey, token) is not [42])
-                return false;
+                return (false, true);
             await probe.Pages.EvictByTagAsync(pageTag, token);
-            return await probe.Pages.GetAsync(pageKey, token) is null;
+            return (await probe.Pages.GetAsync(pageKey, token) is null, true);
         }
         catch (Exception error) when (!token.IsCancellationRequested &&
             (IsConnectionError(error) || error is CryptographicException or ArgumentException))
         {
-            return false;
+            return (false, attempted);
         }
     }
 

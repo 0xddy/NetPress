@@ -260,10 +260,10 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
         return [.. parsed.Hits.Select(static h => new SearchSuggestion(h.Id, h.Type ?? "post", h.Title ?? "", h.Slug ?? ""))];
     }
 
-    internal async Task<MeilisearchTestView> CheckHealthAsync(MeilisearchConfiguration config, string? apiKey, CancellationToken cancellationToken)
+    internal async Task<MeilisearchTestView> CheckHealthAsync(MeilisearchConfiguration config, string? apiKey, CancellationToken cancellationToken, Action? onBeforeSend = null)
     {
         var timeout = TimeoutOf(config);
-        var healthResponse = await SendJsonAsync(HttpMethod.Get, $"{config.Endpoint}/health", apiKey, null, timeout, cancellationToken);
+        var healthResponse = await SendJsonAsync(HttpMethod.Get, $"{config.Endpoint}/health", apiKey, null, timeout, cancellationToken, onBeforeSend);
         if ((int)healthResponse.StatusCode < 200 || (int)healthResponse.StatusCode >= 300)
         {
             return new MeilisearchTestView
@@ -287,7 +287,7 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
 
         long? count = null;
         var statsUrl = $"{config.Endpoint}/indexes/{Uri.EscapeDataString(config.IndexUid)}/stats";
-        var statsResponse = await SendJsonAsync(HttpMethod.Get, statsUrl, apiKey, null, timeout, cancellationToken);
+        var statsResponse = await SendJsonAsync(HttpMethod.Get, statsUrl, apiKey, null, timeout, cancellationToken, onBeforeSend);
         if (statsResponse.StatusCode == HttpStatusCode.OK)
         {
             var stats = JsonSerializer.Deserialize(statsResponse.Body, MeilisearchJson.Default.MeilisearchStatsResponse);
@@ -331,7 +331,8 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
         string? apiKey,
         string? jsonBody,
         TimeSpan timeout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action? onBeforeSend = null)
     {
         using var request = new HttpRequestMessage(method, url);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -345,6 +346,7 @@ internal sealed class MeilisearchApiClient(IMeilisearchHttpSender sender, TimePr
             request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
         }
 
+        onBeforeSend?.Invoke();
         return await sender.SendAsync(request, timeout, cancellationToken);
     }
 

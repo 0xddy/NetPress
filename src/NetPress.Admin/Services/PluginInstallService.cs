@@ -85,6 +85,9 @@ public sealed class PluginInstallOutcome
     /// <summary>一句话的失败原因（没选文件、源里没有这个包）；有它就不列发现表。</summary>
     public string? Error { get; init; }
 
+    /// <summary>失败时的规范错误码（如 <c>runtime-install-disabled</c>、<c>install-directory</c>、<c>source</c>）；成功或无错误码时为 <see langword="null"/>。</summary>
+    public string? ErrorCode { get; init; }
+
     /// <summary>错误都能越过：页面给「勾选强制后重试」。</summary>
     public bool CanForce { get; init; }
 
@@ -396,6 +399,7 @@ public sealed class PluginInstallService(
                 Signature = result.Signature,
                 Findings = plain is null ? result.Findings : [],
                 Error = plain?.Message is { } message ? translator["MediaAction.Label", message].Value : null,
+                ErrorCode = plain?.Code ?? errors.LastOrDefault()?.Code,
                 CanForce = !input.Force && errors.Count > 0 && errors.TrueForAll(static f => Forceable.Contains(f.Code)),
             };
         }
@@ -421,7 +425,7 @@ public sealed class PluginInstallService(
         };
     }
 
-    private static PluginInstallOutcome Blocked(PluginInstallInput input) => new() { Input = input, Immutable = true };
+    private static PluginInstallOutcome Blocked(PluginInstallInput input) => new() { Input = input, Immutable = true, ErrorCode = "runtime-install-disabled" };
 
     private static string Value(IFormCollection form, string name) => form[name].ToString() ?? "";
 

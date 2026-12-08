@@ -35,23 +35,24 @@ public static class AdminEndpoints
         PluginDetailEndpoints.Map(plugins);
         plugins.MapGet("/installed", ListInstalledPackages).WithName("ListInstalledPluginPackages").WithSummary("已安装的插件包：来源、哈希、签名者（装了不等于启用）");  // i18n: ignore
         plugins.MapGet("/search", SearchPackagesAsync).WithName("SearchPluginPackages").WithSummary("在配置的插件源里搜索或浏览包：q、source、category、take");  // i18n: ignore
-        plugins.MapPost("/install", InstallUploadAsync).WithName("InstallPluginPackage").WithSummary("上传安装（multipart/form-data：file、sha256、force、enable、audit）").DisableAntiforgery().WithPackageUploadLimit();  // i18n: ignore
-        plugins.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallPluginPackageFromSource").WithSummary("从插件源安装（id、version、source、sha256、force、enable、audit）");  // i18n: ignore
+        plugins.MapPost("/install", InstallUploadAsync).WithName("InstallPluginPackage").WithSummary("上传安装（multipart/form-data：file、sha256、force、enable、audit）").DisableAntiforgery().WithPackageUploadLimit().MarkLongOperation();  // i18n: ignore
+        plugins.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallPluginPackageFromSource").WithSummary("从插件源安装（id、version、source、sha256、force、enable、audit）").MarkLongOperation();  // i18n: ignore
         plugins.MapPost("/install-from-url", InstallFromUrlAsync)
             .WithName("InstallPluginPackageFromUrl")
-            .WithSummary("从地址安装（url 为 .nupkg 静态文件的 http / https 地址，sha256、force、enable、audit）：地址不合法 400（code url）；缺省不从本机与内网地址下载（Plugins:AllowPrivatePackageUrls），被拒（private-address）、下载失败（download）、超限、哈希不符与审计不过都是 422，体里带发现");  // i18n: ignore
-        plugins.MapDelete("/{id}/package", UninstallPackageAsync).WithName("UninstallPluginPackage").WithSummary("删除已安装的包（version 指定版本，省略为全部版本）；已启用的先停用。deleteData=true 时先让插件自己收拾（卸载回调删自己的表），再删它的文档存储、设置与激活状态");  // i18n: ignore
+            .WithSummary("从地址安装（url 为 .nupkg 静态文件的 http / https 地址，sha256、force、enable、audit）：地址不合法 400（code url）；缺省不从本机与内网地址下载（Plugins:AllowPrivatePackageUrls），被拒（private-address）、下载失败（download）、超限、哈希不符与审计不过都是 422，体里带发现")  // i18n: ignore
+            .MarkLongOperation();
+        plugins.MapDelete("/{id}/package", UninstallPackageAsync).WithName("UninstallPluginPackage").WithSummary("删除已安装的包（version 指定版本，省略为全部版本）；已启用的先停用。deleteData=true 时先让插件自己收拾（卸载回调删自己的表），再删它的文档存储、设置与激活状态").MarkLongOperation();  // i18n: ignore
         plugins.MapGet("/updates", ListUpdates).WithName("ListPluginUpdates").WithSummary("上次检查到的可用更新与更新后的观察期（不查源）");  // i18n: ignore
-        plugins.MapPost("/updates/check", CheckUpdatesAsync).WithName("CheckPluginUpdates").WithSummary("对已启用的已安装与随附插件查一遍插件源，返回可用更新");  // i18n: ignore
-        plugins.MapPost("/{id}/update", UpdatePluginAsync).WithName("UpdatePlugin").WithSummary("更新到某个版本（查询串或体里的 version，省略为源上最新）：装包 → 切站点描述 → 重建 Shell；不可变部署模式 403，没启用 404，构建失败 422（站点仍在旧版本）");  // i18n: ignore
-        plugins.MapPost("/{id}/rollback", RollbackPluginAsync).WithName("RollbackPlugin").WithSummary("回滚到激活状态里记的上一版本（包必须还在）；回滚不触发升级回调");  // i18n: ignore
-        plugins.MapPost("/{id}/restore-bundled", RestoreBundledPluginAsync).WithName("RestoreBundledPlugin").WithSummary("恢复随附版本：切换回随附插件并移除覆盖包，保留启用状态与数据");  // i18n: ignore
-        plugins.MapPost("/{id}/claim-source", ClaimPluginSourceAsync).WithName("ClaimPluginSource").WithSummary("将历史上传或无源安装的插件包显式认领到命名插件源");  // i18n: ignore
+        plugins.MapPost("/updates/check", CheckUpdatesAsync).WithName("CheckPluginUpdates").WithSummary("对已启用的已安装与随附插件查一遍插件源，返回可用更新").MarkLongOperation();  // i18n: ignore
+        plugins.MapPost("/{id}/update", UpdatePluginAsync).WithName("UpdatePlugin").WithSummary("更新到某个版本（查询串或体里的 version，省略为源上最新）：装包 → 切站点描述 → 重建 Shell；不可变部署模式 403，没启用 404，构建失败 422（站点仍在旧版本）").MarkLongOperation();  // i18n: ignore
+        plugins.MapPost("/{id}/rollback", RollbackPluginAsync).WithName("RollbackPlugin").WithSummary("回滚到激活状态里记的上一版本（包必须还在）；回滚不触发升级回调").MarkLongOperation();  // i18n: ignore
+        plugins.MapPost("/{id}/restore-bundled", RestoreBundledPluginAsync).WithName("RestoreBundledPlugin").WithSummary("恢复随附版本：切换回随附插件并移除覆盖包，保留启用状态与数据").MarkLongOperation();  // i18n: ignore
+        plugins.MapPost("/{id}/claim-source", ClaimPluginSourceAsync).WithName("ClaimPluginSource").WithSummary("将历史上传或无源安装的插件包显式认领到命名插件源").MarkLongOperation();  // i18n: ignore
         plugins.MapPost("/{id}/resume", ResumePluginAsync).WithName("ResumePlugin").WithSummary("恢复被熔断暂停的插件：清暂停标记、加回站点描述并重建 Shell；没被熔断 404");  // i18n: ignore
         plugins.MapPut("/{id}/auto-update", SetAutoUpdateAsync).WithName("SetPluginAutoUpdate").WithSummary("开关自动更新（体 enabled）：定时检查到新版本就更新；插件没有激活记录 404");  // i18n: ignore
-        plugins.MapPost("/{id}/suspend", SuspendPluginAsync).WithName("SuspendPlugin").WithSummary("手动熔断（体 reason）：从站点描述里拿掉它与依赖它的插件并记下原因；内置模块或没启用 409");  // i18n: ignore
-        plugins.MapPost("/{id}/enable", (string id, ShellChanges changes, IStringLocalizer translator, CancellationToken ct) => TogglePluginAsync(id, enable: true, changes, withDependents: false, translator, ct)).WithName("EnablePlugin");
-        plugins.MapPost("/{id}/disable", (HttpContext http, string id, ShellChanges changes, IStringLocalizer translator, CancellationToken ct) => TogglePluginAsync(id, enable: false, changes, Flag(http, "withDependents"), translator, ct))
+        plugins.MapPost("/{id}/suspend", SuspendPluginAsync).WithName("SuspendPlugin").WithSummary("手动熔断（体 reason）：从站点描述里拿掉它与依赖它的插件并记下原因；内置模块或没启用 409").MarkLongOperation();  // i18n: ignore
+        plugins.MapPost("/{id}/enable", (HttpContext http, string id, ShellChanges changes, IStringLocalizer translator, CancellationToken ct) => TogglePluginAsync(http, id, enable: true, changes, withDependents: false, translator, ct)).WithName("EnablePlugin");
+        plugins.MapPost("/{id}/disable", (HttpContext http, string id, ShellChanges changes, IStringLocalizer translator, CancellationToken ct) => TogglePluginAsync(http, id, enable: false, changes, Flag(http, "withDependents"), translator, ct))
             .WithName("DisablePlugin")
             .WithSummary("停用插件（重建 Shell，不重启进程）：还有已启用的插件必需地依赖它时 409，detail 里列出它们、extensions.dependents 是 ID 数组；withDependents=true 则把它们一并停用");  // i18n: ignore
 
@@ -88,7 +89,7 @@ public static class AdminEndpoints
         jobs.MapGet("/", ListJobsAsync).RequireCapability(Capabilities.SiteDiagnostics).WithName("ListJobs").WithSummary("任务队列：status、type、page、pageSize");  // i18n: ignore
         jobs.MapGet("/{id:long}", GetJobAsync).RequireCapability(Capabilities.SiteDiagnostics).WithName("GetJob");
         jobs.MapPost("/", EnqueueAsync).RequireCapability(Capabilities.SiteJobs).WithName("EnqueueJob").WithSummary("入队（type、payload、runAt、uniqueKey）");  // i18n: ignore
-        jobs.MapPost("/run", RunAsync).RequireCapability(Capabilities.SiteJobs).WithName("RunJobs").WithSummary("手动跑一轮：入队到点的周期任务并执行");  // i18n: ignore
+        jobs.MapPost("/run", RunAsync).RequireCapability(Capabilities.SiteJobs).WithName("RunJobs").WithSummary("手动跑一轮：入队到点的周期任务并执行").MarkLongOperation();  // i18n: ignore
         jobs.MapPost("/{id:long}/retry", RetryAsync).RequireCapability(Capabilities.SiteJobs).WithName("RetryJob");
         jobs.MapDelete("/{id:long}", DeleteJobAsync).RequireCapability(Capabilities.SiteJobs).WithName("DeleteJob");
     }
@@ -179,8 +180,23 @@ public static class AdminEndpoints
         };
     }
 
-    private static async Task<IResult> ResumePluginAsync(string id, PluginCircuitBreaker breaker, IStringLocalizer translator, CancellationToken cancellationToken) =>
-        Switched(id, await breaker.ResumeAsync(id, cancellationToken), I18n.Mark("Admin.CannotRestore"), translator);
+    private static async Task<IResult> ResumePluginAsync(HttpContext http, string id, PluginCircuitBreaker breaker, IStringLocalizer translator, CancellationToken cancellationToken)
+    {
+        var result = await breaker.ResumeAsync(id, cancellationToken);
+        if (result.Succeeded)
+        {
+            if (result.Message is not null)
+            {
+                LongOperationHeaders.MarkNormal(http.Response);
+            }
+            else
+            {
+                LongOperationHeaders.Mark(http.Response);
+            }
+        }
+
+        return Switched(id, result, I18n.Mark("Admin.CannotRestore"), translator);
+    }
 
     private static async Task<IResult> SetAutoUpdateAsync(string id, PluginAutoUpdateRequest body, IPluginUpdater updater, IStringLocalizer translator, CancellationToken cancellationToken)
     {
@@ -242,24 +258,39 @@ public static class AdminEndpoints
         };
     }
 
-    private static async Task<IResult> TogglePluginAsync(string id, bool enable, ShellChanges changes, bool withDependents, IStringLocalizer translator, CancellationToken cancellationToken) =>
-        ToResult(enable ? await changes.EnablePluginAsync(id, cancellationToken) : await changes.DisablePluginAsync(id, withDependents, cancellationToken), translator);
+    private static async Task<IResult> TogglePluginAsync(HttpContext? http, string id, bool enable, ShellChanges changes, bool withDependents, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        ToResult(http, enable ? await changes.EnablePluginAsync(id, cancellationToken) : await changes.DisablePluginAsync(id, withDependents, cancellationToken), translator);
 
     /// <summary>
     /// Shell 变更的结果 → HTTP：生效 200（描述；切主题时一并启用的插件在 autoEnabled），没安装 404，依赖挡住 409（extensions.dependents），
     /// 当前主题链要这个插件 409（extensions.requiredByTheme，要先换主题，withDependents 也没用），主题要求没满足 409（extensions.missing），
     /// 构建失败 422（step / pluginId），保存冲突 409。
     /// </summary>
-    private static IResult ToResult(ShellChangeResult result, IStringLocalizer translator) => result.Kind switch
+    private static IResult ToResult(HttpContext? http, ShellChangeResult result, IStringLocalizer translator)
     {
-        ShellChangeKind.Applied or ShellChangeKind.Unchanged => Results.Ok(Describe(result)),
-        ShellChangeKind.NotFound => Problems.NotFoundDetail(result.Message ?? translator["Errors.NotFound"]),
-        ShellChangeKind.Blocked when result.RequiredByTheme is { } theme => Problems.Detail(StatusCodes.Status409Conflict, "Errors.Conflict", result.Message, extensions: new Dictionary<string, object?> { ["dependents"] = result.Dependents?.ToArray() ?? [], ["requiredByTheme"] = theme }),
-        ShellChangeKind.Unmet => Problems.Detail(StatusCodes.Status409Conflict, "Admin.TheThemeSRequirementsAreNotMetTheSiteDescription", result.Message, extensions: new Dictionary<string, object?> { ["missing"] = result.Missing.Select(ThemePackageEndpoints.DescribeRequirement).ToArray() }),
-        ShellChangeKind.Blocked => Problems.Problem(StatusCodes.Status409Conflict, "Errors.Conflict", "Admin.AddWithDependentsTrueToDeactivateThemToo", arguments: [result.Message ?? string.Empty], extensions: new Dictionary<string, object?> { ["dependents"] = result.Dependents?.ToArray() ?? [] }),
-        ShellChangeKind.BuildFailed => Problems.Detail(StatusCodes.Status422UnprocessableEntity, "Admin.ShellBuildFailedTheSiteDescriptionWasNotChanged", result.Message, extensions: new Dictionary<string, object?> { ["step"] = result.Step, ["pluginId"] = result.PluginId }),
-        _ => Problems.ConflictDetail(result.Message ?? translator["Admin.TheSiteDescriptionWasJustChanged"]),
-    };
+        if (http is not null)
+        {
+            if (result.Kind == ShellChangeKind.Applied)
+            {
+                LongOperationHeaders.Mark(http.Response);
+            }
+            else if (result.Kind == ShellChangeKind.Unchanged)
+            {
+                LongOperationHeaders.MarkNormal(http.Response);
+            }
+        }
+
+        return result.Kind switch
+        {
+            ShellChangeKind.Applied or ShellChangeKind.Unchanged => Results.Ok(Describe(result)),
+            ShellChangeKind.NotFound => Problems.NotFoundDetail(result.Message ?? translator["Errors.NotFound"]),
+            ShellChangeKind.Blocked when result.RequiredByTheme is { } theme => Problems.Detail(StatusCodes.Status409Conflict, "Errors.Conflict", result.Message, extensions: new Dictionary<string, object?> { ["dependents"] = result.Dependents?.ToArray() ?? [], ["requiredByTheme"] = theme }),
+            ShellChangeKind.Unmet => Problems.Detail(StatusCodes.Status409Conflict, "Admin.TheThemeSRequirementsAreNotMetTheSiteDescription", result.Message, extensions: new Dictionary<string, object?> { ["missing"] = result.Missing.Select(ThemePackageEndpoints.DescribeRequirement).ToArray() }),
+            ShellChangeKind.Blocked => Problems.Problem(StatusCodes.Status409Conflict, "Errors.Conflict", "Admin.AddWithDependentsTrueToDeactivateThemToo", arguments: [result.Message ?? string.Empty], extensions: new Dictionary<string, object?> { ["dependents"] = result.Dependents?.ToArray() ?? [] }),
+            ShellChangeKind.BuildFailed => Problems.Detail(StatusCodes.Status422UnprocessableEntity, "Admin.ShellBuildFailedTheSiteDescriptionWasNotChanged", result.Message, extensions: new Dictionary<string, object?> { ["step"] = result.Step, ["pluginId"] = result.PluginId }),
+            _ => Problems.ConflictDetail(result.Message ?? translator["Admin.TheSiteDescriptionWasJustChanged"]),
+        };
+    }
 
     /// <summary>查询串里的开关：<c>?name=true</c>（大小写不限）为真。</summary>
     private static bool Flag(HttpContext http, string name) =>
@@ -464,7 +495,7 @@ public static class AdminEndpoints
             return Results.Ok(response);
         }
 
-        var toggled = await TogglePluginAsync(result.Id!, enable: true, changes, withDependents: false, translator, cancellationToken);
+        var toggled = await TogglePluginAsync(http: null, result.Id!, enable: true, changes, withDependents: false, translator, cancellationToken);
         if (toggled is IValueHttpResult<DescriptorResponse> { Value: { } descriptor })
         {
             return Results.Ok(response with { Descriptor = descriptor });
@@ -520,6 +551,15 @@ public static class AdminEndpoints
         try
         {
             var expiresAt = await preview.StartAsync(http, id, cancellationToken);
+            if (http.Items.TryGetValue(ShellHost.PreviewBuiltOrAwaitedItemKey, out var flag) && flag is false)
+            {
+                LongOperationHeaders.MarkNormal(http.Response);
+            }
+            else
+            {
+                LongOperationHeaders.Mark(http.Response);
+            }
+
             return Results.Ok(new ThemePreviewResponse(id, expiresAt, "/"));
         }
         catch (KeyNotFoundException ex)
@@ -544,7 +584,7 @@ public static class AdminEndpoints
 
     /// <summary>启用主题；随主题一并启用插件要 <c>site:plugins</c>（没有时装着没启用的必需插件也算没满足，409 的 <c>missing</c> 里码是 <c>plugin-inactive</c>）。</summary>
     private static async Task<IResult> ActivateThemeAsync(HttpContext http, string id, ShellChanges changes, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken) =>
-        ToResult(await changes.ActivateThemeAsync(id, await checker.HasAsync(http.User, Capabilities.SitePlugins, cancellationToken), cancellationToken), translator);
+        ToResult(http, await changes.ActivateThemeAsync(id, await checker.HasAsync(http.User, Capabilities.SitePlugins, cancellationToken), cancellationToken), translator);
 
     private static async Task<IResult> ListThemeFilesAsync(string id, IThemeCatalog themes, IThemeFileCatalog files, IStringLocalizer translator, CancellationToken cancellationToken)
     {

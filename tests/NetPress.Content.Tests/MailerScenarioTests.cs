@@ -1,5 +1,7 @@
 using System.Net;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using NetPress.Jobs;
@@ -174,10 +176,14 @@ public sealed class MailerScenarioTests
         await using var customFactory = new SiteFactory();
         var liveHttp = new FakeMailerHttpSender();
         var liveSmtp = new FakeMailerSmtpSender();
+        var liveConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>())
+            .Build();
         await using var liveSite = await customFactory.CreateAsync(
             [typeof(PostsPlugin), typeof(MailerPlugin)],
             configure: kernel => kernel.ConfigureShell(o =>
             {
+                o.ForwardedServices.Add(typeof(IConfiguration));
                 o.ForwardedServices.Add(typeof(IMailerHttpSender));
                 o.ForwardedServices.Add(typeof(IMailerSmtpSender));
             }),
@@ -188,9 +194,20 @@ public sealed class MailerScenarioTests
             hostServices: services =>
             {
                 services.AddSingleton<TimeProvider>(clock);
+                services.AddSingleton<IConfiguration>(liveConfig);
+                services.AddSingleton(new MailOptions());
                 services.AddSingleton<IMailerHttpSender>(liveHttp);
                 services.AddSingleton<IMailerSmtpSender>(liveSmtp);
             });
+
+        var liveUsers = await TestUsers.CreateAsync(liveSite, Ct);
+        var unconfiguredTestRes = await ApiClient.SendAsync(liveSite, "POST", "/api/netpress.mailer/v1/test",
+            new { toEmail = "ops@example.com" }, liveUsers.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, unconfiguredTestRes.StatusCode);
+        var unconfiguredTestJson = ApiClient.Json(unconfiguredTestRes);
+        Assert.False(unconfiguredTestJson.GetProperty("ok").GetBoolean());
+        Assert.Equal("none", unconfiguredTestJson.GetProperty("provider").GetString());
+        Assert.Equal("0", unconfiguredTestRes.Headers["X-NetPress-Long-Op"].ToString());
 
         string primaryId;
         string fallbackId;
@@ -459,6 +476,26 @@ public sealed class MailerScenarioTests
             Assert.Equal("<brevo-test-1>", testRes.ProviderMessageId);
         }
 
+        liveHttp.NextResponse = new MailerHttpResponse(HttpStatusCode.Created, """{"messageId":"<brevo-api-test-1>"}""", new Dictionary<string, string>());
+        var apiTestRes = await ApiClient.SendAsync(liveSite, "POST", "/api/netpress.mailer/v1/test",
+            new { toEmail = "ops@example.com", connectionId = domainRouteId, isHtml = true, subject = "API 测试" },
+            liveUsers.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, apiTestRes.StatusCode);
+        Assert.True(ApiClient.Json(apiTestRes).GetProperty("ok").GetBoolean());
+        Assert.Equal("1", apiTestRes.Headers["X-NetPress-Long-Op"].ToString());
+
+        // 含换行符的 Brevo 部署密钥会在请求头构造阶段本地失败，未触达底层发送器，必须回落为 0
+        liveConfig[$"Mailer:Connections:{domainRouteId}:Secret"] = "bad\nbrevo-secret";
+        var httpCallsBefore = liveHttp.SendCount;
+        var badHeaderTestRes = await ApiClient.SendAsync(liveSite, "POST", "/api/netpress.mailer/v1/test",
+            new { toEmail = "ops@example.com", connectionId = domainRouteId, isHtml = true, subject = "Bad Header Test" },
+            liveUsers.Admin, cancellationToken: Ct);
+        liveConfig[$"Mailer:Connections:{domainRouteId}:Secret"] = null;
+        Assert.Equal(StatusCodes.Status200OK, badHeaderTestRes.StatusCode);
+        Assert.False(ApiClient.Json(badHeaderTestRes).GetProperty("ok").GetBoolean());
+        Assert.Equal("0", badHeaderTestRes.Headers["X-NetPress-Long-Op"].ToString());
+        Assert.Equal(httpCallsBefore, liveHttp.SendCount);
+
         // 时间前进 10 天（> 7 天保留期）执行清理任务，应清空过期日志
         clock.Advance(TimeSpan.FromDays(10));
         await using (var scope = liveSite.CreateScope())
@@ -490,6 +527,7 @@ public sealed class MailerScenarioTests
     {
         public MailerHttpResponse NextResponse { get; set; } = new(HttpStatusCode.OK, "{}", new Dictionary<string, string>());
         public Exception? NextException { get; set; }
+        public int SendCount { get; private set; }
         public string LastUrl { get; private set; } = "";
         public string LastAuth { get; private set; } = "";
         public string LastBody { get; private set; } = "";
@@ -497,6 +535,7 @@ public sealed class MailerScenarioTests
 
         public async Task<MailerHttpResponse> SendAsync(HttpRequestMessage request, TimeSpan timeout, CancellationToken cancellationToken)
         {
+            SendCount++;
             LastUrl = request.RequestUri?.ToString() ?? "";
             LastAuth = request.Headers.Authorization?.ToString() ?? "";
             LastHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

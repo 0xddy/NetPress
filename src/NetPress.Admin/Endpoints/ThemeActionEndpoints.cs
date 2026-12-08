@@ -169,6 +169,7 @@ public static class ThemeActionEndpoints
     {
         if (themes.Find(id) is null)
         {
+            LongOperationHeaders.MarkNormal(http.Response);
             AdminFlash.Error(http.Response, translator["ThemeAction.TheThemeDoesNotExist", id].Value);
             return;
         }
@@ -176,6 +177,15 @@ public static class ThemeActionEndpoints
         try
         {
             var expiresAt = await preview.StartAsync(http, id, cancellationToken);
+            if (http.Items.TryGetValue(ShellHost.PreviewBuiltOrAwaitedItemKey, out var flag) && flag is false)
+            {
+                LongOperationHeaders.MarkNormal(http.Response);
+            }
+            else
+            {
+                LongOperationHeaders.Mark(http.Response);
+            }
+
             http.Response.Cookies.Append(PreviewHintCookie, expiresAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), new CookieOptions
             {
                 Path = "/",
@@ -189,10 +199,20 @@ public static class ThemeActionEndpoints
         }
         catch (KeyNotFoundException)
         {
+            LongOperationHeaders.MarkNormal(http.Response);
             AdminFlash.Error(http.Response, translator["ThemeAction.TheThemeDoesNotExist", id].Value);
         }
         catch (InvalidOperationException ex)
         {
+            if (ex.InnerException is ShellBuildException)
+            {
+                LongOperationHeaders.Mark(http.Response);
+            }
+            else
+            {
+                LongOperationHeaders.MarkNormal(http.Response);
+            }
+
             AdminFlash.Error(http.Response, translator["ThemeAction.CannotPreview", ex.Message].Value);
         }
     }
@@ -206,11 +226,20 @@ public static class ThemeActionEndpoints
         var manifest = themes.Find(id);
         if (manifest is null)
         {
+            LongOperationHeaders.MarkNormal(http.Response);
             AdminFlash.Error(http.Response, translator["ThemeAction.TheThemeDoesNotExist", id].Value);
             return returnUrl;
         }
 
         var result = await changes.ActivateThemeAsync(id, enablePlugins, CancellationToken.None);
+        if (result.Kind is ShellChangeKind.Applied or ShellChangeKind.BuildFailed or ShellChangeKind.Conflict)
+        {
+            LongOperationHeaders.Mark(http.Response);
+        }
+        else
+        {
+            LongOperationHeaders.MarkNormal(http.Response);
+        }
         if (result.Kind == ShellChangeKind.Unmet)
         {
             var back = ListQuery.Parse(returnUrl);
@@ -240,6 +269,15 @@ public static class ThemeActionEndpoints
         var install = http.RequestServices.GetRequiredService<ThemeInstallService>();
         var name = NameOf(themes, id);
         var result = await install.DeleteAsync(id, deleteData);
+        if (!result.Succeeded && result.Code is "immutable" or "install-directory" or "bundled" or "not-installed" or "active" or "parent-of-active")
+        {
+            LongOperationHeaders.MarkNormal(http.Response);
+        }
+        else
+        {
+            LongOperationHeaders.Mark(http.Response);
+        }
+
         var failure = result.Succeeded ? null : ThemeInstallService.DeleteFailure(translator, result);
         if (ajax)
         {
@@ -266,7 +304,19 @@ public static class ThemeActionEndpoints
     {
         var install = http.RequestServices.GetRequiredService<ThemeInstallService>();
         var before = themes.Find(id)?.Version;
+        var hasConfiguredSource = http.RequestServices.GetRequiredService<IOptions<PluginOptions>>().Value.ResolveEffectiveSources().Count > 0;
         var result = await install.UpdateAsync(id);
+        if (!result.Succeeded && result.Errors.Any(f =>
+            f.Code is "runtime-install-disabled" or "install-directory" or "not-installed" or "no-source" or "not-newer"
+            || (f.Code == "source" && !hasConfiguredSource)))
+        {
+            LongOperationHeaders.MarkNormal(http.Response);
+        }
+        else
+        {
+            LongOperationHeaders.Mark(http.Response);
+        }
+
         var failure = ThemeInstallService.UpdateFailure(translator, result);
         var name = result.Uploaded?.Name ?? NameOf(themes, id);
         if (ajax)
@@ -317,6 +367,20 @@ public static class ThemeActionEndpoints
         else
         {
             view = await install.UploadAsync(form.Files["themezip"], input, cancellationToken);
+        }
+
+        var requestedSource = action != "replace" && id.Length > 0 && input.Source.Trim() is { Length: > 0 } src ? src : null;
+        var hasConfiguredSource = http.RequestServices.GetRequiredService<IOptions<PluginOptions>>().Value.ResolveEffectiveSources(requestedSource).Count > 0;
+        if (view.Result is not null
+            && (view.Result.Succeeded || !view.Result.Errors.Any(f =>
+                f.Code is "runtime-install-disabled" or "install-directory" or "pending-expired"
+                || (f.Code == "source" && !hasConfiguredSource))))
+        {
+            LongOperationHeaders.Mark(http.Response);
+        }
+        else
+        {
+            LongOperationHeaders.MarkNormal(http.Response);
         }
 
         var (succeeded, message, error) = Describe(view, translator);
@@ -418,6 +482,7 @@ public static class ThemeActionEndpoints
             http.Response.StatusCode = StatusCodes.Status200OK;
         }
 
+        LongOperationHeaders.MarkNormalIfUnmarked(http.Response);
         http.Response.Headers.CacheControl = "no-store";
         return http.Response.WriteAsJsonAsync(body, ThemeActionJsonContext.Default.ThemeActionResponse, cancellationToken: cancellationToken);
     }

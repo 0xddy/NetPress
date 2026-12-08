@@ -28,11 +28,15 @@ internal sealed partial class TurboWarmer(
     public const string BatchJob = "turbo-cache.warm-batch";
     private const int MaximumUrls = 500;
 
-    public async Task<TurboWarmResultView> WarmSiteAsync(CancellationToken cancellationToken)
+    public async Task<TurboWarmResultView> WarmSiteAsync(CancellationToken cancellationToken) =>
+        (await TryWarmSiteAsync(cancellationToken)).Result;
+
+    /// <summary>执行一次整站预热并返回结果及是否实际执行（未启用缓存时直接返回未执行，供响应头区分真实长操作与快返回）。</summary>
+    public async Task<(TurboWarmResultView Result, bool Executed)> TryWarmSiteAsync(CancellationToken cancellationToken)
     {
         var config = await settings.ReadAsync(cancellationToken);
         if (!config.Enabled)
-            return new TurboWarmResultView(0, 0, 0, []);
+            return (new TurboWarmResultView(0, 0, 0, []), false);
 
         var watch = Stopwatch.StartNew();
         var urls = await CollectPublicPathsAsync(config.ExcludedPaths, cancellationToken);
@@ -56,7 +60,7 @@ internal sealed partial class TurboWarmer(
             }
         }
 
-        return new TurboWarmResultView(warmed, failed, watch.ElapsedMilliseconds, [.. urls]);
+        return (new TurboWarmResultView(warmed, failed, watch.ElapsedMilliseconds, [.. urls]), true);
     }
 
     public async Task EnqueueContentWarmAsync(Content content, CancellationToken cancellationToken)

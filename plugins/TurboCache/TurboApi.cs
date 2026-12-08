@@ -143,9 +143,10 @@ internal static class TurboApi
         return Results.Json(edge.Inspect(target, config), TurboCacheJson.Default.TurboUrlInspectView);
     }
 
-    private static async Task<IResult> WarmAsync(TurboWarmer warmer, CancellationToken cancellationToken)
+    private static async Task<IResult> WarmAsync(HttpContext http, TurboWarmer warmer, CancellationToken cancellationToken)
     {
-        var result = await warmer.WarmSiteAsync(cancellationToken);
+        var (result, executed) = await warmer.TryWarmSiteAsync(cancellationToken);
+        http.Response.Headers["X-NetPress-Long-Op"] = executed ? "1" : "0";
         return Results.Json(result, TurboCacheJson.Default.TurboWarmResultView);
     }
 

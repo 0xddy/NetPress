@@ -29,7 +29,7 @@ public static class AuditEndpoints
         audit.MapGet("/", ListAsync).WithName("ListAuditLog").WithSummary("审计日志：from、to、user（0 = 系统）、objectType（写前缀含子类型）、action、q、page、pageSize");  // i18n: ignore
 
         var export = api.MapGroup("/admin/audit.csv").WithTags("管理 · 审计").RequireCapability(Capabilities.SiteDiagnostics);  // i18n: ignore
-        export.MapGet("/", ExportAsync).WithName("ExportAuditLog").WithSummary($"同样的筛选，导出 CSV（UTF-8 带 BOM，最多 {AuditQuery.ExportLimit} 行）");  // i18n: ignore
+        export.MapGet("/", ExportAsync).WithName("ExportAuditLog").WithSummary($"同样的筛选，导出 CSV（UTF-8 带 BOM，最多 {AuditQuery.ExportLimit} 行）").MarkLongOperation();  // i18n: ignore
     }
 
     /// <summary>从查询串读筛选条件（不含分页）。</summary>

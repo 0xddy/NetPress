@@ -71,6 +71,7 @@ internal static class ThemeFontEndpoints
             }
             if (activation is null)
                 return Results.BadRequest();
+            LongOperationHeaders.MarkNormal(http.Response);
             var outcome = await settings.ActivateFontsAsync(theme, version, activation, library, ct);
             return outcome.Result is { } updated ? Results.Json(updated, ThemeFontJsonContext.Default.ThemeFontActivationResult) :
                 outcome.Stale ? Results.Conflict() : Results.UnprocessableEntity();
@@ -85,6 +86,7 @@ internal static class ThemeFontEndpoints
             {
                 return Results.BadRequest();
             }
+            LongOperationHeaders.MarkNormal(http.Response);
             return await library.DeleteAsync(slug, id.Length > 0 ? Guid.Parse(id) : null, ct)
                 ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
@@ -94,6 +96,8 @@ internal static class ThemeFontEndpoints
         {
             return Results.BadRequest();
         }
+
+        LongOperationHeaders.Mark(http.Response);
         var data = new byte[(int)file.Length];
         await using var stream = file.OpenReadStream();
         await stream.ReadExactlyAsync(data, ct);

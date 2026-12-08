@@ -414,6 +414,11 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             }
         }
 
+        if (installer is PluginInstaller && options.Value.InstallDirectory is not { Length: > 0 })
+        {
+            return new PluginUpdateResult(false, "没有配置安装目录（Plugins:InstallDirectory）", currentVersion, Code: "install-directory");
+        }
+
         var currentState = (await states.LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
         var suppressed = currentState?.SuppressedVersion;
         if (trigger == PluginUpdateTrigger.AutoUpdate && suppressed is not null && parsedRequested is not null && parsedRequested <= suppressed)
@@ -544,7 +549,11 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             cancellationToken);
         if (!install.Succeeded || install.Version is null)
         {
-            return new PluginUpdateResult(false, install.Findings.Count > 0 ? install.Findings[^1].Message : $"没有装上 {pluginId} 的新版本", currentVersion, Code: "install-failed");
+            var code = install.Findings.Any(static f => f.Code == "source")
+                && options.Value.ResolveEffectiveSources(targetSource).Count == 0
+                ? "no-source"
+                : "install-failed";
+            return new PluginUpdateResult(false, install.Findings.Count > 0 ? install.Findings[^1].Message : $"没有装上 {pluginId} 的新版本", currentVersion, Code: code);
         }
 
         if (!string.Equals(install.Id, pluginId, StringComparison.Ordinal))

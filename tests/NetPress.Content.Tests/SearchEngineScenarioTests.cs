@@ -385,8 +385,24 @@ public sealed class SearchEngineScenarioTests
             enabled = true,
         }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, testRes.StatusCode);
+        Assert.Equal("1", testRes.Headers["X-NetPress-Long-Op"].ToString());
         Assert.True(ApiClient.Json(testRes).GetProperty("healthy").GetBoolean());
         Assert.Equal("Bearer master-secret-key", fakeMeili.LastAuthHeader);
+
+        // 含换行符的 API Key 会在请求头构造阶段本地失败，未触达底层发送器，必须回落为 0
+        var requestsBeforeBadHeader = fakeMeili.TotalRequests;
+        var badHeaderTestRes = await ApiClient.SendAsync(site, "POST", "/api/netpress.meilisearch/v1/test", new
+        {
+            endpoint = "http://meili.test:7700/TenantA",
+            indexUid = "site_prod",
+            apiKey = "bad\nsecret-key",
+            timeoutSeconds = 5,
+            enabled = true,
+        }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, badHeaderTestRes.StatusCode);
+        Assert.False(ApiClient.Json(badHeaderTestRes).GetProperty("healthy").GetBoolean());
+        Assert.Equal("0", badHeaderTestRes.Headers["X-NetPress-Long-Op"].ToString());
+        Assert.Equal(requestsBeforeBadHeader, fakeMeili.TotalRequests);
 
         var saveRes = await ApiClient.SendAsync(site, "PUT", "/api/netpress.meilisearch/v1/settings", new
         {
@@ -620,6 +636,7 @@ public sealed class SearchEngineScenarioTests
         private readonly Dictionary<long, (string Status, string? ErrorCode, string? ErrorMessage, Action? OnPoll)> _tasks = [];
         private long _nextTaskUid = 1;
 
+        public int TotalRequests { get; private set; }
         public bool SettingsSynced { get; private set; }
         public int SearchRequests { get; private set; }
         public int TaskPollCount { get; private set; }
@@ -640,6 +657,11 @@ public sealed class SearchEngineScenarioTests
 
         public async Task<MeilisearchHttpResponse> SendAsync(HttpRequestMessage request, TimeSpan timeout, CancellationToken cancellationToken)
         {
+            lock (_gate)
+            {
+                TotalRequests++;
+            }
+
             if (ForceUnavailable)
             {
                 throw new HttpRequestException("Meilisearch simulated outage", null, HttpStatusCode.ServiceUnavailable);

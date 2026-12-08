@@ -161,6 +161,7 @@ public static class MediaActionEndpoints
         var authorId = http.User.GetUserId();
         var saved = 0;
         var failures = new List<string>();
+        var marked = false;
         foreach (var file in files)
         {
             var name = System.IO.Path.GetFileName(file.FileName.Replace('\\', '/'));
@@ -168,6 +169,12 @@ public static class MediaActionEndpoints
             {
                 failures.Add(translator["MediaAction.TheFileIsEmpty", name].Value);
                 continue;
+            }
+
+            if (!marked)
+            {
+                LongOperationHeaders.Mark(http.Response);
+                marked = true;
             }
 
             // 大小与类型的上限在 MediaOptions 里（NetPress.Media 的选项，后台不引用它），超限由 UploadAsync 退回原因
@@ -379,6 +386,7 @@ public static class MediaActionEndpoints
 
         var deleted = 0;
         var skipped = 0;
+        var marked = false;
         foreach (var id in ids)
         {
             // 逐条按资源授权（作者只能删自己上传的）；不存在或没权限的跳过，最后一起报
@@ -387,6 +395,12 @@ public static class MediaActionEndpoints
             {
                 skipped++;
                 continue;
+            }
+
+            if (!marked)
+            {
+                LongOperationHeaders.Mark(http.Response);
+                marked = true;
             }
 
             try

@@ -50,25 +50,45 @@ public sealed class MailerProviderDispatcher
         string? secret,
         MailMessage message,
         string? idempotencyKey = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        SendAsync(connection, secret, message, idempotencyKey, onBeforeSend: null, cancellationToken);
+
+    internal Task<string?> SendAsync(
+        MailerConnection connection,
+        string? secret,
+        MailMessage message,
+        string? idempotencyKey,
+        Action? onBeforeSend,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(message);
 
         return connection.Provider switch
         {
-            MailerIds.Providers.Smtp => _smtp.SendAsync(connection, secret, message, cancellationToken),
-            MailerIds.Providers.Resend => SendResendAsync(connection, RequireSecret(secret, "Resend"), message, idempotencyKey, cancellationToken),
-            MailerIds.Providers.Postmark => SendPostmarkAsync(connection, RequireSecret(secret, "Postmark"), message, cancellationToken),
-            MailerIds.Providers.Brevo => SendBrevoAsync(connection, RequireSecret(secret, "Brevo"), message, cancellationToken),
-            MailerIds.Providers.SendGrid => SendSendGridAsync(connection, RequireSecret(secret, "SendGrid"), message, cancellationToken),
-            MailerIds.Providers.Mailgun => SendMailgunAsync(connection, RequireSecret(secret, "Mailgun"), message, cancellationToken),
-            MailerIds.Providers.AliyunDm => SendAliyunDmAsync(connection, RequireSecret(secret, L("阿里云邮件推送")), message, cancellationToken),
+            MailerIds.Providers.Smtp => SendSmtpAsync(connection, secret, message, onBeforeSend, cancellationToken),
+            MailerIds.Providers.Resend => SendResendAsync(connection, RequireSecret(secret, "Resend"), message, idempotencyKey, onBeforeSend, cancellationToken),
+            MailerIds.Providers.Postmark => SendPostmarkAsync(connection, RequireSecret(secret, "Postmark"), message, onBeforeSend, cancellationToken),
+            MailerIds.Providers.Brevo => SendBrevoAsync(connection, RequireSecret(secret, "Brevo"), message, onBeforeSend, cancellationToken),
+            MailerIds.Providers.SendGrid => SendSendGridAsync(connection, RequireSecret(secret, "SendGrid"), message, onBeforeSend, cancellationToken),
+            MailerIds.Providers.Mailgun => SendMailgunAsync(connection, RequireSecret(secret, "Mailgun"), message, onBeforeSend, cancellationToken),
+            MailerIds.Providers.AliyunDm => SendAliyunDmAsync(connection, RequireSecret(secret, L("阿里云邮件推送")), message, onBeforeSend, cancellationToken),
             _ => throw new InvalidOperationException(L("不支持的发信服务商：{0}", connection.Provider)),
         };
     }
 
-    private async Task<string?> SendResendAsync(MailerConnection conn, string apiKey, MailMessage message, string? idempotencyKey, CancellationToken ct)
+    private Task<string?> SendSmtpAsync(MailerConnection conn, string? secret, MailMessage message, Action? onBeforeSend, CancellationToken ct)
+    {
+        if (_smtp is MailKitSmtpSender mailKit)
+        {
+            return mailKit.SendAsync(conn, secret, message, onBeforeSend, ct);
+        }
+
+        onBeforeSend?.Invoke();
+        return _smtp.SendAsync(conn, secret, message, ct);
+    }
+
+    private async Task<string?> SendResendAsync(MailerConnection conn, string apiKey, MailMessage message, string? idempotencyKey, Action? onBeforeSend, CancellationToken ct)
     {
         var headers = MailerHeaderPolicy.Filter(message.Headers).ToList();
         var json = WriteJson(w =>
@@ -122,12 +142,13 @@ public sealed class MailerProviderDispatcher
             req.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey);
         }
 
+        onBeforeSend?.Invoke();
         var res = await _http.SendAsync(req, TimeoutOf(conn), ct);
         EnsureSuccess("Resend", res);
         return TryReadJsonString(res.Body, "id");
     }
 
-    private async Task<string?> SendPostmarkAsync(MailerConnection conn, string serverToken, MailMessage message, CancellationToken ct)
+    private async Task<string?> SendPostmarkAsync(MailerConnection conn, string serverToken, MailMessage message, Action? onBeforeSend, CancellationToken ct)
     {
         var stream = string.IsNullOrWhiteSpace(conn.ApiAccountId) ? "outbound" : conn.ApiAccountId;
         var headers = MailerHeaderPolicy.Filter(message.Headers).ToList();
@@ -183,12 +204,13 @@ public sealed class MailerProviderDispatcher
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         req.Headers.Add("X-Postmark-Server-Token", serverToken);
 
+        onBeforeSend?.Invoke();
         var res = await _http.SendAsync(req, TimeoutOf(conn), ct);
         EnsureSuccess("Postmark", res);
         return TryReadJsonString(res.Body, "MessageID");
     }
 
-    private async Task<string?> SendBrevoAsync(MailerConnection conn, string apiKey, MailMessage message, CancellationToken ct)
+    private async Task<string?> SendBrevoAsync(MailerConnection conn, string apiKey, MailMessage message, Action? onBeforeSend, CancellationToken ct)
     {
         var headers = MailerHeaderPolicy.Filter(message.Headers).ToList();
         var json = WriteJson(w =>
@@ -253,12 +275,13 @@ public sealed class MailerProviderDispatcher
         };
         req.Headers.Add("api-key", apiKey);
 
+        onBeforeSend?.Invoke();
         var res = await _http.SendAsync(req, TimeoutOf(conn), ct);
         EnsureSuccess("Brevo", res);
         return TryReadJsonString(res.Body, "messageId");
     }
 
-    private async Task<string?> SendSendGridAsync(MailerConnection conn, string apiKey, MailMessage message, CancellationToken ct)
+    private async Task<string?> SendSendGridAsync(MailerConnection conn, string apiKey, MailMessage message, Action? onBeforeSend, CancellationToken ct)
     {
         var headers = MailerHeaderPolicy.Filter(message.Headers).ToList();
         var json = WriteJson(w =>
@@ -337,12 +360,13 @@ public sealed class MailerProviderDispatcher
         };
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
+        onBeforeSend?.Invoke();
         var res = await _http.SendAsync(req, TimeoutOf(conn), ct);
         EnsureSuccess("SendGrid", res);
         return res.Headers.TryGetValue("X-Message-Id", out var msgId) ? msgId : null;
     }
 
-    private async Task<string?> SendMailgunAsync(MailerConnection conn, string apiKey, MailMessage message, CancellationToken ct)
+    private async Task<string?> SendMailgunAsync(MailerConnection conn, string apiKey, MailMessage message, Action? onBeforeSend, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(conn.ApiDomain))
         {
@@ -403,12 +427,13 @@ public sealed class MailerProviderDispatcher
         var auth = Convert.ToBase64String(Encoding.ASCII.GetBytes("api:" + apiKey));
         req.Headers.Authorization = new AuthenticationHeaderValue("Basic", auth);
 
+        onBeforeSend?.Invoke();
         var res = await _http.SendAsync(req, TimeoutOf(conn), ct);
         EnsureSuccess("Mailgun", res);
         return TryReadJsonString(res.Body, "id");
     }
 
-    private async Task<string?> SendAliyunDmAsync(MailerConnection conn, string accessKeySecret, MailMessage message, CancellationToken ct)
+    private async Task<string?> SendAliyunDmAsync(MailerConnection conn, string accessKeySecret, MailMessage message, Action? onBeforeSend, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(conn.ApiAccountId))
         {
@@ -486,6 +511,7 @@ public sealed class MailerProviderDispatcher
             Content = new FormUrlEncodedContent(formPairs),
         };
 
+        onBeforeSend?.Invoke();
         var res = await _http.SendAsync(req, TimeoutOf(conn), ct);
         EnsureSuccess(L("阿里云邮件推送"), res);
         return TryReadJsonString(res.Body, "EnvId") ?? TryReadJsonString(res.Body, "RequestId");

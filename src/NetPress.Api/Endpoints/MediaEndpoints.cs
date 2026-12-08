@@ -151,6 +151,8 @@ public static class MediaEndpoints
             if (await AuthorizeContentAsync(http, ContentOperation.Edit, parent, authorizer, cancellationToken) is { } denied)
                 return denied;
         }
+
+        LongOperationHeaders.Mark(http.Response);
         await using var stream = file.OpenReadStream();
         var result = await media.UploadAsync(new MediaUpload
         {
@@ -333,6 +335,7 @@ public static class MediaEndpoints
         var operations = ParseOperations(body.Operations, allowStraightening: false);
         if (operations is null)
             return Problems.Rejected("Media.FlipMustBeHorizontalOrVertical");
+        LongOperationHeaders.Mark(http.Response);
         try
         {
             return Results.Ok(Mappers.ToResponse(await media.EditImageAsync(id, new ImageEdit(operations, target.Value), cancellationToken), media, router));
@@ -390,6 +393,7 @@ public static class MediaEndpoints
         var operations = ParseOperations(body.Operations, allowStraightening: true);
         if (operations is null)
             return Problems.Rejected("Media.FlipMustBeHorizontalOrVertical");
+        LongOperationHeaders.Mark(http.Response);
         try
         {
             var result = await copies.CreateEditedCopyAsync(item, operations, new ImageCopyMetadata(body.Title, body.Alt, body.Caption, body.Description), http.User.GetUserId(), cancellationToken);
@@ -408,6 +412,18 @@ public static class MediaEndpoints
         if (await Authorize(http, id, ContentOperation.Edit, contents, authorizer, translator, cancellationToken) is { } denied)
         {
             return denied;
+        }
+
+        var current = await media.GetAsync(id, cancellationToken);
+        if (current is { OriginalPath: null })
+        {
+            LongOperationHeaders.MarkNormal(http.Response);
+            return Results.Ok(Mappers.ToResponse(current, media, router));
+        }
+
+        if (current is not null)
+        {
+            LongOperationHeaders.Mark(http.Response);
         }
 
         try

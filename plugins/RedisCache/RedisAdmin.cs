@@ -67,7 +67,8 @@ internal static class RedisAdmin
         if (result.Configuration is not { } configuration)
             return Invalid(http, result.Message!, result.Field);
 
-        var success = await backend.TestAsync(configuration, cancellationToken);
+        var (success, attempted) = await backend.TryTestAsync(configuration, cancellationToken);
+        http.Response.Headers["X-NetPress-Long-Op"] = attempted ? "1" : "0";
         return Results.Json(new RedisTestView { Success = success }, RedisSettingsJson.Default.RedisTestView);
     }
 

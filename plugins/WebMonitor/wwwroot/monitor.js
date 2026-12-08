@@ -15,6 +15,51 @@
 
   const IGNORED_STORAGE_KEY = "np.web-monitor.ignored-rules";
   const SAFE_QUERY_KEYS = new Set(["tab", "page", "type", "status", "filter", "section", "mode", "view"]);
+  const LONG_OP_HEADER = "X-NetPress-Long-Op";
+  const MAX_INT64 = 9223372036854775807n;
+  const PLUGIN_ID_RE = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
+  const PLUGIN_LONG_ACTIONS = new Set([
+    "enable", "disable", "update", "rollback", "restore-bundled",
+    "claim-source", "resume", "suspend", "uninstall", "install",
+  ]);
+  const PLUGIN_LONG_BARE_ACTIONS = new Set([
+    "check-updates", "bulk-enable", "bulk-disable", "bulk-update", "bulk-delete",
+  ]);
+  const THEME_LONG_ACTIONS = new Set([
+    "activate", "preview", "delete", "update", "install", "replace",
+  ]);
+  const HOST_LONG_POST_PATTERNS = [
+    /^\/api\/v1\/admin\/plugins\/(?:install|install-from-source|install-from-url|updates\/check)$/,
+    /^\/api\/v1\/admin\/plugins\/[^/]+\/(?:update|rollback|restore-bundled|claim-source|resume|suspend|enable|disable)$/,
+    /^\/api\/v1\/admin\/themes\/(?:install|install-from-source|install-from-url|updates\/check)$/,
+    /^\/api\/v1\/admin\/themes\/install\/[^/]+\/replace$/,
+    /^\/api\/v1\/admin\/themes\/[^/]+\/(?:activate|preview|update)$/,
+    /^\/api\/v1\/admin\/import\/wxr(?:\/inspect)?$/,
+    /^\/api\/v1\/admin\/jobs\/run$/,
+    /^\/api\/v1\/media$/,
+    /^\/api\/v1\/media\/\d+\/(?:edit|edit-copy|restore)$/,
+  ];
+  const HOST_LONG_DELETE_PATTERNS = [
+    /^\/api\/v1\/admin\/plugins\/[^/]+\/package$/,
+    /^\/api\/v1\/admin\/themes\/[^/]+\/package$/,
+  ];
+  const HOST_LONG_GET_PATHS = new Set([
+    "/api/v1/admin/export",
+    "/api/v1/admin/audit.csv",
+  ]);
+  const PLUGIN_LONG_POST_PATTERNS = [
+    /^\/api\/netpress\.turbo-cache\/v1\/(?:warm|purge|cdn\/purge)$/,
+    /^\/api\/netpress\.mailer\/v1\/test$/,
+    /^\/api\/netpress\.redis-cache\/v1\/test$/,
+    /^\/api\/netpress\.memcached-cache\/v1\/test$/,
+    /^\/api\/netpress\.meilisearch\/v1\/(?:test|rebuild)$/,
+    /^\/api\/netpress\.antispam\/v1\/akismet\/verify$/,
+    /^\/api\/netpress\.redirection\/v1\/(?:import(?:\/preview)?|export(?:\/preview)?)$/,
+    /^\/api\/netpress\.seo-tools\/v1\/import(?:\/preview)?$/,
+  ];
+  const PLUGIN_LONG_GET_PATHS = new Set([
+    "/api/netpress.seo-tools/v1/export",
+  ]);
   const MAX_ISSUES = 200;
   const chinese = (document.documentElement.lang || "").toLowerCase().startsWith("zh");
   let cachedI18nSource = null;
@@ -135,7 +180,7 @@
   /** 清洗 URL：仅保留路径与白名单诊断参数，防止令牌/重置码/密钥进入报告与复制内容。 */
   function sanitizeUrl(raw, includeOriginForExternal = false) {
     try {
-      const u = new URL(raw, location.href);
+      const u = new URL(raw, document.baseURI || location.href);
       const kept = new URLSearchParams();
       for (const [k, v] of u.searchParams.entries()) {
         if (SAFE_QUERY_KEYS.has(k.toLowerCase())) {
@@ -151,6 +196,284 @@
     } catch {
       return typeof raw === "string" ? raw.split(/[?#]/, 1)[0] : "(unknown)";
     }
+  }
+
+  function resolveUrl(raw) {
+    if (typeof raw !== "string") return null;
+    try {
+      return new URL(raw, document.baseURI || location.href);
+    } catch {
+      return null;
+    }
+  }
+
+  function normalizeLowerPath(pathname) {
+    if (typeof pathname !== "string" || pathname.length === 0) return "/";
+    const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
+    return trimmed.toLowerCase();
+  }
+
+  function isSelfMonitorUrl(parsedUrl) {
+    if (!parsedUrl || parsedUrl.origin !== location.origin) return false;
+    const lowerPath = normalizeLowerPath(parsedUrl.pathname);
+    return lowerPath === "/api/netpress.web-monitor" || lowerPath.startsWith("/api/netpress.web-monitor/");
+  }
+
+  function isObjectLike(value) {
+    return value != null && (typeof value === "object" || typeof value === "function");
+  }
+
+  function inspectProperty(obj, key) {
+    let cur = obj;
+    const seen = new Set();
+    for (let depth = 0; isObjectLike(cur) && cur !== Object.prototype && cur !== Function.prototype; depth++) {
+      if (depth >= 16 || seen.has(cur)) {
+        return { found: false, accessor: false, incomplete: true, value: undefined };
+      }
+      seen.add(cur);
+      const desc = Object.getOwnPropertyDescriptor(cur, key);
+      if (desc) {
+        return "value" in desc
+          ? { found: true, accessor: false, incomplete: false, value: desc.value }
+          : { found: true, accessor: true, incomplete: false, value: undefined };
+      }
+      cur = Object.getPrototypeOf(cur);
+    }
+    return { found: false, accessor: false, incomplete: false, value: undefined };
+  }
+
+  function readUrlHref(value) {
+    if (!isObjectLike(value) || typeof URL === "undefined") return null;
+    try {
+      const desc = Object.getOwnPropertyDescriptor(URL.prototype, "href");
+      const href = desc && typeof desc.get === "function" ? desc.get.call(value) : null;
+      return typeof href === "string" ? href : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function readRequestProperty(req, prop) {
+    if (!isObjectLike(req) || typeof Request === "undefined") return undefined;
+    try {
+      const desc = Object.getOwnPropertyDescriptor(Request.prototype, prop);
+      return desc && typeof desc.get === "function" ? desc.get.call(req) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  function readNativeHeader(headers, name) {
+    if (!isObjectLike(headers) || typeof Headers === "undefined") return null;
+    try {
+      return Headers.prototype.get.call(headers, name);
+    } catch {
+      return null;
+    }
+  }
+
+  function isNativeBlob(value) {
+    if (!isObjectLike(value) || typeof Blob === "undefined") return false;
+    try {
+      const desc = Object.getOwnPropertyDescriptor(Blob.prototype, "size");
+      return Boolean(desc && typeof desc.get === "function" && typeof desc.get.call(value) === "number");
+    } catch {
+      return false;
+    }
+  }
+
+  function readNativeBlobSize(value) {
+    if (!isObjectLike(value) || typeof Blob === "undefined") return 0;
+    try {
+      const desc = Object.getOwnPropertyDescriptor(Blob.prototype, "size");
+      const size = desc && typeof desc.get === "function" ? desc.get.call(value) : 0;
+      return typeof size === "number" && size > 0 ? size : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function readNativeFileName(value) {
+    if (!isObjectLike(value) || typeof File === "undefined") return "";
+    try {
+      const desc = Object.getOwnPropertyDescriptor(File.prototype, "name");
+      const name = desc && typeof desc.get === "function" ? desc.get.call(value) : "";
+      return typeof name === "string" ? name : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function isPositiveInt64(raw) {
+    if (typeof raw !== "string") return false;
+    const trimmed = raw.trim();
+    if (!/^\+?[0-9]+$/.test(trimmed)) return false;
+    try {
+      const parsed = BigInt(trimmed);
+      return parsed > 0n && parsed <= MAX_INT64;
+    } catch {
+      return false;
+    }
+  }
+
+  function isValidPluginId(raw) {
+    if (typeof raw !== "string") return false;
+    const trimmed = raw.trim();
+    return trimmed.length > 0 && trimmed.length <= 100 && PLUGIN_ID_RE.test(trimmed);
+  }
+
+  function collectCaseInsensitiveValues(entries, targetLower) {
+    const out = [];
+    for (const [key, value] of entries) {
+      if (typeof value === "string" && String(key).toLowerCase() === targetLower) {
+        out.push(value);
+      }
+    }
+    return out;
+  }
+
+  function hasNonEmptyBlob(entries, targetLower) {
+    for (const [key, value] of entries) {
+      if (String(key).toLowerCase() === targetLower && readNativeBlobSize(value) > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function hasFirstNonEmptyArchive(entries, targetLower) {
+    for (const [key, value] of entries) {
+      if (String(key).toLowerCase() !== targetLower || !isNativeBlob(value)) continue;
+      if (readNativeBlobSize(value) <= 0) return false;
+      const lowerName = readNativeFileName(value).toLowerCase();
+      return lowerName.endsWith(".zip") || lowerName.endsWith(".nupkg");
+    }
+    return false;
+  }
+
+  function readFormEntries(init) {
+    const bodyProp = inspectProperty(init, "body");
+    if (!bodyProp.found || bodyProp.accessor || !isObjectLike(bodyProp.value)) return null;
+    const body = bodyProp.value;
+    if (typeof FormData !== "undefined") {
+      try {
+        return Array.from(FormData.prototype.entries.call(body));
+      } catch {
+        // 非原生 FormData 实例
+      }
+    }
+    if (typeof URLSearchParams !== "undefined") {
+      try {
+        return Array.from(URLSearchParams.prototype.entries.call(body));
+      } catch {
+        // 非原生 URLSearchParams 实例
+      }
+    }
+    return null;
+  }
+
+  function splitColonAction(raw) {
+    const colon = raw.indexOf(":");
+    if (colon < 0) return { verb: raw, id: "", hasColon: false };
+    return { verb: raw.slice(0, colon), id: raw.slice(colon + 1).trim(), hasColon: true };
+  }
+
+  function matchMultiplexedAdminAction(lowerPath, init) {
+    if (lowerPath !== "/admin/_actions/plugins"
+      && lowerPath !== "/admin/_actions/themes"
+      && lowerPath !== "/admin/_actions/media"
+      && lowerPath !== "/api/v1/admin/theme-fonts") {
+      return null;
+    }
+
+    const entries = readFormEntries(init);
+    if (!entries) return false;
+    const values = collectCaseInsensitiveValues(entries, "action");
+
+    if (lowerPath === "/admin/_actions/plugins") {
+      if (values.length !== 1) return false;
+      const { verb, id, hasColon } = splitColonAction(values[0]);
+      if (hasColon) return isValidPluginId(id) && PLUGIN_LONG_ACTIONS.has(verb);
+      if (verb === "check-updates") return true;
+      return PLUGIN_LONG_BARE_ACTIONS.has(verb) && collectCaseInsensitiveValues(entries, "ids").some(isValidPluginId);
+    }
+
+    if (lowerPath === "/admin/_actions/themes") {
+      if (values.length !== 1) return false;
+      const { verb, id, hasColon } = splitColonAction(values[0]);
+      if (hasColon) return id.length > 0 && THEME_LONG_ACTIONS.has(verb);
+      return verb === "install" && hasFirstNonEmptyArchive(entries, "themezip");
+    }
+
+    if (lowerPath === "/admin/_actions/media") {
+      let last = "";
+      for (const value of values) {
+        if (value.length > 0) last = value;
+      }
+      if (last === "upload") return hasNonEmptyBlob(entries, "file");
+      if (last === "delete") return collectCaseInsensitiveValues(entries, "ids").some(isPositiveInt64);
+      return false;
+    }
+
+    if (lowerPath === "/api/v1/admin/theme-fonts") {
+      return values.length === 1 && values[0] === "upload";
+    }
+
+    return null;
+  }
+
+  function isBuiltInLongOpRequest(method, parsedUrl, init) {
+    if (!parsedUrl || parsedUrl.origin !== location.origin) return false;
+    const lowerPath = normalizeLowerPath(parsedUrl.pathname);
+
+    if (method === "POST") {
+      const multi = matchMultiplexedAdminAction(lowerPath, init);
+      if (multi !== null) return multi;
+
+      if (lowerPath === "/api/v1/admin/search/rebuild") {
+        const asyncFlag = collectCaseInsensitiveValues(URLSearchParams.prototype.entries.call(parsedUrl.searchParams), "async")
+          .filter((v) => v.length > 0)
+          .join(",")
+          .toLowerCase();
+        return asyncFlag !== "true";
+      }
+
+      if (HOST_LONG_POST_PATTERNS.some((pattern) => pattern.test(lowerPath))) return true;
+      return PLUGIN_LONG_POST_PATTERNS.some((pattern) => pattern.test(lowerPath));
+    }
+
+    if (method === "DELETE") {
+      return HOST_LONG_DELETE_PATTERNS.some((pattern) => pattern.test(lowerPath));
+    }
+
+    if (method === "GET") {
+      return HOST_LONG_GET_PATHS.has(lowerPath) || PLUGIN_LONG_GET_PATHS.has(lowerPath);
+    }
+
+    return false;
+  }
+
+  function isSameOriginFinalResponse(response) {
+    if (!response || response.type === "opaque" || response.type === "opaqueredirect") {
+      return false;
+    }
+    if (!(typeof response.status === "number" && response.status >= 200 && response.status < 400)) {
+      return false;
+    }
+    if (typeof response.url !== "string" || response.url.length === 0) {
+      return false;
+    }
+    const finalUrl = resolveUrl(response.url);
+    return finalUrl !== null && finalUrl.origin === location.origin;
+  }
+
+  /** 双层长操作识别（仅同源非空 URL 且状态码 2xx/3xx 有效）：Layer 1 仅严格 "1" 豁免，任意其他已存在头值（含 "0" 或非法值）均否决并覆盖兜底；仅缺失响应头且未跟随重定向时回退 Layer 2。 */
+  function isExemptLongOperation(response, isSameOriginRequest, fallbackMatched) {
+    if (!isSameOriginRequest || !isSameOriginFinalResponse(response)) return false;
+    const marker = readNativeHeader(response.headers, LONG_OP_HEADER);
+    if (marker === "1") return true;
+    if (marker !== null) return false;
+    return response.redirected === false && Boolean(fallbackMatched);
   }
 
   function currentRoute() {
@@ -941,22 +1264,73 @@
         let safeUrl = "(unknown)";
         let method = "GET";
         let isSelf = false;
+        let isSameOriginRequest = false;
+        let fallbackLongOp = false;
         try {
-          const rawUrl = typeof input === "string"
-            ? input
-            : input instanceof URL
-              ? input.href
-              : input && typeof input === "object" && "url" in input && typeof input.url === "string"
-                ? input.url
-                : "";
-          isSelf = rawUrl.includes("/api/netpress.web-monitor/");
-          safeUrl = sanitizeUrl(rawUrl, true);
-          const rawMethod = init && typeof init === "object" && "method" in init && init.method != null
-            ? init.method
-            : input && typeof input === "object" && "method" in input && input.method != null
-              ? input.method
-              : "GET";
-          method = String(rawMethod).toUpperCase();
+          let isReq = false;
+          let rawUrl = null;
+          if (typeof input === "string") {
+            rawUrl = input;
+          } else if (isObjectLike(input)) {
+            const urlHref = readUrlHref(input);
+            if (urlHref !== null) {
+              rawUrl = urlHref;
+            } else {
+              const reqUrl = readRequestProperty(input, "url");
+              if (typeof reqUrl === "string") {
+                isReq = true;
+                rawUrl = reqUrl;
+              } else {
+                const urlProp = inspectProperty(input, "url");
+                if (urlProp.found && !urlProp.accessor && typeof urlProp.value === "string") {
+                  rawUrl = urlProp.value;
+                }
+              }
+            }
+          }
+          const parsedUrl = rawUrl !== null ? resolveUrl(rawUrl) : null;
+          isSameOriginRequest = Boolean(parsedUrl && parsedUrl.origin === location.origin);
+          isSelf = isSelfMonitorUrl(parsedUrl);
+          safeUrl = rawUrl !== null ? sanitizeUrl(rawUrl, true) : "(unknown)";
+
+          let methodKnown = true;
+          const initMethodProp = inspectProperty(init, "method");
+          if (initMethodProp.incomplete) {
+            methodKnown = false;
+            method = "(unknown)";
+          } else if (initMethodProp.found && (initMethodProp.accessor || initMethodProp.value !== undefined)) {
+            if (initMethodProp.accessor || typeof initMethodProp.value !== "string") {
+              methodKnown = false;
+              method = "(unknown)";
+            } else {
+              method = initMethodProp.value.toUpperCase();
+            }
+          } else if (isReq) {
+            const reqMethod = readRequestProperty(input, "method");
+            if (typeof reqMethod === "string") {
+              method = reqMethod.toUpperCase();
+            } else {
+              methodKnown = false;
+              method = "(unknown)";
+            }
+          } else if (isObjectLike(input)) {
+            const inputMethodProp = inspectProperty(input, "method");
+            if (inputMethodProp.incomplete) {
+              methodKnown = false;
+              method = "(unknown)";
+            } else if (inputMethodProp.found && (inputMethodProp.accessor || inputMethodProp.value !== undefined)) {
+              if (inputMethodProp.accessor || typeof inputMethodProp.value !== "string") {
+                methodKnown = false;
+                method = "(unknown)";
+              } else {
+                method = inputMethodProp.value.toUpperCase();
+              }
+            }
+          }
+
+          if (isSameOriginRequest && !isSelf && methodKnown) {
+            fallbackLongOp = isBuiltInLongOpRequest(method, parsedUrl, init);
+          }
         } catch {
           // 忽略诊断元数据提取错误，原样透传参数给原生 fetch
         }
@@ -1006,7 +1380,7 @@
                 dedupeKey: `runtime.fetch-error|${currentRoute()}|${method}|${safeUrl}|${response.status}`,
                 live: true,
               });
-            } else if (duration >= state.slowRequestMs) {
+            } else if (duration >= state.slowRequestMs && !isExemptLongOperation(response, isSameOriginRequest, fallbackLongOp)) {
               reportIssue({
                 ruleId: "runtime.fetch-slow",
                 category: "runtime",

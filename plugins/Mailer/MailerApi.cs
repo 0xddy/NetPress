@@ -522,7 +522,8 @@ internal static class MailerApi
 
         try
         {
-            var resp = await transport.SendDirectTestAsync(req, siteInfo, settingsStore, logService, loc, http.RequestAborted);
+            var (resp, contacted) = await transport.SendDirectTestWithOutcomeAsync(req, siteInfo, settingsStore, logService, loc, http.RequestAborted);
+            http.Response.Headers["X-NetPress-Long-Op"] = contacted ? "1" : "0";
             return Results.Json(resp, MailerJson.Default.MailerTestResponse);
         }
         catch (KeyNotFoundException ex)

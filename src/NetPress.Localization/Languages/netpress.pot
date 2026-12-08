@@ -190,10 +190,10 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:119
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:123
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:104
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:224
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:338
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:376
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:434
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:231
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:345
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:383
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:448
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:142
 #: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:111
 #: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:157
@@ -242,9 +242,9 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:133
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:335
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:432
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:88
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:317
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:501
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:89
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:420
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:649
 #: src/NetPress.Admin/Endpoints/RoleActionEndpoints.cs:102
 #: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:99
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:161
@@ -752,172 +752,172 @@ msgstr ""
 msgid "Admin.ActivationFailed"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:259
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:289
 msgid "Admin.AddWithDependentsTrueToDeactivateThemToo"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:408
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:439
 msgid "Admin.AllVersions"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:608
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:643
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:648
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:683
 msgid "Admin.AreaOfThemeHasNoContent"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:188
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:204
 msgid "Admin.AutoUpdatesDisabled"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:188
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:204
 msgid "Admin.AutoUpdatesEnabled"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:172
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:177
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:173
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:178
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:179
 msgid "Admin.CannotClaimSource"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:531
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:571
 msgid "Admin.CannotPreview"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:183
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:198
 msgid "Admin.CannotRestore"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:157
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:158
 msgid "Admin.CannotRestoreBundled"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:154
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:155
 msgid "Admin.CannotRollBack"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:196
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:212
 msgid "Admin.CannotTripTheBreaker"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:388
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:420
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:419
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:451
 msgid "Admin.CannotUninstall"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:150
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:151
 msgid "Admin.CannotUpdate"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:408
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:439
 msgid "Admin.DataDeleted"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:408
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:439
 msgid "Admin.DeletedPluginPackage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:388
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:414
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:419
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:445
 msgid "Admin.FailedToUninstallPluginPackage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:437
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:468
 msgid "Admin.InstalledPluginPackage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:804
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:829
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:844
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:869
 msgid "Admin.JobDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:833
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:873
 msgid "Admin.JobDoesNotExistOrIsRunning"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:196
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:212
 msgid "Admin.Label"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:194
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:210
 msgid "Admin.ManuallyDeactivatedAndFlaggedByAnAdministrator"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:437
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:468
 msgid "Admin.OverwroteInstalledPlugin"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:189
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:205
 msgid "Admin.PluginHasNoActivationRecordThereIsNoneUntilIt"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:474
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:505
 msgid "Admin.PluginPackageWasInstalledButActivatingItFailed"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:635
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:675
 msgid "Admin.ProvideBodyABlockTreeOrText"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:260
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:290
 msgid "Admin.ShellBuildFailedTheSiteDescriptionWasNotChanged"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:793
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:833
 msgid "Admin.StatusMustBeOneOf"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:811
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:851
 msgid "Admin.TheJobTypeIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:346
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:377
 msgid "Admin.ThePackageIDIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:163
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:164
 msgid "Admin.ThePluginSourceNameIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:261
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:291
 msgid "Admin.TheSiteDescriptionWasJustChanged"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:258
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:288
 msgid "Admin.TheThemeSRequirementsAreNotMetTheSiteDescription"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:629
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:669
 msgid "Admin.ThemeDoesNotDeclareAreaAvailable"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:553
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:563
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:579
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:599
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:616
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:650
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:661
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:674
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:715
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:725
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:737
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:593
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:603
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:619
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:639
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:656
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:690
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:701
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:714
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:755
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:765
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:777
 msgid "Admin.ThemeDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:572
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:593
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:612
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:633
 msgid "Admin.ThemeHasNoOverrideFor"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:371
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:183
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:402
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:185
 msgid "Admin.UrlMustBeAFullAddressStartingWithHttpOr"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:147
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:394
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:155
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:268
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:148
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:425
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:157
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:270
 msgid "Admin.VersionIsNotAValidSemanticVersion"
 msgstr ""
 
@@ -967,7 +967,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Endpoints/AdminFormGuard.cs:58
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:70
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:61
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:62
 #: src/NetPress.Admin/Endpoints/RoleActionEndpoints.cs:60
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:73
 #: src/NetPress.Admin/Services/ApplicationAdminService.cs:129
@@ -1091,12 +1091,12 @@ msgid "AdminNotice.GoToSiteHealth"
 msgstr ""
 
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:97
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:175
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:237
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:417
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:446
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:243
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:297
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:176
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:253
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:448
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:477
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:245
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:299
 msgid "AdminNotice.ImmutableDeploymentMode"
 msgstr ""
 
@@ -1275,9 +1275,9 @@ msgstr ""
 #: client/npui/src/behaviors/plugins.ts:749
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:315
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:325
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:191
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:444
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:469
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:198
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:568
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:608
 #: src/NetPress.Admin/Services/SiteHealthService.cs:247
 msgid "Announce.Label"
 msgstr ""
@@ -2624,7 +2624,7 @@ msgstr ""
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:572
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:598
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:626
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:82
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:84
 #: src/NetPress.Api/Endpoints/TypeEndpoints.cs:56
 msgid "BlockPreviewContext.ContentTypeIsNotRegistered"
 msgstr ""
@@ -4595,10 +4595,10 @@ msgstr ""
 #: client/npui/src/behaviors/comments.ts:429
 #: client/npui/src/behaviors/comments.ts:474
 #: src/NetPress.Admin/Endpoints/AccountActionEndpoints.cs:169
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:173
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:190
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:260
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:367
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:225
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:251
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:350
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:471
 msgid "Comments.ThatDidNotWork"
 msgstr ""
 
@@ -9171,8 +9171,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:406
 #: src/NetPress.Api/ApiSupport.cs:66
 #: src/NetPress.Api/ApiSupport.cs:83
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:257
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:259
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:287
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:289
 #: src/NetPress.Api/RequestErrors.cs:112
 msgid "Errors.Conflict"
 msgstr ""
@@ -9187,7 +9187,7 @@ msgstr ""
 
 #: src/NetPress.Api/ApiSupport.cs:63
 #: src/NetPress.Api/ApiSupport.cs:80
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:256
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:286
 #: src/NetPress.Api/RequestErrors.cs:111
 msgid "Errors.NotFound"
 msgstr ""
@@ -9243,7 +9243,7 @@ msgstr ""
 #: client/npui/src/behaviors/themes.ts:655
 #: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:128
 #: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:177
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:293
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:343
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:444
 msgid "Errors.UpdateFailedWithReason"
 msgstr ""
@@ -9520,7 +9520,7 @@ msgstr ""
 #: client/npui/src/behaviors/file-editor.ts:177
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:421
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:140
-#: src/NetPress.Admin/Services/PluginInstallService.cs:336
+#: src/NetPress.Admin/Services/PluginInstallService.cs:339
 msgid "Fileeditor.Errors"
 msgstr ""
 
@@ -9540,7 +9540,7 @@ msgstr ""
 
 #: client/npui/src/behaviors/file-editor.ts:177
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:148
-#: src/NetPress.Admin/Services/PluginInstallService.cs:337
+#: src/NetPress.Admin/Services/PluginInstallService.cs:340
 msgid "Fileeditor.Warning"
 msgstr ""
 
@@ -12291,7 +12291,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:420
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:359
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:363
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:414
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:521
 msgid "InserterLibrary.Label"
 msgstr ""
 
@@ -13824,12 +13824,12 @@ msgstr ""
 msgid "Media.Audio"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:382
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:385
 msgid "Media.CannotCreateImageCopy"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:265
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:278
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:272
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:280
 msgid "Media.CannotUpdateImageDetails"
 msgstr ""
 
@@ -13840,8 +13840,8 @@ msgstr ""
 msgid "Media.Duration"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:335
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:392
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:337
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:395
 msgid "Media.FlipMustBeHorizontalOrVertical"
 msgstr ""
 
@@ -13851,14 +13851,14 @@ msgstr ""
 
 #: src/NetPress.Api/Endpoints/MediaEndpoints.cs:82
 #: src/NetPress.Api/Endpoints/MediaEndpoints.cs:84
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:182
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:216
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:380
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:439
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:184
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:218
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:383
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:455
 msgid "Media.MediaDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:249
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:256
 msgid "Media.OnlyAudioTags"
 msgstr ""
 
@@ -13878,14 +13878,14 @@ msgstr ""
 msgid "Media.SearchVideos"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:330
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:332
 msgid "Media.TargetMustBeAllThumbnailOrAllButThumbnail"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/MediaEndpoints.cs:150
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:266
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:303
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:386
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:268
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:305
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:389
 msgid "Media.TheUploadedToContentDoesNotExist"
 msgstr ""
 
@@ -13901,11 +13901,11 @@ msgstr ""
 msgid "Media.Year"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:486
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:500
 msgid "MediaAction.AttachedMediaFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:499
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:513
 msgid "MediaAction.AttachedMediaFilesCouldNotBeProcessed"
 msgstr ""
 
@@ -13913,86 +13913,86 @@ msgstr ""
 msgid "MediaAction.ChooseTheFileToUploadFirst"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:486
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:500
 msgid "MediaAction.DetachedMediaFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:500
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:514
 msgid "MediaAction.DetachedMediaFilesCouldNotBeProcessed"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:206
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:213
 msgid "MediaAction.FilesWereNotUploaded"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:206
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:213
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:110
 #: src/NetPress.Admin/Services/CommentEditService.cs:411
-#: src/NetPress.Admin/Services/PluginInstallService.cs:398
+#: src/NetPress.Admin/Services/PluginInstallService.cs:401
 #: src/NetPress.Admin/Services/ShellChangeFlash.cs:22
 #: src/NetPress.Admin/Services/SiteHealthService.cs:221
 msgid "MediaAction.Label"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:485
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:499
 msgid "MediaAction.MediaFileAttached"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:485
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:499
 msgid "MediaAction.MediaFileDetached"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:415
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:429
 msgid "MediaAction.NoneOfTheSelectedFilesCouldBeDeleted"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:191
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:198
 msgid "MediaAction.NothingWasUploaded"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:411
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:425
 msgid "MediaAction.PermanentlyDeletedMediaFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:415
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:429
 msgid "MediaAction.PermanentlyDeletedMediaFilesCouldNotBeDeleted"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:169
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:170
 msgid "MediaAction.TheFileIsEmpty"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:237
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:244
 msgid "MediaAction.TheTitleCannotBeEmpty"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:355
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:551
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:362
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:565
 msgid "MediaAction.ThisFileNoLongerExists"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:210
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:217
 msgid "MediaAction.UploadedFailed"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:200
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:207
 msgid "MediaAction.UploadedFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:441
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:492
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:455
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:506
 msgid "MediaAction.YouDoNotHavePermissionToAttachTheseFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:557
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:571
 msgid "MediaAction.YouDoNotHavePermissionToDeleteThisFile"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:492
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:506
 msgid "MediaAction.YouDoNotHavePermissionToDetachTheseFiles"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:557
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:571
 msgid "MediaAction.YouDoNotHavePermissionToModifyThisFile"
 msgstr ""
 
@@ -14774,7 +14774,7 @@ msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:1905
 #: client/npui/src/behaviors/media-picker.ts:1946
-#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:232
+#: src/NetPress.Api/Endpoints/MediaEndpoints.cs:234
 msgid "Mediapicker.FileTypeNotAllowed"
 msgstr ""
 
@@ -14851,8 +14851,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:482
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:123
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:257
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:275
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:319
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:282
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:326
 #: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:160
 #: src/NetPress.Admin/Services/AccountService.cs:404
 #: src/NetPress.Admin/Services/ContentEditService.cs:1050
@@ -17470,140 +17470,140 @@ msgstr ""
 msgid "Plugin.Plugin"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:233
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:314
 msgid "PluginAction.AutoUpdatesTurnedOff"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:233
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:314
 msgid "PluginAction.AutoUpdatesTurnedOn"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:185
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:246
 msgid "PluginAction.ClaimedPluginSource"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:469
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:608
 msgid "PluginAction.DeactivateBeforeDeleting"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:260
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:350
 msgid "PluginAction.DeactivateItBeforeUninstalling"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:215
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:296
 msgid "PluginAction.DeactivatedAndFlagged"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:312
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:415
 msgid "PluginAction.EverythingIsUpToDate"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:312
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:415
 msgid "PluginAction.FoundAvailableUpdates"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:495
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:643
 msgid "PluginAction.HaveNeverBeenActivatedSoThisCannotBeSet"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:299
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:401
 msgid "PluginAction.Installed"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:119
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:254
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:143
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:335
 msgid "PluginAction.InvalidVersionNumber"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:227
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:237
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:308
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:318
 msgid "PluginAction.ItMustHaveBeenActivatedOnceBeforeAutomaticUpdatesCan"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:423
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:531
 #: src/NetPress.Admin/Services/ShellChangeFlash.cs:20
 msgid "PluginAction.NoChanges"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:407
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:513
 msgid "PluginAction.NotDeactivated"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:414
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:521
 msgid "PluginAction.NotDeactivatedDependsOnTheSelectedPluginsSelectThemToo"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:250
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:331
 #: src/NetPress.Admin/Endpoints/RoleActionEndpoints.cs:195
 msgid "PluginAction.PleaseCheckTheConfirmationBox"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:476
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:624
 msgid "PluginAction.PluginsDeleted"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:451
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:584
 msgid "PluginAction.PluginsUpdatedSuccessfully"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:201
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:272
 msgid "PluginAction.Restored"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:168
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:220
 msgid "PluginAction.RestoredBundledVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:161
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:204
 msgid "PluginAction.RolledBackTo"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:380
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:485
 msgid "PluginAction.SelectThePluginsYouWantToActOnFirst"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:148
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:152
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:182
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:186
 msgid "PluginAction.TheUpdateDidNotGoThrough"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:494
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:642
 msgid "PluginAction.TurnedOffAutoUpdatesForPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:494
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:642
 msgid "PluginAction.TurnedOnAutoUpdatesForPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:275
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:365
 msgid "PluginAction.Uninstalled"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:128
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:162
 msgid "PluginAction.UpdatedTo"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:128
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:162
 msgid "PluginAction.UpdatedToTheWatchPeriodRunsUntilAndErrorsWill"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:451
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:584
 msgid "PluginAction.UpdatesFailed"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:270
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:360
 msgid "PluginAction.WasDeletedSuccessfully"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:476
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:624
 msgid "PluginAction.WereNotDeleted"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:210
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:282
 msgid "PluginAction.WriteAShortReasonForTheDeactivation"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:70
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:71
 msgid "PluginAction.YouDoNotHavePermissionToManagePlugins"
 msgstr ""
 
@@ -18078,47 +18078,47 @@ msgstr ""
 msgid "PluginDetailPage.VisitPluginSite"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginInstallService.cs:272
+#: src/NetPress.Admin/Services/PluginInstallService.cs:275
 msgid "PluginInstall.APackageIDIsRequired"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:147
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:855
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:943
-#: src/NetPress.Admin/Services/PluginInstallService.cs:140
+#: src/NetPress.Admin/Services/PluginInstallService.cs:143
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:242
 msgid "PluginInstall.AllSources"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginInstallService.cs:367
+#: src/NetPress.Admin/Services/PluginInstallService.cs:370
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:527
 msgid "PluginInstall.CanBeForced"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginInstallService.cs:367
+#: src/NetPress.Admin/Services/PluginInstallService.cs:370
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:527
 msgid "PluginInstall.CannotBeForced"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginInstallService.cs:364
+#: src/NetPress.Admin/Services/PluginInstallService.cs:367
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:527
 msgid "PluginInstall.DoesNotBlockInstallation"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginInstallService.cs:293
+#: src/NetPress.Admin/Services/PluginInstallService.cs:296
 msgid "PluginInstall.EnterTheURLOfTheNupkgPluginPackage"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginInstallService.cs:320
+#: src/NetPress.Admin/Services/PluginInstallService.cs:323
 msgid "PluginInstall.SelectANupkgFile"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginInstallService.cs:298
+#: src/NetPress.Admin/Services/PluginInstallService.cs:301
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:347
 msgid "PluginInstall.TheURLIsNotValidOnlyFullURLsStartingWith"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginInstallService.cs:338
+#: src/NetPress.Admin/Services/PluginInstallService.cs:341
 msgid "PluginInstall.Tip"
 msgstr ""
 
@@ -18366,7 +18366,7 @@ msgid "PluginInstallPage.TheAuditFoundErrors"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:630
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:290
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:392
 msgid "PluginInstallPage.ThePackageWasNotInstalled"
 msgstr ""
 
@@ -18514,7 +18514,7 @@ msgid "Plugininstall.InstallingPleaseWait"
 msgstr ""
 
 #: client/npui/src/behaviors/plugin-install.ts:173
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:294
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:396
 msgid "Plugininstall.TheInstallationCompletedSuccessfully"
 msgstr ""
 
@@ -18564,12 +18564,12 @@ msgid "Plugins.AreYouSureYouWantToDeleteTheSelectedPlugins"
 msgstr ""
 
 #: client/npui/src/behaviors/plugins.ts:648
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:226
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:307
 msgid "Plugins.AutoUpdatesDisabled"
 msgstr ""
 
 #: client/npui/src/behaviors/plugins.ts:648
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:226
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:307
 msgid "Plugins.AutoUpdatesEnabled"
 msgstr ""
 
@@ -20273,11 +20273,11 @@ msgstr ""
 
 #: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:294
 #: src/NetPress.Admin/Endpoints/ContentInlineEndpoints.cs:70
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:191
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:206
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:210
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:451
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:476
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:198
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:213
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:217
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:584
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:624
 #: src/NetPress.Api/ApiSupport.cs:92
 msgid "Punctuation.Semicolon"
 msgstr ""
@@ -21564,7 +21564,7 @@ msgid "Roles.AnErrorOccurredWhileProcessingYourRequestPleaseTryAgain"
 msgstr ""
 
 #: client/npui/src/behaviors/roles.ts:128
-#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:351
+#: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:358
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:100
 msgid "Roles.Deleted"
 msgstr ""
@@ -22919,7 +22919,7 @@ msgid "Setup.InstallationIncompleteNotice"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/SetupEndpoints.cs:49
-#: src/NetPress.Api/Endpoints/SetupEndpoints.cs:67
+#: src/NetPress.Api/Endpoints/SetupEndpoints.cs:68
 msgid "Setup.TheSiteIsAlreadyInstalledItCannotBeInstalledAgain"
 msgstr ""
 
@@ -26046,7 +26046,7 @@ msgstr ""
 msgid "ThemeAction.Cancelled"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:196
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:216
 msgid "ThemeAction.CannotPreview"
 msgstr ""
 
@@ -26054,26 +26054,26 @@ msgstr ""
 msgid "ThemeAction.PreviewEnded"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:188
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:198
 msgid "ThemeAction.PreviewStartedClickOpenTheSiteInANewTab"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:368
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:432
 msgid "ThemeAction.SorryYouAreNotAllowedToInstallThemesOnThis"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:230
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:259
 msgid "ThemeAction.SwitchedTo"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:222
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:251
 #: src/NetPress.Admin/Services/ShellChangeFlash.cs:23
 msgid "ThemeAction.TheChangeWasNotApplied"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:172
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:192
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:209
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:173
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:203
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:230
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:450
 msgid "ThemeAction.TheThemeDoesNotExist"
 msgstr ""
@@ -27322,7 +27322,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:418
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:151
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:372
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:210
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:212
 msgid "ThemeInstallPage.TheOriginalUploadedFileHasExpiredPleaseGoBackAnd"
 msgstr ""
 
@@ -27339,7 +27339,7 @@ msgid "ThemeInstallPage.TheThemeCouldNotBeDowngraded"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:467
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:392
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:456
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:30
 msgid "ThemeInstallPage.TheThemeCouldNotBeInstalled"
 msgstr ""
@@ -27355,24 +27355,24 @@ msgid "ThemeInstallPage.TheThemeCouldNotBeUpgraded"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:476
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:275
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:289
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:382
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:328
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:325
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:339
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:446
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:330
 msgid "ThemeInstallPage.TheThemeWasDowngradedSuccessfully"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:477
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:383
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:447
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:27
 msgid "ThemeInstallPage.TheThemeWasInstalledSuccessfully"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:475
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:275
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:289
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:381
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:327
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:325
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:339
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:445
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:329
 msgid "ThemeInstallPage.TheThemeWasUpgradedSuccessfully"
 msgstr ""
 
@@ -27407,8 +27407,8 @@ msgid "ThemeInstallPage.ThemesList"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:50
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:389
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:329
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:453
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:331
 msgid "ThemeInstallPage.ThisThemeIsAlreadyInstalled"
 msgstr ""
 
@@ -27492,43 +27492,43 @@ msgstr ""
 msgid "ThemeOptions.JsonListKeysHelp"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:234
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:236
 msgid "ThemePackage.AlongWithItsSettingsTemplateOverridesAndAreas"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:246
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:248
 msgid "ThemePackage.CannotDelete"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:240
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:242
 msgid "ThemePackage.CannotDeleteTheme"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:234
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:236
 msgid "ThemePackage.DeletedTheme"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:363
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:365
 msgid "ThemePackage.DowngradedTheme"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:361
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:363
 msgid "ThemePackage.InstalledTheme"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:364
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:366
 msgid "ThemePackage.ReinstalledTheme"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:372
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:374
 msgid "ThemePackage.Source"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:150
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:152
 msgid "ThemePackage.ThePackageIDTheThemeIDIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:362
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:364
 msgid "ThemePackage.UpgradedTheme"
 msgstr ""
 
@@ -27783,7 +27783,7 @@ msgid "Themes.AreYouSureYouWantToDeleteThisThemeCancel"
 msgstr ""
 
 #: client/npui/src/behaviors/themes.ts:533
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:258
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:296
 msgid "Themes.DeleteFailed"
 msgstr ""
 
@@ -27814,8 +27814,8 @@ msgid "Themes.PreviewWithExpiry"
 msgstr ""
 
 #: client/npui/src/behaviors/themes.ts:561
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:247
-#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:254
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:285
+#: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:292
 msgid "Themes.TheThemeHasBeenDeleted"
 msgstr ""
 
@@ -28063,15 +28063,15 @@ msgstr ""
 msgid "Toolsdialog.InsertALineBreak"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:156
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:159
 msgid "Transfer.AuthorsIsNotValidJSON"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:114
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:117
 msgid "Transfer.ExportedWXRContentItemsScope"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:190
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:193
 msgid "Transfer.ImportedWXRContentMediaCommentsTermsUsersSkippedIssues"
 msgstr ""
 
@@ -28084,7 +28084,7 @@ msgstr ""
 msgid "Transfer.TheFileIsNotAValidWXRFile"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:197
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:200
 msgid "Transfer.TheImportExportSubsystemIsNotInstalledOnThisSite"
 msgstr ""
 
@@ -28096,7 +28096,7 @@ msgstr ""
 msgid "Transfer.ThisSiteDoesNotHaveTheImportExportSubsystemInstalled"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:76
+#: src/NetPress.Api/Endpoints/TransferEndpoints.cs:78
 msgid "Transfer.UnknownStatus"
 msgstr ""
 

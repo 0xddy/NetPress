@@ -408,6 +408,7 @@ internal static class AntiSpamApi
         if (string.IsNullOrEmpty(candidateKey))
         {
             var localizer = http.RequestServices.GetService<IStringLocalizerFactory>()?.Create(AntiSpamIds.Plugin, "");
+            http.Response.Headers["X-NetPress-Long-Op"] = "0";
             return Results.Json(
                 new AkismetVerifyResponse { Valid = false, Status = "unconfigured", Message = L(localizer, "No Akismet API key configured.") },
                 AntiSpamJson.Default.AkismetVerifyResponse);
@@ -426,6 +427,7 @@ internal static class AntiSpamApi
             }, ct);
         }
 
+        http.Response.Headers["X-NetPress-Long-Op"] = "1";
         return Results.Json(
             new AkismetVerifyResponse { Valid = check.Valid, Status = check.Status, Message = check.Message },
             AntiSpamJson.Default.AkismetVerifyResponse);

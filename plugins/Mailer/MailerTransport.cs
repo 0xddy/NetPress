@@ -201,6 +201,16 @@ public sealed class MailerTransport : IMailTransport
         MailerSettingsStore store,
         MailerLogService logService,
         IStringLocalizer? localizer = null,
+        CancellationToken cancellationToken = default) =>
+        (await SendDirectTestWithOutcomeAsync(request, siteInfo, store, logService, localizer, cancellationToken)).Response;
+
+    /// <summary>后台即时直连发送测试邮件，绕过队列并返回诊断结果及是否实际触达发信通道或宿主传输层（未配置连接等本地拒绝不标记长操作）。</summary>
+    internal async Task<(MailerTestResponse Response, bool ContactedProvider)> SendDirectTestWithOutcomeAsync(
+        MailerTestRequest request,
+        ISiteInfo siteInfo,
+        MailerSettingsStore store,
+        MailerLogService logService,
+        IStringLocalizer? localizer = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -254,6 +264,7 @@ public sealed class MailerTransport : IMailTransport
             : baseMessage;
 
         var sw = Stopwatch.StartNew();
+        var contacted = false;
         try
         {
             string provider;
@@ -263,11 +274,13 @@ public sealed class MailerTransport : IMailTransport
             {
                 provider = connection.Provider;
                 connName = connection.Name;
-                receiptId = await _dispatcher.SendAsync(connection, store.ResolveSecret(connection), effectiveMessage, cancellationToken: cancellationToken);
+                var secret = store.ResolveSecret(connection);
+                receiptId = await _dispatcher.SendAsync(connection, secret, effectiveMessage, idempotencyKey: null, onBeforeSend: () => contacted = true, cancellationToken: cancellationToken);
                 await logService.RecordDirectTestAsync(settings, effectiveMessage, provider, connName, receiptId, error: null, cancellationToken);
             }
             else if (_hostTransport is { IsConfigured: true })
             {
+                contacted = true;
                 var hostReceipt = await _hostTransport.DeliverWithResultAsync(effectiveMessage, cancellationToken);
                 provider = MailerIds.Providers.Host;
                 connName = _hostTransport.Name;
@@ -280,7 +293,7 @@ public sealed class MailerTransport : IMailTransport
             }
 
             sw.Stop();
-            return new MailerTestResponse
+            return (new MailerTestResponse
             {
                 Ok = true,
                 Provider = provider,
@@ -288,7 +301,7 @@ public sealed class MailerTransport : IMailTransport
                 ProviderMessageId = receiptId ?? "",
                 ElapsedMs = sw.ElapsedMilliseconds,
                 Message = L(localizer, "Test email sent."),
-            };
+            }, contacted);
         }
         catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
@@ -296,7 +309,7 @@ public sealed class MailerTransport : IMailTransport
             var provider = connection?.Provider ?? (_hostTransport is { IsConfigured: true } ? MailerIds.Providers.Host : "none");
             var connName = connection?.Name ?? (_hostTransport?.Name ?? "");
             await logService.RecordDirectTestAsync(settings, effectiveMessage, provider, connName, receiptId: null, error: ex.Message, cancellationToken);
-            return new MailerTestResponse
+            return (new MailerTestResponse
             {
                 Ok = false,
                 Provider = provider,
@@ -304,7 +317,7 @@ public sealed class MailerTransport : IMailTransport
                 ElapsedMs = sw.ElapsedMilliseconds,
                 Message = L(localizer, "Failed to send test email."),
                 Error = ex.Message,
-            };
+            }, contacted);
         }
     }
 

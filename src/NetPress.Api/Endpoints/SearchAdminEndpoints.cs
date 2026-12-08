@@ -76,10 +76,12 @@ public static class SearchAdminEndpoints
         var queued = string.Equals(http.Request.Query["async"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
         if (queued)
         {
+            LongOperationHeaders.MarkNormal(http.Response);
             await manager.EnqueueRebuildAsync(type, cancellationToken);
             return Results.Ok(new AdminSearchRebuildResponse(true, provider.Name, 0, 0, 0));
         }
 
+        LongOperationHeaders.Mark(http.Response);
         var result = await manager.RebuildAsync(type, cancellationToken);
         return Results.Ok(new AdminSearchRebuildResponse(
             false,

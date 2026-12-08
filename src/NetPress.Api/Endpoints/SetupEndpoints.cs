@@ -42,13 +42,14 @@ public static class SetupEndpoints
             [.. check.Items.Select(static item => new SetupCheckItemResponse(item.Key, item.Label, item.Detail, item.Ok, item.Required))]));
     }
 
-    private static async Task<IResult> InstallAsync(SetupRequest body, SiteInstaller installer, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> InstallAsync(HttpContext http, SetupRequest body, SiteInstaller installer, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (await installer.IsInstalledAsync(cancellationToken))
         {
             return Problems.Conflict("Setup.TheSiteIsAlreadyInstalledItCannotBeInstalledAgain");
         }
 
+        LongOperationHeaders.Mark(http.Response);
         var result = await installer.InstallAsync(new SiteInstallRequest
         {
             Name = body.Name ?? "",

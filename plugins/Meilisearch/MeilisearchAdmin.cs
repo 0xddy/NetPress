@@ -95,14 +95,31 @@ internal static class MeilisearchAdmin
             return Invalid(http, result.Message!, result.Field);
         }
 
+        string? apiKey;
         try
         {
-            var apiKey = settings.UnprotectApiKey(configuration.ProtectedApiKey);
-            var health = await client.CheckHealthAsync(configuration, apiKey, cancellationToken);
+            apiKey = settings.UnprotectApiKey(configuration.ProtectedApiKey);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            http.Response.Headers["X-NetPress-Long-Op"] = "0";
+            return Results.Json(new MeilisearchTestView
+            {
+                Healthy = false,
+                Message = ex.Message,
+            }, MeilisearchJson.Default.MeilisearchTestView);
+        }
+
+        var contacted = false;
+        try
+        {
+            var health = await client.CheckHealthAsync(configuration, apiKey, cancellationToken, onBeforeSend: () => contacted = true);
+            http.Response.Headers["X-NetPress-Long-Op"] = contacted ? "1" : "0";
             return Results.Json(health, MeilisearchJson.Default.MeilisearchTestView);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            http.Response.Headers["X-NetPress-Long-Op"] = contacted ? "1" : "0";
             return Results.Json(new MeilisearchTestView
             {
                 Healthy = false,

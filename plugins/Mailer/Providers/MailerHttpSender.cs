@@ -129,7 +129,10 @@ public sealed class MailKitSmtpSender(IStringLocalizerFactory? localizers = null
 {
     private readonly IStringLocalizer? _localizer = localizers?.Create(MailerIds.Plugin, "");
 
-    public async Task<string?> SendAsync(MailerConnection connection, string? password, MailMessage message, CancellationToken cancellationToken)
+    public Task<string?> SendAsync(MailerConnection connection, string? password, MailMessage message, CancellationToken cancellationToken) =>
+        SendAsync(connection, password, message, onBeforeSend: null, cancellationToken);
+
+    internal async Task<string?> SendAsync(MailerConnection connection, string? password, MailMessage message, Action? onBeforeSend, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(message);
@@ -156,6 +159,7 @@ public sealed class MailKitSmtpSender(IStringLocalizerFactory? localizers = null
             _ => SecureSocketOptions.Auto,
         };
 
+        onBeforeSend?.Invoke();
         await client.ConnectAsync(connection.SmtpHost, connection.SmtpPort, security, cancellationToken);
         if (connection.SmtpAuth && !string.IsNullOrEmpty(connection.SmtpUserName))
         {

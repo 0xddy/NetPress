@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Options;
 using NetPress.Admin.Services;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
@@ -95,11 +96,33 @@ public static class PluginActionEndpoints
         switch (action)
         {
             case "enable":
-                Flash(http, await changes.EnablePluginAsync(id, CancellationToken.None));
+            {
+                var enableResult = await changes.EnablePluginAsync(id, CancellationToken.None);
+                if (enableResult.Kind is ShellChangeKind.Applied or ShellChangeKind.BuildFailed or ShellChangeKind.Conflict)
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
+                }
+
+                Flash(http, enableResult);
                 break;
+            }
+
             case "disable":
             {
                 var result = await changes.DisablePluginAsync(id, Checked(form["withDependents"]), CancellationToken.None);
+                if (result.Kind is ShellChangeKind.Applied or ShellChangeKind.BuildFailed or ShellChangeKind.Conflict)
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
+                }
+
                 if (result.Kind == ShellChangeKind.Blocked && result.RequiredByTheme is null)
                 {
                     http.Response.Redirect(ListQuery.Parse(returnUrl).With("disable", id, resetPage: false));
@@ -113,14 +136,25 @@ public static class PluginActionEndpoints
 
             case "update":
             {
+                SemanticVersion? requestedVersion = null;
                 var version = form["version"].ToString().Trim();
-                if (version.Length > 0 && !SemanticVersion.TryParse(version, out _))
+                if (version.Length > 0 && !SemanticVersion.TryParse(version, out requestedVersion))
                 {
                     await FailAsync(http, ajax, returnUrl, translator["PluginAction.InvalidVersionNumber", version].Value, StatusCodes.Status200OK, cancellationToken, new PluginActionResponse(false) { Plugin = id, PluginName = name });
                     return;
                 }
 
                 var result = await updater.UpdateAsync(id, version.Length > 0 ? version : null, CancellationToken.None);
+                if (!result.Succeeded && (
+                    result.Code is "immutable" or "not-ready" or "not-enabled" or "built-in" or "not-installed" or "install-directory" or "no-source"
+                    || (requestedVersion is not null && result.Code is "same-version" or "not-newer" && result.To == requestedVersion)))
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
                 if (result.Succeeded)
                 {
                     var observation = updater.Observations.FirstOrDefault(o => o.Id == id);
@@ -158,6 +192,15 @@ public static class PluginActionEndpoints
             case "rollback":
             {
                 var result = await updater.RollbackAsync(id, CancellationToken.None);
+                if (!result.Succeeded && result.Code is "not-ready" or "superseded" or "not-enabled" or "no-previous" or "same-version" or "not-installed")
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
+
                 Report(http, result.Succeeded, translator["PluginAction.RolledBackTo", result.To?.ToString() ?? string.Empty].Value, result.Message, translator);
                 break;
             }
@@ -165,6 +208,15 @@ public static class PluginActionEndpoints
             case "restore-bundled":
             {
                 var result = await updater.RestoreBundledAsync(id, CancellationToken.None);
+                if (!result.Succeeded && result.Code is "immutable" or "not-ready" or "unsupported" or "no-bundled" or "not-overridden")
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
+
                 var successText = translator["PluginAction.RestoredBundledVersion", result.To?.ToNormalizedString() ?? string.Empty].Value;
                 if (ajax)
                 {
@@ -182,6 +234,15 @@ public static class PluginActionEndpoints
             {
                 var source = form["source"].ToString().Trim();
                 var result = await installer.ClaimSourceAsync(id, source, CancellationToken.None);
+                if (!result.Succeeded && result.Code is "invalid-id" or "immutable" or "install-directory" or "source-not-found" or "not-installed")
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
+
                 var successText = translator["PluginAction.ClaimedPluginSource", result.Source ?? source].Value;
                 if (ajax)
                 {
@@ -198,6 +259,16 @@ public static class PluginActionEndpoints
             case "resume":
             {
                 var result = await breaker.ResumeAsync(id, CancellationToken.None);
+                if ((!result.Succeeded && result.Code is "not-suspended" or "not-ready" or "not-installed")
+                    || (result.Succeeded && result.Message is not null))
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
+
                 Report(http, result.Succeeded, translator["PluginAction.Restored"].Value, result.Message, translator);
                 break;
             }
@@ -207,11 +278,21 @@ public static class PluginActionEndpoints
                 var reason = form["reason"].ToString().Trim();
                 if (reason.Length == 0)
                 {
+                    LongOperationHeaders.MarkNormal(http.Response);
                     AdminFlash.Error(http.Response, translator["PluginAction.WriteAShortReasonForTheDeactivation"].Value);
                     break;
                 }
 
                 var result = await breaker.SuspendAsync(id, reason, CancellationToken.None);
+                if (!result.Succeeded && result.Code is "not-ready" or "not-enabled" or "built-in" or "auto-suspend-disabled")
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
+
                 Report(http, result.Succeeded, translator["PluginAction.DeactivatedAndFlagged"].Value, result.Message, translator);
                 break;
             }
@@ -257,6 +338,15 @@ public static class PluginActionEndpoints
                 if (failure is null)
                 {
                     var result = await installer.UninstallAsync(id, version, Checked(form["deleteData"]), CancellationToken.None);
+                    if (!result.Succeeded && result.Code is "immutable" or "install-directory" or "invalid-id" or "not-installed" or "enabled" or "other-versions-installed")
+                    {
+                        LongOperationHeaders.MarkNormal(http.Response);
+                    }
+                    else
+                    {
+                        LongOperationHeaders.Mark(http.Response);
+                    }
+
                     failure = result.Succeeded ? null : result.Code == "enabled" ? translator["PluginAction.DeactivateItBeforeUninstalling"].Value : result.Message ?? translator["Comments.ThatDidNotWork"].Value;
                     if (result.Succeeded)
                     {
@@ -285,7 +375,19 @@ public static class PluginActionEndpoints
             {
                 var input = PluginInstallService.Read(form);
                 input.Id = id;
+                var requestedSource = input.Source.Trim() is { Length: > 0 } src ? src : null;
+                var hasConfiguredSource = http.RequestServices.GetRequiredService<IOptions<PluginOptions>>().Value.ResolveEffectiveSources(requestedSource).Count > 0;
                 var outcome = await install.InstallFromSourceAsync(input, CancellationToken.None);
+                if (outcome.Immutable || (!outcome.Succeeded && (
+                    outcome.ErrorCode is "runtime-install-disabled" or "install-directory"
+                    || (outcome.ErrorCode == "source" && !hasConfiguredSource))))
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
                 var installedName = NameOf(catalog, outcome.Id ?? id);
                 var error = outcome.Succeeded ? null : outcome.Error ?? FirstError(outcome) ?? translator["PluginInstallPage.ThePackageWasNotInstalled"].Value;
                 if (ajax)
@@ -302,6 +404,7 @@ public static class PluginActionEndpoints
 
             case "check-updates":
             {
+                LongOperationHeaders.Mark(http.Response);
                 // 同 WordPress update-core.php 的「再次检查」：插件与主题一起查
                 var found = (await updater.CheckAsync(cancellationToken)).Count;
                 if (http.RequestServices.GetService<IThemeInstaller>() is { } themes)
@@ -349,6 +452,7 @@ public static class PluginActionEndpoints
             http.Response.StatusCode = StatusCodes.Status200OK;
         }
 
+        LongOperationHeaders.MarkNormalIfUnmarked(http.Response);
         http.Response.Headers.CacheControl = "no-store";
         return http.Response.WriteAsJsonAsync(body, PluginActionJsonContext.Default.PluginActionResponse, cancellationToken: cancellationToken);
     }
@@ -377,6 +481,7 @@ public static class PluginActionEndpoints
     {
         if (ids.Length == 0)
         {
+            LongOperationHeaders.MarkNormal(http.Response);
             AdminFlash.Error(http.Response, translator["PluginAction.SelectThePluginsYouWantToActOnFirst"].Value);
             return;
         }
@@ -404,6 +509,7 @@ public static class PluginActionEndpoints
                     // 当前主题链要的插件不能停用（同单个停用的 ShellChanges.DisablePluginAsync）：先换主题
                     if (changes.BlockedByTheme(descriptor, ids) is { } required)
                     {
+                        LongOperationHeaders.MarkNormal(http.Response);
                         AdminFlash.Error(http.Response, translator["PluginAction.NotDeactivated", (required.Message) ?? string.Empty].Value);
                         return;
                     }
@@ -411,6 +517,7 @@ public static class PluginActionEndpoints
                     var blocked = ids.SelectMany(pluginId => PluginDependents.Of(catalog, descriptor, pluginId)).Where(d => !ids.Contains(d, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
                     if (blocked.Count > 0)
                     {
+                        LongOperationHeaders.MarkNormal(http.Response);
                         AdminFlash.Error(http.Response, translator["PluginAction.NotDeactivatedDependsOnTheSelectedPluginsSelectThemToo", string.Join(translator["InserterLibrary.Label"].Value, blocked)].Value);
                         return;
                     }
@@ -420,21 +527,38 @@ public static class PluginActionEndpoints
 
                 if (plugins.Count == descriptor.Plugins.Count && plugins.All(p => descriptor.Plugins.Contains(p)))
                 {
+                    LongOperationHeaders.MarkNormal(http.Response);
                     AdminFlash.Success(http.Response, translator["PluginAction.NoChanges"].Value);
                     return;
                 }
 
-                Flash(http, await changes.ApplyAsync(descriptor with { Version = descriptor.Version + 1, Plugins = plugins }, CancellationToken.None));
+                var applyResult = await changes.ApplyAsync(descriptor with { Version = descriptor.Version + 1, Plugins = plugins }, CancellationToken.None);
+                if (applyResult.Kind is ShellChangeKind.Applied or ShellChangeKind.BuildFailed or ShellChangeKind.Conflict)
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
+                }
+
+                Flash(http, applyResult);
                 return;
             }
 
             case "update":
             {
+                var didLongWork = false;
                 var done = 0;
                 var failed = new List<string>();
                 foreach (var pluginId in ids)
                 {
                     var result = await updater.UpdateAsync(pluginId, null, CancellationToken.None);
+                    if (result.Succeeded || result.Code is not ("immutable" or "not-ready" or "not-enabled" or "built-in" or "not-installed" or "install-directory" or "no-source"))
+                    {
+                        didLongWork = true;
+                    }
+
                     if (result.Succeeded)
                     {
                         done++;
@@ -443,6 +567,15 @@ public static class PluginActionEndpoints
                     {
                         failed.Add(translator["Announce.Label", NameOf(catalog, pluginId), (result.Message) ?? string.Empty].Value);
                     }
+                }
+
+                if (didLongWork)
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
                 }
 
                 AdminFlash.Set(
@@ -454,11 +587,17 @@ public static class PluginActionEndpoints
 
             case "delete":
             {
+                var didLongWork = false;
                 var done = 0;
                 var failed = new List<string>();
                 foreach (var pluginId in ids)
                 {
                     var result = await installer.UninstallAsync(pluginId, null, deleteData: true, CancellationToken.None);
+                    if (result.Succeeded || result.Code is not ("immutable" or "install-directory" or "invalid-id" or "not-installed" or "enabled" or "other-versions-installed"))
+                    {
+                        didLongWork = true;
+                    }
+
                     if (result.Succeeded)
                     {
                         done++;
@@ -468,6 +607,15 @@ public static class PluginActionEndpoints
                     {
                         failed.Add(translator["Announce.Label", NameOf(catalog, pluginId), (result.Code == "enabled" ? translator["PluginAction.DeactivateBeforeDeleting"].Value : result.Message) ?? string.Empty].Value);
                     }
+                }
+
+                if (didLongWork)
+                {
+                    LongOperationHeaders.Mark(http.Response);
+                }
+                else
+                {
+                    LongOperationHeaders.MarkNormal(http.Response);
                 }
 
                 AdminFlash.Set(

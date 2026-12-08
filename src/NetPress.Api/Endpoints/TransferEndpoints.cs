@@ -38,12 +38,14 @@ public static class TransferEndpoints
             .WithName("InspectWxr")
             .WithSummary("只读不写：WXR 文件里的作者与各类条数（multipart/form-data：file）；不是 WXR 时 422")  // i18n: ignore
             .DisableAntiforgery()
-            .WithPackageUploadLimit();
+            .WithPackageUploadLimit()
+            .MarkLongOperation();
         import.MapPost("/wxr", ImportAsync)
             .WithName("ImportWxr")
             .WithSummary("导入 WXR（multipart/form-data：file、fetchAttachments、authors 为 JSON {登录名: {existingUserId | createUserName}}）：作者对不上的归给当前用户；回各类条数与问题清单；不是 WXR 时 422")  // i18n: ignore
             .DisableAntiforgery()
-            .WithPackageUploadLimit();
+            .WithPackageUploadLimit()
+            .MarkLongOperation();
     }
 
     private static Task<IResult> ExportAsync(HttpContext http, [FromServices] IWxrExporter? exporter, IContentTypeRegistry types, ISiteInfo site, TimeProvider time, IStringLocalizer translator, CancellationToken cancellationToken)
@@ -104,6 +106,7 @@ public static class TransferEndpoints
             disposition.SetHttpFileName(fileName);
             http.Response.ContentType = "application/xml; charset=utf-8";
             http.Response.Headers.ContentDisposition = disposition.ToString();
+            LongOperationHeaders.Mark(http.Response);
 
             var count = await exporter.ExportAsync(http.Response.Body, options, cancellationToken).ConfigureAwait(false);
             await PackageAudit.WriteAsync(http, new AuditEntryDraft

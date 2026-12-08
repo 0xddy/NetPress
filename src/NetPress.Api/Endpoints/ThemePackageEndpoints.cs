@@ -43,17 +43,19 @@ internal static class ThemePackageEndpoints
             .WithName("InstallThemePackage")
             .WithSummary("上传安装（multipart/form-data：file 为 zip 或 nupkg，sha256、force、replace、audit）：新装 201，替换 200；同 ID 已装而没给 replace 时 409（比较表 uploaded / current，能替换时带 pendingId）；包里带程序集还要 site:plugins")  // i18n: ignore
             .DisableAntiforgery()
-            .WithPackageUploadLimit();
-        themes.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallThemePackageFromSource").WithSummary("从主题源安装（id 即主题 ID，version、source、sha256、force、replace、audit）；源里没有 404");  // i18n: ignore
+            .WithPackageUploadLimit()
+            .MarkLongOperation();
+        themes.MapPost("/install-from-source", InstallFromSourceAsync).WithName("InstallThemePackageFromSource").WithSummary("从主题源安装（id 即主题 ID，version、source、sha256、force、replace、audit）；源里没有 404").MarkLongOperation();  // i18n: ignore
         themes.MapPost("/install-from-url", InstallFromUrlAsync)
             .WithName("InstallThemePackageFromUrl")
-            .WithSummary("从地址安装（url 为 zip 或 nupkg 静态文件的 http / https 地址，sha256、force、replace、audit）：结果同上传安装；地址不合法 400（code url），缺省不从本机与内网地址下载（Plugins:AllowPrivatePackageUrls），被拒（private-address）与下载失败（download）422");  // i18n: ignore
-        themes.MapPost("/install/{pending}/replace", ReplaceAsync).WithName("ReplaceInstalledTheme").WithSummary("使用上传的版本替换已安装版本（409 给的 pendingId）；暂存已过期 404");  // i18n: ignore
+            .WithSummary("从地址安装（url 为 zip 或 nupkg 静态文件的 http / https 地址，sha256、force、replace、audit）：结果同上传安装；地址不合法 400（code url），缺省不从本机与内网地址下载（Plugins:AllowPrivatePackageUrls），被拒（private-address）与下载失败（download）422")  // i18n: ignore
+            .MarkLongOperation();
+        themes.MapPost("/install/{pending}/replace", ReplaceAsync).WithName("ReplaceInstalledTheme").WithSummary("使用上传的版本替换已安装版本（409 给的 pendingId）；暂存已过期 404").MarkLongOperation();  // i18n: ignore
         themes.MapDelete("/install/{pending}", DiscardAsync).WithName("DiscardPendingTheme").WithSummary("取消并返回：丢掉暂存的包；不存在 404");  // i18n: ignore
-        themes.MapDelete("/{id}/package", DeleteAsync).WithName("DeleteThemePackage").WithSummary("删除装进安装根的主题（只删文件；deleteData=true 连它的设置、模板覆盖与区域一起删）：随部署的、当前主题、当前主题的父主题、文件被占用 409，没装 404，不可变部署 403");  // i18n: ignore
+        themes.MapDelete("/{id}/package", DeleteAsync).WithName("DeleteThemePackage").WithSummary("删除装进安装根的主题（只删文件；deleteData=true 连它的设置、模板覆盖与区域一起删）：随部署的、当前主题、当前主题的父主题、文件被占用 409，没装 404，不可变部署 403").MarkLongOperation();  // i18n: ignore
         themes.MapGet("/updates", ListUpdates).WithName("ListThemeUpdates").WithSummary("上次检查到的主题可用更新（不查源）");  // i18n: ignore
-        themes.MapPost("/updates/check", CheckUpdatesAsync).WithName("CheckThemeUpdates").WithSummary("对有来源记录的已安装主题查一遍源，返回可用更新");  // i18n: ignore
-        themes.MapPost("/{id}/update", UpdateAsync).WithName("UpdateTheme").WithSummary("从源更新到某个版本（?version=，省略为最新稳定版）：更新的是当前主题链上的主题时重建 Shell，失败 422 且站点仍是旧版本；随部署的或没装 404，上传装的（没有来源）409");  // i18n: ignore
+        themes.MapPost("/updates/check", CheckUpdatesAsync).WithName("CheckThemeUpdates").WithSummary("对有来源记录的已安装主题查一遍源，返回可用更新").MarkLongOperation();  // i18n: ignore
+        themes.MapPost("/{id}/update", UpdateAsync).WithName("UpdateTheme").WithSummary("从源更新到某个版本（?version=，省略为最新稳定版）：更新的是当前主题链上的主题时重建 Shell，失败 422 且站点仍是旧版本；随部署的或没装 404，上传装的（没有来源）409").MarkLongOperation();  // i18n: ignore
     }
 
     /// <summary>主题要求没满足的一项 → 响应（启用主题的 409 与安装结果的 <c>shell.missing</c> 共用）。</summary>

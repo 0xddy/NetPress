@@ -426,11 +426,18 @@ public sealed class AntiSpamScenarioTests
             new { version = v1 + 99, mode = "akismet_only" }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status409Conflict, badVersion.StatusCode);
 
+        var unconfiguredVerifyResp = await ApiClient.SendAsync(site, "POST", ApiPrefix + "/akismet/verify",
+            new { apiKey = "" }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, unconfiguredVerifyResp.StatusCode);
+        Assert.Equal("unconfigured", ApiClient.Json(unconfiguredVerifyResp).GetProperty("status").GetString());
+        Assert.Equal("0", unconfiguredVerifyResp.Headers["X-NetPress-Long-Op"].ToString());
+
         fakeAkismet.VerifyResponse = new AkismetHttpResponse(200, "valid", null, null, null, null);
         var verifyResp = await ApiClient.SendAsync(site, "POST", ApiPrefix + "/akismet/verify",
             new { apiKey = "test-akismet-key" }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, verifyResp.StatusCode);
         Assert.True(ApiClient.Json(verifyResp).GetProperty("valid").GetBoolean());
+        Assert.Equal("1", verifyResp.Headers["X-NetPress-Long-Op"].ToString());
 
         var saveAkismet = await ApiClient.SendAsync(site, "PUT", ApiPrefix + "/settings",
             new

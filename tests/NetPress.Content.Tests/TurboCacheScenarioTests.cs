@@ -452,6 +452,7 @@ public sealed class TurboCacheScenarioTests
         rendered = RenderCount(factory);
         var warmed = await ApiClient.SendAsync(site, "POST", Warm, new { }, headers: admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, warmed.StatusCode);
+        Assert.Equal("1", warmed.Headers["X-NetPress-Long-Op"].ToString());
         Assert.True(ApiClient.Json(warmed).GetProperty("warmed").GetInt32() >= 2);
         var afterWarmRender = RenderCount(factory);
         Assert.True(afterWarmRender >= rendered + 2);
@@ -484,6 +485,10 @@ public sealed class TurboCacheScenarioTests
         // 11. 停用开关与卸载插件后彻底旁路且接口 404
         var disabled = await ApiClient.SendAsync(site, "PUT", Settings, new { enabled = false }, headers: admin, cancellationToken: Ct);
         AssertSettings(disabled, enabled: false, preset: "custom", lifetimeSeconds: 3600);
+        var disabledWarm = await ApiClient.SendAsync(site, "POST", Warm, new { }, headers: admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, disabledWarm.StatusCode);
+        Assert.Equal(0, ApiClient.Json(disabledWarm).GetProperty("warmed").GetInt32());
+        Assert.Equal("0", disabledWarm.Headers["X-NetPress-Long-Op"].ToString());
         Assert.NotEqual(RenderMarker(await PageAsync(Article)), RenderMarker(await PageAsync(Article)));
 
         var reload = await site.ReloadAsync([typeof(PostsPlugin), typeof(PageCacheProbePlugin)], Ct);

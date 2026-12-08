@@ -68,7 +68,9 @@ public sealed class ThemePreviewService(
 
         try
         {
-            await shells.GetPreviewAsync(themeId, resolution.AutoEnabled, cancellationToken);   // 立刻构建：有问题现在就报
+            http.Items.Remove(ShellHost.PreviewBuiltOrAwaitedItemKey);
+            var (_, builtOrAwaited) = await shells.GetPreviewWithStatusAsync(themeId, resolution.AutoEnabled, cancellationToken);   // 立刻构建：有问题现在就报
+            http.Items[ShellHost.PreviewBuiltOrAwaitedItemKey] = builtOrAwaited;
         }
         catch (ShellBuildException ex)
         {

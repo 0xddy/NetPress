@@ -214,7 +214,14 @@ export default function mount(el, ctx) {
     const layout = switchRow(t("Layout & Media Health"), "wm-layout", s.monitorLayout, t("Detect horizontal overflow, broken images, distorted aspect ratios, and overly wrapped settings labels."));
     const runtime = switchRow(t("Runtime Errors & APIs"), "wm-runtime", s.monitorRuntime, t("Capture uncaught JS errors, unhandled rejections, console.error, HTTP 4xx/5xx, and slow fetch calls."));
     const intMs = numberRow(t("Slow Interaction Threshold (ms)"), "wm-int-ms", s.interactionWarnMs, 30, 2000, t("Warn when click/input handling exceeds this duration (30–2000 ms)."));
-    const slowMs = numberRow(t("Slow Request Threshold (ms)"), "wm-slow-ms", s.slowRequestMs, 100, 10000, t("Warn when fetch requests exceed this duration (100–10000 ms)."));
+    const slowMs = numberRow(
+      t("Slow Request Threshold (ms)"),
+      "wm-slow-ms",
+      s.slowRequestMs,
+      100,
+      10000,
+      t("Warn when ordinary fetch requests exceed this duration (100–10000 ms); long-running maintenance operations are excluded."),
+    );
 
     const ruleFs = node("fieldset", "np-fieldset np-settings");
     ruleFs.append(interactions.row, npui.row, layout.row, runtime.row, intMs.row, slowMs.row);
