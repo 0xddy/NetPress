@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Comments;
+using NetPress.Data;
 using NetPress.Jobs;
 using NetPress.Plugins.AntiSpam.Data;
 using NetPress.Plugins.AntiSpam.Engine;
@@ -18,6 +19,7 @@ internal sealed class AntiSpamPipeline(
     AntiSpamSettingsStore settingsStore,
     AntiSpamEvaluator evaluator,
     AntiSpamDbContext db,
+    IPluginDatabase database,
     IJobQueue jobs,
     ICurrentUser currentUser,
     ICapabilityChecker capabilities,
@@ -255,7 +257,7 @@ internal sealed class AntiSpamPipeline(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateException ex) when (database.IsUniqueViolation(ex))
         {
             db.Entry(row).State = EntityState.Detached;
             if (logger.IsEnabled(LogLevel.Debug))

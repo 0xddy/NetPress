@@ -509,7 +509,7 @@ public sealed class ThemeInstallService(IThemeInstaller installer, IThemeCatalog
     private static readonly HashSet<string> NotForceable = new(StringComparer.Ordinal)
     {
         "signature", "hash", "reserved-id", "exists", "assembly-not-allowed", "layout", "manifest", "too-large", "locked", "source", "not-found",
-        "pending-expired", "unmet", "build-failed", "runtime-install-disabled", "install-directory", "no-source", "not-installed",
+        "pending-expired", "replace-changed", "package-store", "unmet", "build-failed", "runtime-install-disabled", "install-directory", "no-source", "not-installed",
         "url", "private-address", "download",
     };
 
@@ -629,13 +629,26 @@ internal static class PluginAudit
     /// <param name="name">显示名。</param>
     /// <param name="version">只卸这个版本；全部为 <see langword="null"/>。</param>
     /// <param name="deleteData">连数据一起删。</param>
+    /// <param name="warning">仅删包模式下卸载回调失败等非致命告警。</param>
     /// <returns>记录。</returns>
-    public static AuditEntryDraft Uninstalled(string id, string name, string? version, bool deleteData) => new()
+    public static AuditEntryDraft Uninstalled(string id, string name, string? version, bool deleteData, string? warning = null)
     {
-        Action = AuditActions.Uninstall,
-        ObjectType = AuditObjectTypes.Plugin,
-        ObjectId = id,
-        ObjectTitle = name,
-        Summary = (version is null ? "卸载全部版本" : "卸载 " + version) + (deleteData ? "，连同数据" : ""), // i18n: ignore（写进审计表的记录，按写入时的原文存）
-    };
+        JsonElement? details = null;
+        if (warning is { Length: > 0 })
+        {
+            var payload = new JsonObject { ["warning"] = warning };
+            using var document = JsonDocument.Parse(payload.ToJsonString());
+            details = document.RootElement.Clone();
+        }
+
+        return new AuditEntryDraft
+        {
+            Action = AuditActions.Uninstall,
+            ObjectType = AuditObjectTypes.Plugin,
+            ObjectId = id,
+            ObjectTitle = name,
+            Summary = (version is null ? "卸载全部版本" : "卸载 " + version) + (deleteData ? "，连同数据" : ""), // i18n: ignore（写进审计表的记录，按写入时的原文存）
+            Details = details,
+        };
+    }
 }

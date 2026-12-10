@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,8 +10,18 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
     private static readonly SqliteDialect Dialect = new SqliteDialect();
 
     /// <inheritdoc />
-    public bool IsUniqueViolation(DbUpdateException exception) =>
-        exception.InnerException is Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 2067 or 1555 };
+    public bool IsUniqueViolation(DbException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception is Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 2067 or 1555 or 2579 };
+    }
+
+    /// <inheritdoc />
+    public bool IsUniqueViolation(DbUpdateException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception.InnerException is DbException dbException && IsUniqueViolation(dbException);
+    }
 
     /// <inheritdoc />
     public async Task<long[]> ReserveContentIdsAsync(NetPressDbContext database, int count, CancellationToken cancellationToken)
@@ -46,6 +57,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
         DatabaseDialect.Configure(options, Dialect);
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsAssembly(typeof(SqliteDatabaseProvider).Assembly.GetName().Name));
         options.AddInterceptors(SqliteContentFunctions.Instance);
+        options.EnableSqliteMigrationLocking();
         options.EnableDatabaseRevisionTracking(trackGeneric: false, isMySql: false);
     }
 
@@ -57,6 +69,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
         DatabaseDialect.Configure(options, Dialect);
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsHistoryTable(migrationsHistoryTable).MigrationsAssembly(migrationsAssembly));
         options.AddInterceptors(SqliteContentFunctions.Instance);
+        options.EnableSqliteMigrationLocking();
         options.EnableDatabaseRevisionTracking(trackGeneric: false, isMySql: false);
     }
 
@@ -75,6 +88,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
     /// <inheritdoc />
     public IServiceProvider CreatePluginServiceProvider() => new ServiceCollection()
         .AddEntityFrameworkSqlite()
+        .AddSqliteMigrationLocking()
         .AddDatabaseRevisionTracking()
         .BuildServiceProvider();
 

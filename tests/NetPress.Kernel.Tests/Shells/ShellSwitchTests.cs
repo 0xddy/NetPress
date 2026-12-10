@@ -224,6 +224,132 @@ public sealed class ShellSwitchTests
 
         // —— 步骤：宿主容器里插件安装器本身就登记成了同步器 ——
         Assert.Contains(site.HostServices.GetServices<NetPress.Kernel.Packages.IPackageSynchronizer>(), s => ReferenceEquals(s, site.HostServices.GetRequiredService<IPluginInstaller>()));
+
+        // —— 步骤：同版本 SHA 变化后首次 ReloadIfCurrentAsync 失败且下次同步返回空时，_pendingActiveReload 持续重试直到收敛 ——
+        var tokenStore = new ControlledTokenPackageStore { PluginToken = "tok-1" };
+        var failBuild = false;
+        await using var retrySite = await fixture.CreateSiteAsync(
+            plugins: [typeof(AlphaPlugin)],
+            configure: kernel =>
+            {
+                kernel.AddPluginSource(new TypePluginSource([TestPlugin.Of<BetaPlugin>()]));
+                kernel.AddShellServices((_, _) =>
+                {
+                    if (failBuild)
+                    {
+                        throw new InvalidOperationException("模拟 Watcher 重建构建失败");
+                    }
+                });
+            },
+            hostServices: services => services.AddSingleton<IShellDescriptorStore, InMemoryShellDescriptorStore>(),
+            cancellationToken: Ct);
+        // 用可控同步器验证：tok-1 建立基线 → tok-2 第一次同步返回 beta 但构建失败 → 第二次同步返回 [] 仍触发重试并收敛
+        await retrySite.Store.SaveAsync(retrySite.Shell.Descriptor, Ct);
+        var retryBetaSync = new QueueSync(Beta + "@1.0.0");
+        using var retryWatcher = new ShellDescriptorWatcher(
+            retrySite.ShellHost,
+            Options.Create(new ShellOptions()),
+            NullLogger<ShellDescriptorWatcher>.Instance,
+            fixture.Clock,
+            retrySite.Store,
+            installer: null,
+            [retryBetaSync],
+            tokenStore);
+        // 基线：tok-1 尚未加载过，初始化基线不触发重建
+        Assert.False(await retryWatcher.CheckAsync(Ct));
+        Assert.Equal(1, retryBetaSync.Calls);
+
+        // 启用 Beta 并切到 tok-2（模拟同版 SHA 变更）；第一次构建失败使 ReloadIfCurrentAsync 返回 BuildFailed
+        var withBeta = retrySite.Shell.Descriptor with
+        {
+            Version = retrySite.Shell.Descriptor.Version + 1,
+            Plugins = [.. retrySite.Shell.Descriptor.Plugins, beta],
+        };
+        Assert.True((await retrySite.ShellHost.ReloadAsync(withBeta, Ct)).Succeeded);
+        await retrySite.Store.SaveAsync(withBeta, Ct);
+
+        failBuild = true;
+        tokenStore.PluginToken = "tok-2";
+        Assert.False(await retryWatcher.CheckAsync(Ct));
+        Assert.Equal(2, retryBetaSync.Calls);
+
+        // 下次同步返回 []，但因 _pendingActiveReload 仍在，解除构建失败后立即完成收敛；再查一次则不再重复重建
+        failBuild = false;
+        Assert.True(await retryWatcher.CheckAsync(Ct));
+        Assert.Equal(3, retryBetaSync.Calls);
+        Assert.False(await retryWatcher.CheckAsync(Ct));
+
+        // —— 步骤：ReloadIfCurrentAsync 对过时 Shell 与 SafeMode 必须返回 Skipped ——
+        var beforeReload = retrySite.Shell;
+        Assert.True((await retrySite.ShellHost.ReloadAsync(beforeReload.Descriptor with { Version = beforeReload.Descriptor.Version + 1 }, Ct)).Succeeded);
+        var staleReload = await retrySite.ShellHost.ReloadIfCurrentAsync(beforeReload, Ct);
+        Assert.True(staleReload.Succeeded);
+        Assert.True(staleReload.Skipped);
+
+        var brokenSafe = retrySite.Shell.Descriptor with
+        {
+            Version = retrySite.Shell.Descriptor.Version + 1,
+            Plugins = [new PluginRef("acme.missing-for-safemode", SemanticVersion.Parse("1.0.0"))],
+        };
+        await retrySite.ShellHost.BootAsync(brokenSafe, Ct);
+        Assert.True(retrySite.Shell.IsSafeMode);
+        var safeSkipped = await retrySite.ShellHost.ReloadIfCurrentAsync(retrySite.Shell, Ct);
+        Assert.True(safeSkipped.Succeeded);
+        Assert.True(safeSkipped.Skipped);
+    }
+
+    private sealed class ControlledTokenPackageStore : IPluginPackageStore, IPluginPackageSyncHistory
+    {
+        public string PluginToken { get; set; } = "tok-1";
+
+        public Task<IReadOnlyList<StoredPackageInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<StoredPackageInfo>>([]);
+
+        public Task<Stream?> OpenAsync(string pluginId, string version, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Stream?>(null);
+
+        public Task SaveAsync(StoredPackageInfo info, Stream content, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task<bool> RemoveAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+
+        public Task<Guid?> ObservePluginAsync(string pluginId, string version, string sha256, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Guid?>(null);
+
+        public Task<bool> WasPluginRemovedAsync(string pluginId, string version, Guid generation, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+
+        public Task<string?> GetPluginGenerationTokenAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<string?>(PluginToken);
+    }
+
+    private sealed class QueueSync(params string[] firstSyncItems) : NetPress.Kernel.Packages.ILockedPackageSynchronizer
+    {
+        private bool _returnedFirst;
+
+        public int Calls { get; private set; }
+
+        public async Task<IReadOnlyList<string>> SyncAsync(CancellationToken cancellationToken = default) =>
+            (await SyncWithStatusAsync(cancellationToken)).Changed;
+
+        public Task<NetPress.Kernel.Packages.PackageSyncResult> SyncLockedAsync(
+            NetPress.Kernel.Packages.SiteMutationLease lease,
+            IReadOnlyCollection<string>? packageIds = null,
+            CancellationToken cancellationToken = default) =>
+            SyncWithStatusAsync(cancellationToken);
+
+        public Task<NetPress.Kernel.Packages.PackageSyncResult> SyncWithStatusAsync(CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            if (!_returnedFirst && Calls == 2)
+            {
+                _returnedFirst = true;
+                return Task.FromResult(new NetPress.Kernel.Packages.PackageSyncResult(firstSyncItems, [], []));
+            }
+
+            return Task.FromResult(new NetPress.Kernel.Packages.PackageSyncResult([], [], []));
+        }
     }
 
     private static async Task<TestSite> SiteAsync(ShellFixture fixture)

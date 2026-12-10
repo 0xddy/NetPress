@@ -11,7 +11,6 @@ using NetPress.Admin.Services;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
-using NetPress.Shells;
 using NetPress.Users;
 using NuGet.Versioning;
 
@@ -324,6 +323,7 @@ public static class PluginActionEndpoints
             case "uninstall":
             {
                 string? failure = null;
+                string? warning = null;
                 SemanticVersion? version = null;
                 var versionText = form["version"].ToString().Trim();
                 if (!Checked(form["confirm"]))
@@ -337,8 +337,9 @@ public static class PluginActionEndpoints
 
                 if (failure is null)
                 {
-                    var result = await installer.UninstallAsync(id, version, Checked(form["deleteData"]), CancellationToken.None);
-                    if (!result.Succeeded && result.Code is "immutable" or "install-directory" or "invalid-id" or "not-installed" or "enabled" or "other-versions-installed")
+                    var deleteData = Checked(form["deleteData"]);
+                    var result = await installer.UninstallAsync(id, version, deleteData, CancellationToken.None);
+                    if (!result.Succeeded && result.Code is "immutable" or "install-directory" or "invalid-id" or "not-installed" or "enabled" or "other-versions-installed" or "not-ready" or "cleanup-unavailable")
                     {
                         LongOperationHeaders.MarkNormal(http.Response);
                     }
@@ -348,21 +349,28 @@ public static class PluginActionEndpoints
                     }
 
                     failure = result.Succeeded ? null : result.Code == "enabled" ? translator["PluginAction.DeactivateItBeforeUninstalling"].Value : result.Message ?? translator["Comments.ThatDidNotWork"].Value;
+                    warning = result.Warning;
                     if (result.Succeeded)
                     {
-                        await http.RequestServices.GetRequiredService<AdminAuditTrail>().WriteAsync(PluginAudit.Uninstalled(id, name, version?.ToNormalizedString(), Checked(form["deleteData"])), CancellationToken.None);
+                        await http.RequestServices.GetRequiredService<AdminAuditTrail>().WriteAsync(PluginAudit.Uninstalled(id, name, version?.ToNormalizedString(), deleteData, warning), CancellationToken.None);
                     }
                 }
 
                 if (ajax)
                 {
+                    var ajaxSuccess = warning is { Length: > 0 }
+                        ? translator["Announce.Label", translator["PluginAction.WasDeletedSuccessfully", name].Value, warning].Value
+                        : translator["PluginAction.WasDeletedSuccessfully", name].Value;
                     await ReplyAsync(http, failure is null
-                        ? new PluginActionResponse(true, translator["PluginAction.WasDeletedSuccessfully", name].Value) { Plugin = id, PluginName = name }
+                        ? new PluginActionResponse(true, ajaxSuccess) { Plugin = id, PluginName = name }
                         : new PluginActionResponse(false, Error: failure) { Plugin = id, PluginName = name }, cancellationToken);
                     return;
                 }
 
-                Report(http, failure is null, translator["PluginAction.Uninstalled"].Value, failure, translator);
+                var pageSuccess = warning is { Length: > 0 }
+                    ? translator["Announce.Label", translator["PluginAction.Uninstalled"].Value, warning].Value
+                    : translator["PluginAction.Uninstalled"].Value;
+                Report(http, failure is null, pageSuccess, failure, translator);
                 if (failure is null)
                 {
                     returnUrl = ListQuery.Parse(returnUrl).With("uninstall", null, resetPage: false);
@@ -491,48 +499,31 @@ public static class PluginActionEndpoints
             case "enable":
             case "disable":
             {
-                await catalog.RefreshAsync(CancellationToken.None);
-                var descriptor = await changes.EffectiveDescriptorAsync(CancellationToken.None);
-                var plugins = descriptor.Plugins.ToList();
-                if (bulk == "enable")
+                var applyResult = bulk == "enable"
+                    ? await changes.EnablePluginsAsync(ids, CancellationToken.None)
+                    : await changes.DisablePluginsAsync(ids, CancellationToken.None);
+                if (applyResult.Kind == ShellChangeKind.Blocked)
                 {
-                    foreach (var pluginId in ids.Where(i => !plugins.Any(p => p.Id == i)))
+                    LongOperationHeaders.MarkNormal(http.Response);
+                    if (applyResult.RequiredByTheme is not null)
                     {
-                        if (catalog.Find(pluginId) is { Count: > 0 } candidates)
-                        {
-                            plugins.Add(new PluginRef(pluginId, candidates[0].Version));
-                        }
+                        AdminFlash.Error(http.Response, translator["PluginAction.NotDeactivated", (applyResult.Message) ?? string.Empty].Value);
                     }
-                }
-                else
-                {
-                    // 当前主题链要的插件不能停用（同单个停用的 ShellChanges.DisablePluginAsync）：先换主题
-                    if (changes.BlockedByTheme(descriptor, ids) is { } required)
+                    else
                     {
-                        LongOperationHeaders.MarkNormal(http.Response);
-                        AdminFlash.Error(http.Response, translator["PluginAction.NotDeactivated", (required.Message) ?? string.Empty].Value);
-                        return;
+                        AdminFlash.Error(http.Response, translator["PluginAction.NotDeactivatedDependsOnTheSelectedPluginsSelectThemToo", string.Join(translator["InserterLibrary.Label"].Value, applyResult.Dependents ?? [])].Value);
                     }
 
-                    var blocked = ids.SelectMany(pluginId => PluginDependents.Of(catalog, descriptor, pluginId)).Where(d => !ids.Contains(d, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
-                    if (blocked.Count > 0)
-                    {
-                        LongOperationHeaders.MarkNormal(http.Response);
-                        AdminFlash.Error(http.Response, translator["PluginAction.NotDeactivatedDependsOnTheSelectedPluginsSelectThemToo", string.Join(translator["InserterLibrary.Label"].Value, blocked)].Value);
-                        return;
-                    }
-
-                    plugins.RemoveAll(p => ids.Contains(p.Id, StringComparer.Ordinal));
+                    return;
                 }
 
-                if (plugins.Count == descriptor.Plugins.Count && plugins.All(p => descriptor.Plugins.Contains(p)))
+                if (applyResult.Kind == ShellChangeKind.Unchanged)
                 {
                     LongOperationHeaders.MarkNormal(http.Response);
                     AdminFlash.Success(http.Response, translator["PluginAction.NoChanges"].Value);
                     return;
                 }
 
-                var applyResult = await changes.ApplyAsync(descriptor with { Version = descriptor.Version + 1, Plugins = plugins }, CancellationToken.None);
                 if (applyResult.Kind is ShellChangeKind.Applied or ShellChangeKind.BuildFailed or ShellChangeKind.Conflict)
                 {
                     LongOperationHeaders.Mark(http.Response);
@@ -593,7 +584,7 @@ public static class PluginActionEndpoints
                 foreach (var pluginId in ids)
                 {
                     var result = await installer.UninstallAsync(pluginId, null, deleteData: true, CancellationToken.None);
-                    if (result.Succeeded || result.Code is not ("immutable" or "install-directory" or "invalid-id" or "not-installed" or "enabled" or "other-versions-installed"))
+                    if (result.Succeeded || result.Code is not ("immutable" or "install-directory" or "invalid-id" or "not-installed" or "enabled" or "other-versions-installed" or "not-ready" or "cleanup-unavailable"))
                     {
                         didLongWork = true;
                     }
@@ -601,11 +592,17 @@ public static class PluginActionEndpoints
                     if (result.Succeeded)
                     {
                         done++;
-                        await http.RequestServices.GetRequiredService<AdminAuditTrail>().WriteAsync(PluginAudit.Uninstalled(pluginId, NameOf(catalog, pluginId), null, deleteData: true), CancellationToken.None);
+                        await http.RequestServices.GetRequiredService<AdminAuditTrail>().WriteAsync(PluginAudit.Uninstalled(pluginId, NameOf(catalog, pluginId), null, deleteData: true, result.Warning), CancellationToken.None);
                     }
                     else
                     {
-                        failed.Add(translator["Announce.Label", NameOf(catalog, pluginId), (result.Code == "enabled" ? translator["PluginAction.DeactivateBeforeDeleting"].Value : result.Message) ?? string.Empty].Value);
+                        var reason = result.Code switch
+                        {
+                            "enabled" => translator["PluginAction.DeactivateBeforeDeleting"].Value,
+                            "cleanup-failed" or "cleanup-unavailable" or "not-ready" => translator["PluginAction.TrySinglePackageOnlyUninstall", result.Message ?? string.Empty].Value,
+                            _ => result.Message ?? string.Empty,
+                        };
+                        failed.Add(translator["Announce.Label", NameOf(catalog, pluginId), reason].Value);
                     }
                 }
 

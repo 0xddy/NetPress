@@ -108,6 +108,7 @@ public static class ServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPackageSynchronizer, IPluginInstaller>(static sp => sp.GetRequiredService<IPluginInstaller>()));
         services.TryAddSingleton<IPluginStateStore, MemoryPluginStateStore>();
         services.TryAddSingleton<NetPress.Plugins.IDistributedLock, InProcessLock>();
+        services.TryAddSingleton<SiteMutationLock>();
         services.TryAddSingleton<IPluginCatalog, PluginCatalog>();
         services.TryAddSingleton<PluginLoader>();
         services.TryAddSingleton<IShellContextBuilder, ShellBuilder>();

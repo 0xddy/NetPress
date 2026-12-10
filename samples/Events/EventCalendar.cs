@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
+using NetPress.Data;
 using NetPress.Routing;
 using NetPress.Samples.Events.Contracts;
 using NetPress.Samples.Events.Data;
@@ -101,6 +102,7 @@ internal sealed class EventCalendar(IServiceProvider services) : IEventCalendar
             throw new ArgumentException("邮箱长度不能超过 200。", nameof(email));
 
         // (活动, 邮箱) 上有唯一索引：重复报名不新增，只更新姓名
+        var pluginDatabase = services.GetRequiredService<IPluginDatabase>();
         var existing = await db.Registrations.FirstOrDefaultAsync(r => r.EventSlug == slug && r.Email == address, cancellationToken);
         if (existing is null)
         {
@@ -116,7 +118,7 @@ internal sealed class EventCalendar(IServiceProvider services) : IEventCalendar
             {
                 _ = await db.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException ex) when (pluginDatabase.IsUniqueViolation(ex))
             {
                 db.Entry(added).State = EntityState.Detached;
                 var raced = await db.Registrations.FirstOrDefaultAsync(r => r.EventSlug == slug && r.Email == address, cancellationToken);

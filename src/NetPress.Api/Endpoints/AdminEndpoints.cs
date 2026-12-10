@@ -445,10 +445,12 @@ public static class AdminEndpoints
         var message = result.Message ?? translator["Admin.FailedToUninstallPluginPackage", id];
         return result.Code switch
         {
-            "immutable" => Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", message),
-            "enabled" => Problems.ConflictDetail(message),
-            "not-installed" => Problems.NotFoundDetail(message),
-            _ => Problems.Detail(StatusCodes.Status422UnprocessableEntity, "Admin.CannotUninstall", message),
+            "immutable" => Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", message, code: result.Code),
+            "enabled" or "other-versions-installed" => Problems.Detail(StatusCodes.Status409Conflict, "Errors.Conflict", message, code: result.Code),
+            "not-installed" => Problems.Detail(StatusCodes.Status404NotFound, "Errors.NotFound", message, code: result.Code),
+            "not-ready" => Problems.Detail(StatusCodes.Status503ServiceUnavailable, "Admin.CannotUninstall", message, code: result.Code),
+            "cleanup-failed" or "package-store" or "package-delete-failed" => Problems.Detail(StatusCodes.Status500InternalServerError, "Admin.CannotUninstall", message, code: result.Code),
+            _ => Problems.Detail(StatusCodes.Status422UnprocessableEntity, "Admin.CannotUninstall", message, code: result.Code),
         };
     }
 

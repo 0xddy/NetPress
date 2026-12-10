@@ -224,6 +224,20 @@ public sealed class PluginDatabase(IDatabaseProvider provider, string connection
     private bool _disposed;
 
     /// <inheritdoc />
+    public bool IsUniqueViolation(DbUpdateException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return provider.IsUniqueViolation(exception);
+    }
+
+    /// <inheritdoc />
+    public bool IsUniqueViolation(DbException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return provider.IsUniqueViolation(exception);
+    }
+
+    /// <inheritdoc />
     public Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default) => provider.MigrateAsync(database, cancellationToken);
 
     /// <inheritdoc />
@@ -368,7 +382,11 @@ internal sealed class ReadOnlyPluginCommandInterceptor : DbCommandInterceptor
 
     private static void EnsureReadOnly(CommandEventData eventData)
     {
-        if (eventData.CommandSource is CommandSource.SaveChanges or CommandSource.ExecuteUpdate or CommandSource.ExecuteDelete or CommandSource.ExecuteSqlRaw)
+        if (eventData.CommandSource is CommandSource.SaveChanges
+            or CommandSource.ExecuteUpdate
+            or CommandSource.ExecuteDelete
+            or CommandSource.ExecuteSqlRaw
+            or CommandSource.Migrations)
         {
             throw new InvalidOperationException("只读插件数据库上下文禁止写入，请使用主库插件上下文执行变更。");
         }
@@ -384,8 +402,10 @@ public sealed class PluginDataEraser(IServiceScopeFactory scopes) : IPluginDataE
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Documents.Where(d => d.PluginId == pluginId).ExecuteDeleteAsync(cancellationToken);
         await db.Settings.Where(s => s.Owner == pluginId).ExecuteDeleteAsync(cancellationToken);
         await db.PluginStates.Where(s => s.Id == pluginId).ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 }

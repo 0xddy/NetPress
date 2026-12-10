@@ -75,10 +75,16 @@ public sealed class DevPluginWatcher(ShellHost shellHost, IPluginCatalog catalog
                     continue;
                 }
 
+                var expected = shellHost.Current;
+                if (expected.IsSafeMode)
+                {
+                    continue;
+                }
+
                 try
                 {
                     await catalog.RefreshAsync(stoppingToken);
-                    await shellHost.ReloadAsync(shellHost.Current.Descriptor, stoppingToken);
+                    await shellHost.ReloadIfCurrentAsync(expected, stoppingToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                 {

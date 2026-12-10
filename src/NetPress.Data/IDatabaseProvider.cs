@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -18,6 +19,15 @@ public interface IDatabaseProvider
     /// <param name="exception">保存异常。</param>
     /// <returns>是否唯一约束冲突；未知提供者默认不恢复。</returns>
     bool IsUniqueViolation(DbUpdateException exception) => false;
+
+    /// <summary>是否为数据库报告的唯一约束冲突；其他命令失败不能当作重复写入吞掉。</summary>
+    /// <param name="exception">数据库驱动异常。</param>
+    /// <returns>是否唯一约束冲突；默认兼容回落到 <see cref="IsUniqueViolation(DbUpdateException)"/>。</returns>
+    bool IsUniqueViolation(DbException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return IsUniqueViolation(new DbUpdateException(string.Empty, exception));
+    }
 
     /// <summary>提供者名，如 <c>postgresql</c>、<c>sqlite</c>。</summary>
     string Name { get; }

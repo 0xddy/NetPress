@@ -269,7 +269,7 @@ public static class ThemeActionEndpoints
         var install = http.RequestServices.GetRequiredService<ThemeInstallService>();
         var name = NameOf(themes, id);
         var result = await install.DeleteAsync(id, deleteData);
-        if (!result.Succeeded && result.Code is "immutable" or "install-directory" or "bundled" or "not-installed" or "active" or "parent-of-active")
+        if (!result.Succeeded && result.Code is "immutable" or "install-directory" or "bundled" or "other-versions-installed" or "not-installed" or "active" or "parent-of-active")
         {
             LongOperationHeaders.MarkNormal(http.Response);
         }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Audit;
@@ -7,6 +8,7 @@ using NetPress.Data;
 using NetPress.Modules.Audit;
 using NetPress.Modules.Posts;
 using NetPress.Modules.Seo;
+using NetPress.Settings;
 using NetPress.Testing;
 using NetPress.Users;
 
@@ -26,7 +28,7 @@ public sealed class AuditTests
     public async Task 钩子写进审计日志_动作人与对象都对()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(AuditPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(AuditPlugin), typeof(SensitiveSettingsTestPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         var adminId = users.Admin.GetUserId()!.Value;
 
@@ -134,6 +136,9 @@ public sealed class AuditTests
 
         var burstResult = await QueryAsync(site, new AuditQuery { Action = "burst", ObjectType = "probe" });
         Assert.Equal(80, burstResult.Total);
+
+        // —— 步骤：内置 *key / *keys 启发式、插件自定义敏感路径声明、整组设置脱敏、Content 字段脱敏与非法声明快速失败 ——
+        await VerifySettingsAndFieldRedactionAsync(site);
     }
 
     [Fact]
@@ -203,6 +208,235 @@ public sealed class AuditTests
         var entry = Assert.Single(terms, static e => !e.IsSystem);
         Assert.Equal(AuditObjectTypes.Term("category"), entry.ObjectType);
         Assert.Equal("装备", entry.ObjectTitle);
+
+        // —— 步骤：REST JSON 与 CSV 导出不能泄露 *key 敏感值 ——
+        await using (var scope = site.CreateScope())
+        {
+            using var doc = JsonDocument.Parse("""{"masterKey":"REST_SECRET_KEY_999","publicName":"rest-ok"}""");
+            await scope.ServiceProvider.GetRequiredService<ISettingStore>().SaveAsync("acme.rest-keys", doc.RootElement.Clone(), cancellationToken: Ct);
+        }
+
+        var settingsJson = await ApiClient.GetAsync(site, "/api/v1/admin/audit?objectType=settings", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, settingsJson.StatusCode);
+        Assert.DoesNotContain("REST_SECRET_KEY_999", settingsJson.Body, StringComparison.Ordinal);
+        Assert.Contains("rest-ok", settingsJson.Body, StringComparison.Ordinal);
+
+        var settingsCsv = await ApiClient.GetAsync(site, "/api/v1/admin/audit.csv?objectType=settings", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, settingsCsv.StatusCode);
+        Assert.DoesNotContain("REST_SECRET_KEY_999", settingsCsv.Body, StringComparison.Ordinal);
+        Assert.Contains("rest-ok", settingsCsv.Body, StringComparison.Ordinal);
+    }
+
+    private static async Task VerifySettingsAndFieldRedactionAsync(TestSite site)
+    {
+        // 非法声明必须在构建期快速失败
+        Assert.Throws<ArgumentException>(static () => AuditSensitiveSetting.ForFields("BadKey", ["pin"]));
+        Assert.Throws<ArgumentException>(static () => AuditSensitiveSetting.ForFields("acme.bad", []));
+        Assert.Throws<ArgumentException>(static () => AuditSensitiveSetting.ForFields("acme.bad", ["*"]));
+        Assert.Throws<ArgumentException>(static () => AuditSensitiveSetting.ForFields("acme.bad", ["foo*bar"]));
+        Assert.Throws<ArgumentException>(static () => AuditSensitiveSetting.ForFields("acme.bad", ["a..b"]));
+        Assert.Throws<ArgumentException>(static () => AuditSensitiveSetting.ForFields("acme.bad", ["a\\xb"]));
+
+        // 1) 内置 *key / *keys 启发式与非敏感边界
+        const string keysSetting = "acme.keys";
+        string[] keySentinels =
+        [
+            "OLD_RAW_KEY", "NEW_RAW_KEY",
+            "OLD_MASTER_KEY", "NEW_MASTER_KEY",
+            "OLD_SNAKE_KEY", "NEW_SNAKE_KEY",
+            "OLD_DASH_KEY", "NEW_DASH_KEY",
+            "OLD_SSH_KEY", "NEW_SSH_KEY",
+            "OLD_SIGN_KEYS", "NEW_SIGN_KEYS",
+            "OLD_COMP_KEY", "NEW_COMP_KEY",
+        ];
+        await using (var scope = site.CreateScope())
+        {
+            var settings = scope.ServiceProvider.GetRequiredService<ISettingStore>();
+            using var v1 = JsonDocument.Parse("""
+                {
+                  "key": "OLD_RAW_KEY",
+                  "masterKey": "OLD_MASTER_KEY",
+                  "master_key": "OLD_SNAKE_KEY",
+                  "api-key": "OLD_DASH_KEY",
+                  "SSHKey": "OLD_SSH_KEY",
+                  "signingKeys": ["OLD_SIGN_KEYS"],
+                  "masterkey": "OLD_COMP_KEY",
+                  "keywords": "public-keywords-1",
+                  "metaKeywords": "public-meta-1",
+                  "keyphrase": "public-phrase-1",
+                  "akismetKeyStatus": "valid-1",
+                  "hotkey": "Ctrl-K",
+                  "monkey": "banana",
+                  "HOTKEY": "Alt-K",
+                  "keyName": "primary"
+                }
+                """);
+            await settings.SaveAsync(keysSetting, v1.RootElement.Clone(), cancellationToken: Ct);
+
+            using var v2 = JsonDocument.Parse("""
+                {
+                  "key": "NEW_RAW_KEY",
+                  "masterKey": "NEW_MASTER_KEY",
+                  "master_key": "NEW_SNAKE_KEY",
+                  "api-key": "NEW_DASH_KEY",
+                  "SSHKey": "NEW_SSH_KEY",
+                  "signingKeys": ["NEW_SIGN_KEYS"],
+                  "masterkey": "NEW_COMP_KEY",
+                  "keywords": "public-keywords-2",
+                  "metaKeywords": "public-meta-2",
+                  "keyphrase": "public-phrase-2",
+                  "akismetKeyStatus": "valid-2",
+                  "hotkey": "Ctrl-P",
+                  "monkey": "peach",
+                  "HOTKEY": "Alt-P",
+                  "keyName": "secondary"
+                }
+                """);
+            await settings.SaveAsync(keysSetting, v2.RootElement.Clone(), cancellationToken: Ct);
+        }
+
+        var keyEntries = (await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.Settings }))
+            .Items.Where(static e => e.ObjectId == keysSetting).ToList();
+        Assert.Equal(2, keyEntries.Count);
+        foreach (var item in keyEntries)
+        {
+            var serialized = item.Summary + "\n" + item.Details?.GetRawText();
+            foreach (var sentinel in keySentinels)
+            {
+                Assert.DoesNotContain(sentinel, serialized, StringComparison.Ordinal);
+            }
+        }
+
+        var latestKeys = keyEntries[0].Details!.Value.GetRawText();
+        foreach (var visible in new[] { "public-keywords-2", "public-meta-2", "public-phrase-2", "valid-2", "Ctrl-P", "peach", "Alt-P", "secondary" })
+        {
+            Assert.Contains(visible, latestKeys, StringComparison.Ordinal);
+        }
+
+        // 2) 插件多段追加声明（裸名任意深度 + 数组/字典 * 通配 + 转义点 + 兄弟字段明文保留 + 仅密文轮换保留事件）
+        const string customMailKey = "acme.custom-mail";
+        string[] mailSentinels =
+        [
+            "OLD_PIN_TOP", "NEW_PIN_TOP",
+            "OLD_PIN_NESTED", "NEW_PIN_NESTED",
+            "OLD_CONN_DSN", "NEW_CONN_DSN",
+            "OLD_AUTH_CODE", "NEW_AUTH_CODE",
+            "OLD_CIPHER", "NEW_CIPHER",
+        ];
+        await using (var scope = site.CreateScope())
+        {
+            var settings = scope.ServiceProvider.GetRequiredService<ISettingStore>();
+            using var m1 = JsonDocument.Parse("""
+                {
+                  "legacyPin": "OLD_PIN_TOP",
+                  "nested": { "legacyPin": "OLD_PIN_NESTED" },
+                  "connections": [ { "host": "smtp1.example.test", "dsn": "OLD_CONN_DSN" } ],
+                  "providers": { "primary": { "authCode": "OLD_AUTH_CODE", "label": "main-provider" } },
+                  "meta.v1": { "cipher": "OLD_CIPHER" },
+                  "diagnostics": { "dsn": "diag-public-value" }
+                }
+                """);
+            await settings.SaveAsync(customMailKey, m1.RootElement.Clone(), cancellationToken: Ct);
+
+            using var m2 = JsonDocument.Parse("""
+                {
+                  "legacyPin": "NEW_PIN_TOP",
+                  "nested": { "legacyPin": "NEW_PIN_NESTED" },
+                  "connections": [ { "host": "smtp1.example.test", "dsn": "NEW_CONN_DSN" } ],
+                  "providers": { "primary": { "authCode": "NEW_AUTH_CODE", "label": "main-provider" } },
+                  "meta.v1": { "cipher": "NEW_CIPHER" },
+                  "diagnostics": { "dsn": "diag-public-value-2" }
+                }
+                """);
+            await settings.SaveAsync(customMailKey, m2.RootElement.Clone(), cancellationToken: Ct);
+        }
+
+        var mailEntries = (await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.Settings }))
+            .Items.Where(static e => e.ObjectId == customMailKey).ToList();
+        Assert.Equal(2, mailEntries.Count);
+        foreach (var item in mailEntries)
+        {
+            Assert.NotNull(item.Details);
+            var serialized = item.Summary + "\n" + item.Details.Value.GetRawText();
+            foreach (var sentinel in mailSentinels)
+            {
+                Assert.DoesNotContain(sentinel, serialized, StringComparison.Ordinal);
+            }
+        }
+
+        // 公开字段在 Details 中照常保留（创建与更新都应保留未被声明路径命中的同名字段 diagnostics.dsn）
+        var createMailDetails = mailEntries[1].Details!.Value.GetRawText();
+        var latestMailDetails = mailEntries[0].Details!.Value.GetRawText();
+        Assert.Contains("diag-public-value", createMailDetails, StringComparison.Ordinal);
+        Assert.Contains("smtp1.example.test", latestMailDetails, StringComparison.Ordinal);
+        Assert.Contains("main-provider", latestMailDetails, StringComparison.Ordinal);
+        Assert.Contains("diag-public-value-2", latestMailDetails, StringComparison.Ordinal);
+
+        // 3) 整组设置脱敏（对象创建 → 标量更新 → 删除，全部只留元数据）
+        const string vaultKey = "acme.vault";
+        await using (var scope = site.CreateScope())
+        {
+            var settings = scope.ServiceProvider.GetRequiredService<ISettingStore>();
+            using var obj = JsonDocument.Parse("""{"blob":"VAULT_SECRET_1","nested":{"pin":"VAULT_PIN_1"}}""");
+            await settings.SaveAsync(vaultKey, obj.RootElement.Clone(), cancellationToken: Ct);
+            using var scalar = JsonDocument.Parse("\"VAULT_SCALAR_2\"");
+            await settings.SaveAsync(vaultKey, scalar.RootElement.Clone(), cancellationToken: Ct);
+            Assert.True(await settings.DeleteAsync(vaultKey, Ct));
+        }
+
+        var vaultEntries = (await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.Settings }))
+            .Items.Where(static e => e.ObjectId == vaultKey).ToList();
+        Assert.Equal(3, vaultEntries.Count);
+        foreach (var item in vaultEntries)
+        {
+            Assert.Null(item.Details);
+            foreach (var leaked in new[] { "VAULT_SECRET_1", "VAULT_PIN_1", "VAULT_SCALAR_2", "nested", "blob" })
+            {
+                Assert.DoesNotContain(leaked, item.Summary, StringComparison.Ordinal);
+            }
+        }
+
+        // 4) 内容字段 fields.* 内置脱敏
+        await using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            using var secretVal = JsonDocument.Parse("\"CONTENT_MASTER_KEY_SECRET\"");
+            using var keywordsVal = JsonDocument.Parse("\"public-content-keywords\"");
+            var saved = await contents.SaveAsync(new ContentDraft("secret-note")
+            {
+                Title = "带敏感字段的内容",
+                Status = ContentStatus.Published,
+                Fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+                {
+                    ["master_key"] = secretVal.RootElement.Clone(),
+                    ["keywords"] = keywordsVal.RootElement.Clone(),
+                },
+            }, Ct);
+            Assert.False(saved.Vetoed);
+        }
+
+        var noteEntry = Assert.Single((await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.Content("secret-note") })).Items);
+        var noteText = noteEntry.Summary + "\n" + noteEntry.Details?.GetRawText();
+        Assert.DoesNotContain("CONTENT_MASTER_KEY_SECRET", noteText, StringComparison.Ordinal);
+        Assert.Contains("public-content-keywords", noteText, StringComparison.Ordinal);
+    }
+
+    private sealed class SensitiveSettingsTestPlugin : Plugin
+    {
+        public override void ConfigureServices(IServiceCollection services, PluginContext context)
+        {
+            services.AddAuditSensitiveSettingFields("acme.custom-mail", "legacyPin", "connections.*.dsn");
+            services.AddAuditSensitiveSettingFields("acme.custom-mail", "providers.*.authCode", "meta\\.v1.cipher");
+            services.AddAuditSensitiveSetting("acme.vault");
+        }
+
+        public override void Configure(IShellBuilder shell)
+        {
+            shell.ContentTypes.Add("secret-note", static type => type
+                .Label("保密便签")
+                .ItemLabel("保密便签")
+                .Fields(static f => f.Text("master_key", "主密钥").Text("keywords", "关键词")));
+        }
     }
 
     private static async Task<AuditPage> QueryAsync(TestSite site, AuditQuery query)

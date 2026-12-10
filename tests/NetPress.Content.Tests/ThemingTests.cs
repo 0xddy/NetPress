@@ -1,21 +1,33 @@
 using System.Collections.Concurrent;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Fluid;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using NetPress.Blocks;
 using NetPress.Data;
+using NetPress.Data.Entities;
+using NetPress.Data.Plugins;
+using NetPress.Data.Shells;
+using NetPress.Kernel.Packages;
+using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Modules.Posts;
 using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Samples.HelloHooks;
+using NetPress.Shells;
 using NetPress.Testing;
+using NetPress.Themes;
 using NetPress.Theming;
 using NetPress.Theming.Liquid;
+using NuGet.Versioning;
 
 namespace NetPress.Contents.Tests;
 
@@ -703,6 +715,242 @@ public sealed class ThemingTests
         Assert.Contains("<section class=\"not-found\">", (await site.SendAsync("/hello-world?as=404", Ct)).Body, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task 主题包安装替换并发安全模式与删除事务回滚()
+    {
+        FaultableDescriptorStore? faultableDescriptors = null;
+        FaultablePackageStore? faultablePackages = null;
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync(
+            [typeof(PostsPlugin), typeof(HelloHooksPlugin)],
+            configure: kernel => kernel.ConfigurePlugins(o => o.SyncPackages = true),
+            theme: "aurora",
+            themesPath: SiteFactory.ThemesPath,
+            install: true,
+            cancellationToken: Ct,
+            hostServices: services =>
+            {
+                services.AddSingleton<ShellDescriptorStore>();
+                services.AddSingleton<IShellDescriptorStore>(sp => faultableDescriptors = new FaultableDescriptorStore(sp.GetRequiredService<ShellDescriptorStore>()));
+                services.AddSingleton<PluginPackageStore>();
+                services.AddSingleton<IPluginPackageStore>(sp => faultablePackages = new FaultablePackageStore(sp.GetRequiredService<PluginPackageStore>()));
+            });
+
+        var installer = site.HostServices.GetRequiredService<IThemeInstaller>();
+        var themesCatalog = site.HostServices.GetRequiredService<IThemeCatalog>();
+        var hostLock = site.HostServices.GetRequiredService<SiteMutationLock>();
+        await faultableDescriptors!.SaveAsync(site.Shell.Descriptor, Ct);
+        Assert.Same(hostLock, site.HostServices.GetRequiredService<SiteMutationLock>());
+        Assert.NotNull(themesCatalog.Find("aurora"));
+
+        // —— 步骤 1：ThemeDataEraser 事务回滚 + cleanup-failed 保留包与数据 → 恢复后 retry 成功；随后验证 package-store 回滚与恢复 ——
+        const string txTheme = "tx-theme";
+        await using (var pkg = BuildThemePackageStream(txTheme, "1.0.0"))
+        {
+            var res = await installer.InstallAsync(pkg, cancellationToken: Ct);
+            Assert.True(res.Succeeded, string.Join("；", res.Errors.Select(static e => e.Message)));
+        }
+
+        var settingsKey = ThemeSettingsStore.KeyOf(txTheme);
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            db.Settings.Add(new SettingRecord { Key = settingsKey, Value = "{}" });
+            db.ThemeTemplates.Add(new ThemeTemplateRecord { ThemeId = txTheme, Path = "templates/index.liquid", Content = "custom" });
+            db.ThemeRegions.Add(new ThemeRegionRecord { ThemeId = txTheme, Region = "header", Body = "{}" });
+            await db.SaveChangesAsync(Ct);
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER tr_fail_theme_region_delete BEFORE DELETE ON theme_regions BEGIN SELECT RAISE(ABORT, 'simulated-region-delete-fail'); END;",
+                Ct);
+        }
+
+        var cleanupFailed = await installer.DeleteAsync(txTheme, deleteData: true, Ct);
+        Assert.False(cleanupFailed.Succeeded);
+        Assert.Equal("cleanup-failed", cleanupFailed.Code);
+        Assert.Contains(installer.Installed(), p => p.Id == txTheme);
+        Assert.Contains(await faultablePackages!.ListAsync(Ct), p => p.Id == txTheme);
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            Assert.True(await db.Settings.AnyAsync(s => s.Key == settingsKey, Ct));
+            Assert.True(await db.ThemeTemplates.AnyAsync(t => t.ThemeId == txTheme, Ct));
+            Assert.True(await db.ThemeRegions.AnyAsync(r => r.ThemeId == txTheme, Ct));
+            await db.Database.ExecuteSqlRawAsync("DROP TRIGGER tr_fail_theme_region_delete;", Ct);
+        }
+
+        faultablePackages.FailRemove = true;
+        var storeFailedAfterCleanup = await installer.DeleteAsync(txTheme, deleteData: true, Ct);
+        Assert.False(storeFailedAfterCleanup.Succeeded);
+        Assert.Equal("package-store", storeFailedAfterCleanup.Code);
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            Assert.False(await db.Settings.AnyAsync(s => s.Key == settingsKey, Ct));
+            Assert.False(await db.ThemeTemplates.AnyAsync(t => t.ThemeId == txTheme, Ct));
+            Assert.False(await db.ThemeRegions.AnyAsync(r => r.ThemeId == txTheme, Ct));
+        }
+
+        faultablePackages.FailRemove = false;
+        var retryDelete = await installer.DeleteAsync(txTheme, deleteData: false, Ct);
+        Assert.True(retryDelete.Succeeded, retryDelete.Message);
+        Assert.DoesNotContain(installer.Installed(), p => p.Id == txTheme);
+        Assert.DoesNotContain(await faultablePackages.ListAsync(Ct), p => p.Id == txTheme);
+
+        // —— 步骤 2：deleteData=false 共享存储删除失败时必须保留本地包 ——
+        const string localRetainedTheme = "retained-local";
+        await using (var pkg = BuildThemePackageStream(localRetainedTheme, "1.0.0"))
+        {
+            Assert.True((await installer.InstallAsync(pkg, cancellationToken: Ct)).Succeeded);
+        }
+
+        faultablePackages.FailRemove = true;
+        var packageOnlyFail = await installer.DeleteAsync(localRetainedTheme, deleteData: false, Ct);
+        Assert.False(packageOnlyFail.Succeeded);
+        Assert.Equal("package-store", packageOnlyFail.Code);
+        Assert.Contains(installer.Installed(), p => p.Id == localRetainedTheme);
+        faultablePackages.FailRemove = false;
+        Assert.True((await installer.DeleteAsync(localRetainedTheme, deleteData: false, Ct)).Succeeded);
+
+        // —— 步骤 3：仅存在于共享存储的孤立主题可被删除；descriptors.LoadAsync 失败返回 descriptor-store ——
+        const string orphanTheme = "store-orphan";
+        await using (var orphanPkg = BuildThemePackageStream(orphanTheme, "1.0.0"))
+        {
+            await faultablePackages.SaveAsync(new StoredPackageInfo(orphanTheme, "1.0.0", "01", "upload", null, null, DateTimeOffset.UnixEpoch, orphanPkg.Length), orphanPkg, Ct);
+        }
+
+        Assert.DoesNotContain(installer.Installed(), p => p.Id == orphanTheme);
+        Assert.Contains(await faultablePackages.ListAsync(Ct), p => p.Id == orphanTheme);
+
+        faultableDescriptors!.FailLoad = true;
+        var descError = await installer.DeleteAsync(orphanTheme, deleteData: false, Ct);
+        Assert.False(descError.Succeeded);
+        Assert.Equal("descriptor-store", descError.Code);
+        faultableDescriptors.FailLoad = false;
+
+        var orphanDeleted = await installer.DeleteAsync(orphanTheme, deleteData: false, Ct);
+        Assert.True(orphanDeleted.Succeeded, orphanDeleted.Message);
+        Assert.DoesNotContain(await faultablePackages.ListAsync(Ct), p => p.Id == orphanTheme);
+
+        // —— 步骤 4：Bundled 覆盖包的 deleteData=true 返回 other-versions-installed，deleteData=false 恢复 Bundled ——
+        await using (var auroraOverride = BuildThemePackageStream("aurora", "9.0.0"))
+        {
+            Assert.True((await installer.InstallAsync(auroraOverride, new ThemeInstallOptions { Replace = true }, Ct)).Succeeded);
+        }
+
+        await using (var scope = site.CreateScope())
+        {
+            var switched = await scope.ServiceProvider.GetRequiredService<ShellChanges>().ActivateThemeAsync("starter", Ct);
+            Assert.True(switched.Succeeded, switched.Message);
+        }
+
+        var themeDirectory = site.HostServices.GetRequiredService<ThemeDirectory>();
+        Assert.Equal(ThemeOrigin.Installed, themeDirectory.Find("aurora")?.Origin);
+        var bundledGuard = await installer.DeleteAsync("aurora", deleteData: true, Ct);
+        Assert.False(bundledGuard.Succeeded);
+        Assert.Equal("other-versions-installed", bundledGuard.Code);
+        var overrideRemoved = await installer.DeleteAsync("aurora", deleteData: false, Ct);
+        Assert.True(overrideRemoved.Succeeded, overrideRemoved.Message);
+        Assert.Equal(ThemeOrigin.Bundled, themeDirectory.Find("aurora")?.Origin);
+
+        // —— 步骤 5：ReplaceAsync 并发单胜者与目标身份变化拦截（replace-changed） ——
+        const string repTheme = "rep-theme";
+        await using (var pkg10 = BuildThemePackageStream(repTheme, "1.0.0"))
+        {
+            Assert.True((await installer.InstallAsync(pkg10, cancellationToken: Ct)).Succeeded);
+        }
+
+        ThemeInstallResult? pending1;
+        await using (var pkg20 = BuildThemePackageStream(repTheme, "2.0.0"))
+        {
+            pending1 = await installer.InstallAsync(pkg20, cancellationToken: Ct);
+        }
+
+        Assert.Equal(ThemeInstallOutcome.Exists, pending1.Outcome);
+        Assert.NotNull(pending1.PendingId);
+        var raceResults = await Task.WhenAll(
+            Task.Run(() => installer.ReplaceAsync(pending1.PendingId!, Ct), Ct),
+            Task.Run(() => installer.ReplaceAsync(pending1.PendingId!, Ct), Ct));
+        Assert.Single(raceResults, static r => r.Succeeded);
+        Assert.Single(raceResults, static r => !r.Succeeded && r.Errors.Any(static e => e.Code == "pending-expired"));
+
+        ThemeInstallResult? pending2;
+        await using (var pkg30 = BuildThemePackageStream(repTheme, "3.0.0"))
+        {
+            pending2 = await installer.InstallAsync(pkg30, cancellationToken: Ct);
+        }
+
+        Assert.NotNull(pending2.PendingId);
+        await using (var pkg21 = BuildThemePackageStream(repTheme, "2.1.0"))
+        {
+            Assert.True((await installer.InstallAsync(pkg21, new ThemeInstallOptions { Replace = true }, Ct)).Succeeded);
+        }
+
+        var replaceChanged = await installer.ReplaceAsync(pending2.PendingId!, Ct);
+        Assert.False(replaceChanged.Succeeded);
+        Assert.Contains(replaceChanged.Errors, static e => e.Code == "replace-changed");
+        Assert.True((await installer.DeleteAsync(repTheme, deleteData: false, Ct)).Succeeded);
+
+        // —— 步骤 6：SafeMode 下更新活跃主题必须保留持久化目标描述里的插件（不被 SafeMode 精简列表覆盖） ——
+        const string safeTheme = "safe-theme";
+        await using (var safe10 = BuildThemePackageStream(safeTheme, "1.0.0"))
+        {
+            Assert.True((await installer.InstallAsync(safe10, cancellationToken: Ct)).Succeeded);
+        }
+
+        await using (var scope = site.CreateScope())
+        {
+            var activated = await scope.ServiceProvider.GetRequiredService<ShellChanges>().ActivateThemeAsync(safeTheme, Ct);
+            Assert.True(activated.Succeeded, activated.Message);
+        }
+
+        var persistedBefore = await faultableDescriptors.LoadAsync(Ct);
+        Assert.NotNull(persistedBefore);
+        var helloId = site.Shell.Plugins.Single(static p => p.Instance is HelloHooksPlugin).Context.Id;
+        Assert.Contains(persistedBefore.Plugins, p => p.Id == helloId);
+
+        // 仅在内存 ShellHost 切入 SafeMode，不覆盖持久化描述，再安装 safe-theme 1.1.0
+        await site.ShellHost.BootAsync(
+            persistedBefore with
+            {
+                Version = persistedBefore.Version + 1,
+                Plugins = [new PluginRef("acme.missing-trigger-safemode", SemanticVersion.Parse("1.0.0"))],
+            },
+            Ct);
+        Assert.True(site.Shell.IsSafeMode);
+
+        await using (var safe11 = BuildThemePackageStream(safeTheme, "1.1.0"))
+        {
+            var safeUpgrade = await installer.InstallAsync(safe11, new ThemeInstallOptions { Replace = true }, Ct);
+            Assert.True(safeUpgrade.Succeeded, string.Join("；", safeUpgrade.Errors.Select(static e => e.Message)));
+        }
+
+        var persistedAfter = await faultableDescriptors.LoadAsync(Ct);
+        Assert.NotNull(persistedAfter);
+        Assert.Equal(persistedBefore.Version + 1, persistedAfter.Version);
+        Assert.Contains(persistedAfter.Plugins, p => p.Id == helloId);
+        Assert.Equal("1.1.0", installer.Installed().Single(p => p.Id == safeTheme).Version);
+    }
+
+    private static MemoryStream BuildThemePackageStream(string id, string version, string? parent = null)
+    {
+        var buffer = new MemoryStream();
+        var parentJson = parent is null ? "" : $$""", "parent": "{{parent}}" """;
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            Write("theme.json", $$"""{"id":"{{id}}","name":"{{id}}","version":"{{version}}"{{parentJson}}}""");
+            Write("templates/index.liquid", "<p>{{id}}</p>");
+
+            void Write(string path, string content)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(path).Open());
+                writer.Write(content);
+            }
+        }
+
+        buffer.Position = 0;
+        return buffer;
+    }
+
     private static async Task SeedAsync(TestSite site, string siteName)
     {
         await site.HostServices.GetRequiredService<SiteStore>().SaveAsync(siteName, "https://example.test/", "zh-CN", "Asia/Shanghai", cancellationToken: Ct);
@@ -767,6 +1015,55 @@ public sealed class ThemingTests
         public string ConnectionString { get; } = "Host=db;Password=SECRET";
 
         public override string ToString() => ConnectionString;
+    }
+
+    private sealed class FaultableDescriptorStore(IShellDescriptorStore inner) : IShellDescriptorStore
+    {
+        public bool FailLoad { get; set; }
+
+        public Task<ShellDescriptor?> LoadAsync(CancellationToken cancellationToken = default) =>
+            FailLoad ? throw new IOException("模拟描述读取失败") : inner.LoadAsync(cancellationToken);
+
+        public Task<long?> GetVersionAsync(CancellationToken cancellationToken = default) =>
+            FailLoad ? throw new IOException("模拟描述版本读取失败") : inner.GetVersionAsync(cancellationToken);
+
+        public Task SaveAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
+            inner.SaveAsync(descriptor, cancellationToken);
+    }
+
+    private sealed class FaultablePackageStore(PluginPackageStore inner) : IPluginPackageStore, IPluginPackageSyncHistory, IThemePackageSyncHistory
+    {
+        public bool FailRemove { get; set; }
+
+        public Task<IReadOnlyList<StoredPackageInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+            inner.ListAsync(cancellationToken);
+
+        public Task<Stream?> OpenAsync(string pluginId, string version, CancellationToken cancellationToken = default) =>
+            inner.OpenAsync(pluginId, version, cancellationToken);
+
+        public Task SaveAsync(StoredPackageInfo info, Stream content, CancellationToken cancellationToken = default) =>
+            inner.SaveAsync(info, content, cancellationToken);
+
+        public Task<bool> RemoveAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) =>
+            FailRemove ? throw new IOException("模拟共享存储移除失败") : inner.RemoveAsync(pluginId, version, cancellationToken);
+
+        Task<Guid?> IPluginPackageSyncHistory.ObservePluginAsync(string pluginId, string version, string sha256, CancellationToken cancellationToken) =>
+            ((IPluginPackageSyncHistory)inner).ObservePluginAsync(pluginId, version, sha256, cancellationToken);
+
+        Task<bool> IPluginPackageSyncHistory.WasPluginRemovedAsync(string pluginId, string version, Guid generation, CancellationToken cancellationToken) =>
+            ((IPluginPackageSyncHistory)inner).WasPluginRemovedAsync(pluginId, version, generation, cancellationToken);
+
+        public Task<string?> GetPluginGenerationTokenAsync(CancellationToken cancellationToken = default) =>
+            inner.GetPluginGenerationTokenAsync(cancellationToken);
+
+        Task<Guid?> IThemePackageSyncHistory.ObserveAsync(string themeId, string sha256, CancellationToken cancellationToken) =>
+            ((IThemePackageSyncHistory)inner).ObserveAsync(themeId, sha256, cancellationToken);
+
+        Task<bool> IThemePackageSyncHistory.WasRemovedAsync(string themeId, Guid generation, CancellationToken cancellationToken) =>
+            ((IThemePackageSyncHistory)inner).WasRemovedAsync(themeId, generation, cancellationToken);
+
+        public Task<string?> GetThemeGenerationTokenAsync(CancellationToken cancellationToken = default) =>
+            inner.GetThemeGenerationTokenAsync(cancellationToken);
     }
 }
 

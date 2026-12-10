@@ -3,6 +3,7 @@ using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
 using NetPress.Shells;
+using NetPress.Themes;
 using NuGet.Versioning;
 
 namespace NetPress.Cli.Commands;
@@ -37,39 +38,57 @@ internal static class PluginCommands
         return plugin;
     }
 
-    /// <summary>启用插件：把它写进站点描述，构建候选 Shell 校验后保存。<c>plugin enable</c> 与 <c>plugin install --enable</c> 共用。</summary>
+    /// <summary>启用插件：持站点写锁定向同步后写进站点描述，构建候选 Shell 校验后保存。<c>plugin enable</c> 与 <c>plugin install --enable</c> 共用。</summary>
     /// <param name="runtime">运行时。</param>
     /// <param name="pluginId">插件 ID。</param>
     /// <param name="version">要启用的版本；空为目录里的第一个（开发目录优先）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>退出码。</returns>
-    public static async Task<int> EnableAsync(CliRuntime runtime, string pluginId, SemanticVersion? version, CancellationToken cancellationToken)
+    public static Task<int> EnableAsync(CliRuntime runtime, string pluginId, SemanticVersion? version, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(runtime);
-        await runtime.Catalog.RefreshAsync(cancellationToken);
-        var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
-        if (descriptor.Plugins.Any(p => p.Id == pluginId))
-        {
-            await runtime.Output.WriteLineAsync($"插件 {pluginId} 已经是启用状态。");
-            return CliApp.Ok;
-        }
+        return runtime.MutationLock.ExecuteAsync(
+            "cli-plugin-enable",
+            async (lease, ct) =>
+            {
+                var sync = await runtime.SyncPluginsLockedAsync(lease, [pluginId], ct);
+                if (!sync.Succeeded)
+                {
+                    await runtime.Error.WriteLineAsync(sync.Error ?? $"同步插件 {pluginId} 失败。");
+                    return CliApp.Failed;
+                }
 
-        var candidates = runtime.Catalog.Find(pluginId);
-        if (candidates.Count == 0)
-        {
-            await runtime.Error.WriteLineAsync($"插件 {pluginId} 不在目录中（内置模块、随附插件、已安装的包 Plugins:InstallDirectory 与 Plugins:DevPaths）。");
-            return CliApp.Failed;
-        }
+                await runtime.Catalog.RefreshAsync(ct);
+                var (descriptor, _) = await runtime.CurrentDescriptorAsync(ct);
+                if (descriptor.Plugins.Any(p => p.Id == pluginId))
+                {
+                    await runtime.Output.WriteLineAsync($"插件 {pluginId} 已经是启用状态。");
+                    return CliApp.Ok;
+                }
 
-        if (version is not null && !candidates.Any(c => c.Version == version))
-        {
-            await runtime.Error.WriteLineAsync($"插件 {pluginId} 没有 {version.ToNormalizedString()} 这个版本（目录里有 {string.Join("、", candidates.Select(static c => c.Version.ToNormalizedString()))}）。");
-            return CliApp.Failed;
-        }
+                var candidates = runtime.Catalog.Find(pluginId);
+                if (sync.RemovedIds.Contains(pluginId))
+                {
+                    candidates = [.. candidates.Where(static d => d.Origin != PluginOrigin.Installed)];
+                }
 
-        var plugins = descriptor.Plugins.ToList();
-        plugins.Add(new PluginRef(pluginId, version ?? candidates[0].Version));
-        return await SaveAsync(runtime, descriptor, plugins, $"已启用 {pluginId}", cancellationToken);
+                if (candidates.Count == 0)
+                {
+                    await runtime.Error.WriteLineAsync($"插件 {pluginId} 不在目录中（内置模块、随附插件、已安装的包 Plugins:InstallDirectory 与 Plugins:DevPaths）。");
+                    return CliApp.Failed;
+                }
+
+                if (version is not null && !candidates.Any(c => c.Version == version))
+                {
+                    await runtime.Error.WriteLineAsync($"插件 {pluginId} 没有 {version.ToNormalizedString()} 这个版本（目录里有 {string.Join("、", candidates.Select(static c => c.Version.ToNormalizedString()))}）。");
+                    return CliApp.Failed;
+                }
+
+                var plugins = descriptor.Plugins.ToList();
+                plugins.Add(new PluginRef(pluginId, version ?? candidates[0].Version));
+                return await SaveAsync(runtime, descriptor, plugins, $"已启用 {pluginId}", ct);
+            },
+            cancellationToken);
     }
 
     private static Command List(CommandContext context)
@@ -137,43 +156,64 @@ internal static class PluginCommands
     /// 停用插件：依赖它的已启用插件要么一并停用，要么拒绝（否则下次构建会在 Resolve 步失败）；
     /// 当前主题链（<c>requires.plugins</c>）要的插件不能停用（一并停用的依赖者也算），同后台与 REST。
     /// </summary>
-    private static async Task<int> DisableAsync(CliRuntime runtime, string pluginId, bool withDependents, CancellationToken cancellationToken)
-    {
-        await runtime.Catalog.RefreshAsync(cancellationToken);
-        var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
-        var plugins = descriptor.Plugins.ToList();
-        if (!plugins.Any(p => p.Id == pluginId))
-        {
-            await runtime.Output.WriteLineAsync($"插件 {pluginId} 本来就没有启用。");
-            return CliApp.Ok;
-        }
-
-        var dependents = PluginDependents.Of(runtime.Catalog, descriptor, pluginId);
-        if (descriptor.Theme is { Length: > 0 } activeTheme)
-        {
-            var required = ThemeRequirementResolver.RequiredPluginsOf(activeTheme, runtime.Themes);
-            foreach (var removing in withDependents ? [pluginId, .. dependents] : new List<string> { pluginId })
+    private static Task<int> DisableAsync(CliRuntime runtime, string pluginId, bool withDependents, CancellationToken cancellationToken) =>
+        runtime.MutationLock.ExecuteAsync(
+            "cli-plugin-disable",
+            async (lease, ct) =>
             {
-                if (required.TryGetValue(removing, out var declaredBy))
+                var (descriptor, _) = await runtime.CurrentDescriptorAsync(ct);
+                if (!descriptor.Plugins.Any(p => p.Id == pluginId))
                 {
-                    var declaring = string.IsNullOrWhiteSpace(declaredBy.Name) ? declaredBy.Id : declaredBy.Name;
-                    var by = declaredBy.Id == activeTheme ? $"当前主题「{declaring}」" : $"当前主题 {activeTheme} 的父主题「{declaring}」";
-                    await runtime.Error.WriteLineAsync($"{by}需要插件 {removing}，切换到别的主题（theme use）之前不能停用它");
+                    await runtime.Output.WriteLineAsync($"插件 {pluginId} 本来就没有启用。");
+                    return CliApp.Ok;
+                }
+
+                if (descriptor.Theme is { Length: > 0 } currentTheme)
+                {
+                    var chainSync = await runtime.SyncThemeChainLockedAsync(lease, currentTheme, ct);
+                    if (!chainSync.Succeeded)
+                    {
+                        await runtime.Error.WriteLineAsync(chainSync.Error ?? $"同步当前主题 {currentTheme} 失败。");
+                        return CliApp.Failed;
+                    }
+                }
+
+                await runtime.Catalog.RefreshAsync(ct);
+                (descriptor, _) = await runtime.CurrentDescriptorAsync(ct);
+                var plugins = descriptor.Plugins.ToList();
+                if (!plugins.Any(p => p.Id == pluginId))
+                {
+                    await runtime.Output.WriteLineAsync($"插件 {pluginId} 本来就没有启用。");
+                    return CliApp.Ok;
+                }
+
+                var dependents = PluginDependents.Of(runtime.Catalog, descriptor, pluginId);
+                if (descriptor.Theme is { Length: > 0 } activeTheme)
+                {
+                    var required = ThemeRequirementResolver.RequiredPluginsOf(activeTheme, runtime.Themes);
+                    foreach (var removing in withDependents ? [pluginId, .. dependents] : new List<string> { pluginId })
+                    {
+                        if (required.TryGetValue(removing, out var declaredBy))
+                        {
+                            var declaring = string.IsNullOrWhiteSpace(declaredBy.Name) ? declaredBy.Id : declaredBy.Name;
+                            var by = declaredBy.Id == activeTheme ? $"当前主题「{declaring}」" : $"当前主题 {activeTheme} 的父主题「{declaring}」";
+                            await runtime.Error.WriteLineAsync($"{by}需要插件 {removing}，切换到别的主题（theme use）之前不能停用它");
+                            return CliApp.Failed;
+                        }
+                    }
+                }
+
+                if (dependents.Count > 0 && !withDependents)
+                {
+                    await runtime.Error.WriteLineAsync($"停用 {pluginId} 会让依赖它的插件启动失败：{string.Join("、", dependents)}；加 --with-dependents 一并停用");
                     return CliApp.Failed;
                 }
-            }
-        }
 
-        if (dependents.Count > 0 && !withDependents)
-        {
-            await runtime.Error.WriteLineAsync($"停用 {pluginId} 会让依赖它的插件启动失败：{string.Join("、", dependents)}；加 --with-dependents 一并停用");
-            return CliApp.Failed;
-        }
-
-        _ = plugins.RemoveAll(p => p.Id == pluginId || dependents.Contains(p.Id, StringComparer.Ordinal));
-        var also = dependents.Count > 0 ? $"，一并停用 {string.Join("、", dependents)}" : "";
-        return await SaveAsync(runtime, descriptor, plugins, $"已停用 {pluginId}{also}", cancellationToken);
-    }
+                _ = plugins.RemoveAll(p => p.Id == pluginId || dependents.Contains(p.Id, StringComparer.Ordinal));
+                var also = dependents.Count > 0 ? $"，一并停用 {string.Join("、", dependents)}" : "";
+                return await SaveAsync(runtime, descriptor, plugins, $"已停用 {pluginId}{also}", ct);
+            },
+            cancellationToken);
 
     /// <summary>写新描述：先构建候选 Shell 校验，成功后落库并报告。</summary>
     /// <param name="runtime">运行时。</param>
@@ -228,51 +268,102 @@ internal static class ThemeCommands
     /// <param name="themeId">主题 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>退出码。</returns>
-    public static async Task<int> UseAsync(CliRuntime runtime, string themeId, CancellationToken cancellationToken)
+    public static Task<int> UseAsync(CliRuntime runtime, string themeId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(runtime);
-        if (runtime.Themes.Find(themeId) is not { } theme)
-        {
-            var install = runtime.Themes.InstallRoot is { } installRoot ? $"，安装目录 {installRoot}" : "";
-            await runtime.Error.WriteLineAsync($"主题 {themeId} 不存在（主题目录 {runtime.Themes.Root}{install}）。");
-            return CliApp.Failed;
-        }
-
-        await runtime.Catalog.RefreshAsync(cancellationToken);
-        var (descriptor, _) = await runtime.CurrentDescriptorAsync(cancellationToken);
-        var resolution = ThemeRequirementResolver.Resolve(descriptor, themeId, runtime.Themes, runtime.Catalog);
-        if (descriptor.Theme == themeId && (!resolution.Satisfied || resolution.AutoEnabled.Count == 0))
-        {
-            await runtime.Output.WriteLineAsync($"当前主题已经是 {themeId}。");
-            return CliApp.Ok;
-        }
-
-        var name = string.IsNullOrWhiteSpace(theme.Manifest.Name) ? themeId : theme.Manifest.Name;
-        if (!resolution.Satisfied)
-        {
-            await runtime.Error.WriteLineAsync($"无法启用主题「{name}」：");
-            foreach (var missing in resolution.Missing)
+        return runtime.MutationLock.ExecuteAsync(
+            "cli-theme-use",
+            async (lease, ct) =>
             {
-                await runtime.Error.WriteLineAsync($"  [{missing.Code}] {missing.Message}");
-            }
+                var themeSync = await runtime.SyncThemeChainLockedAsync(lease, themeId, ct);
+                if (!themeSync.Succeeded)
+                {
+                    await runtime.Error.WriteLineAsync(themeSync.Error ?? $"同步主题 {themeId} 失败。");
+                    return CliApp.Failed;
+                }
 
-            await runtime.Error.WriteLineAsync("站点描述未改动。");
-            return CliApp.Failed;
-        }
+                IThemeCatalog effectiveThemes = themeSync.RemovedIds.Count == 0
+                    ? runtime.Themes
+                    : new CliFilteringThemeCatalog(runtime.Themes, themeSync.RemovedIds);
+                var themeManifest = effectiveThemes.Find(themeId);
+                if (themeManifest is null)
+                {
+                    var install = runtime.Themes.InstallRoot is { } installRoot ? $"，安装目录 {installRoot}" : "";
+                    await runtime.Error.WriteLineAsync($"主题 {themeId} 不存在（主题目录 {runtime.Themes.Root}{install}）。");
+                    return CliApp.Failed;
+                }
 
-        var next = resolution.Next;
-        if (!await runtime.ApplyAsync(next, cancellationToken))
-        {
-            return CliApp.Failed;
-        }
+                var requiredPlugins = ThemeRequirementResolver.RequiredPluginsOf(themeId, effectiveThemes).Keys.ToArray();
+                var pluginSync = await runtime.SyncPluginsLockedAsync(lease, requiredPlugins, ct);
+                if (!pluginSync.Succeeded)
+                {
+                    await runtime.Error.WriteLineAsync(pluginSync.Error ?? "同步主题所需插件失败。");
+                    return CliApp.Failed;
+                }
 
-        await runtime.Output.WriteLineAsync($"已切换到主题 {themeId}；{DescriptorTools.Summarize(next)}。");
-        if (resolution.AutoEnabled.Count > 0)
-        {
-            await runtime.Output.WriteLineAsync($"已一并启用主题「{name}」所需的插件：{string.Join("、", resolution.AutoEnabled.Select(static p => p.Id))}。");
-        }
+                await runtime.Catalog.RefreshAsync(ct);
+                var (descriptor, _) = await runtime.CurrentDescriptorAsync(ct);
+                IPluginCatalog effectiveCatalog = pluginSync.RemovedIds.Count == 0
+                    ? runtime.Catalog
+                    : new CliFilteringPluginCatalog(runtime.Catalog, pluginSync.RemovedIds);
 
-        return CliApp.Ok;
+                var resolution = ThemeRequirementResolver.Resolve(descriptor, themeId, effectiveThemes, effectiveCatalog);
+                if (descriptor.Theme == themeId && (!resolution.Satisfied || resolution.AutoEnabled.Count == 0))
+                {
+                    await runtime.Output.WriteLineAsync($"当前主题已经是 {themeId}。");
+                    return CliApp.Ok;
+                }
+
+                var name = string.IsNullOrWhiteSpace(themeManifest.Name) ? themeId : themeManifest.Name;
+                if (!resolution.Satisfied)
+                {
+                    await runtime.Error.WriteLineAsync($"无法启用主题「{name}」：");
+                    foreach (var missing in resolution.Missing)
+                    {
+                        await runtime.Error.WriteLineAsync($"  [{missing.Code}] {missing.Message}");
+                    }
+
+                    await runtime.Error.WriteLineAsync("站点描述未改动。");
+                    return CliApp.Failed;
+                }
+
+                var next = resolution.Next;
+                if (!await runtime.ApplyAsync(next, ct))
+                {
+                    return CliApp.Failed;
+                }
+
+                await runtime.Output.WriteLineAsync($"已切换到主题 {themeId}；{DescriptorTools.Summarize(next)}。");
+                if (resolution.AutoEnabled.Count > 0)
+                {
+                    await runtime.Output.WriteLineAsync($"已一并启用主题「{name}」所需的插件：{string.Join("、", resolution.AutoEnabled.Select(static p => p.Id))}。");
+                }
+
+                return CliApp.Ok;
+            },
+            cancellationToken);
+    }
+
+    private sealed class CliFilteringThemeCatalog(IThemeCatalog inner, HashSet<string> removedIds) : IThemeCatalog
+    {
+        public IReadOnlyList<ThemeManifest> List() =>
+            [.. inner.List().Where(m => !removedIds.Contains(m.Id))];
+
+        public ThemeManifest? Find(string id) =>
+            removedIds.Contains(id) ? null : inner.Find(id);
+    }
+
+    private sealed class CliFilteringPluginCatalog(IPluginCatalog inner, HashSet<string> removedInstalledIds) : IPluginCatalog
+    {
+        public IReadOnlyList<PluginDescriptor> Plugins =>
+            [.. inner.Plugins.Where(d => d.Origin != PluginOrigin.Installed || !removedInstalledIds.Contains(d.Id))];
+
+        public IReadOnlyList<PluginDiscoveryProblem> Problems => inner.Problems;
+
+        public Task RefreshAsync(CancellationToken cancellationToken = default) => inner.RefreshAsync(cancellationToken);
+
+        public IReadOnlyList<PluginDescriptor> Find(string id) =>
+            [.. inner.Find(id).Where(d => d.Origin != PluginOrigin.Installed || !removedInstalledIds.Contains(d.Id))];
     }
 
     private static Command List(CommandContext context)

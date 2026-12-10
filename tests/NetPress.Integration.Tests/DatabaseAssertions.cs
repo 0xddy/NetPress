@@ -1,7 +1,10 @@
 using System.Data.Common;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -411,6 +414,7 @@ internal static class DatabaseAssertions
         await 插件模型公开修订声明与双向升级(provider, connectionString, db, publicRevision, secondReader, cancellationToken);
         await 反垃圾三库迁移并发信誉与叶节点安全删除(site, publicRevision, cancellationToken);
         await 邮件插件三库迁移日志与零缓存失效(site, publicRevision, cancellationToken);
+        await 动态可回收插件迁移与跨库唯一键及只读拒迁(provider, connectionString, cancellationToken);
     }
 
     private static async Task 邮件插件三库迁移日志与零缓存失效(
@@ -1646,5 +1650,310 @@ internal static class DatabaseAssertions
 
             await verifyReleaseDb.Terms.Where(t => batchTaxonomies.Contains(t.Taxonomy)).ExecuteDeleteAsync(cancellationToken);
         }
+    }
+
+    private static async Task 动态可回收插件迁移与跨库唯一键及只读拒迁(
+        IDatabaseProvider provider,
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var pluginId = $"acme.dynmig{suffix}";
+        var tableName = $"acme_dynmig{suffix}_items";
+        var historyTable = PluginDbContext.MigrationsHistoryTableOf(pluginId);
+        var assemblyName = $"Acme.DynamicMigrate.{suffix}";
+        var root = Path.Combine(Path.GetTempPath(), "netpress-tests", $"dynmig-{suffix}");
+        var installRoot = Path.Combine(root, "plugins");
+        var packageDir = Path.Combine(installRoot, pluginId, "1.0.0");
+        var shadowDir = Path.Combine(root, "shadow");
+        Directory.CreateDirectory(packageDir);
+
+        try
+        {
+            var source = $$"""
+                using System;
+                using Microsoft.EntityFrameworkCore;
+                using Microsoft.EntityFrameworkCore.Infrastructure;
+                using Microsoft.EntityFrameworkCore.Migrations;
+                using Microsoft.Extensions.DependencyInjection;
+                using NetPress;
+                using NetPress.Data;
+                using NetPress.Plugins;
+
+                [assembly: PluginEntry(typeof(Acme.DynamicMigrate.DynamicMigratePlugin))]
+
+                namespace Acme.DynamicMigrate;
+
+                public sealed class DynamicItem
+                {
+                    public long Id { get; set; }
+                    public string? Code { get; set; }
+                }
+
+                public sealed class DynamicMigrateDbContext(DbContextOptions<DynamicMigrateDbContext> options)
+                    : PluginDbContext(options)
+                {
+                    public DbSet<DynamicItem> Items => Set<DynamicItem>();
+
+                    protected override void OnModelCreating(ModelBuilder modelBuilder)
+                    {
+                        base.OnModelCreating(modelBuilder);
+                        var entity = modelBuilder.Entity<DynamicItem>();
+                        entity.ToTable("items");
+                        entity.HasKey(static x => x.Id);
+                        entity.Property(static x => x.Code).HasMaxLength(64).IsRequired(false);
+                        entity.HasIndex(static x => x.Code).IsUnique();
+                        ApplyConventions(modelBuilder);
+                    }
+                }
+
+                public sealed class DynamicReadOnlyDbContext(DbContextOptions<DynamicReadOnlyDbContext> options)
+                    : PluginDbContext(options)
+                {
+                    public DbSet<DynamicItem> Items => Set<DynamicItem>();
+
+                    protected override void OnModelCreating(ModelBuilder modelBuilder)
+                    {
+                        base.OnModelCreating(modelBuilder);
+                        var entity = modelBuilder.Entity<DynamicItem>();
+                        entity.ToTable("items");
+                        entity.HasKey(static x => x.Id);
+                        entity.Property(static x => x.Code).HasMaxLength(64).IsRequired(false);
+                        ApplyConventions(modelBuilder);
+                    }
+                }
+
+                [DbContext(typeof(DynamicMigrateDbContext))]
+                [Migration("20261208000000_Initial")]
+                public sealed class Initial : Migration
+                {
+                    private const string TableName = "{{tableName}}";
+
+                    protected override void Up(MigrationBuilder migrationBuilder)
+                    {
+                        migrationBuilder.CreateTable(
+                            name: TableName,
+                            columns: table => new
+                            {
+                                id = table.Column<long>(nullable: false),
+                                code = table.Column<string>(maxLength: 64, nullable: false),
+                            },
+                            constraints: table => table.PrimaryKey("pk_" + TableName, x => x.id));
+                        migrationBuilder.AddIdentity(TableName, "id");
+                        migrationBuilder.CreateIndex("ux_" + TableName + "_code", TableName, "code", unique: true);
+                    }
+
+                    protected override void Down(MigrationBuilder migrationBuilder)
+                    {
+                        migrationBuilder.DropTable(TableName);
+                    }
+                }
+
+                public sealed class DynamicMigratePlugin : Plugin
+                {
+                    public override void ConfigureServices(IServiceCollection services, PluginContext context)
+                    {
+                        services.AddPluginDbContext<DynamicMigrateDbContext>(context);
+                        services.AddPluginReadOnlyDbContext<DynamicReadOnlyDbContext>(context);
+                    }
+                }
+                """;
+
+            var referencePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var tpa = (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string ?? string.Empty)
+                .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var path in tpa)
+            {
+                referencePaths[Path.GetFileName(path)] = path;
+            }
+            foreach (var asm in new[]
+            {
+                typeof(Plugin).Assembly,
+                typeof(PluginDbContext).Assembly,
+                typeof(DbContext).Assembly,
+                typeof(Migration).Assembly,
+                typeof(RelationalDatabaseFacadeExtensions).Assembly,
+            })
+            {
+                referencePaths.TryAdd(Path.GetFileName(asm.Location), asm.Location);
+            }
+            var references = referencePaths.Values.Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToArray();
+
+            var compilation = CSharpCompilation.Create(
+                assemblyName,
+                [CSharpSyntaxTree.ParseText(source, cancellationToken: cancellationToken)],
+                references,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            using (var buffer = new MemoryStream())
+            {
+                var emit = compilation.Emit(buffer, cancellationToken: cancellationToken);
+                Assert.True(emit.Success, string.Join(Environment.NewLine, emit.Diagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error)));
+                File.WriteAllBytes(Path.Combine(packageDir, assemblyName + ".dll"), buffer.ToArray());
+            }
+
+            File.WriteAllText(
+                Path.Combine(packageDir, "plugin.json"),
+                $$"""
+                {
+                  "id": "{{pluginId}}",
+                  "name": "Dynamic Migrate Probe",
+                  "version": "1.0.0",
+                  "assembly": "{{assemblyName}}.dll"
+                }
+                """);
+
+            await using var fixture = new ShellFixture();
+            await using var site = await fixture.CreateSiteAsync(
+                plugins: [typeof(PostsPlugin)],
+                configure: kernel => kernel.ConfigurePlugins(options =>
+                {
+                    options.InstallDirectory = installRoot;
+                    options.ShadowCopyDirectory = shadowDir;
+                }),
+                hostServices: services => services
+                    .AddNetPressData(provider, connectionString)
+                    .AddNetPressLocalization()
+                    .AddNetPressContent()
+                    .AddNetPressRouting()
+                    .AddNetPressTheming()
+                    .AddNetPressBlocks()
+                    .AddNetPressIdentity()
+                    .AddNetPressJobs()
+                    .AddNetPressMail()
+                    .AddNetPressMedia()
+                    .AddNetPressApi(),
+                cancellationToken: cancellationToken);
+
+            await EnableExerciseAndDisableDynamicPluginAsync(site, pluginId, tableName, historyTable, cancellationToken);
+            await Task.Yield();
+
+            var loader = site.HostServices.GetRequiredService<PluginLoader>();
+            var expectedContextName = $"plugin:{pluginId}@1.0.0";
+            Assert.Contains(loader.Diagnostics().Unloaded, info => info.Name == expectedContextName);
+
+            var alive = true;
+            for (var round = 0; round < 10 && alive; round++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                alive = loader.Diagnostics().Unloaded.Any(info => info.Name == expectedContextName && info.IsAlive);
+            }
+
+            Assert.False(alive, "动态迁移插件的可回收加载上下文在 10 轮 GC 后仍未释放。");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                try
+                {
+                    Directory.Delete(root, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task EnableExerciseAndDisableDynamicPluginAsync(
+        TestSite site,
+        string pluginId,
+        string tableName,
+        string historyTable,
+        CancellationToken cancellationToken)
+    {
+        await site.Catalog.RefreshAsync(cancellationToken);
+        var descriptor = Assert.Single(site.Catalog.Find(pluginId), static d => d.Origin == PluginOrigin.Installed);
+
+        var enabled = await site.ShellHost.ReloadAsync(
+            site.Shell.Descriptor with
+            {
+                Version = site.Shell.Descriptor.Version + 1,
+                Plugins = [.. site.Shell.Descriptor.Plugins, new PluginRef(pluginId, descriptor.Version)],
+            },
+            cancellationToken);
+        Assert.True(enabled.Succeeded, enabled.Error?.Message);
+        if (enabled.Retirement is not null)
+        {
+            await enabled.Retirement.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+        }
+
+        await ExerciseDynamicPluginAsync(site, pluginId, tableName, historyTable, cancellationToken);
+
+        var disabled = await site.ReloadAsync([typeof(PostsPlugin)], cancellationToken);
+        Assert.True(disabled.Succeeded, disabled.Error?.Message);
+        if (disabled.Retirement is not null)
+        {
+            await disabled.Retirement.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task ExerciseDynamicPluginAsync(
+        TestSite site,
+        string pluginId,
+        string tableName,
+        string historyTable,
+        CancellationToken cancellationToken)
+    {
+        var loaded = Assert.Single(site.Shell.Plugins, p => p.Context.Id == pluginId);
+        Assert.True(loaded.Loaded.IsCollectible);
+
+        var pluginAssembly = loaded.Loaded.Assembly;
+        var dbType = pluginAssembly.GetType("Acme.DynamicMigrate.DynamicMigrateDbContext", throwOnError: true)!;
+        var readOnlyType = pluginAssembly.GetType("Acme.DynamicMigrate.DynamicReadOnlyDbContext", throwOnError: true)!;
+        var itemType = pluginAssembly.GetType("Acme.DynamicMigrate.DynamicItem", throwOnError: true)!;
+        var codeProperty = itemType.GetProperty("Code")!;
+
+        await using var scope = site.CreateScope();
+        var db = (PluginDbContext)scope.ServiceProvider.GetRequiredService(dbType);
+        Assert.True(ReferenceEquals(pluginAssembly, db.GetService<IMigrationsAssembly>().Assembly));
+        Assert.Contains("20261208000000_Initial", await db.Database.GetAppliedMigrationsAsync(cancellationToken));
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
+
+        var first = Activator.CreateInstance(itemType)!;
+        codeProperty.SetValue(first, "alpha");
+        db.Add(first);
+        await db.SaveChangesAsync(cancellationToken);
+
+#pragma warning disable EF1002 // 测试表名仅由受控 GUID 前缀构成。
+        var codes = await db.Database.SqlQueryRaw<string>($"SELECT code AS Value FROM {tableName}").ToArrayAsync(cancellationToken);
+        Assert.Equal(["alpha"], codes);
+
+        var pluginDb = scope.ServiceProvider.GetRequiredService<IPluginDatabase>();
+        Assert.Throws<ArgumentNullException>(() => pluginDb.IsUniqueViolation((DbUpdateException)null!));
+        Assert.Throws<ArgumentNullException>(() => pluginDb.IsUniqueViolation((DbException)null!));
+
+        var duplicate = Activator.CreateInstance(itemType)!;
+        codeProperty.SetValue(duplicate, "alpha");
+        db.Add(duplicate);
+        var efDuplicate = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(cancellationToken));
+        Assert.True(pluginDb.IsUniqueViolation(efDuplicate));
+        db.ChangeTracker.Clear();
+
+        var sqlDuplicate = await Assert.ThrowsAnyAsync<DbException>(() =>
+            db.Database.ExecuteSqlRawAsync($"INSERT INTO {tableName} (code) VALUES ('alpha')", cancellationToken));
+        Assert.True(pluginDb.IsUniqueViolation(sqlDuplicate));
+
+        var nonUnique = Activator.CreateInstance(itemType)!;
+        codeProperty.SetValue(nonUnique, null);
+        db.Add(nonUnique);
+        var efNonUnique = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(cancellationToken));
+        Assert.False(pluginDb.IsUniqueViolation(efNonUnique));
+        db.ChangeTracker.Clear();
+
+        var sqlNonUnique = await Assert.ThrowsAnyAsync<DbException>(() =>
+            db.Database.ExecuteSqlRawAsync($"INSERT INTO {tableName} (code) VALUES (NULL)", cancellationToken));
+        Assert.False(pluginDb.IsUniqueViolation(sqlNonUnique));
+
+        var readOnlyDb = (PluginDbContext)scope.ServiceProvider.GetRequiredService(readOnlyType);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => readOnlyDb.Database.MigrateAsync(cancellationToken));
+
+        await db.Database.ExecuteSqlRawAsync($"DROP TABLE IF EXISTS {tableName}", cancellationToken);
+        await db.Database.ExecuteSqlRawAsync($"DROP TABLE IF EXISTS {historyTable}", cancellationToken);
+#pragma warning restore EF1002
     }
 }

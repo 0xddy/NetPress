@@ -35,7 +35,7 @@ internal static partial class ThemingLog
     [LoggerMessage(EventId = 537, Level = LogLevel.Information, Message = "主题 {Theme} 有新版本 {Latest}（当前 {Current}，来源 {Source}）")]
     public static partial void ThemeUpdateAvailable(ILogger logger, string theme, NuGet.Versioning.SemanticVersion current, NuGet.Versioning.SemanticVersion latest, string source);
 
-    [LoggerMessage(EventId = 538, Level = LogLevel.Warning, Message = "删除主题 {Theme} 的数据失败：{Message}")]
+    [LoggerMessage(EventId = 538, Level = LogLevel.Error, Message = "删除主题 {Theme} 的数据失败：{Message}")]
     public static partial void ThemeEraseFailed(ILogger logger, string theme, string message);
 
     [LoggerMessage(EventId = 539, Level = LogLevel.Error, Message = "主题 {Theme} 的 current 指针换不回 {Previous}（{Message}）：仍指着构建失败的新版本，共享存储已换回旧包，同步或手工改指针后才恢复")]

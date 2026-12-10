@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,8 +12,18 @@ public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCac
     private static readonly PostgreSqlDialect Dialect = new PostgreSqlDialect();
 
     /// <inheritdoc />
-    public bool IsUniqueViolation(DbUpdateException exception) =>
-        exception.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
+    public bool IsUniqueViolation(DbException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
+    }
+
+    /// <inheritdoc />
+    public bool IsUniqueViolation(DbUpdateException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception.InnerException is DbException dbException && IsUniqueViolation(dbException);
+    }
 
     /// <inheritdoc />
     public async Task<long[]> ReserveContentIdsAsync(NetPressDbContext database, int count, CancellationToken cancellationToken)

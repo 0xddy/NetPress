@@ -1,8 +1,12 @@
+using System.Data.Common;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -336,6 +340,270 @@ public sealed class SqliteTests : IAsyncDisposable
     [Fact]
     public Task 并发入队保留唯一任务并释放终态占位() =>
         JobDeduplicationAssertions.并发入队保留唯一任务并释放终态占位(new SqliteDatabaseProvider(), ConnectionString, Ct);
+
+    [Fact]
+    public async Task 迁移异常取消_建历史表失败_他方持锁超时与解锁失败均不残留或误删迁移锁()
+    {
+        var provider = new SqliteDatabaseProvider();
+        var dbPath = Path.Combine(Path.GetTempPath(), $"netpress-lock-{Guid.NewGuid():N}.db");
+        var fileConnStr = $"Data Source={dbPath}";
+
+        static async Task<long> LockRowCountAsync(SqliteConnection conn, CancellationToken ct)
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsLock'";
+            if (Convert.ToInt64(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) == 0)
+            {
+                return 0;
+            }
+            cmd.CommandText = "SELECT COUNT(*) FROM \"__EFMigrationsLock\"";
+            return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        try
+        {
+            // 1. 事务内异常（命令拦截抛错）、直接调 db.Database.MigrateAsync/Migrate 与私有 :memory: 连接均不残留锁，且后续正常迁移立刻通过。
+            await using (var memory = new SqliteConnection("Data Source=:memory:"))
+            {
+                await memory.OpenAsync(Ct);
+                var memOptions = new DbContextOptionsBuilder<SqliteLockSuccessDbContext>();
+                provider.Configure(memOptions, memory.ConnectionString, "__efmigrations_mem_lock", typeof(SqliteTests).Assembly);
+                memOptions.UseSqlite(memory);
+                memOptions.AddInterceptors(new FailInTransactionCommandInterceptor());
+                await using (var memCtx = new SqliteLockSuccessDbContext(memOptions.Options))
+                {
+                    var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => memCtx.Database.MigrateAsync(Ct));
+                    Assert.Equal("mem-tx-boom", ex.Message);
+                    Assert.Equal(0, await LockRowCountAsync(memory, Ct));
+                }
+
+                var memOkOptions = new DbContextOptionsBuilder<SqliteLockSuccessDbContext>();
+                provider.Configure(memOkOptions, memory.ConnectionString, "__efmigrations_mem_lock", typeof(SqliteTests).Assembly);
+                memOkOptions.UseSqlite(memory);
+                await using var memOkCtx = new SqliteLockSuccessDbContext(memOkOptions.Options);
+                await memOkCtx.Database.MigrateAsync(Ct);
+                Assert.Equal(0, await LockRowCountAsync(memory, Ct));
+            }
+
+            // 2. 文件库：Migration.Up 失败（异步/同步）、事务内取消与插件 UseInternalServiceProvider 路径均清锁且不阻断后续迁移。
+            var pluginServices = provider.CreatePluginServiceProvider();
+            try
+            {
+                var failBuilder = new DbContextOptionsBuilder<SqliteLockFailingDbContext>();
+                provider.Configure(failBuilder, fileConnStr, "__efmigrations_fail_lock", typeof(SqliteTests).Assembly);
+                failBuilder.UseInternalServiceProvider(pluginServices);
+                await using (var failCtx = new SqliteLockFailingDbContext(failBuilder.Options))
+                {
+                    var asyncEx = await Assert.ThrowsAsync<InvalidOperationException>(() => failCtx.Database.MigrateAsync(Ct));
+                    Assert.Equal("up-boom", asyncEx.Message);
+                    var syncEx = Assert.Throws<InvalidOperationException>(() => failCtx.Database.Migrate());
+                    Assert.Equal("up-boom", syncEx.Message);
+                }
+
+                // 取消发生在迁移事务内（在 CREATE TABLE 执行时触发取消并抛 OperationCanceledException，事务回滚不提前提交）
+                using var cancelSource = new CancellationTokenSource();
+                var cancelBuilder = new DbContextOptionsBuilder<SqliteLockSuccessDbContext>();
+                provider.Configure(cancelBuilder, fileConnStr, "__efmigrations_cancel_lock", typeof(SqliteTests).Assembly);
+                cancelBuilder.AddInterceptors(new CancelInTransactionCommandInterceptor(cancelSource));
+                await using (var cancelCtx = new SqliteLockSuccessDbContext(cancelBuilder.Options))
+                {
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelCtx.Database.MigrateAsync(cancelSource.Token));
+                }
+
+                // 3. 建历史表阶段失败（取锁后、未进事务 finally 前）
+                var historyFailBuilder = new DbContextOptionsBuilder<SqliteLockSuccessDbContext>();
+                provider.Configure(historyFailBuilder, fileConnStr, "__efmigrations_histfail_lock", typeof(SqliteTests).Assembly);
+                historyFailBuilder.AddInterceptors(new FailHistoryCreateInterceptor());
+                await using (var histFailCtx = new SqliteLockSuccessDbContext(historyFailBuilder.Options))
+                {
+                    var histEx = await Assert.ThrowsAsync<InvalidOperationException>(() => histFailCtx.Database.MigrateAsync(Ct));
+                    Assert.Equal("history-create-boom", histEx.Message);
+                }
+
+                await using var checkConn = new SqliteConnection(fileConnStr);
+                await checkConn.OpenAsync(Ct);
+                Assert.Equal(0, await LockRowCountAsync(checkConn, Ct));
+
+                // 随后正常迁移立即可获得锁并完成。
+                var okBuilder = new DbContextOptionsBuilder<SqliteLockSuccessDbContext>();
+                provider.Configure(okBuilder, fileConnStr, "__efmigrations_ok_lock", typeof(SqliteTests).Assembly);
+                await using (var okCtx = new SqliteLockSuccessDbContext(okBuilder.Options))
+                {
+                    await provider.MigrateAsync(okCtx, Ct);
+                }
+                Assert.Equal(0, await LockRowCountAsync(checkConn, Ct));
+
+                // EF Core 10 事务后 seeder 抛错时同样释放迁移锁。
+                var seederFailBuilder = new DbContextOptionsBuilder<SqliteLockSuccessDbContext>();
+                provider.Configure(seederFailBuilder, fileConnStr, "__efmigrations_ok_lock", typeof(SqliteTests).Assembly);
+                seederFailBuilder.UseAsyncSeeding((_, _, _) => throw new InvalidOperationException("seeder-boom"));
+                await using (var seederFailCtx = new SqliteLockSuccessDbContext(seederFailBuilder.Options))
+                {
+                    var seederEx = await Assert.ThrowsAsync<InvalidOperationException>(() => seederFailCtx.Database.MigrateAsync(Ct));
+                    Assert.Equal("seeder-boom", seederEx.Message);
+                }
+                Assert.Equal(0, await LockRowCountAsync(checkConn, Ct));
+
+                // 4. 他方连接持锁时等待超时，绝不误删他方 token（异步 + 同步）。
+                await using (var holderCmd = checkConn.CreateCommand())
+                {
+                    holderCmd.CommandText = """
+                        CREATE TABLE IF NOT EXISTS "__EFMigrationsLock" ("Id" INTEGER NOT NULL CONSTRAINT "PK___EFMigrationsLock" PRIMARY KEY, "Timestamp" TEXT NOT NULL);
+                        DELETE FROM "__EFMigrationsLock";
+                        INSERT INTO "__EFMigrationsLock" ("Id", "Timestamp") VALUES (1, 'other-owner#123');
+                        """;
+                    await holderCmd.ExecuteNonQueryAsync(Ct);
+                }
+
+                var contenderBuilder = new DbContextOptionsBuilder<SqliteLockSuccessDbContext>();
+                provider.Configure(contenderBuilder, fileConnStr, "__efmigrations_contend_lock", typeof(SqliteTests).Assembly);
+                contenderBuilder.EnableSqliteMigrationLocking(TimeSpan.FromMilliseconds(250));
+                await using (var contender = new SqliteLockSuccessDbContext(contenderBuilder.Options))
+                {
+                    await Assert.ThrowsAsync<TimeoutException>(() => contender.Database.MigrateAsync(Ct));
+                    Assert.Throws<TimeoutException>(() => contender.Database.Migrate());
+                }
+
+                await using (var verifyTokenCmd = checkConn.CreateCommand())
+                {
+                    verifyTokenCmd.CommandText = "SELECT \"Timestamp\" FROM \"__EFMigrationsLock\" WHERE \"Id\" = 1";
+                    Assert.Equal("other-owner#123", Convert.ToString(await verifyTokenCmd.ExecuteScalarAsync(Ct), System.Globalization.CultureInfo.InvariantCulture));
+                    verifyTokenCmd.CommandText = "DELETE FROM \"__EFMigrationsLock\"; DROP TABLE IF EXISTS \"np_lock_probe_ok\";";
+                    await verifyTokenCmd.ExecuteNonQueryAsync(Ct);
+                }
+
+                // 5. 主体成功但释放锁阶段失败 -> 明确抛出 InvalidOperationException，不静默返回成功。
+                var releaseFailBuilder = new DbContextOptionsBuilder<SqliteLockSuccessDbContext>();
+                provider.Configure(releaseFailBuilder, fileConnStr, "__efmigrations_relfail_lock", typeof(SqliteTests).Assembly);
+                releaseFailBuilder.AddInterceptors(new FailLockDeleteInterceptor());
+                await using (var releaseFailCtx = new SqliteLockSuccessDbContext(releaseFailBuilder.Options))
+                {
+                    var relEx = await Assert.ThrowsAsync<InvalidOperationException>(() => releaseFailCtx.Database.MigrateAsync(Ct));
+                    Assert.Contains("未能确认释放迁移锁", relEx.Message, StringComparison.Ordinal);
+                }
+
+                // 清理测试拦截留下的锁行
+                await using (var cleanupCmd = checkConn.CreateCommand())
+                {
+                    cleanupCmd.CommandText = "DELETE FROM \"__EFMigrationsLock\"";
+                    await cleanupCmd.ExecuteNonQueryAsync(Ct);
+                }
+            }
+            finally
+            {
+                (pluginServices as IDisposable)?.Dispose();
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                var file = dbPath + suffix;
+                if (File.Exists(file))
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+    }
+
+    private sealed class FailInTransactionCommandInterceptor : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("np_lock_probe_ok", StringComparison.Ordinal))
+            {
+                Assert.NotNull(command.Transaction);
+                throw new InvalidOperationException("mem-tx-boom");
+            }
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class CancelInTransactionCommandInterceptor(CancellationTokenSource cts) : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("np_lock_probe_ok", StringComparison.Ordinal))
+            {
+                Assert.NotNull(command.Transaction);
+                cts.Cancel();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class FailHistoryCreateInterceptor : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("__efmigrations_histfail_lock", StringComparison.Ordinal)
+                && command.CommandText.Contains("CREATE TABLE", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("history-create-boom");
+            }
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class FailLockDeleteInterceptor : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("DELETE FROM", StringComparison.OrdinalIgnoreCase)
+                && command.CommandText.Contains("__EFMigrationsLock", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("lock-delete-boom");
+            }
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    public sealed class SqliteLockFailingDbContext(DbContextOptions<SqliteLockFailingDbContext> options) : DbContext(options);
+
+    [DbContext(typeof(SqliteLockFailingDbContext))]
+    [Migration("20261208000001_Failing")]
+    public sealed class SqliteLockFailingMigration : Migration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder) =>
+            throw new InvalidOperationException("up-boom");
+    }
+
+    public sealed class SqliteLockSuccessDbContext(DbContextOptions<SqliteLockSuccessDbContext> options) : DbContext(options);
+
+    [DbContext(typeof(SqliteLockSuccessDbContext))]
+    [Migration("20261208000002_Ok")]
+    public sealed class SqliteLockSuccessMigration : Migration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.CreateTable(
+                name: "np_lock_probe_ok",
+                columns: table => new { id = table.Column<long>(nullable: false) },
+                constraints: table => table.PrimaryKey("pk_np_lock_probe_ok", static x => x.id));
+        }
+
+        protected override void Down(MigrationBuilder migrationBuilder) =>
+            migrationBuilder.DropTable("np_lock_probe_ok");
+    }
 
     public ValueTask DisposeAsync()
     {

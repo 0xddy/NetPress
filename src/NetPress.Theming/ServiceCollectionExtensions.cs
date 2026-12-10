@@ -58,6 +58,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellPipelineContributor>(new PublicPageCachePipeline(paths ?? []));
         PageOutputStores.Register(services, configuration, dataDirectory);
         services.AddSingleton<ThemeDirectory>();
+        services.TryAddSingleton<IThemeCatalog>(static sp => sp.GetRequiredService<ThemeDirectory>());
         services.AddSingleton<IShellServiceContributor>(static sp => new DelegateShellServiceContributor((shell, context) =>
         {
             var host = context.HostServices;

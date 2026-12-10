@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using System.Globalization;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,18 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
     public IDatabaseFeatures Features { get; } = new MySqlFeatures();
 
     /// <inheritdoc />
-    public bool IsUniqueViolation(DbUpdateException exception) => exception.InnerException is MySqlException { Number: 1062 };
+    public bool IsUniqueViolation(DbException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception is MySqlException { Number: 1062 or 1169 };
+    }
+
+    /// <inheritdoc />
+    public bool IsUniqueViolation(DbUpdateException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception.InnerException is DbException dbException && IsUniqueViolation(dbException);
+    }
 
     /// <inheritdoc />
     public void Configure(DbContextOptionsBuilder options, string connectionString) =>
@@ -37,7 +49,7 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
         DatabaseDialect.Configure(options, _dialect);
         options.AddInterceptors(MySqlSessionInterceptor.Instance);
         options.UseMySQL(connection.ConnectionString, mysql => mysql
-            .MigrationsAssembly(migrationsAssembly.GetName().Name!)
+            .MigrationsAssembly(migrationsAssembly)
             .MigrationsHistoryTable(migrationsHistoryTable));
         options.EnableDatabaseRevisionTracking(trackGeneric: true, isMySql: true);
     }

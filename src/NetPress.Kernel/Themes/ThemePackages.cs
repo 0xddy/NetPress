@@ -23,6 +23,11 @@ public interface IThemePackageSyncHistory
 
     /// <summary>仅当这次安装已被明确卸载且当前无同 ID 包时返回真。</summary>
     Task<bool> WasRemovedAsync(string themeId, Guid generation, CancellationToken cancellationToken);
+
+    /// <summary>返回共享主题包与代次表的确定性变更令牌（用于 <c>ShellDescriptorWatcher</c> 独立检测主题包增删或同版本内容变更）；尚未建表或不支持时返回 <see langword="null"/>。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>确定性令牌。</returns>
+    Task<string?> GetThemeGenerationTokenAsync(CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
 }
 
 /// <summary>主题从哪来。</summary>

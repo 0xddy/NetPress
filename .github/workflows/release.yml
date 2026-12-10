@@ -1,0 +1,209 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: "true"
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  frontend:
+    name: 前端：lint、构建、类型检查
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: client/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm typecheck
+
+      - name: 打包前端构建产物供 .NET 复用
+        working-directory: .
+        run: tar -czf /tmp/client-assets.tar.gz src/NetPress.UI/wwwroot src/NetPress.Admin/wwwroot/editor
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client-assets
+          path: /tmp/client-assets.tar.gz
+          retention-days: 1
+
+  release:
+    name: 构建、验证并发布 GitHub Release
+    needs: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: 解析并校验发布标签
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" != v* ]] || [[ "$TAG" == */* ]]; then
+            echo "ERROR: NetPress 发布标签必须以 'v' 开头且不得包含 '/': $TAG" >&2
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          IS_PRERELEASE="false"
+          if [[ "$VERSION" == *-* ]]; then
+            IS_PRERELEASE="true"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # MinVer 需要完整历史与标签
+
+      - name: 检查 Release 不可变性并清理遗留草稿
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["TAG"]
+          token = os.environ["GH_TOKEN"]
+          headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}", "User-Agent": "NetPress-Release-CI"}
+          page = 1
+          draft_ids = []
+          while True:
+              req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}", headers=headers)
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  batch = json.loads(resp.read().decode("utf-8"))
+              if not batch:
+                  break
+              for rel in batch:
+                  if rel.get("tag_name") == tag:
+                      if not rel.get("draft"):
+                          print(f"ERROR: Release {tag} 已正式发布，禁止覆写不可变资产！", file=sys.stderr)
+                          sys.exit(1)
+                      draft_ids.append(rel["id"])
+              if len(batch) < 100:
+                  break
+              page += 1
+          for did in draft_ids:
+              req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/{did}", method="DELETE", headers=headers)
+              with urllib.request.urlopen(req, timeout=20):
+                  pass
+          PY
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-assets
+          path: /tmp
+
+      - name: 解压前端构建产物
+        run: tar -xzf /tmp/client-assets.tar.gz
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: 还原并构建（Release）
+        run: |
+          dotnet restore
+          dotnet build -c Release --no-restore -p:ContinuousIntegrationBuild=true
+
+      - name: 打包全解决方案 NuGet 包并验证模板
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          dotnet pack NetPress.slnx -c Release --no-restore -p:ContinuousIntegrationBuild=true -o artifacts/packages
+          test -f "artifacts/packages/NetPress.Sdk.${VERSION}.nupkg"
+          pwsh -File ./build/verify-template.ps1 -Configuration Release -PackagesDir artifacts/packages -SkipPack
+
+      - name: 生成宿主与 CLI 发布归档及 SHA256 清单
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          mkdir -p artifacts/release-assets
+
+          # 归档全部 PascalCase 核心 NuGet 包（排除小写市场插件与示例插件包），并单列高频开发包
+          tar -czf "artifacts/release-assets/netpress-nuget-packages-${VERSION}.tar.gz" -C artifacts/packages $(cd artifacts/packages && ls NetPress.*.nupkg)
+          for pkg in NetPress.Sdk NetPress.Sdk.Data NetPress.Plugin.Sdk NetPress.Templates NetPress.Testing NetPress.Cli; do
+            cp "artifacts/packages/${pkg}.${VERSION}.nupkg" "artifacts/release-assets/"
+          done
+
+          # 依赖框架的便携版 Host 与 CLI
+          mkdir -p artifacts/stage/host-portable artifacts/stage/cli-portable
+          dotnet publish src/NetPress.Host/NetPress.Host.csproj -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:UseAppHost=false -o artifacts/stage/host-portable
+          cp -r themes artifacts/stage/host-portable/themes
+          tar -czf "artifacts/release-assets/netpress-host-${VERSION}-portable.tar.gz" -C artifacts/stage/host-portable .
+
+          dotnet publish src/NetPress.Cli/NetPress.Cli.csproj -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:UseAppHost=false -o artifacts/stage/cli-portable
+          tar -czf "artifacts/release-assets/netpress-cli-${VERSION}-portable.tar.gz" -C artifacts/stage/cli-portable .
+
+          # 自包含宿主发布（仅同架构 linux-x64 开启 R2R，避免跨架构 crossgen2 问题）
+          mkdir -p artifacts/stage/host-linux-x64 artifacts/stage/host-linux-arm64 artifacts/stage/host-win-x64
+          dotnet publish src/NetPress.Host/NetPress.Host.csproj -c Release -r linux-x64 --self-contained true -p:ContinuousIntegrationBuild=true -p:PublishReadyToRun=true -o artifacts/stage/host-linux-x64
+          cp -r themes artifacts/stage/host-linux-x64/themes
+          tar -czf "artifacts/release-assets/netpress-host-${VERSION}-linux-x64.tar.gz" -C artifacts/stage/host-linux-x64 .
+
+          dotnet publish src/NetPress.Host/NetPress.Host.csproj -c Release -r linux-arm64 --self-contained true -p:ContinuousIntegrationBuild=true -p:PublishReadyToRun=false -o artifacts/stage/host-linux-arm64
+          cp -r themes artifacts/stage/host-linux-arm64/themes
+          tar -czf "artifacts/release-assets/netpress-host-${VERSION}-linux-arm64.tar.gz" -C artifacts/stage/host-linux-arm64 .
+
+          dotnet publish src/NetPress.Host/NetPress.Host.csproj -c Release -r win-x64 --self-contained true -p:ContinuousIntegrationBuild=true -p:PublishReadyToRun=false -o artifacts/stage/host-win-x64
+          cp -r themes artifacts/stage/host-win-x64/themes
+          python3 - <<'PY'
+          import os, zipfile
+          from pathlib import Path
+          version = os.environ["VERSION"]
+          src = Path("artifacts/stage/host-win-x64")
+          dst = Path(f"artifacts/release-assets/netpress-host-{version}-win-x64.zip")
+          with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              for root, _, files in os.walk(src):
+                  for name in sorted(files):
+                      full = Path(root) / name
+                      zf.write(full, full.relative_to(src).as_posix())
+          PY
+
+          (cd artifacts/release-assets && sha256sum * > SHA256SUMS.txt)
+          ls -lh artifacts/release-assets
+
+      - name: 原子发布 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          PRERELEASE_FLAG=""
+          LATEST_FLAG="--latest"
+          if [ "${IS_PRERELEASE}" = "true" ]; then
+            PRERELEASE_FLAG="--prerelease"
+            LATEST_FLAG="--latest=false"
+          fi
+          gh release create "${TAG}" \
+            --draft \
+            ${PRERELEASE_FLAG} \
+            ${LATEST_FLAG} \
+            --title "NetPress ${TAG}" \
+            --notes "NetPress \`${VERSION}\` 自动构建与发布资产（含核心 SDK / CLI NuGet 包、便携版与自包含宿主包及 SHA256SUMS.txt）。"
+          gh release upload "${TAG}" artifacts/release-assets/*
+          gh release edit "${TAG}" --draft=false

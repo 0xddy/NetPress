@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NetPress.Data;
 using NetPress.Plugins.AntiSpam.Data;
 
 namespace NetPress.Plugins.AntiSpam.Engine;
@@ -19,7 +20,7 @@ internal sealed class DynamicSignalQueryResult
 /// 使用指数半衰期衰减（IP 7 天、域名 30 天），应用层以 <see cref="TimeProvider"/> 统一计算，兼容三库。
 /// 长期信誉仅吸收人工确认，绝不把自动判定写回信誉造成雪球误杀。
 /// </summary>
-internal sealed class AntiSpamReputationStore(AntiSpamDbContext db, TimeProvider clock)
+internal sealed class AntiSpamReputationStore(AntiSpamDbContext db, IPluginDatabase database, TimeProvider clock)
 {
     private const double IpHalfLifeDays = 7.0;
     private const double DomainHalfLifeDays = 30.0;
@@ -318,7 +319,7 @@ internal sealed class AntiSpamReputationStore(AntiSpamDbContext db, TimeProvider
                     await db.SaveChangesAsync(cancellationToken);
                     return;
                 }
-                catch (DbUpdateException)
+                catch (DbUpdateException ex) when (database.IsUniqueViolation(ex))
                 {
                     // 并发首次插入唯一冲突：分离待插实体并重读更新。
                     db.Entry(created).State = EntityState.Detached;

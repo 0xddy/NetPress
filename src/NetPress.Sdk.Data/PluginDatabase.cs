@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -30,6 +31,24 @@ public interface IPluginDatabase
     /// <param name="cancellationToken">取消令牌。</param>
     Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default) =>
         database.Database.MigrateAsync(cancellationToken);
+
+    /// <summary>判断数据库命令异常是否属于当前提供者的唯一约束冲突；其他失败不得当作重复写入吞掉。</summary>
+    /// <param name="exception">数据库驱动异常。</param>
+    /// <returns>是否唯一约束冲突；未知提供者默认返回 <see langword="false"/>。</returns>
+    bool IsUniqueViolation(DbException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return false;
+    }
+
+    /// <summary>判断 EF 保存异常是否属于当前提供者的唯一约束冲突；其他保存失败不得当作重复写入吞掉。</summary>
+    /// <param name="exception">保存异常。</param>
+    /// <returns>是否唯一约束冲突；默认仅当直接内层为 <see cref="DbException"/> 时转交判断。</returns>
+    bool IsUniqueViolation(DbUpdateException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception.InnerException is DbException dbException && IsUniqueViolation(dbException);
+    }
 }
 
 /// <summary>把插件 ID 带进 <see cref="DbContextOptions"/>，<see cref="PluginDbContext"/> 据此算表名前缀。</summary>

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
 using NetPress.Kernel.Tests.Shells;
 using NetPress.Shells;
 using NetPress.Testing;
@@ -409,6 +410,8 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             var survived = await Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
 
             Assert.True(survived.Succeeded, survived.Message);
+            Assert.NotNull(survived.Warning);
+            Assert.Contains("卸载回调执行失败", survived.Warning, StringComparison.Ordinal);
             Assert.NotNull(UninstallCallbackPlugin.Marker);
             Assert.False(Directory.Exists(directory), "回调失败也要照常删包");
             var failure = Assert.Single(sink.Entries, static e => e.Message.Contains("卸载回调失败", StringComparison.Ordinal));
@@ -456,9 +459,307 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             var remoteOnly = await Installer(sharedSite).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
             Assert.True(remoteOnly.Succeeded, remoteOnly.Message);
             Assert.Empty(await store.ListAsync(Ct));
+
+            // —— 步骤：deleteData=true 严禁回调或擦除失败仍删包；修复后可重试成功 ——
+            UninstallCallbackPlugin.ClearMarkers();
+            UninstallCallbackPlugin.MakeCallbackThrow();
+            var strictRoot = Path.Combine(root, "strict");
+            var strictStore = new StubPackageStore();
+            var strictEraser = new RecordingEraser();
+            await using var strictSite = await CreateSiteAsync(
+                fixture,
+                strictRoot,
+                hostServices: services => services
+                    .AddSingleton<IPluginPackageStore>(strictStore)
+                    .AddSingleton<IPluginDataEraser>(strictEraser));
+            var strictDir = _uninstallable.InstallInto(InstallRoot(strictRoot), "1.0.0");
+            strictStore.Add(UninstallCallbackPlugin.Id, "1.0.0");
+            await strictSite.Catalog.RefreshAsync(Ct);
+
+            var callbackFailedStrict = await Installer(strictSite).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: true, Ct);
+            Assert.False(callbackFailedStrict.Succeeded);
+            Assert.Equal("cleanup-failed", callbackFailedStrict.Code);
+            Assert.True(Directory.Exists(strictDir), "deleteData=true 回调失败必须保留本地包以便排查重试");
+            Assert.Single(await strictStore.ListAsync(Ct));
+            Assert.Empty(strictEraser.Erased);
+
+            // 修复回调但擦除器抛错 → 仍中止并保留共享包与本地目录
+            UninstallCallbackPlugin.ClearMarkers();
+            strictEraser.FailErase = true;
+            var eraseFailedStrict = await Installer(strictSite).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: true, Ct);
+            Assert.False(eraseFailedStrict.Succeeded);
+            Assert.Equal("cleanup-failed", eraseFailedStrict.Code);
+            Assert.True(Directory.Exists(strictDir));
+            Assert.Single(await strictStore.ListAsync(Ct));
+
+            // 擦除器恢复但共享存储删除失败 → 报告数据已清且引导仅删包重试
+            strictEraser.FailErase = false;
+            strictStore.FailRemove = true;
+            var storeFailedAfterCleanup = await Installer(strictSite).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: true, Ct);
+            Assert.False(storeFailedAfterCleanup.Succeeded);
+            Assert.Equal("package-store", storeFailedAfterCleanup.Code);
+            Assert.Contains("数据已清理", storeFailedAfterCleanup.Message, StringComparison.Ordinal);
+            Assert.True(Directory.Exists(strictDir));
+            Assert.Single(strictEraser.Erased);
+
+            // 共享存储恢复后，按仅删包重试收尾（或再次 deleteData=true 亦可幂等完成）
+            strictStore.FailRemove = false;
+            var finishedAfterStore = await Installer(strictSite).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
+            Assert.True(finishedAfterStore.Succeeded, finishedAfterStore.Message);
+            Assert.False(Directory.Exists(strictDir));
+            Assert.Empty(await strictStore.ListAsync(Ct));
+
+            // —— 步骤：存在随附版（已启用 / 停用）时，deleteData=true 卸载覆盖包必须被拒；deleteData=false 跳过整插件回调 ——
+            UninstallCallbackPlugin.ClearMarkers();
+            var bundledRoot = Path.Combine(root, "bundled-host");
+            var bundledDir = Path.Combine(bundledRoot, "bundled-plugins");
+            var bundledEraser = new RecordingEraser();
+            _uninstallable.InstallInto(bundledDir, "1.0.0", flatBundled: true);
+            await using var bundledSite = await CreateSiteAsync(
+                fixture,
+                bundledRoot,
+                configure: o => o.ShadowCopyDirectory = Path.Combine(bundledRoot, "shadow"),
+                hostServices: services => services
+                    .AddSingleton<IPluginSource>(new BundledPluginSource(bundledDir))
+                    .AddSingleton<IPluginDataEraser>(bundledEraser));
+            await bundledSite.Catalog.RefreshAsync(Ct);
+            var bundledDescriptor = Assert.Single(bundledSite.Catalog.Find(UninstallCallbackPlugin.Id), static d => d.Origin == PluginOrigin.Bundled);
+            await EnableAsync(bundledSite, bundledDescriptor);
+            var overrideDir = _uninstallable.InstallInto(InstallRoot(bundledRoot), "2.0.0");
+            await bundledSite.Catalog.RefreshAsync(Ct);
+
+            var activeBundledBlocked = await Installer(bundledSite).UninstallAsync(
+                UninstallCallbackPlugin.Id,
+                NuGet.Versioning.SemanticVersion.Parse("2.0.0"),
+                deleteData: true,
+                Ct);
+            Assert.False(activeBundledBlocked.Succeeded);
+            Assert.Equal("enabled", activeBundledBlocked.Code);
+            Assert.True(Directory.Exists(overrideDir));
+            Assert.Null(UninstallCallbackPlugin.Marker);
+            Assert.Empty(bundledEraser.Erased);
+
+            // 停用随附版后仍存在随附版：deleteData=true 仍拒绝，deleteData=false 只删覆盖包且不跑整插件回调
+            var disableBundled = await bundledSite.ReloadAsync([typeof(AlphaPlugin)], Ct);
+            Assert.True(disableBundled.Succeeded, disableBundled.Error?.Message);
+            await bundledSite.Store.SaveAsync(bundledSite.Shell.Descriptor, Ct);
+
+            var inactiveBundledBlocked = await Installer(bundledSite).UninstallAsync(
+                UninstallCallbackPlugin.Id,
+                NuGet.Versioning.SemanticVersion.Parse("2.0.0"),
+                deleteData: true,
+                Ct);
+            Assert.False(inactiveBundledBlocked.Succeeded);
+            Assert.Equal("other-versions-installed", inactiveBundledBlocked.Code);
+            Assert.Null(UninstallCallbackPlugin.Marker);
+            Assert.Empty(bundledEraser.Erased);
+
+            var removedOverrideOnly = await Installer(bundledSite).UninstallAsync(
+                UninstallCallbackPlugin.Id,
+                NuGet.Versioning.SemanticVersion.Parse("2.0.0"),
+                deleteData: false,
+                Ct);
+            Assert.True(removedOverrideOnly.Succeeded, removedOverrideOnly.Message);
+            Assert.False(Directory.Exists(overrideDir));
+            Assert.Null(UninstallCallbackPlugin.Marker);
+            Assert.Empty(bundledEraser.Erased);
+
+            // —— 步骤：deleteData=true 下 Shell 未就绪返回 not-ready；仅剩远端包返回 cleanup-unavailable ——
+            var unreadyRoot = Path.Combine(root, "unready");
+            var unreadyServices = new ServiceCollection();
+            unreadyServices.AddLogging();
+            unreadyServices.AddSingleton(TimeProvider.System);
+            unreadyServices.AddSingleton<IShellDescriptorStore>(new InMemoryShellDescriptorStore());
+            unreadyServices.AddSingleton<IPluginDataEraser>(strictEraser);
+            unreadyServices.AddNetPressKernel(configure: kernel => kernel.ConfigurePlugins(options =>
+            {
+                options.InstallDirectory = InstallRoot(unreadyRoot);
+                options.ShadowCopyDirectory = Path.Combine(unreadyRoot, "shadow");
+            }));
+            await using (var unreadyProvider = unreadyServices.BuildServiceProvider())
+            {
+                var unreadyDir = _uninstallable.InstallInto(InstallRoot(unreadyRoot), "1.0.0");
+                var unreadyResult = await unreadyProvider.GetRequiredService<IPluginInstaller>()
+                    .UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: true, Ct);
+                Assert.False(unreadyResult.Succeeded);
+                Assert.Equal("not-ready", unreadyResult.Code);
+                Assert.True(Directory.Exists(unreadyDir));
+            }
+
+            strictStore.Add(UninstallCallbackPlugin.Id, "1.0.0");
+            var remoteOnlyStrict = await Installer(strictSite).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: true, Ct);
+            Assert.False(remoteOnlyStrict.Succeeded);
+            Assert.Equal("cleanup-unavailable", remoteOnlyStrict.Code);
+            Assert.Single(await strictStore.ListAsync(Ct));
+            var remoteOnlyPackageOnly = await Installer(strictSite).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
+            Assert.True(remoteOnlyPackageOnly.Succeeded, remoteOnlyPackageOnly.Message);
+
+            // —— 步骤：带导出契约依赖的插件卸载时能正确解析依赖程序集 ——
+            await VerifyDependencyExportUninstallCallbackAsync(fixture, root);
         }
         finally
         {
+            UninstallCallbackPlugin.ClearMarkers();
+            Cleanup(root);
+        }
+    }
+
+    [Fact]
+    public async Task 单站点写锁并发互斥_可重入快失败_运行时激活校验与严格DI解析()
+    {
+        var reloadReentrantId = TestPlugin.IdOf<ReloadReentrantPlugin>();
+        const string uninstallReentrantId = "acme.uninstall-reentrant";
+        const string uninstallReentrantKey = "netpress.tests.uninstall-reentrant";
+        const string uninstallActionKey = "netpress.tests.uninstall-reentrant-action";
+        AppDomain.CurrentDomain.SetData(ReloadReentrantPlugin.ProbeKey, null);
+        AppDomain.CurrentDomain.SetData(uninstallReentrantKey, null);
+        AppDomain.CurrentDomain.SetData(uninstallActionKey, null);
+        var root = NewRoot();
+        try
+        {
+            // —— 步骤：独立宿主容器在 ValidateScopes + ValidateOnBuild 下无构造歧义并共享 SiteMutationLock ——
+            var standalone = new ServiceCollection();
+            standalone.AddLogging();
+            standalone.AddNetPressKernel();
+            standalone.AddSingleton<IShellDescriptorStore, InMemoryShellDescriptorStore>();
+            await using (var provider = standalone.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }))
+            {
+                var mutationLock = provider.GetRequiredService<SiteMutationLock>();
+                Assert.Same(mutationLock, provider.GetRequiredService<SiteMutationLock>());
+                Assert.NotNull(provider.GetRequiredService<IPluginInstaller>());
+                Assert.NotNull(provider.GetRequiredService<IPluginUpdater>());
+                Assert.NotNull(provider.GetRequiredService<PluginCircuitBreaker>());
+            }
+
+            // —— 步骤：UninstallAsync 持有写锁时，并发 ShellChanges.EnablePluginAsync 必须阻塞至卸载完成后再返回 NotFound ——
+            var blocker = new BlockingEraser();
+            await using var fixture = new ShellFixture();
+            await using var site = await fixture.CreateSiteAsync(
+                plugins: [typeof(AlphaPlugin)],
+                configure: kernel =>
+                {
+                    kernel.AddPluginSource(new TypePluginSource([TestPlugin.Of<ReloadReentrantPlugin>()]));
+                    kernel.ConfigurePlugins(options =>
+                    {
+                        options.InstallDirectory = InstallRoot(root);
+                        options.ShadowCopyDirectory = Path.Combine(root, "shadow");
+                    });
+                },
+                hostServices: services =>
+                {
+                    services.AddSingleton<IPluginDataEraser>(blocker);
+                    services.AddSingleton<NetPress.Themes.IThemeCatalog>(new FakeThemes());
+                },
+                cancellationToken: Ct);
+            await site.Store.SaveAsync(site.Shell.Descriptor, Ct);
+            var hostLock = site.HostServices.GetRequiredService<SiteMutationLock>();
+            Assert.Same(hostLock, site.HostServices.GetRequiredService<SiteMutationLock>());
+
+            _uninstallable.InstallInto(InstallRoot(root), "1.0.0");
+            await site.HostServices.GetRequiredService<IPluginCatalog>().RefreshAsync(Ct);
+
+            var uninstallTask = Installer(site).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: true, Ct);
+            await blocker.Entered.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+            await using (var scope = site.Shell.Services.CreateAsyncScope())
+            {
+                var changes = scope.ServiceProvider.GetRequiredService<ShellChanges>();
+                var enableTask = changes.EnablePluginAsync(UninstallCallbackPlugin.Id, Ct);
+                await Task.Delay(50, Ct);
+                Assert.False(enableTask.IsCompleted, "UninstallAsync 持有单站点写锁期间，并发启用必须互斥阻塞");
+
+                blocker.Release();
+                var uninstallResult = await uninstallTask;
+                Assert.True(uninstallResult.Succeeded, uninstallResult.Message);
+                var enableResult = await enableTask;
+                Assert.Equal(ShellChangeKind.NotFound, enableResult.Kind);
+            }
+
+            // —— 步骤：未加锁的 ShellHost.ReloadAsync 进入 OnActivatedAsync 回调期间可重入写入口必须快速失败 ——
+            var reloadDesc = site.Shell.Descriptor with
+            {
+                Version = site.Shell.Descriptor.Version + 1,
+                Plugins = [.. site.Shell.Descriptor.Plugins, new PluginRef(reloadReentrantId, SemanticVersion.Parse("1.0.0"))],
+            };
+            var reloaded = await site.ShellHost.ReloadAsync(reloadDesc, Ct);
+            Assert.True(reloaded.Succeeded, reloaded.Error?.Message);
+            await site.Store.SaveAsync(reloadDesc, Ct);
+            Assert.Equal(typeof(InvalidOperationException).FullName, AppDomain.CurrentDomain.GetData(ReloadReentrantPlugin.ProbeKey));
+
+            // —— 步骤：OnUninstallingAsync 回调内重入 ShellChanges 必须快失败并中止删包 ——
+            Func<IServiceProvider, CancellationToken, Task> reentrantAction = static (services, token) =>
+                services.GetRequiredService<ShellChanges>().EnablePluginAsync("missing", token);
+            AppDomain.CurrentDomain.SetData(uninstallActionKey, reentrantAction);
+            var reentrantBytes = PrivateDependencyPlugins.Emit(
+                "Acme.UninstallReentrant",
+                $$"""
+                [assembly: global::NetPress.Plugins.PluginEntry(typeof(global::Acme.UninstallReentrant.ReentrantPlugin))]
+                namespace Acme.UninstallReentrant;
+                public sealed class ReentrantPlugin : global::NetPress.Plugin
+                {
+                    public override async global::System.Threading.Tasks.Task OnUninstallingAsync(global::NetPress.PluginLifecycleContext context, bool deleteData)
+                    {
+                        if (global::System.AppDomain.CurrentDomain.GetData("{{uninstallActionKey}}")
+                            is global::System.Func<global::System.IServiceProvider, global::System.Threading.CancellationToken, global::System.Threading.Tasks.Task> action)
+                        {
+                            try
+                            {
+                                await action(context.Services, context.CancellationToken);
+                            }
+                            catch (global::System.InvalidOperationException ex)
+                            {
+                                global::System.AppDomain.CurrentDomain.SetData("{{uninstallReentrantKey}}", ex.GetType().FullName);
+                                throw;
+                            }
+                        }
+                    }
+                }
+                """,
+                PrivateDependencyPlugins.PlatformReferences());
+            var reentrantDir = Path.Combine(InstallRoot(root), uninstallReentrantId, "1.0.0");
+            Directory.CreateDirectory(reentrantDir);
+            await File.WriteAllBytesAsync(Path.Combine(reentrantDir, "Acme.UninstallReentrant.dll"), reentrantBytes, Ct);
+            await File.WriteAllTextAsync(
+                Path.Combine(reentrantDir, "plugin.json"),
+                $$"""{"id":"{{uninstallReentrantId}}","name":"Reentrant","version":"1.0.0","assembly":"Acme.UninstallReentrant.dll"}""",
+                Ct);
+            await site.HostServices.GetRequiredService<IPluginCatalog>().RefreshAsync(Ct);
+
+            var reentrantUninstall = await Installer(site).UninstallAsync(uninstallReentrantId, null, deleteData: true, Ct);
+            Assert.False(reentrantUninstall.Succeeded);
+            Assert.Equal("cleanup-failed", reentrantUninstall.Code);
+            Assert.Equal(typeof(InvalidOperationException).FullName, AppDomain.CurrentDomain.GetData(uninstallReentrantKey));
+            Assert.True((await Installer(site).UninstallAsync(uninstallReentrantId, null, deleteData: false, Ct)).Succeeded);
+
+            // —— 步骤：descriptors.LoadAsync() 返回 null 时，只要运行时 Current.Descriptor 仍启用该插件就必须阻止卸载 ——
+            var liveOnlyRoot = Path.Combine(root, "live-only");
+            await using var liveSite = await fixture.CreateSiteAsync(
+                plugins: [typeof(AlphaPlugin)],
+                configure: kernel => kernel.ConfigurePlugins(options =>
+                {
+                    options.InstallDirectory = InstallRoot(liveOnlyRoot);
+                    options.ShadowCopyDirectory = Path.Combine(liveOnlyRoot, "shadow");
+                }),
+                cancellationToken: Ct);
+            _uninstallable.InstallInto(InstallRoot(liveOnlyRoot), "1.0.0");
+            await liveSite.HostServices.GetRequiredService<IPluginCatalog>().RefreshAsync(Ct);
+            Assert.Null(await liveSite.Store.LoadAsync(Ct));
+            var liveEnabled = liveSite.Shell.Descriptor with
+            {
+                Version = liveSite.Shell.Descriptor.Version + 1,
+                Plugins = [.. liveSite.Shell.Descriptor.Plugins, new PluginRef(UninstallCallbackPlugin.Id, SemanticVersion.Parse("1.0.0"))],
+            };
+            Assert.True((await liveSite.ShellHost.ReloadAsync(liveEnabled, Ct)).Succeeded);
+
+            var blockedByLive = await Installer(liveSite).UninstallAsync(UninstallCallbackPlugin.Id, null, deleteData: false, Ct);
+            Assert.False(blockedByLive.Succeeded);
+            Assert.Equal("enabled", blockedByLive.Code);
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.SetData(ReloadReentrantPlugin.ProbeKey, null);
+            AppDomain.CurrentDomain.SetData(uninstallReentrantKey, null);
+            AppDomain.CurrentDomain.SetData(uninstallActionKey, null);
             UninstallCallbackPlugin.ClearMarkers();
             Cleanup(root);
         }
@@ -578,12 +879,169 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
     /// <summary>记下核心让谁删了数据。</summary>
     private sealed class RecordingEraser : IPluginDataEraser
     {
+        public bool FailErase { get; set; }
+
         public List<string> Erased { get; } = [];
 
         public Task EraseAsync(string pluginId, CancellationToken cancellationToken = default)
         {
+            if (FailErase)
+            {
+                throw new InvalidOperationException("宿主数据擦除炸了");
+            }
+
             Erased.Add(pluginId);
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class BlockingEraser : IPluginDataEraser
+    {
+        private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Entered => _entered.Task;
+
+        public void Release() => _released.TrySetResult();
+
+        public async Task EraseAsync(string pluginId, CancellationToken cancellationToken = default)
+        {
+            _entered.TrySetResult();
+            await _released.Task.WaitAsync(cancellationToken);
+        }
+    }
+
+    private sealed class ReloadReentrantPlugin : Plugin
+    {
+        public const string ProbeKey = "netpress.tests.reload-reentrant";
+
+        public override async Task OnActivatedAsync(PluginLifecycleContext context)
+        {
+            try
+            {
+                await context.Services.GetRequiredService<ShellChanges>().EnablePluginAsync("missing", context.CancellationToken);
+            }
+            catch (InvalidOperationException ex)
+            {
+                AppDomain.CurrentDomain.SetData(ProbeKey, ex.GetType().FullName);
+            }
+        }
+    }
+
+    private static async Task VerifyDependencyExportUninstallCallbackAsync(ShellFixture fixture, string root)
+    {
+        const string depId = "acme.uninstall-dep";
+        const string consumerId = "acme.uninstall-consumer";
+        const string markerKey = "netpress.tests.uninstall-dep-marker";
+        AppDomain.CurrentDomain.SetData(markerKey, null);
+
+        var depRoot = Path.Combine(root, "dep-uninstall");
+        var platform = PrivateDependencyPlugins.PlatformReferences();
+        var contractBytes = PrivateDependencyPlugins.Emit(
+            "Acme.UninstallDep.Contracts",
+            """
+            namespace Acme.UninstallDep.Contracts;
+            public interface IUninstallProbe { string Value(); }
+            """,
+            platform);
+        var contractRef = Microsoft.CodeAnalysis.MetadataReference.CreateFromImage(contractBytes);
+        var depBytes = PrivateDependencyPlugins.Emit(
+            "Acme.UninstallDep",
+            """
+            [assembly: global::NetPress.Plugins.PluginEntry(typeof(global::Acme.UninstallDep.DepPlugin))]
+            namespace Acme.UninstallDep;
+            public sealed class DepPlugin : global::NetPress.Plugin { }
+            """,
+            [.. platform, contractRef]);
+        var consumerBytes = PrivateDependencyPlugins.Emit(
+            "Acme.UninstallConsumer",
+            """
+            [assembly: global::NetPress.Plugins.PluginEntry(typeof(global::Acme.UninstallConsumer.ConsumerPlugin))]
+            namespace Acme.UninstallConsumer;
+            public sealed class ConsumerProbe : global::Acme.UninstallDep.Contracts.IUninstallProbe
+            {
+                public string Value() => "dep-contract-ok";
+            }
+            public sealed class ConsumerPlugin : global::NetPress.Plugin
+            {
+                public override global::System.Threading.Tasks.Task OnUninstallingAsync(global::NetPress.PluginLifecycleContext context, bool deleteData)
+                {
+                    global::Acme.UninstallDep.Contracts.IUninstallProbe probe = new ConsumerProbe();
+                    global::System.AppDomain.CurrentDomain.SetData("netpress.tests.uninstall-dep-marker", probe.Value() + ":" + deleteData);
+                    return global::System.Threading.Tasks.Task.CompletedTask;
+                }
+            }
+            """,
+            [.. platform, contractRef]);
+
+        var depDir = Path.Combine(InstallRoot(depRoot), depId, "1.0.0");
+        Directory.CreateDirectory(depDir);
+        File.WriteAllBytes(Path.Combine(depDir, "Acme.UninstallDep.Contracts.dll"), contractBytes);
+        File.WriteAllBytes(Path.Combine(depDir, "Acme.UninstallDep.dll"), depBytes);
+        File.WriteAllText(
+            Path.Combine(depDir, "Acme.UninstallDep.deps.json"),
+            """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0", "signature": "" },
+              "compilationOptions": { },
+              "targets": {
+                ".NETCoreApp,Version=v10.0": {
+                  "Acme.UninstallDep/1.0.0": {
+                    "dependencies": { "Acme.UninstallDep.Contracts": "1.0.0" },
+                    "runtime": { "Acme.UninstallDep.dll": { } }
+                  },
+                  "Acme.UninstallDep.Contracts/1.0.0": {
+                    "runtime": { "Acme.UninstallDep.Contracts.dll": { } }
+                  }
+                }
+              },
+              "libraries": {
+                "Acme.UninstallDep/1.0.0": { "type": "project", "serviceable": false, "sha512": "" },
+                "Acme.UninstallDep.Contracts/1.0.0": { "type": "project", "serviceable": false, "sha512": "" }
+              }
+            }
+            """);
+        File.WriteAllText(
+            Path.Combine(depDir, "plugin.json"),
+            $$"""
+            {
+              "id": "{{depId}}",
+              "name": "Dep",
+              "version": "1.0.0",
+              "assembly": "Acme.UninstallDep.dll",
+              "exports": [ "Acme.UninstallDep.Contracts" ]
+            }
+            """);
+
+        var consumerDir = Path.Combine(InstallRoot(depRoot), consumerId, "1.0.0");
+        Directory.CreateDirectory(consumerDir);
+        File.WriteAllBytes(Path.Combine(consumerDir, "Acme.UninstallConsumer.dll"), consumerBytes);
+        File.WriteAllText(
+            Path.Combine(consumerDir, "plugin.json"),
+            $$"""
+            {
+              "id": "{{consumerId}}",
+              "name": "Consumer",
+              "version": "1.0.0",
+              "assembly": "Acme.UninstallConsumer.dll",
+              "dependencies": { "{{depId}}": ">=1.0.0" }
+            }
+            """);
+
+        try
+        {
+            await using var depSite = await CreateSiteAsync(fixture, depRoot);
+            await depSite.Catalog.RefreshAsync(Ct);
+            var depDescriptor = Assert.Single(depSite.Catalog.Find(depId));
+            await EnableAsync(depSite, depDescriptor);
+
+            var removed = await Installer(depSite).UninstallAsync(consumerId, null, deleteData: true, Ct);
+            Assert.True(removed.Succeeded, removed.Message);
+            Assert.Equal("dep-contract-ok:True", AppDomain.CurrentDomain.GetData(markerKey) as string);
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.SetData(markerKey, null);
         }
     }
 
@@ -676,10 +1134,11 @@ public sealed class UninstallCallbackPlugin
     /// <summary>把它按已安装包的样子摆进安装目录。</summary>
     /// <param name="installRoot">安装目录。</param>
     /// <param name="version">版本。</param>
+    /// <param name="flatBundled">随附目录无版本号子目录。</param>
     /// <returns>版本目录。</returns>
-    public string InstallInto(string installRoot, string version = Version)
+    public string InstallInto(string installRoot, string version = Version, bool flatBundled = false)
     {
-        var directory = Path.Combine(installRoot, Id, version);
+        var directory = flatBundled ? Path.Combine(installRoot, Id) : Path.Combine(installRoot, Id, version);
         Directory.CreateDirectory(directory);
         File.WriteAllText(
             Path.Combine(directory, "plugin.json"),

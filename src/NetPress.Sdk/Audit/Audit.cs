@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace NetPress.Audit;
 
@@ -285,4 +287,192 @@ public interface IAuditLog
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>动作人。</returns>
     Task<IReadOnlyList<AuditActor>> ActorsAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// 插件或模块向审计模块声明的设置脱敏规则（仅影响审计日志记录，不改变设置读写行为）。
+/// 规则按 <see cref="SettingKey"/> 合并：任一注册将其标记为整组敏感或命中任一字段规则即执行脱敏。
+/// </summary>
+public sealed partial class AuditSensitiveSetting
+{
+    private AuditSensitiveSetting(string settingKey, bool redactAll, IReadOnlyList<string> fields)
+    {
+        SettingKey = settingKey;
+        RedactAll = redactAll;
+        Fields = fields;
+    }
+
+    /// <summary>设置键（与 <see cref="Settings.ISettingStore"/> 保存时使用的键一致）。</summary>
+    public string SettingKey { get; }
+
+    /// <summary>是否对该设置键整组隐藏变更详情（仅保留保存/删除事件元数据）。</summary>
+    public bool RedactAll { get; }
+
+    /// <summary>
+    /// 声明为敏感的字段模式列表；当 <see cref="RedactAll"/> 为 <see langword="true"/> 时为空。
+    /// 不含未转义 <c>.</c> 的裸字段名在该设置任意嵌套层级生效；含未转义 <c>.</c> 的路径从该设置根部起按段精确匹配，
+    /// 单个 <c>*</c> 段匹配任意一个对象成员名或数组元素；字面量里的 <c>.</c>、<c>*</c>、<c>\</c> 使用反斜杠转义。
+    /// </summary>
+    public IReadOnlyList<string> Fields { get; }
+
+    /// <summary>声明某组设置里的指定字段或嵌套路径在审计日志中必须脱敏。</summary>
+    /// <param name="settingKey">设置键（小写字母开头，仅含小写字母、数字、点、连字符、下划线，长度不超过 200）。</param>
+    /// <param name="fields">字段名或点分路径模式，至少包含一项且不允许裸 <c>*</c>。</param>
+    /// <returns>设置脱敏声明。</returns>
+    public static AuditSensitiveSetting ForFields(string settingKey, IEnumerable<string> fields)
+    {
+        ValidateSettingKey(settingKey);
+        ArgumentNullException.ThrowIfNull(fields);
+
+        var copy = new List<string>();
+        foreach (var field in fields)
+        {
+            ValidatePattern(field);
+            copy.Add(field);
+        }
+
+        if (copy.Count == 0)
+        {
+            throw new ArgumentException("至少需要声明一个敏感字段或路径。", nameof(fields));
+        }
+
+        return new AuditSensitiveSetting(settingKey, redactAll: false, [.. copy]);
+    }
+
+    /// <summary>声明整组设置均为敏感配置：审计日志仅记录事件本身，不记录任何属性名与前后值。</summary>
+    /// <param name="settingKey">设置键（小写字母开头，仅含小写字母、数字、点、连字符、下划线，长度不超过 200）。</param>
+    /// <returns>整组设置脱敏声明。</returns>
+    public static AuditSensitiveSetting WholeSetting(string settingKey)
+    {
+        ValidateSettingKey(settingKey);
+        return new AuditSensitiveSetting(settingKey, redactAll: true, []);
+    }
+
+    private static void ValidateSettingKey(string settingKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(settingKey);
+        if (settingKey.Length > 200 || !SettingKeyPattern().IsMatch(settingKey))
+        {
+            throw new ArgumentException($"设置键「{settingKey}」不合法：必须以小写字母开头，仅含小写字母、数字、点、连字符或下划线，且长度不超过 200。", nameof(settingKey));
+        }
+    }
+
+    private static void ValidatePattern(string pattern)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+        {
+            throw new ArgumentException("敏感字段声明不能为空或空白。", nameof(pattern));
+        }
+
+        var segmentCount = 0;
+        var segmentHasContent = false;
+        var segmentIsWildcard = false;
+        var segmentHasLiteral = false;
+        var lastSegmentWasWildcard = false;
+
+        for (var i = 0; i < pattern.Length; i++)
+        {
+            var ch = pattern[i];
+            if (ch == '\\')
+            {
+                if (i + 1 >= pattern.Length)
+                {
+                    throw new ArgumentException($"敏感字段模式「{pattern}」末尾存在孤立的反斜杠转义符。", nameof(pattern));
+                }
+
+                var escaped = pattern[++i];
+                if (escaped is not ('.' or '*' or '\\'))
+                {
+                    throw new ArgumentException($"敏感字段模式「{pattern}」包含不支持的转义序列「\\{escaped}」，仅支持 \\.、\\*、\\\\。", nameof(pattern));
+                }
+
+                if (segmentIsWildcard)
+                {
+                    throw new ArgumentException($"敏感字段模式「{pattern}」中的通配符 * 必须独占整个路径段。", nameof(pattern));
+                }
+
+                segmentHasContent = true;
+                segmentHasLiteral = true;
+                continue;
+            }
+
+            if (ch == '.')
+            {
+                if (!segmentHasContent)
+                {
+                    throw new ArgumentException($"敏感字段模式「{pattern}」包含空路径段。", nameof(pattern));
+                }
+
+                segmentCount++;
+                lastSegmentWasWildcard = segmentIsWildcard;
+                segmentHasContent = false;
+                segmentIsWildcard = false;
+                segmentHasLiteral = false;
+                continue;
+            }
+
+            if (ch == '*')
+            {
+                if (segmentHasLiteral || segmentIsWildcard)
+                {
+                    throw new ArgumentException($"敏感字段模式「{pattern}」中的通配符 * 必须独占整个路径段。", nameof(pattern));
+                }
+
+                segmentHasContent = true;
+                segmentIsWildcard = true;
+                continue;
+            }
+
+            if (segmentIsWildcard)
+            {
+                throw new ArgumentException($"敏感字段模式「{pattern}」中的通配符 * 必须独占整个路径段。", nameof(pattern));
+            }
+
+            segmentHasContent = true;
+            segmentHasLiteral = true;
+        }
+
+        if (!segmentHasContent)
+        {
+            throw new ArgumentException($"敏感字段模式「{pattern}」包含空路径段。", nameof(pattern));
+        }
+
+        segmentCount++;
+        lastSegmentWasWildcard = segmentIsWildcard;
+        if (segmentCount == 1 && lastSegmentWasWildcard)
+        {
+            throw new ArgumentException("不支持以单段 * 声明敏感字段；如需对整组设置脱敏，请改用 AddAuditSensitiveSetting。", nameof(pattern));
+        }
+    }
+
+    [GeneratedRegex("^[a-z][a-z0-9._-]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex SettingKeyPattern();
+}
+
+/// <summary>在 <see cref="Plugin.ConfigureServices"/> 中为审计日志声明插件自有的敏感设置规则。</summary>
+public static class AuditServiceCollectionExtensions
+{
+    /// <summary>为指定设置键追加一组在审计日志中需脱敏的字段名或嵌套路径模式（与内置启发式及同一键上的其他声明取并集）。</summary>
+    /// <param name="services">当前 Shell 的服务集合。</param>
+    /// <param name="settingKey">设置键。</param>
+    /// <param name="fields">字段名（任意深度生效）或以根为起点的点分路径（如 <c>connections.*.dsn</c>）。</param>
+    /// <returns>同一个服务集合，便于链式调用。</returns>
+    public static IServiceCollection AddAuditSensitiveSettingFields(this IServiceCollection services, string settingKey, params string[] fields)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(fields);
+        services.AddSingleton(AuditSensitiveSetting.ForFields(settingKey, fields));
+        return services;
+    }
+
+    /// <summary>将指定设置键声明为整组敏感：审计日志仅记录变更事件，不写入任何属性值与属性列表。</summary>
+    /// <param name="services">当前 Shell 的服务集合。</param>
+    /// <param name="settingKey">设置键。</param>
+    /// <returns>同一个服务集合，便于链式调用。</returns>
+    public static IServiceCollection AddAuditSensitiveSetting(this IServiceCollection services, string settingKey)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddSingleton(AuditSensitiveSetting.WholeSetting(settingKey));
+        return services;
+    }
 }

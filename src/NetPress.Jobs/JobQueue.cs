@@ -168,7 +168,7 @@ public sealed class JobQueue : IJobQueue
                     return retried is null ? null : Map(retried);
                 }
             }
-            catch (System.Data.Common.DbException ex) when (activeKey is not null && _provider.IsUniqueViolation(new DbUpdateException(string.Empty, ex)))
+            catch (System.Data.Common.DbException ex) when (activeKey is not null && _provider.IsUniqueViolation(ex))
             {
                 var existing = await _db.Jobs.AsNoTracking().Where(j => j.Id != id && j.UniqueKey == activeKey)
                     .OrderByDescending(static j => j.Id).FirstOrDefaultAsync(cancellationToken);

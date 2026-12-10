@@ -142,18 +142,24 @@ internal static class PluginInstallCommands
             await using var runtime = context.CreateRuntime(parse);
             var installer = runtime.Services.GetRequiredService<IPluginInstaller>();
             var erase = parse.GetValue(deleteData);
-            await runtime.EnsureShellAsync(cancellationToken);   // 卸载回调要在当前 Shell 的作用域里跑；建不起来就只删包与数据
+            _ = await runtime.EnsureShellAsync(cancellationToken);   // 卸载回调要在当前 Shell 的作用域里跑；deleteData=true 且未就绪时由卸载器统一校验并返回 not-ready
+
             var result = await installer.UninstallAsync(pluginId, wanted, erase, cancellationToken);
             if (!result.Succeeded)
             {
                 var message = result.Message ?? $"没有删除 {pluginId}";
-                if (message.Contains("已启用", StringComparison.Ordinal))
+                if (result.Code == "enabled")
                 {
                     message += $"：plugin disable {pluginId}";
                 }
 
                 await runtime.Error.WriteLineAsync(message);
                 return CliApp.Failed;
+            }
+
+            if (result.Warning is { Length: > 0 } warning)
+            {
+                await runtime.Error.WriteLineAsync($"警告：{warning}");
             }
 
             await runtime.Output.WriteLineAsync($"已删除插件包 {pluginId} {wanted?.ToNormalizedString() ?? "的全部版本"}{(erase ? "，数据已删除" : "")}。");

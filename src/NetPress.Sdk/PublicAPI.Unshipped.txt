@@ -4991,3 +4991,12 @@ NetPress.Contents.Taxonomies.ITermBatchStore
 NetPress.Contents.Taxonomies.ITermBatchStore.ForTaxonomiesAsync(System.Collections.Generic.IReadOnlyList<string!>! taxonomies, int limitPerTaxonomy = 1000, bool hideEmpty = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>!>!>!
 NetPress.Contents.Taxonomies.TermStoreExtensions
 static NetPress.Contents.Taxonomies.TermStoreExtensions.ForTaxonomiesAsync(this NetPress.Contents.Taxonomies.ITermStore! terms, System.Collections.Generic.IReadOnlyList<string!>! taxonomies, int limitPerTaxonomy = 1000, bool hideEmpty = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>!>!>!
+NetPress.Audit.AuditSensitiveSetting
+NetPress.Audit.AuditSensitiveSetting.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Audit.AuditSensitiveSetting.RedactAll.get -> bool
+NetPress.Audit.AuditSensitiveSetting.SettingKey.get -> string!
+static NetPress.Audit.AuditSensitiveSetting.ForFields(string! settingKey, System.Collections.Generic.IEnumerable<string!>! fields) -> NetPress.Audit.AuditSensitiveSetting!
+static NetPress.Audit.AuditSensitiveSetting.WholeSetting(string! settingKey) -> NetPress.Audit.AuditSensitiveSetting!
+NetPress.Audit.AuditServiceCollectionExtensions
+static NetPress.Audit.AuditServiceCollectionExtensions.AddAuditSensitiveSetting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! settingKey) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static NetPress.Audit.AuditServiceCollectionExtensions.AddAuditSensitiveSettingFields(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! settingKey, params string![]! fields) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

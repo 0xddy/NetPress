@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Shells;
 using NuGet.Versioning;
@@ -14,8 +15,11 @@ public sealed record ShellReloadResult
     {
     }
 
-    /// <summary>是否成功切换。</summary>
+    /// <summary>是否成功切换（含预期已变更而安全跳过的情况；真正完成切换可用 <see cref="Skipped"/> 区分）。</summary>
     public bool Succeeded => Error is null;
+
+    /// <summary>本次是否因当前运行时已更换或处于安全模式而按条件跳过。</summary>
+    public bool Skipped { get; private init; }
 
     /// <summary>新 Shell；失败时为 <see langword="null"/>。</summary>
     public ShellContext? Shell { get; private init; }
@@ -34,6 +38,9 @@ public sealed record ShellReloadResult
 
     internal static ShellReloadResult Success(ShellContext shell, TimeSpan build, TimeSpan exchange, Task<ShellRetireReport>? retirement) =>
         new() { Shell = shell, Build = build, Exchange = exchange, Retirement = retirement };
+
+    internal static ShellReloadResult SkippedResult(ShellContext? shell) =>
+        new() { Shell = shell, Skipped = true };
 
     internal static ShellReloadResult Failed(ShellBuildException error, TimeSpan build) =>
         new() { Error = error, Build = build };
@@ -200,6 +207,13 @@ public sealed class ShellHost : IAsyncDisposable
     /// <summary>只接收更大的已持久化版本；在重建锁内判断，避免轮询或冲突恢复覆盖较新的运行时。</summary>
     internal Task<ShellReloadResult> RefreshAsync(ShellDescriptor next, CancellationToken cancellationToken) =>
         ReloadCoreAsync(next, null, cancellationToken, onlyNewer: true);
+
+    /// <summary>仅当当前仍运行预期的非安全模式 <see cref="ShellContext"/> 时才按其描述原地重建，避免轮询或文件监视回退新切换的 Shell 或逃逸安全模式。</summary>
+    internal Task<ShellReloadResult> ReloadIfCurrentAsync(ShellContext expected, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        return ReloadCoreAsync(expected.Descriptor, null, cancellationToken, expectedCurrent: expected);
+    }
 
     /// <summary>停机：当前 Shell 与正在排空的旧 Shell 全部下线并释放。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -454,11 +468,16 @@ public sealed class ShellHost : IAsyncDisposable
         IShellDescriptorStore? store = null,
         bool onlyNewer = false,
         PluginUpdateStateMutation? updateMutation = null,
-        IReadOnlyDictionary<string, PluginOrigin>? preferredOrigins = null)
+        IReadOnlyDictionary<string, PluginOrigin>? preferredOrigins = null,
+        ShellContext? expectedCurrent = null)
     {
         await _reload.WaitAsync(cancellationToken);
+        using var callbackGuard = SiteMutationLock.EnterReloadCallbackGuard("shell-reload");
         try
         {
+            if (expectedCurrent is not null && (!ReferenceEquals(_current, expectedCurrent) || _current.IsSafeMode))
+                return ShellReloadResult.SkippedResult(_current);
+
             if (onlyNewer && _current is { } current && next.Version <= current.Descriptor.Version)
                 return ShellReloadResult.Success(current, TimeSpan.Zero, TimeSpan.Zero, null);
 

@@ -242,9 +242,9 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:133
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:335
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:432
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:89
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:420
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:649
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:88
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:428
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:646
 #: src/NetPress.Admin/Endpoints/RoleActionEndpoints.cs:102
 #: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:99
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:161
@@ -760,8 +760,8 @@ msgstr ""
 msgid "Admin.AllVersions"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:648
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:683
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:650
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:685
 msgid "Admin.AreaOfThemeHasNoContent"
 msgstr ""
 
@@ -779,7 +779,7 @@ msgstr ""
 msgid "Admin.CannotClaimSource"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:571
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:573
 msgid "Admin.CannotPreview"
 msgstr ""
 
@@ -801,6 +801,8 @@ msgstr ""
 
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:419
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:451
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:452
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:453
 msgid "Admin.CannotUninstall"
 msgstr ""
 
@@ -821,16 +823,16 @@ msgstr ""
 msgid "Admin.FailedToUninstallPluginPackage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:468
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:470
 msgid "Admin.InstalledPluginPackage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:844
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:869
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:846
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:871
 msgid "Admin.JobDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:873
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:875
 msgid "Admin.JobDoesNotExistOrIsRunning"
 msgstr ""
 
@@ -842,7 +844,7 @@ msgstr ""
 msgid "Admin.ManuallyDeactivatedAndFlaggedByAnAdministrator"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:468
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:470
 msgid "Admin.OverwroteInstalledPlugin"
 msgstr ""
 
@@ -850,11 +852,11 @@ msgstr ""
 msgid "Admin.PluginHasNoActivationRecordThereIsNoneUntilIt"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:505
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:507
 msgid "Admin.PluginPackageWasInstalledButActivatingItFailed"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:675
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:677
 msgid "Admin.ProvideBodyABlockTreeOrText"
 msgstr ""
 
@@ -862,11 +864,11 @@ msgstr ""
 msgid "Admin.ShellBuildFailedTheSiteDescriptionWasNotChanged"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:833
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:835
 msgid "Admin.StatusMustBeOneOf"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:851
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:853
 msgid "Admin.TheJobTypeIsRequired"
 msgstr ""
 
@@ -886,26 +888,26 @@ msgstr ""
 msgid "Admin.TheThemeSRequirementsAreNotMetTheSiteDescription"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:669
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:671
 msgid "Admin.ThemeDoesNotDeclareAreaAvailable"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:593
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:603
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:619
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:639
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:656
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:690
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:701
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:714
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:755
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:765
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:777
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:595
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:605
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:621
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:641
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:658
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:692
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:703
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:716
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:757
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:767
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:779
 msgid "Admin.ThemeDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:612
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:633
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:614
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:635
 msgid "Admin.ThemeHasNoOverrideFor"
 msgstr ""
 
@@ -917,7 +919,7 @@ msgstr ""
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:148
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:425
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:157
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:270
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:271
 msgid "Admin.VersionIsNotAValidSemanticVersion"
 msgstr ""
 
@@ -967,7 +969,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Endpoints/AdminFormGuard.cs:58
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:70
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:62
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:61
 #: src/NetPress.Admin/Endpoints/RoleActionEndpoints.cs:60
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:73
 #: src/NetPress.Admin/Services/ApplicationAdminService.cs:129
@@ -1094,9 +1096,9 @@ msgstr ""
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:176
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:253
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:448
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:477
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:479
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:245
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:299
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:300
 msgid "AdminNotice.ImmutableDeploymentMode"
 msgstr ""
 
@@ -1276,8 +1278,10 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:315
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:325
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:198
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:568
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:608
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:362
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:371
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:559
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:605
 #: src/NetPress.Admin/Services/SiteHealthService.cs:247
 msgid "Announce.Label"
 msgstr ""
@@ -1651,12 +1655,13 @@ msgstr ""
 msgid "AudioUpload.TrackOf"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:395
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:82
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:437
 msgid "Audit.ChangedAnnotation"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:126
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:361
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:146
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:381
 msgid "Audit.StatusTransition"
 msgstr ""
 
@@ -1802,48 +1807,48 @@ msgstr ""
 msgid "AuditLogPage.To"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:595
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:657
 #: src/NetPress.Admin/Services/AuditListService.cs:378
 msgid "AuditWriter.AuthorName"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:593
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:655
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:108
 #: src/NetPress.Admin/Services/AuditListService.cs:376
 msgid "AuditWriter.Avatar"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:592
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:654
 #: src/NetPress.Admin/Services/AuditListService.cs:375
 msgid "AuditWriter.BiographicalInfo"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:106
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:199
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:235
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:342
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:401
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:126
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:219
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:255
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:362
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:448
 msgid "AuditWriter.Changed"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:280
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:300
 msgid "AuditWriter.ContentDeletedAsWell"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:280
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:300
 msgid "AuditWriter.ContentReassignedToUser"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:199
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:219
 msgid "AuditWriter.CreatedTerm"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:591
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:653
 #: src/NetPress.Admin/Services/AuditListService.cs:374
 msgid "AuditWriter.DisplayName"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:590
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:652
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:74
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:199
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:46
@@ -1854,22 +1859,22 @@ msgstr ""
 msgid "AuditWriter.Email"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:583
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:645
 #: src/NetPress.Admin/Services/AuditListService.cs:366
 msgid "AuditWriter.FeaturedImage"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:585
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:647
 #: src/NetPress.Admin/Services/AuditListService.cs:368
 msgid "AuditWriter.FeaturedImageAlt"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:584
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:646
 #: src/NetPress.Admin/Services/AuditListService.cs:367
 msgid "AuditWriter.FeaturedImageUrl"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:597
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:659
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:144
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:505
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:976
@@ -1877,21 +1882,21 @@ msgstr ""
 msgid "AuditWriter.Field"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:248
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:268
 #: src/NetPress.UI/NpText.cs:66
 msgid "AuditWriter.Increase"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:293
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:313
 msgid "AuditWriter.Login"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:589
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:651
 #: src/NetPress.Admin/Services/AuditListService.cs:372
 msgid "AuditWriter.LoginName"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:587
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:649
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:223
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:27
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:169
@@ -1908,64 +1913,66 @@ msgstr ""
 msgid "AuditWriter.Name"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:341
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:361
 msgid "AuditWriter.NewCommentOnContent"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:479
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:541
 msgid "AuditWriter.NoTheme"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:604
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:666
 msgid "AuditWriter.Pending"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:575
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:637
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:205
 #: src/NetPress.Admin/Services/AuditListService.cs:358
 msgid "AuditWriter.Permalinks"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:163
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:374
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:183
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:394
 msgid "AuditWriter.PermanentlyDeleted"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:382
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:81
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:87
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:419
 msgid "AuditWriter.Redacted"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:176
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:196
 msgid "AuditWriter.RestoredFromRevision"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:234
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:262
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:254
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:282
 msgid "AuditWriter.Role"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:262
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:282
 msgid "AuditWriter.RoleUnchanged"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:456
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:468
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:518
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:530
 msgid "AuditWriter.RuntimeRebuilt"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:89
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:109
 msgid "AuditWriter.Status"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:480
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:542
 msgid "AuditWriter.Theme"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:253
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:273
 msgid "AuditWriter.To"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:615
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:677
 msgid "AuditWriter.Token"
 msgstr ""
 
@@ -3520,7 +3527,7 @@ msgid "Classic.SaveAsPending"
 msgstr ""
 
 #: client/npui/src/behaviors/classic.ts:421
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:605
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:667
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:150
 msgid "Classic.Schedule"
 msgstr ""
@@ -3669,8 +3676,8 @@ msgstr ""
 #: client/npui/src/behaviors/comment-edit.ts:167
 #: client/npui/src/behaviors/media-picker.ts:269
 #: client/npui/src/behaviors/media-picker.ts:279
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:234
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:480
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:254
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:542
 #: src/NetPress.Admin/Components/Fields/ChoiceFieldEditor.razor:41
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:158
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:150
@@ -4595,10 +4602,10 @@ msgstr ""
 #: client/npui/src/behaviors/comments.ts:429
 #: client/npui/src/behaviors/comments.ts:474
 #: src/NetPress.Admin/Endpoints/AccountActionEndpoints.cs:169
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:225
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:251
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:350
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:471
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:224
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:250
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:351
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:479
 msgid "Comments.ThatDidNotWork"
 msgstr ""
 
@@ -5181,7 +5188,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:946
 #: client/editor/src/schema/definitions.ts:1185
 #: client/editor/src/schema/definitions.ts:1481
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:588
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:650
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:904
 #: src/NetPress.Admin/Services/AuditListService.cs:371
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:15
@@ -5306,7 +5313,7 @@ msgstr ""
 #: client/editor/src/toolbar/LanguagePopover.tsx:76
 #: client/editor/src/toolbar/format-options.ts:13
 #: client/editor/src/toolbar/segments.tsx:919
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:580
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:642
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:119
 #: src/NetPress.Admin/Services/AuditListService.cs:363
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:242
@@ -5490,11 +5497,12 @@ msgstr ""
 #: client/editor/src/toolbar/BlockRenameDialog.tsx:117
 #: client/npui/src/behaviors/site-workspace.ts:271
 #: client/npui/src/behaviors/site-workspace.ts:314
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:106
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:199
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:235
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:342
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:126
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:219
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:255
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:362
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:401
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:448
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:101
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:142
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:87
@@ -6904,7 +6912,7 @@ msgstr ""
 
 #: client/editor/src/canvas/create.ts:621
 #: client/editor/src/classic/main.ts:240
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:577
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:639
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:452
 #: src/NetPress.Admin/Services/AuditListService.cs:360
 msgid "Create.Content"
@@ -6958,7 +6966,7 @@ msgstr ""
 
 #: client/editor/src/patterns/CreatePatternDialog.tsx:217
 #: client/editor/src/patterns/CreatePatternDialog.tsx:287
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:596
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:658
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:76
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:169
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:135
@@ -7544,7 +7552,7 @@ msgstr ""
 #: client/editor/src/schema/post-definitions.ts:25
 #: client/npui/src/behaviors/media-library.ts:1018
 #: client/npui/src/behaviors/media-picker.ts:614
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:574
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:636
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:356
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:397
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:328
@@ -9173,6 +9181,8 @@ msgstr ""
 #: src/NetPress.Api/ApiSupport.cs:83
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:287
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:289
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:449
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:247
 #: src/NetPress.Api/RequestErrors.cs:112
 msgid "Errors.Conflict"
 msgstr ""
@@ -9188,6 +9198,8 @@ msgstr ""
 #: src/NetPress.Api/ApiSupport.cs:63
 #: src/NetPress.Api/ApiSupport.cs:80
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:286
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:450
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:246
 #: src/NetPress.Api/RequestErrors.cs:111
 msgid "Errors.NotFound"
 msgstr ""
@@ -9921,7 +9933,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:15
 #: client/editor/src/inspector/SharedNavigationControl.tsx:100
 #: client/editor/src/toolbar/InlineLinkPreview.tsx:120
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:603
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:665
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:525
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:661
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:101
@@ -10024,7 +10036,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:63
 #: client/editor/src/app/sidebar/post/rows.tsx:704
 #: client/npui/src/behaviors/classic.ts:335
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:607
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:669
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:602
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:1048
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:442
@@ -10074,7 +10086,7 @@ msgid "Format.TomorrowAt"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:49
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:608
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:670
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:303
 #: src/NetPress.Admin/Services/CommentListService.cs:264
 #: src/NetPress.Admin/Services/CommentListService.cs:351
@@ -12291,7 +12303,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginMarketplaceDetailPage.razor:420
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:359
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:363
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:521
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:514
 msgid "InserterLibrary.Label"
 msgstr ""
 
@@ -13299,7 +13311,7 @@ msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:416
 #: client/editor/src/toolbar/BlockTools.tsx:456
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:594
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:656
 #: src/NetPress.Admin/Services/AuditListService.cs:377
 msgid "ListView.Locked"
 msgstr ""
@@ -17470,66 +17482,66 @@ msgstr ""
 msgid "Plugin.Plugin"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:314
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:313
 msgid "PluginAction.AutoUpdatesTurnedOff"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:314
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:313
 msgid "PluginAction.AutoUpdatesTurnedOn"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:246
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:245
 msgid "PluginAction.ClaimedPluginSource"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:608
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:601
 msgid "PluginAction.DeactivateBeforeDeleting"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:350
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:351
 msgid "PluginAction.DeactivateItBeforeUninstalling"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:296
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:295
 msgid "PluginAction.DeactivatedAndFlagged"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:415
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:423
 msgid "PluginAction.EverythingIsUpToDate"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:415
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:423
 msgid "PluginAction.FoundAvailableUpdates"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:643
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:640
 msgid "PluginAction.HaveNeverBeenActivatedSoThisCannotBeSet"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:401
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:409
 msgid "PluginAction.Installed"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:143
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:142
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:335
 msgid "PluginAction.InvalidVersionNumber"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:308
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:318
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:307
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:317
 msgid "PluginAction.ItMustHaveBeenActivatedOnceBeforeAutomaticUpdatesCan"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:531
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:523
 #: src/NetPress.Admin/Services/ShellChangeFlash.cs:20
 msgid "PluginAction.NoChanges"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:513
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:510
 msgid "PluginAction.NotDeactivated"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:521
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:514
 msgid "PluginAction.NotDeactivatedDependsOnTheSelectedPluginsSelectThemToo"
 msgstr ""
 
@@ -17538,72 +17550,78 @@ msgstr ""
 msgid "PluginAction.PleaseCheckTheConfirmationBox"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:624
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:621
 msgid "PluginAction.PluginsDeleted"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:584
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:575
 msgid "PluginAction.PluginsUpdatedSuccessfully"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:272
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:271
 msgid "PluginAction.Restored"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:220
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:219
 msgid "PluginAction.RestoredBundledVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:204
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:203
 msgid "PluginAction.RolledBackTo"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:485
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:493
 msgid "PluginAction.SelectThePluginsYouWantToActOnFirst"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:182
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:186
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:181
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:185
 msgid "PluginAction.TheUpdateDidNotGoThrough"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:642
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:602
+msgid "PluginAction.TrySinglePackageOnlyUninstall"
+msgstr ""
+
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:639
 msgid "PluginAction.TurnedOffAutoUpdatesForPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:642
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:639
 msgid "PluginAction.TurnedOnAutoUpdatesForPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:365
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:371
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:372
 msgid "PluginAction.Uninstalled"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:162
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:161
 msgid "PluginAction.UpdatedTo"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:162
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:161
 msgid "PluginAction.UpdatedToTheWatchPeriodRunsUntilAndErrorsWill"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:584
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:575
 msgid "PluginAction.UpdatesFailed"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:360
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:362
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:363
 msgid "PluginAction.WasDeletedSuccessfully"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:624
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:621
 msgid "PluginAction.WereNotDeleted"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:282
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:281
 msgid "PluginAction.WriteAShortReasonForTheDeactivation"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:71
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:70
 msgid "PluginAction.YouDoNotHavePermissionToManagePlugins"
 msgstr ""
 
@@ -18366,7 +18384,7 @@ msgid "PluginInstallPage.TheAuditFoundErrors"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:630
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:392
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:400
 msgid "PluginInstallPage.ThePackageWasNotInstalled"
 msgstr ""
 
@@ -18514,7 +18532,7 @@ msgid "Plugininstall.InstallingPleaseWait"
 msgstr ""
 
 #: client/npui/src/behaviors/plugin-install.ts:173
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:396
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:404
 msgid "Plugininstall.TheInstallationCompletedSuccessfully"
 msgstr ""
 
@@ -18564,12 +18582,12 @@ msgid "Plugins.AreYouSureYouWantToDeleteTheSelectedPlugins"
 msgstr ""
 
 #: client/npui/src/behaviors/plugins.ts:648
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:307
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:306
 msgid "Plugins.AutoUpdatesDisabled"
 msgstr ""
 
 #: client/npui/src/behaviors/plugins.ts:648
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:307
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:306
 msgid "Plugins.AutoUpdatesEnabled"
 msgstr ""
 
@@ -19437,7 +19455,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:349
 #: client/editor/src/revisions/RevisionsApp.tsx:866
 #: client/editor/src/schema/post-definitions.ts:27
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:576
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:638
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:497
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:498
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:971
@@ -20192,8 +20210,8 @@ msgstr ""
 #: client/editor/src/app/sidebar/PublishPanel.tsx:203
 #: client/editor/src/app/sidebar/post/format.ts:43
 #: client/npui/src/behaviors/classic.ts:477
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:145
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:606
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:165
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:668
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:1067
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:521
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:657
@@ -20276,8 +20294,8 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:198
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:213
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:217
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:584
-#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:624
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:575
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:621
 #: src/NetPress.Api/ApiSupport.cs:92
 msgid "Punctuation.Semicolon"
 msgstr ""
@@ -21364,8 +21382,9 @@ msgid "RevisionsApp.CurrentRevisionBy"
 msgstr ""
 
 #: client/editor/src/revisions/RevisionsApp.tsx:227
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:212
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:400
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:232
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:401
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:447
 msgid "RevisionsApp.Deleted"
 msgstr ""
 
@@ -21688,7 +21707,7 @@ msgstr ""
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:27
 #: client/editor/src/inspector/query/QueryPanel.tsx:304
 #: client/editor/src/inspector/query/QueryPanel.tsx:680
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:581
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:643
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:64
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:239
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:43
@@ -21835,7 +21854,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:589
 #: client/editor/src/app/sidebar/post/rows.tsx:594
 #: client/editor/src/schema/query-definitions.ts:34
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:586
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:648
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:784
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:483
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:405
@@ -21852,7 +21871,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:557
 #: client/editor/src/app/sidebar/post/rows.tsx:559
 #: client/editor/src/app/sidebar/post/rows.tsx:563
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:582
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:644
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:763
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:471
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:613
@@ -21913,7 +21932,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:166
 #: client/editor/src/app/sidebar/post/rows.tsx:175
 #: client/npui/src/behaviors/media-library.ts:1021
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:578
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:640
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:559
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:517
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:652
@@ -21969,7 +21988,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:416
 #: client/editor/src/app/sidebar/post/rows.tsx:419
 #: client/editor/src/app/sidebar/post/rows.tsx:454
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:579
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:641
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:774
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:488
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:627
@@ -24811,9 +24830,9 @@ msgstr ""
 
 #: client/editor/src/inspector/supports.tsx:117
 #: client/npui/src/behaviors/quicktags.ts:140
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:232
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:261
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:279
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:252
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:281
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:299
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:324
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:325
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:446
@@ -27358,7 +27377,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:325
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:339
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:446
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:330
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:336
 msgid "ThemeInstallPage.TheThemeWasDowngradedSuccessfully"
 msgstr ""
 
@@ -27372,7 +27391,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:325
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:339
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:445
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:329
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:335
 msgid "ThemeInstallPage.TheThemeWasUpgradedSuccessfully"
 msgstr ""
 
@@ -27408,7 +27427,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:50
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:453
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:331
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:337
 msgid "ThemeInstallPage.ThisThemeIsAlreadyInstalled"
 msgstr ""
 
@@ -27497,6 +27516,7 @@ msgid "ThemePackage.AlongWithItsSettingsTemplateOverridesAndAreas"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:248
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:249
 msgid "ThemePackage.CannotDelete"
 msgstr ""
 
@@ -27508,19 +27528,19 @@ msgstr ""
 msgid "ThemePackage.DeletedTheme"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:365
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:371
 msgid "ThemePackage.DowngradedTheme"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:363
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:369
 msgid "ThemePackage.InstalledTheme"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:366
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:372
 msgid "ThemePackage.ReinstalledTheme"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:374
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:380
 msgid "ThemePackage.Source"
 msgstr ""
 
@@ -27528,7 +27548,7 @@ msgstr ""
 msgid "ThemePackage.ThePackageIDTheThemeIDIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:364
+#: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:370
 msgid "ThemePackage.UpgradedTheme"
 msgstr ""
 

@@ -107,4 +107,13 @@ internal static partial class PluginLog
 
     [LoggerMessage(EventId = 151, Level = LogLevel.Warning, Message = "插件包共享存储读写失败（{Plugin}）：{Message}")]
     public static partial void PackageStoreFailed(ILogger logger, string plugin, string message);
+
+    [LoggerMessage(EventId = 154, Level = LogLevel.Error, Message = "插件 {Plugin} 卸载清理回调失败，已中止卸载并保留插件包")]
+    public static partial void UninstallCleanupFailed(ILogger logger, string plugin, Exception exception);
+
+    [LoggerMessage(EventId = 155, Level = LogLevel.Error, Message = "插件 {Plugin} 宿主数据擦除失败，已中止卸载并保留插件包")]
+    public static partial void UninstallEraseFailed(ILogger logger, string plugin, Exception exception);
+
+    [LoggerMessage(EventId = 156, Level = LogLevel.Error, Message = "插件 {Plugin} 本地包目录 {Directory} 删除失败：{Message}")]
+    public static partial void UninstallDirectoryDeleteFailed(ILogger logger, string plugin, string directory, string message);
 }

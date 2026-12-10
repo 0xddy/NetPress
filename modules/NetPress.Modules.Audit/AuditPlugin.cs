@@ -27,6 +27,7 @@ public sealed class AuditPlugin : Plugin
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(context);
         services.AddScoped<AuditTrail>();
+        services.AddSingleton<AuditSettingRedactionPolicy>();
         services.AddDocumentStore(context, AuditJsonContext.Default.AuditShellSnapshot);
     }
 

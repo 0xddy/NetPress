@@ -11,8 +11,10 @@ using NetPress.Admin;
 using NetPress.Hooks;
 using NetPress.Kernel.Admin;
 using NetPress.Kernel.Hooks;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Shells;
+using NetPress.Themes;
 
 namespace NetPress.Kernel.Shells;
 
@@ -206,13 +208,19 @@ public sealed class ShellBuilder : IShellContextBuilder
             services.AddSingleton(hookOptions);
             services.AddSingleton(context);
             // 用工厂注册：内核自己的测试会在没有 ShellHost / 主题目录的容器里构建 Shell，构造函数注入会在容器校验时失败。
-            // 主题包同步器直接问宿主容器要（主题安装器是宿主单例，不必转进 Shell）
-            services.AddScoped(static sp => new ShellChanges(
-                sp.GetRequiredService<ShellHost>(),
-                sp.GetRequiredService<IShellDescriptorStore>(),
-                sp.GetRequiredService<NetPress.Kernel.Plugins.IPluginCatalog>(),
-                sp.GetRequiredService<NetPress.Themes.IThemeCatalog>(),
-                sp.GetRequiredService<ShellBuildContext>().HostServices.GetService<NetPress.Kernel.Themes.IThemeInstaller>()));
+            // 主题包同步器与站点写锁直接问宿主容器要，安全模式下优先使用宿主级主题目录以校验恢复后的完整主题链。
+            services.AddScoped(static sp =>
+            {
+                var host = sp.GetRequiredService<ShellBuildContext>().HostServices;
+                return new ShellChanges(
+                    sp.GetService<ShellHost>() ?? host.GetRequiredService<ShellHost>(),
+                    sp.GetService<IShellDescriptorStore>() ?? host.GetRequiredService<IShellDescriptorStore>(),
+                    sp.GetService<NetPress.Kernel.Plugins.IPluginCatalog>() ?? host.GetRequiredService<NetPress.Kernel.Plugins.IPluginCatalog>(),
+                    host.GetService<IThemeCatalog>() ?? sp.GetRequiredService<IThemeCatalog>(),
+                    host.GetService<NetPress.Kernel.Themes.IThemeInstaller>(),
+                    host.GetService<SiteMutationLock>(),
+                    host.GetServices<IPackageSynchronizer>());
+            });
             services.AddSingleton<IReadOnlyList<PluginContext>>(context.Plugins);
             services.AddSingleton<NetPress.Caching.IPublicPageWarmer, ShellPublicPageWarmer>();
             services.AddScoped<IHooks>(static sp => new HookDispatcher(sp.GetRequiredService<HookTable>(), sp, sp.GetRequiredService<ShellDescriptor>()));

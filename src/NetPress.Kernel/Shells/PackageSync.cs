@@ -14,6 +14,10 @@ internal static class PackageSync
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>各同步器本次实际拉取或清理的条目。</returns>
     public static async Task<IReadOnlyList<string>> RunAsync(IPluginInstaller? installer, IEnumerable<IPackageSynchronizer>? synchronizers, ILogger logger, CancellationToken cancellationToken)
+        => (await RunDetailedAsync(installer, synchronizers, logger, cancellationToken)).Changed;
+
+    /// <summary>跑一遍同步器并汇报是否全部可信成功（无共享读库故障或单项失败）。</summary>
+    public static async Task<(IReadOnlyList<string> Changed, bool Succeeded)> RunDetailedAsync(IPluginInstaller? installer, IEnumerable<IPackageSynchronizer>? synchronizers, ILogger logger, CancellationToken cancellationToken)
     {
         var ordered = new List<IPackageSynchronizer>();
         if (installer is not null)
@@ -31,18 +35,32 @@ internal static class PackageSync
         }
 
         var changed = new List<string>();
+        var succeeded = true;
         foreach (var synchronizer in ordered)
         {
             try
             {
-                changed.AddRange(await synchronizer.SyncAsync(cancellationToken));
+                if (synchronizer is ILockedPackageSynchronizer detailed)
+                {
+                    var result = await detailed.SyncWithStatusAsync(cancellationToken);
+                    changed.AddRange(result.Changed);
+                    if (!result.Succeeded)
+                    {
+                        succeeded = false;
+                    }
+                }
+                else
+                {
+                    changed.AddRange(await synchronizer.SyncAsync(cancellationToken));
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                succeeded = false;
                 ShellLog.PackageSyncFailed(logger, synchronizer.GetType().Name, ex.Message);
             }
         }
 
-        return changed;
+        return (changed, succeeded);
     }
 }

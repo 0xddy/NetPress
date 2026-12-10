@@ -2,11 +2,11 @@
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)../plugins/RedisCache/NetPress.Plugins.RedisCache.csproj"
                       ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" ExcludeAssets="all"
-                      GlobalPropertiesToRemove="OutputPath;OutDir;MinVerVersionOverride"
+                      GlobalPropertiesToRemove="OutputPath;OutDir;MinVerVersionOverride;RuntimeIdentifier;SelfContained;PublishReadyToRun;UseAppHost"
                       OutputItemType="_NetPressBundledPluginEntry" BundleId="netpress.redis-cache" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj"
                       ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" ExcludeAssets="all"
-                      GlobalPropertiesToRemove="OutputPath;OutDir;MinVerVersionOverride"
+                      GlobalPropertiesToRemove="OutputPath;OutDir;MinVerVersionOverride;RuntimeIdentifier;SelfContained;PublishReadyToRun;UseAppHost"
                       OutputItemType="_NetPressBundledPluginEntry" BundleId="netpress.memcached-cache" />
   </ItemGroup>
 

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Plugins;
@@ -431,10 +432,10 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         ShellDescriptor next;
         try
         {
-            var stored = await descriptors.LoadAsync(cancellationToken);
-            var current = stored ?? await shells.CreateDefaultDescriptorAsync(0, cancellationToken);
-            next = current with { Version = current.Version + 1, Theme = request.Theme ?? current.Theme };
-            var reload = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);
+            var siteMutation = services.GetService<SiteMutationLock>();
+            var reload = siteMutation is null
+                ? await BuildInitialShellAsync(cancellationToken)
+                : await siteMutation.ExecuteAsync("site-install", (_, ct) => BuildInitialShellAsync(ct), cancellationToken);
             if (!reload.Succeeded)
             {
                 return Stop(steps, new SiteInstallStep("shell", "构建站点", null, false, $"步骤 {reload.Step ?? reload.Kind.ToString()}，插件 {reload.PluginId ?? "-"}：{reload.Message}", Stopwatch.GetElapsedTime(step)), started);
@@ -446,6 +447,14 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return Stop(steps, Failed("shell", "构建站点", ex, step), started);
+        }
+
+        async Task<ShellChangeResult> BuildInitialShellAsync(CancellationToken ct)
+        {
+            var stored = await descriptors.LoadAsync(ct);
+            var current = stored ?? await shells.CreateDefaultDescriptorAsync(0, ct);
+            var initial = current with { Version = current.Version + 1, Theme = request.Theme ?? current.Theme };
+            return await ShellSwitch.ApplyAsync(shells, descriptors, initial, ct);
         }
 
         // 核心角色与管理员：要在新 Shell 的作用域里（用户目录是 Shell 服务）

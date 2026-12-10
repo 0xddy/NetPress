@@ -2,6 +2,8 @@
 NetPress.Data.IPluginDatabase
 NetPress.Data.IPluginDatabase.Configure(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder! options, string! pluginId, System.Reflection.Assembly! migrationsAssembly) -> void
 NetPress.Data.IPluginDatabase.ConfigureReadOnly(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder! options, string! pluginId, System.Reflection.Assembly! migrationsAssembly) -> void
+NetPress.Data.IPluginDatabase.IsUniqueViolation(Microsoft.EntityFrameworkCore.DbUpdateException! exception) -> bool
+NetPress.Data.IPluginDatabase.IsUniqueViolation(System.Data.Common.DbException! exception) -> bool
 NetPress.Data.IPluginDatabase.MigrateAsync(Microsoft.EntityFrameworkCore.DbContext! database, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 NetPress.Data.PluginColumnTypes
 NetPress.Data.PluginDbContext.ApplyConventions(Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> void

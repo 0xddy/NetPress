@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NetPress.Data;
@@ -9,6 +10,7 @@ using NetPress.Data.Shells;
 using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Shells;
 using NetPress.Testing;
 using NuGet.Versioning;
@@ -255,17 +257,163 @@ internal static class PluginMarketplaceDualNodeAssertions
                 Assert.Equal("1.0.0", RunningVersion(node2, PluginId));
                 Assert.Equal(PluginOrigin.Bundled, RunningOrigin(node2, PluginId));
                 Assert.DoesNotContain(node2.HostServices.GetRequiredService<IPluginInstaller>().Installed(), static p => p.Id == PluginId);
+
+                // —— 步骤 6：双节点幽灵插件阻断（Node 1 卸载后，未轮询的 Node 2 直接调用 ShellChanges.EnablePluginAsync 必须先同步移除并返回 NotFound） ——
+                const string ghostPluginId = "acme.dualnode-ghost";
+                var ghostPkg = BuildPackage("1.0.0", assemblyBytes, ghostPluginId);
+                await using (var ghostStream = new MemoryStream(ghostPkg, writable: false))
+                {
+                    var installedGhost = await installer1.InstallAsync(ghostStream, cancellationToken: ct);
+                    Assert.True(installedGhost.Succeeded, string.Join("；", installedGhost.Findings.Select(static f => f.Message)));
+                }
+
+                await node2.HostServices.GetRequiredService<IPluginInstaller>().SyncAsync(ct);
+                Assert.Contains(node2.HostServices.GetRequiredService<IPluginInstaller>().Installed(), static p => p.Id == ghostPluginId);
+
+                var uninstalledGhost = await installer1.UninstallAsync(ghostPluginId, null, deleteData: false, ct);
+                Assert.True(uninstalledGhost.Succeeded, uninstalledGhost.Message);
+
+                await using (var scope2 = node2.Shell.Services.CreateAsyncScope())
+                {
+                    var ghostEnable = await scope2.ServiceProvider.GetRequiredService<ShellChanges>().EnablePluginAsync(ghostPluginId, ct);
+                    Assert.Equal(ShellChangeKind.NotFound, ghostEnable.Kind);
+                }
+
+                Assert.DoesNotContain(node2.HostServices.GetRequiredService<IPluginInstaller>().Installed(), static p => p.Id == ghostPluginId);
             }
             finally
             {
                 await node1.DisposeAsync();
             }
+
+            // —— 步骤 7：双节点主题共享同步、活跃父链切换防误删（parent-of-active）与幽灵主题激活拦截 ——
+            await VerifyDualNodeThemesAsync(provider, connectionString, root, ct);
         }
         finally
         {
             Cleanup(root);
         }
     }
+
+    private static async Task VerifyDualNodeThemesAsync(
+        IDatabaseProvider provider,
+        string connectionString,
+        string root,
+        CancellationToken ct)
+    {
+        await using var fixture1 = new ShellFixture();
+        await using var fixture2 = new ShellFixture();
+        await using var t1 = await CreateThemeNodeAsync(fixture1, provider, connectionString, Path.Combine(root, "theme-node1"), ct);
+        await using var t2 = await CreateThemeNodeAsync(fixture2, provider, connectionString, Path.Combine(root, "theme-node2"), ct);
+
+        var descriptorStore1 = t1.HostServices.GetRequiredService<IShellDescriptorStore>();
+        var currentStored = await descriptorStore1.LoadAsync(ct);
+        var cleanDescriptor = new ShellDescriptor
+        {
+            Version = (currentStored?.Version ?? 0) + 1,
+            Plugins = [],
+            Theme = null,
+        };
+        Assert.True((await t1.ShellHost.ReloadAsync(cleanDescriptor, ct)).Succeeded);
+        await descriptorStore1.SaveAsync(cleanDescriptor, ct);
+        await BootFromStoreAsync(t2, ct);
+
+        using var watcher2 = CreateWatcher(t2, fixture2.Clock);
+        var installer1 = t1.HostServices.GetRequiredService<IThemeInstaller>();
+        var installer2 = t2.HostServices.GetRequiredService<IThemeInstaller>();
+
+        // 1) Node 1 装 old-parent、new-parent 与 kid(parent=old-parent) 并激活 kid；Node 2 轮询收敛
+        await using (var oldParent = BuildThemePackageStream("old-parent", "1.0.0"))
+        {
+            Assert.True((await installer1.InstallAsync(oldParent, cancellationToken: ct)).Succeeded);
+        }
+
+        await using (var newParent = BuildThemePackageStream("new-parent", "1.0.0"))
+        {
+            Assert.True((await installer1.InstallAsync(newParent, cancellationToken: ct)).Succeeded);
+        }
+
+        await using (var kid10 = BuildThemePackageStream("dual-kid", "1.0.0", parent: "old-parent"))
+        {
+            Assert.True((await installer1.InstallAsync(kid10, cancellationToken: ct)).Succeeded);
+        }
+
+        await using (var scope1 = t1.Shell.Services.CreateAsyncScope())
+        {
+            var activated = await scope1.ServiceProvider.GetRequiredService<ShellChanges>().ActivateThemeAsync("dual-kid", ct);
+            Assert.True(activated.Succeeded, activated.Message);
+        }
+
+        Assert.True(await watcher2.CheckAsync(ct));
+        Assert.Equal("dual-kid", t2.Shell.Descriptor.Theme);
+
+        // 2) Node 1 升级 dual-kid → parent 变为 new-parent；未轮询的 Node 2 立即删 new-parent，必须先同步活跃链并拒绝为 parent-of-active
+        await using (var kid11 = BuildThemePackageStream("dual-kid", "1.1.0", parent: "new-parent"))
+        {
+            var kidUpgraded = await installer1.InstallAsync(kid11, new ThemeInstallOptions { Replace = true }, ct);
+            Assert.True(kidUpgraded.Succeeded, string.Join("；", kidUpgraded.Errors.Select(static e => e.Message)));
+        }
+
+        var parentDelete = await installer2.DeleteAsync("new-parent", deleteData: false, ct);
+        Assert.False(parentDelete.Succeeded);
+        Assert.Equal("parent-of-active", parentDelete.Code);
+
+        // Node 2 收敛后同样看到 dual-kid 1.1.0
+        Assert.True(await watcher2.CheckAsync(ct));
+        Assert.Equal("1.1.0", installer2.Installed().Single(static t => t.Id == "dual-kid").Version);
+
+        // 3) 非活跃主题同版本不同内容通过 GetThemeGenerationTokenAsync 同步，并在卸载后阻断 Node 2 幽灵激活
+        const string dualThemeId = "dual-theme";
+        await using (var dt1 = BuildThemePackageStream(dualThemeId, "1.0.0", templateContent: "<p>v1</p>"))
+        {
+            Assert.True((await installer1.InstallAsync(dt1, cancellationToken: ct)).Succeeded);
+        }
+
+        Assert.False(await watcher2.CheckAsync(ct));
+        var sha1 = installer1.Installed().Single(static t => t.Id == dualThemeId).Sha256;
+        Assert.Equal(sha1, installer2.Installed().Single(static t => t.Id == dualThemeId).Sha256);
+
+        await using (var dt1New = BuildThemePackageStream(dualThemeId, "1.0.0", templateContent: "<p>v1-updated</p>"))
+        {
+            Assert.True((await installer1.InstallAsync(dt1New, new ThemeInstallOptions { Replace = true }, ct)).Succeeded);
+        }
+
+        var sha2 = installer1.Installed().Single(static t => t.Id == dualThemeId).Sha256;
+        Assert.NotEqual(sha1, sha2);
+        Assert.False(await watcher2.CheckAsync(ct));
+        Assert.Equal(sha2, installer2.Installed().Single(static t => t.Id == dualThemeId).Sha256);
+
+        Assert.True((await installer1.DeleteAsync(dualThemeId, deleteData: false, ct)).Succeeded);
+        await using (var scope2 = t2.Shell.Services.CreateAsyncScope())
+        {
+            var activateGhostTheme = await scope2.ServiceProvider.GetRequiredService<ShellChanges>().ActivateThemeAsync(dualThemeId, ct);
+            Assert.Equal(ShellChangeKind.NotFound, activateGhostTheme.Kind);
+        }
+
+        Assert.DoesNotContain(installer2.Installed(), static t => t.Id == dualThemeId);
+    }
+
+    private static Task<TestSite> CreateThemeNodeAsync(
+        ShellFixture fixture,
+        IDatabaseProvider provider,
+        string connectionString,
+        string nodeRoot,
+        CancellationToken ct) =>
+        fixture.CreateSiteAsync(
+            new TestSiteOptions
+            {
+                Database = (provider, connectionString),
+                Install = true,
+            },
+            plugins: Array.Empty<TypePluginSource.Entry>(),
+            configure: kernel => kernel.ConfigurePlugins(options =>
+            {
+                options.InstallDirectory = Path.Combine(nodeRoot, "plugins");
+                options.ShadowCopyDirectory = Path.Combine(nodeRoot, "shadow");
+                options.SyncPackages = true;
+            }),
+            hostServices: services => services.AddSingleton<IShellDescriptorStore, ShellDescriptorStore>(),
+            cancellationToken: ct);
 
     private static async Task<TestSite> CreateNodeAsync(
         ShellFixture fixture,
@@ -301,6 +449,7 @@ internal static class PluginMarketplaceDualNodeAssertions
                 services.AddNetPressData(provider, connectionString);
                 // ShellFixture 预注册了内存描述存储；替换为真实数据库描述存储以验证双节点共库与同事务提交。
                 services.AddSingleton<IShellDescriptorStore, ShellDescriptorStore>();
+                services.TryAddSingleton<NetPress.Themes.IThemeCatalog, EmptyThemeCatalog>();
                 if (replacePackageStore is not null)
                 {
                     services.AddSingleton(replacePackageStore);
@@ -329,7 +478,8 @@ internal static class PluginMarketplaceDualNodeAssertions
             site.HostServices.GetRequiredService<IShellDescriptorStore>(),
             site.HostServices.GetRequiredService<IPluginInstaller>(),
             site.HostServices.GetServices<IPackageSynchronizer>(),
-            site.HostServices.GetRequiredService<IPluginPackageStore>());
+            site.HostServices.GetRequiredService<IPluginPackageStore>(),
+            site.HostServices.GetService<NetPress.Themes.IThemeCatalog>());
 
     private static string? RunningVersion(TestSite site, string pluginId) =>
         site.Shell.Plugins.FirstOrDefault(p => p.Context.Id == pluginId)?.Context.Version.ToNormalizedString();
@@ -350,22 +500,22 @@ internal static class PluginMarketplaceDualNodeAssertions
         return candidate;
     }
 
-    private static string ManifestJson(string version) => $$"""
+    private static string ManifestJson(string version, string pluginId = PluginId) => $$"""
         {
-          "id": "{{PluginId}}",
+          "id": "{{pluginId}}",
           "name": "双节点测试随附插件",
           "version": "{{version}}",
           "assembly": "{{AssemblyFile}}"
         }
         """;
 
-    private static byte[] BuildPackage(string version, byte[] assemblyBytes)
+    private static byte[] BuildPackage(string version, byte[] assemblyBytes, string pluginId = PluginId)
     {
         var nuspec = $"""
             <?xml version="1.0" encoding="utf-8"?>
             <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
               <metadata>
-                <id>{PluginId}</id>
+                <id>{pluginId}</id>
                 <version>{version}</version>
                 <description>双节点集成测试包</description>
                 <authors>netpress</authors>
@@ -376,12 +526,26 @@ internal static class PluginMarketplaceDualNodeAssertions
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            WriteEntry(zip, "plugin.json", Encoding.UTF8.GetBytes(ManifestJson(version)));
+            WriteEntry(zip, "plugin.json", Encoding.UTF8.GetBytes(ManifestJson(version, pluginId)));
             WriteEntry(zip, LibPrefix + AssemblyFile, assemblyBytes);
-            WriteEntry(zip, $"{PluginId}.nuspec", Encoding.UTF8.GetBytes(nuspec));
+            WriteEntry(zip, $"{pluginId}.nuspec", Encoding.UTF8.GetBytes(nuspec));
         }
 
         return buffer.ToArray();
+    }
+
+    private static MemoryStream BuildThemePackageStream(string id, string version, string? parent = null, string? templateContent = null)
+    {
+        var buffer = new MemoryStream();
+        var parentJson = parent is null ? "" : $$""", "parent": "{{parent}}" """;
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteEntry(zip, "theme.json", Encoding.UTF8.GetBytes($$"""{"id":"{{id}}","name":"{{id}}","version":"{{version}}"{{parentJson}}}"""));
+            WriteEntry(zip, "templates/index.liquid", Encoding.UTF8.GetBytes(templateContent ?? $"<p>{id}</p>"));
+        }
+
+        buffer.Position = 0;
+        return buffer;
     }
 
     private static void WriteEntry(ZipArchive zip, string path, byte[] bytes)
@@ -455,5 +619,12 @@ internal static class PluginMarketplaceDualNodeAssertions
 
         public Task<bool> RemoveAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
+    }
+
+    private sealed class EmptyThemeCatalog : NetPress.Themes.IThemeCatalog
+    {
+        public IReadOnlyList<NetPress.Themes.ThemeManifest> List() => [];
+
+        public NetPress.Themes.ThemeManifest? Find(string id) => null;
     }
 }

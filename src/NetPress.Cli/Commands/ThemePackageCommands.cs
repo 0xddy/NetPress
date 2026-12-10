@@ -156,6 +156,11 @@ internal static class ThemePackageCommands
                 return CliApp.Failed;
             }
 
+            if (result.Warning is { Length: > 0 })
+            {
+                await runtime.Error.WriteLineAsync($"警告：{result.Warning}");
+            }
+
             await runtime.Output.WriteLineAsync($"主题已删除。{themeId}{(erase ? "，设置、模板覆盖与区域已一并删除" : "")}");
             if (runtime.Themes.FindBundled(themeId) is not null)
             {

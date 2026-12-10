@@ -12611,6 +12611,11 @@ msgstr "先勾选要处理的插件。"
 msgid "PluginAction.TheUpdateDidNotGoThrough"
 msgstr "没有更新成。"
 
+#. {0}（请前往插件详情页，取消勾选「同时删除数据」后单独卸载插件包）
+#: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:620
+msgid "PluginAction.TrySinglePackageOnlyUninstall"
+msgstr "{0}（请前往插件详情页，取消勾选「同时删除数据」后单独卸载插件包）"
+
 #. 已为 {0} 个插件关闭自动更新。
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:468
 msgid "PluginAction.TurnedOffAutoUpdatesForPlugins"

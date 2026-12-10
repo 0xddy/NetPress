@@ -31,14 +31,6 @@ internal sealed class AuditTrail
 /// <summary>把各子系统的 Action 钩子翻成审计记录。写入失败只记日志：钩子处理器抛异常会算进插件熔断。</summary>
 internal static class AuditWriter
 {
-    /// <summary>值里带这些词的设置属性只记「已改动」，不记前后值。</summary>
-    private static readonly string[] SecretHints =
-    [
-        "password", "passphrase", "secret", "token", "auth", "bearer",
-        "apikey", "api_key", "privatekey", "private_key", "signingkey", "signing_key",
-        "clientsecret", "client_secret", "accesskey", "access_key", "credential", "webhook",
-    ];
-
     public static ValueTask ContentSavedAsync(ContentSaved e, HookContext context)
     {
         if (e.Content.Type == MediaContentType.Name)
@@ -71,9 +63,37 @@ internal static class AuditWriter
             Change(changes, "terms." + taxonomy, Ids(before?.Terms, taxonomy), Ids(content.Terms, taxonomy));
         }
 
+        string? redacted = null;
+        List<string?>? fieldPath = null;
         foreach (var field in content.Fields.Keys.Union(before?.Fields.Keys ?? [], StringComparer.Ordinal))
         {
-            Change(changes, "fields." + field, Raw(before?.Fields, field), Raw(content.Fields, field));
+            var beforeElement = RawElement(before?.Fields, field);
+            var afterElement = RawElement(content.Fields, field);
+            var beforeRaw = RawText(beforeElement);
+            var afterRaw = RawText(afterElement);
+            if (string.Equals(beforeRaw, afterRaw, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (AuditSettingRedactionPolicy.IsBuiltInSecret(field))
+            {
+                redacted ??= translator["AuditWriter.Redacted"].Value;
+                changes["fields." + field] = Pair(redacted, translator["Audit.ChangedAnnotation"].Value);
+            }
+            else if (beforeElement is { ValueKind: JsonValueKind.Object or JsonValueKind.Array }
+                || afterElement is { ValueKind: JsonValueKind.Object or JsonValueKind.Array })
+            {
+                redacted ??= translator["AuditWriter.Redacted"].Value;
+                fieldPath ??= new List<string?>(4);
+                changes["fields." + field] = Pair(
+                    RedactJson(beforeElement, redacted, null, fieldPath),
+                    RedactJson(afterElement, redacted, null, fieldPath));
+            }
+            else
+            {
+                changes["fields." + field] = Pair(beforeRaw, afterRaw);
+            }
         }
 
         var statusChanged = before is not null && before.Status != content.Status;
@@ -378,36 +398,78 @@ internal static class AuditWriter
     public static ValueTask SettingsChangedAsync(SettingChanged e, HookContext context)
     {
         var translator = Translator(context);
-        var changes = new JsonObject();
-        var redacted = translator["AuditWriter.Redacted"].Value;
-        foreach (var name in Names(e.Before).Union(Names(e.After), StringComparer.Ordinal).OrderBy(static n => n, StringComparer.Ordinal))
+        var metadataSummary = e.After is null ? translator["RevisionsApp.Deleted"].Value : translator["Common.Save"].Value;
+        try
         {
-            var beforeElement = PropertyElement(e.Before, name);
-            var afterElement = PropertyElement(e.After, name);
-            var beforeRaw = RawText(beforeElement);
-            var afterRaw = RawText(afterElement);
-            if (beforeRaw == afterRaw)
+            var policy = context.Services.GetService<AuditSettingRedactionPolicy>() ?? AuditSettingRedactionPolicy.Default;
+            if (policy.IsWholeSettingSensitive(e.Key))
             {
-                continue;
+                return WriteAsync(context, new AuditEntryDraft
+                {
+                    Action = AuditActions.Settings,
+                    ObjectType = AuditObjectTypes.Settings,
+                    ObjectId = e.Key,
+                    ObjectTitle = e.Key,
+                    Summary = metadataSummary,
+                    Details = null,
+                });
             }
 
-            changes[name] = IsSecret(name)
-                ? Pair(redacted, translator["Audit.ChangedAnnotation"].Value)
-                : Pair(RedactJson(beforeElement, redacted), RedactJson(afterElement, redacted));
-        }
+            var changes = new JsonObject();
+            var redacted = translator["AuditWriter.Redacted"].Value;
+            var rule = policy.RuleFor(e.Key);
+            var path = new List<string?>(4);
+            foreach (var name in Names(e.Before).Union(Names(e.After), StringComparer.Ordinal).OrderBy(static n => n, StringComparer.Ordinal))
+            {
+                var beforeElement = PropertyElement(e.Before, name);
+                var afterElement = PropertyElement(e.After, name);
+                var beforeRaw = RawText(beforeElement);
+                var afterRaw = RawText(afterElement);
+                if (beforeRaw == afterRaw)
+                {
+                    continue;
+                }
 
-        var summary = e.After is null
-            ? translator["RevisionsApp.Deleted"].Value
-            : changes.Count == 0 ? translator["Common.Save"].Value : translator["AuditWriter.Changed", Join(changes.Select(static c => c.Key))].Value;
-        return WriteAsync(context, new AuditEntryDraft
+                path.Add(name);
+                try
+                {
+                    changes[name] = IsSensitive(name, path, rule)
+                        ? Pair(redacted, translator["Audit.ChangedAnnotation"].Value)
+                        : Pair(RedactJson(beforeElement, redacted, rule, path), RedactJson(afterElement, redacted, rule, path));
+                }
+                finally
+                {
+                    path.RemoveAt(path.Count - 1);
+                }
+            }
+
+            var summary = e.After is null
+                ? translator["RevisionsApp.Deleted"].Value
+                : changes.Count == 0 ? translator["Common.Save"].Value : translator["AuditWriter.Changed", Join(changes.Select(static c => c.Key))].Value;
+            return WriteAsync(context, new AuditEntryDraft
+            {
+                Action = AuditActions.Settings,
+                ObjectType = AuditObjectTypes.Settings,
+                ObjectId = e.Key,
+                ObjectTitle = e.Key,
+                Summary = summary,
+                Details = Json(changes),
+            });
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            Action = AuditActions.Settings,
-            ObjectType = AuditObjectTypes.Settings,
-            ObjectId = e.Key,
-            ObjectTitle = e.Key,
-            Summary = summary,
-            Details = Json(changes),
-        });
+            // 失效闭塞：脱敏流程异常时绝不回退写明文，仅记录事件元数据。
+            Log(context, exception);
+            return WriteAsync(context, new AuditEntryDraft
+            {
+                Action = AuditActions.Settings,
+                ObjectType = AuditObjectTypes.Settings,
+                ObjectId = e.Key,
+                ObjectTitle = e.Key,
+                Summary = metadataSummary,
+                Details = null,
+            });
+        }
     }
 
     /// <summary>Shell 激活：和上次见过的描述比对，记启用 / 停用的插件与主题切换。</summary>
@@ -641,14 +703,11 @@ internal static class AuditWriter
             ? string.Join(",", ids.Select(static id => id.ToString(CultureInfo.InvariantCulture)))
             : null;
 
-    private static string? Raw(IReadOnlyDictionary<string, JsonElement>? fields, string field) =>
-        fields is not null && fields.TryGetValue(field, out var value) && value.ValueKind != JsonValueKind.Undefined ? value.GetRawText() : null;
+    private static JsonElement? RawElement(IReadOnlyDictionary<string, JsonElement>? fields, string field) =>
+        fields is not null && fields.TryGetValue(field, out var value) && value.ValueKind != JsonValueKind.Undefined ? value : null;
 
     private static IEnumerable<string> Names(JsonElement? value) =>
         value is { ValueKind: JsonValueKind.Object } obj ? obj.EnumerateObject().Select(static p => p.Name) : [];
-
-    private static string? Property(JsonElement? value, string name) =>
-        RawText(PropertyElement(value, name));
 
     private static JsonElement? PropertyElement(JsonElement? value, string name) =>
         value is { ValueKind: JsonValueKind.Object } obj && obj.TryGetProperty(name, out var property) && property.ValueKind != JsonValueKind.Undefined
@@ -658,7 +717,7 @@ internal static class AuditWriter
     private static string? RawText(JsonElement? element) =>
         element is { } value && value.ValueKind != JsonValueKind.Undefined ? value.GetRawText() : null;
 
-    private static string? RedactJson(JsonElement? element, string redacted)
+    private static string? RedactJson(JsonElement? element, string redacted, AuditSettingRedactionPolicy.SettingRule? rule, List<string?> path)
     {
         if (element is not { } value || value.ValueKind == JsonValueKind.Undefined)
         {
@@ -670,25 +729,54 @@ internal static class AuditWriter
             return value.GetRawText();
         }
 
-        var node = RedactNode(value, redacted);
+        var node = RedactNode(value, redacted, rule, path);
         return node?.ToJsonString() ?? "null";
     }
 
-    private static JsonNode? RedactNode(JsonElement element, string redacted) => element.ValueKind switch
+    private static JsonNode? RedactNode(JsonElement element, string redacted, AuditSettingRedactionPolicy.SettingRule? rule, List<string?> path) => element.ValueKind switch
     {
-        JsonValueKind.Object => RedactObject(element, redacted),
-        JsonValueKind.Array => new JsonArray([.. element.EnumerateArray().Select(item => RedactNode(item, redacted))]),
+        JsonValueKind.Object => RedactObject(element, redacted, rule, path),
+        JsonValueKind.Array => RedactArray(element, redacted, rule, path),
         _ => JsonValue.Create(element),
     };
 
-    private static JsonObject RedactObject(JsonElement element, string redacted)
+    private static JsonArray RedactArray(JsonElement element, string redacted, AuditSettingRedactionPolicy.SettingRule? rule, List<string?> path)
+    {
+        var array = new JsonArray();
+        foreach (var item in element.EnumerateArray())
+        {
+            path.Add(null);
+            try
+            {
+                array.Add(IsSensitive(null, path, rule)
+                    ? JsonValue.Create(redacted)
+                    : RedactNode(item, redacted, rule, path));
+            }
+            finally
+            {
+                path.RemoveAt(path.Count - 1);
+            }
+        }
+
+        return array;
+    }
+
+    private static JsonObject RedactObject(JsonElement element, string redacted, AuditSettingRedactionPolicy.SettingRule? rule, List<string?> path)
     {
         var obj = new JsonObject();
         foreach (var property in element.EnumerateObject())
         {
-            obj[property.Name] = IsSecret(property.Name)
-                ? JsonValue.Create(redacted)
-                : RedactNode(property.Value, redacted);
+            path.Add(property.Name);
+            try
+            {
+                obj[property.Name] = IsSensitive(property.Name, path, rule)
+                    ? JsonValue.Create(redacted)
+                    : RedactNode(property.Value, redacted, rule, path);
+            }
+            finally
+            {
+                path.RemoveAt(path.Count - 1);
+            }
         }
 
         return obj;
@@ -700,16 +788,8 @@ internal static class AuditWriter
     private static byte[] BodyHash(Blocks.BlockTree tree) =>
         global::System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(tree, Blocks.BlockTreeJsonContext.Default.BlockTree));
 
-    private static bool IsSecret(string name)
-    {
-        foreach (var hint in SecretHints)
-        {
-            if (name.Contains(hint, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private static bool IsSensitive(string? propertyName, List<string?> path, AuditSettingRedactionPolicy.SettingRule? rule) =>
+        rule is not null
+            ? rule.IsSensitive(propertyName, path)
+            : propertyName is not null && AuditSettingRedactionPolicy.IsBuiltInSecret(propertyName);
 }

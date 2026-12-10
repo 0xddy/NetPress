@@ -15,6 +15,7 @@ using NetPress.Data.Sqlite;
 using NetPress.Identity;
 using NetPress.Jobs;
 using NetPress.Kernel;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
@@ -94,6 +95,89 @@ internal sealed class CliRuntime : IAsyncDisposable
 
     /// <summary>建站：安装命令与安装向导共用的那一套步骤。</summary>
     public SiteInstaller Installer => _services.GetRequiredService<SiteInstaller>();
+
+    /// <summary>单站点写锁协调器。</summary>
+    public SiteMutationLock MutationLock => _services.GetRequiredService<SiteMutationLock>();
+
+    /// <summary>在已持站点写锁期间按插件 ID 定向同步共享包并返回已确认移除的插件集合。</summary>
+    public async Task<(bool Succeeded, HashSet<string> RemovedIds, string? Error)> SyncPluginsLockedAsync(
+        SiteMutationLease lease,
+        IReadOnlyCollection<string> pluginIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        if (pluginIds.Count == 0)
+        {
+            return (true, [], null);
+        }
+
+        var removed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var sync in _services.GetServices<IPackageSynchronizer>().OfType<IPluginInstaller>())
+        {
+            if (sync is not ILockedPackageSynchronizer locked)
+            {
+                continue;
+            }
+
+            var result = await locked.SyncLockedAsync(lease, pluginIds, cancellationToken);
+            if (!result.Succeeded)
+            {
+                return (false, removed, result.StoreError ?? $"同步插件包失败：{string.Join("、", result.FailedIds)}");
+            }
+
+            removed.UnionWith(result.RemovedIds);
+        }
+
+        return (true, removed, null);
+    }
+
+    /// <summary>在已持站点写锁期间沿父主题链逐层同步共享主题包。</summary>
+    public async Task<(bool Succeeded, HashSet<string> RemovedIds, string? Error)> SyncThemeChainLockedAsync(
+        SiteMutationLease lease,
+        string startThemeId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        var themeSyncs = _services.GetServices<IPackageSynchronizer>()
+            .Where(static s => s is not IPluginInstaller)
+            .OfType<ILockedPackageSynchronizer>()
+            .ToArray();
+        var removed = new HashSet<string>(StringComparer.Ordinal);
+        if (themeSyncs.Length == 0 || string.IsNullOrWhiteSpace(startThemeId))
+        {
+            return (true, removed, null);
+        }
+
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var currentId = startThemeId;
+        for (var depth = 0; depth < 16 && !string.IsNullOrWhiteSpace(currentId) && visited.Add(currentId); depth++)
+        {
+            foreach (var sync in themeSyncs)
+            {
+                var result = await sync.SyncLockedAsync(lease, [currentId], cancellationToken);
+                if (!result.Succeeded)
+                {
+                    return (false, removed, result.StoreError ?? $"同步主题包失败：{string.Join("、", result.FailedIds)}");
+                }
+
+                removed.UnionWith(result.RemovedIds);
+            }
+
+            if (removed.Contains(currentId))
+            {
+                break;
+            }
+
+            if (Themes.Find(currentId)?.Manifest.Parent is not { Length: > 0 } parentId)
+            {
+                break;
+            }
+
+            currentId = parentId;
+        }
+
+        return (true, removed, null);
+    }
 
     /// <summary>按设置组合容器。</summary>
     /// <param name="settings">全局参数。</param>

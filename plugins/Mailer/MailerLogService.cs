@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using NetPress.Data;
 using NetPress.Jobs;
 using NetPress.Mail;
 using NetPress.Plugins.Mailer.Data;
@@ -16,21 +17,25 @@ public sealed class MailerLogService
     private const int MaxHtmlBodyLength = 400_000;
 
     private readonly MailerDbContext _db;
+    private readonly IPluginDatabase _database;
     private readonly MailerRuntimeState _runtimeState;
     private readonly TimeProvider _clock;
     private readonly ILogger<MailerLogService> _logger;
 
     public MailerLogService(
         MailerDbContext db,
+        IPluginDatabase database,
         MailerRuntimeState runtimeState,
         TimeProvider clock,
         ILogger<MailerLogService> logger)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(runtimeState);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(logger);
         _db = db;
+        _database = database;
         _runtimeState = runtimeState;
         _clock = clock;
         _logger = logger;
@@ -79,7 +84,7 @@ public sealed class MailerLogService
         {
             await _db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (_database.IsUniqueViolation(ex))
         {
             // 唯一索引（ix_netpress_mailer_logs_job）兜底并发写入：工作者已先写入终态行，放弃本次排队插入。
             _db.Entry(row).State = EntityState.Detached;
@@ -114,7 +119,7 @@ public sealed class MailerLogService
                 await _db.SaveChangesAsync(cancellationToken);
                 return;
             }
-            catch (DbUpdateException) when (args.JobId is { } raceJobId)
+            catch (DbUpdateException ex) when (args.JobId is { } raceJobId && _database.IsUniqueViolation(ex))
             {
                 // 与 OnQueuedAsync 并发冲突：分离新建实体，重新加载已存在行并更新为终态。
                 _db.Entry(row).State = EntityState.Detached;
@@ -156,7 +161,7 @@ public sealed class MailerLogService
                 await _db.SaveChangesAsync(cancellationToken);
                 return;
             }
-            catch (DbUpdateException) when (args.JobId is { } raceJobId)
+            catch (DbUpdateException ex) when (args.JobId is { } raceJobId && _database.IsUniqueViolation(ex))
             {
                 _db.Entry(row).State = EntityState.Detached;
                 row = await _db.Logs.FirstOrDefaultAsync(r => r.JobId == raceJobId, cancellationToken);

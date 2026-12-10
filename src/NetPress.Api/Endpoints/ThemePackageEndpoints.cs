@@ -242,10 +242,11 @@ internal static class ThemePackageEndpoints
         var message = result.Message ?? translator["ThemePackage.CannotDeleteTheme", id];
         return result.Code switch
         {
-            "immutable" => Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", message),
-            "not-installed" => Problems.NotFoundDetail(message),
-            "bundled" or "active" or "parent-of-active" or "locked" => Problems.ConflictDetail(message),
-            _ => Problems.Detail(StatusCodes.Status422UnprocessableEntity, "ThemePackage.CannotDelete", message),
+            "immutable" => Problems.Detail(StatusCodes.Status403Forbidden, "AdminNotice.ImmutableDeploymentMode", message, code: result.Code),
+            "not-installed" => Problems.Detail(StatusCodes.Status404NotFound, "Errors.NotFound", message, code: result.Code),
+            "bundled" or "other-versions-installed" or "active" or "parent-of-active" or "locked" => Problems.Detail(StatusCodes.Status409Conflict, "Errors.Conflict", message, code: result.Code),
+            "cleanup-failed" or "package-store" or "descriptor-store" => Problems.Detail(StatusCodes.Status500InternalServerError, "ThemePackage.CannotDelete", message, code: result.Code),
+            _ => Problems.Detail(StatusCodes.Status422UnprocessableEntity, "ThemePackage.CannotDelete", message, code: result.Code),
         };
     }
 
@@ -304,9 +305,14 @@ internal static class ThemePackageEndpoints
             return Problems.NotFoundDetail(missing.Message);
         }
 
-        if (result.Errors.FirstOrDefault(static f => f.Code == "no-source") is { } noSource)
+        if (result.Errors.FirstOrDefault(static f => f.Code is "no-source" or "replace-changed") is { } conflict)
         {
-            return Problems.ConflictDetail(noSource.Message);
+            return Problems.ConflictDetail(conflict.Message, conflict.Code);
+        }
+
+        if (result.Errors.FirstOrDefault(static f => f.Code == "package-store") is { } storeError)
+        {
+            return Problems.Detail(StatusCodes.Status500InternalServerError, failure, storeError.Message, code: storeError.Code);
         }
 
         return Results.Json(response, statusCode: StatusCodes.Status422UnprocessableEntity);

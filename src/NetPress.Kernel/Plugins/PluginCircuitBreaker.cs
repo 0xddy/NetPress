@@ -1,6 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NetPress.Kernel.Packages;
 using NetPress.Kernel.Shells;
 using NetPress.Shells;
 
@@ -20,8 +22,19 @@ public interface IPluginFaultReporter
 /// 这里据此把它（连同依赖它的插件）从站点描述里拿掉并重建 Shell（<c>Plugins:AutoSuspend</c>，默认开），激活状态记下暂停原因；
 /// 若它正处在更新后的观察期，则改为回滚到上一版本。内置模块不熔断（只告警）。管理员 <see cref="ResumeAsync"/> 恢复。
 /// </summary>
-public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalog, IPluginStateStore states, IPluginUpdater updater, IOptions<PluginOptions> options, TimeProvider time, ILogger<PluginCircuitBreaker> logger, IShellDescriptorStore? descriptors = null) : IHostedService, IPluginFaultReporter, IDisposable
+public sealed class PluginCircuitBreaker : IHostedService, IPluginFaultReporter, IDisposable
 {
+    private readonly ShellHost _shells;
+    private readonly IPluginCatalog _catalog;
+    private readonly IPluginStateStore _states;
+    private readonly IPluginUpdater _updater;
+    private readonly IOptions<PluginOptions> _options;
+    private readonly TimeProvider _time;
+    private readonly ILogger<PluginCircuitBreaker> _logger;
+    private readonly IShellDescriptorStore? _descriptors;
+    private readonly SiteMutationLock? _mutationLock;
+    private readonly IEnumerable<IPackageSynchronizer>? _synchronizers;
+
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly HashSet<string> _inFlight = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
@@ -33,16 +46,63 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
     private int _disposed;
     private bool _stopped;
 
+    /// <summary>创建插件熔断器（兼容既有构造函数签名）。</summary>
+    public PluginCircuitBreaker(
+        ShellHost shells,
+        IPluginCatalog catalog,
+        IPluginStateStore states,
+        IPluginUpdater updater,
+        IOptions<PluginOptions> options,
+        TimeProvider time,
+        ILogger<PluginCircuitBreaker> logger,
+        IShellDescriptorStore? descriptors = null)
+        : this(shells, catalog, states, updater, options, time, logger, descriptors, mutationLock: null, synchronizers: null)
+    {
+    }
+
+    /// <summary>创建插件熔断器并注入宿主单站点写锁与包同步器。</summary>
+    [ActivatorUtilitiesConstructor]
+    public PluginCircuitBreaker(
+        ShellHost shells,
+        IPluginCatalog catalog,
+        IPluginStateStore states,
+        IPluginUpdater updater,
+        IOptions<PluginOptions> options,
+        TimeProvider time,
+        ILogger<PluginCircuitBreaker> logger,
+        IShellDescriptorStore? descriptors,
+        SiteMutationLock? mutationLock,
+        IEnumerable<IPackageSynchronizer>? synchronizers = null)
+    {
+        ArgumentNullException.ThrowIfNull(shells);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(states);
+        ArgumentNullException.ThrowIfNull(updater);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+        _shells = shells;
+        _catalog = catalog;
+        _states = states;
+        _updater = updater;
+        _options = options;
+        _time = time;
+        _logger = logger;
+        _descriptors = descriptors;
+        _mutationLock = mutationLock;
+        _synchronizers = synchronizers;
+    }
+
     /// <summary>熔断的次数（诊断用）。</summary>
     public int Trips => Volatile.Read(ref _trips);
 
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        shells.Changed += OnShellChanged;
-        if (shells.IsReady)
+        _shells.Changed += OnShellChanged;
+        if (_shells.IsReady)
         {
-            Attach(shells.Current);
+            Attach(_shells.Current);
         }
 
         return Task.CompletedTask;
@@ -53,7 +113,7 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
     {
         lock (_lock)
             _stopped = true;
-        shells.Changed -= OnShellChanged;
+        _shells.Changed -= OnShellChanged;
         Attach(null);
         await _shutdown.CancelAsync();
         Task[] pending;
@@ -67,12 +127,12 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         ArgumentNullException.ThrowIfNull(exception);
-        if (!shells.IsReady)
+        if (!_shells.IsReady)
         {
             return;
         }
 
-        Report(shells.Current.Hooks.Faults, pluginId, exception);
+        Report(_shells.Current.Hooks.Faults, pluginId, exception);
     }
 
     /// <summary>向指定 Shell 的故障窗口记一次错误；若该 Shell 已退役则只记录日志，不污染当前 Shell 或触发熔断。</summary>
@@ -81,14 +141,14 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
         ArgumentNullException.ThrowIfNull(faults);
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         ArgumentNullException.ThrowIfNull(exception);
-        PluginLog.PluginFaultReported(logger, pluginId, exception);
+        PluginLog.PluginFaultReported(_logger, pluginId, exception);
         var tripped = faults.Record(pluginId);
-        if (!tripped || !shells.IsReady)
+        if (!tripped || !_shells.IsReady)
         {
             return;
         }
 
-        var shell = shells.Current;
+        var shell = _shells.Current;
         if (!ReferenceEquals(shell.Hooks.Faults, faults))
         {
             return;
@@ -126,58 +186,88 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
     public async Task<PluginUpdateResult> ResumeAsync(string pluginId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        var state = (await states.LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
+        var state = (await _states.LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
         if (state?.SuspendedAt is null)
         {
             return new PluginUpdateResult(false, $"插件 {pluginId} 没有被熔断", Code: "not-suspended");
         }
 
-        if (!shells.IsReady)
+        if (!_shells.IsReady)
         {
             return new PluginUpdateResult(false, "站点还没就绪", Code: "not-ready");
         }
 
-        await catalog.RefreshAsync(cancellationToken);
-        await _gate.WaitAsync(cancellationToken);
-        try
+        return await ExecuteMutationAsync("plugin-resume", async (lease, ct) =>
         {
-            if (!shells.IsReady)
+            await _gate.WaitAsync(ct);
+            try
             {
-                return new PluginUpdateResult(false, "站点还没就绪", Code: "not-ready");
-            }
+                if (!_shells.IsReady)
+                {
+                    return new PluginUpdateResult(false, "站点还没就绪", Code: "not-ready");
+                }
 
-            var descriptor = shells.Current.Descriptor;
-            if (descriptor.Plugins.Any(p => p.Id == pluginId))
+                var removed = false;
+                if (lease is not null && _synchronizers is not null)
+                {
+                    foreach (var sync in _synchronizers.OfType<IPluginInstaller>())
+                    {
+                        if (sync is not ILockedPackageSynchronizer locked)
+                        {
+                            continue;
+                        }
+
+                        var syncResult = await locked.SyncLockedAsync(lease, [pluginId], ct);
+                        if (!syncResult.Succeeded)
+                        {
+                            return new PluginUpdateResult(false, syncResult.StoreError ?? $"同步插件 {pluginId} 失败", state.Version, Code: "conflict");
+                        }
+
+                        if (syncResult.RemovedIds.Contains(pluginId))
+                        {
+                            removed = true;
+                        }
+                    }
+                }
+
+                await _catalog.RefreshAsync(ct);
+
+                var fallback = _shells.Current.IsSafeMode ? _shells.SafeMode?.Requested ?? _shells.Current.Descriptor : _shells.Current.Descriptor;
+                var descriptor = (_descriptors is null ? null : await _descriptors.LoadAsync(ct)) ?? fallback;
+                if (descriptor.Plugins.Any(p => p.Id == pluginId))
+                {
+                    await _states.ClearSuspensionAsync(pluginId, ct);
+                    return new PluginUpdateResult(true, "已经在站点描述里，只清掉了暂停标记", state.Version, state.Version, "resumed");
+                }
+
+                var installed = removed
+                    ? [.. _catalog.Find(pluginId).Where(static d => d.Origin != PluginOrigin.Installed)]
+                    : _catalog.Find(pluginId);
+                var version = installed.FirstOrDefault(d => d.Version == state.Version)?.Version ?? (installed.Count > 0 ? installed[0].Version : null);
+                if (version is null)
+                {
+                    return new PluginUpdateResult(false, $"插件 {pluginId} 没有安装，没法恢复", Code: "not-installed");
+                }
+
+                var next = descriptor with { Version = descriptor.Version + 1, Plugins = [.. descriptor.Plugins, new PluginRef(pluginId, version)] };
+                var result = await ShellSwitch.ApplyAsync(_shells, _descriptors, next, ct);
+                if (!result.Succeeded)
+                {
+                    return new PluginUpdateResult(false, $"恢复 {pluginId} 时 Shell 变更失败（步骤 {result.Step ?? result.Kind.ToString()}，插件 {result.PluginId ?? "-"}）：{result.Message}", state.Version, version,
+                        result.Kind == ShellChangeKind.Conflict ? "conflict" : "build-failed");
+                }
+
+                // 成功激活的生命周期记录会清除暂停标记；失败时原记录保持不动。
+                _shells.Current.Hooks.Faults.Reset(pluginId);
+
+                PluginLog.PluginResumed(_logger, pluginId);
+                return new PluginUpdateResult(true, null, state.Version, version, "resumed");
+            }
+            finally
             {
-                await states.ClearSuspensionAsync(pluginId, cancellationToken);
-                return new PluginUpdateResult(true, "已经在站点描述里，只清掉了暂停标记", state.Version, state.Version, "resumed");
+                _gate.Release();
             }
-
-            var installed = catalog.Find(pluginId);
-            var version = installed.FirstOrDefault(d => d.Version == state.Version)?.Version ?? (installed.Count > 0 ? installed[0].Version : null);
-            if (version is null)
-            {
-                return new PluginUpdateResult(false, $"插件 {pluginId} 没有安装，没法恢复", Code: "not-installed");
-            }
-
-            var next = descriptor with { Version = descriptor.Version + 1, Plugins = [.. descriptor.Plugins, new PluginRef(pluginId, version)] };
-            var result = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);
-            if (!result.Succeeded)
-            {
-                return new PluginUpdateResult(false, $"恢复 {pluginId} 时 Shell 变更失败（步骤 {result.Step ?? result.Kind.ToString()}，插件 {result.PluginId ?? "-"}）：{result.Message}", state.Version, version,
-                    result.Kind == ShellChangeKind.Conflict ? "conflict" : "build-failed");
-            }
-
-            // 成功激活的生命周期记录会清除暂停标记；失败时原记录保持不动。
-            shells.Current.Hooks.Faults.Reset(pluginId);
-
-            PluginLog.PluginResumed(logger, pluginId);
-            return new PluginUpdateResult(true, null, state.Version, version, "resumed");
-        }
-        finally
-        {
-            _gate.Release();
-        }
+        }, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -187,7 +277,7 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
             return;
         lock (_lock)
             _stopped = true;
-        shells.Changed -= OnShellChanged;
+        _shells.Changed -= OnShellChanged;
         Attach(null);
         _shutdown.Cancel();
         lock (_lock)
@@ -228,22 +318,22 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
         var reason = e.ErrorsInWindow > 0 ? $"故障窗口内出错 {e.ErrorsInWindow} 次，达到阈值" : "上报的错误达到阈值";
         lock (_lock)
         {
-            var origin = shells.IsReady ? shells.Current : null;
+            var origin = _shells.IsReady ? _shells.Current : null;
             if (_stopped || _shutdown.IsCancellationRequested || origin is null ||
                 !ReferenceEquals(sender, origin.Hooks.Faults) || !_inFlight.Add(e.PluginId))
             {
                 return;   // 已经在处理这个插件的熔断
             }
 
-            // 创建与登记同锁，StopAsync 的快照不会漏掉已接受但尚未登记的动作。
+            // 创建与登记同锁，StopAsync 的快照不会漏掉已接受但尚未登记的动作；切断执行上下文防止继承外层回调重入守卫。
             var stopping = _shutdown.Token;
-            var pending = Task.Run(async () =>
+            var pending = SiteMutationLock.RunDetached(async () =>
             {
                 try
                 {
                     for (var attempt = 0; attempt < 3 && !stopping.IsCancellationRequested; attempt++)
                     {
-                        if (!shells.IsReady || !ReferenceEquals(shells.Current, origin))
+                        if (!_shells.IsReady || !ReferenceEquals(_shells.Current, origin))
                             return;
                         try
                         {
@@ -254,10 +344,10 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
                         catch (OperationCanceledException) when (stopping.IsCancellationRequested) { return; }
                         catch (Exception ex) when (ex is not OutOfMemoryException)
                         {
-                            PluginLog.SuspendFailed(logger, e.PluginId, ex);
+                            PluginLog.SuspendFailed(_logger, e.PluginId, ex);
                         }
                         if (attempt < 2)
-                            await Task.Delay(TimeSpan.FromSeconds(1 << attempt), time, stopping);
+                            await Task.Delay(TimeSpan.FromSeconds(1 << attempt), _time, stopping);
                     }
                 }
                 catch (OperationCanceledException) when (stopping.IsCancellationRequested)
@@ -279,12 +369,12 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
 
     private async Task<PluginUpdateResult> TripAsync(string pluginId, string reason, CancellationToken cancellationToken, ShellContext? expectedShell = null)
     {
-        if (!shells.IsReady)
+        if (!_shells.IsReady)
         {
             return new PluginUpdateResult(false, "站点还没就绪", Code: "not-ready");
         }
 
-        var shell = shells.Current;
+        var shell = _shells.Current;
         if (expectedShell is not null && !ReferenceEquals(shell, expectedShell))
         {
             return new PluginUpdateResult(false, "故障所属 Shell 已被替换，忽略旧故障动作", Code: "superseded");
@@ -297,23 +387,23 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
 
         if (plugin.Context.IsBuiltIn)
         {
-            PluginLog.BuiltInFaulted(logger, pluginId, reason);
+            PluginLog.BuiltInFaulted(_logger, pluginId, reason);
             return new PluginUpdateResult(false, $"{pluginId} 是内置模块，不自动停用（原因：{reason}）", plugin.Context.Version, Code: "built-in");
         }
 
-        if (!options.Value.AutoSuspend)
+        if (!_options.Value.AutoSuspend)
         {
-            PluginLog.AutoSuspendDisabled(logger, pluginId, reason);
+            PluginLog.AutoSuspendDisabled(_logger, pluginId, reason);
             return new PluginUpdateResult(false, $"自动暂停已关闭（Plugins:AutoSuspend=false），{pluginId} 只记告警（原因：{reason}）", plugin.Context.Version, Code: "auto-suspend-disabled");
         }
 
         // 更新后的观察期内（从持久化状态读取权威观察记录，跨重启与双节点一致）：回滚并抑制坏版本而不是停用
-        if (await updater.FindObservationAsync(pluginId, cancellationToken) is { } observation && (expectedShell is null || updater is PluginUpdater))
+        if (await _updater.FindObservationAsync(pluginId, cancellationToken) is { } observation && (expectedShell is null || _updater is PluginUpdater))
         {
-            PluginLog.RollingBackAfterFault(logger, pluginId, observation.To, observation.From, reason);
+            PluginLog.RollingBackAfterFault(_logger, pluginId, observation.To, observation.From, reason);
             var rolled = expectedShell is null
-                ? await updater.RollbackAsync(pluginId, cancellationToken)
-                : await ((PluginUpdater)updater).RollbackAsync(pluginId, expectedShell, cancellationToken, suppressFaultyVersion: true);
+                ? await _updater.RollbackAsync(pluginId, cancellationToken)
+                : await ((PluginUpdater)_updater).RollbackAsync(pluginId, expectedShell, cancellationToken, suppressFaultyVersion: true);
             if (rolled.Code == "superseded")
                 return rolled;
             if (rolled.Succeeded)
@@ -322,57 +412,67 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
                 return rolled;
             }
 
-            PluginLog.RollbackFailed(logger, pluginId, rolled.Message ?? "未知原因");
+            PluginLog.RollbackFailed(_logger, pluginId, rolled.Message ?? "未知原因");
         }
 
-        await _gate.WaitAsync(cancellationToken);
-        try
+        var result = await ExecuteMutationAsync("plugin-suspend", async (_, ct) =>
         {
-            // 排队期间可能已被其他动作换代，旧 Shell 的故障不能停用新 Shell。
-            var currentShell = shells.Current;
-            if (expectedShell is not null && !ReferenceEquals(currentShell, expectedShell))
+            await _gate.WaitAsync(ct);
+            try
             {
-                return new PluginUpdateResult(false, "故障所属 Shell 已被替换，忽略旧故障动作", Code: "superseded");
-            }
-            var descriptor = currentShell.Descriptor;
-            if (!descriptor.Plugins.Any(p => p.Id == pluginId))
-            {
-                return new PluginUpdateResult(false, $"插件 {pluginId} 已不在站点描述里", Code: "not-enabled");
-            }
+                // 排队期间可能已被其他动作换代，旧 Shell 的故障不能停用新 Shell。
+                var currentShell = _shells.Current;
+                if (expectedShell is not null && !ReferenceEquals(currentShell, expectedShell))
+                {
+                    return new PluginUpdateResult(false, "故障所属 Shell 已被替换，忽略旧故障动作", Code: "superseded");
+                }
+                var descriptor = currentShell.Descriptor;
+                if (!descriptor.Plugins.Any(p => p.Id == pluginId))
+                {
+                    return new PluginUpdateResult(false, $"插件 {pluginId} 已不在站点描述里", Code: "not-enabled");
+                }
 
-            await catalog.RefreshAsync(cancellationToken);
-            if (expectedShell is not null && !ReferenceEquals(shells.Current, expectedShell))
-            {
-                return new PluginUpdateResult(false, "故障所属 Shell 已被替换，忽略旧故障动作", Code: "superseded");
-            }
-            var dependents = PluginDependents.Of(catalog, descriptor, pluginId);
-            var removed = new HashSet<string>(dependents, StringComparer.Ordinal) { pluginId };
-            var now = time.GetUtcNow();
-            var next = descriptor with { Version = descriptor.Version + 1, Plugins = [.. descriptor.Plugins.Where(p => !removed.Contains(p.Id))] };
-            var result = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);
-            if (!result.Succeeded)
-            {
-                PluginLog.SuspendBuildFailed(logger, pluginId, result.Step ?? result.Kind.ToString(), result.Message ?? "");
-                return new PluginUpdateResult(false, $"停用 {pluginId} 时 Shell 变更失败（步骤 {result.Step ?? result.Kind.ToString()}，插件 {result.PluginId ?? "-"}）：{result.Message}", plugin.Context.Version,
-                    Code: result.Kind == ShellChangeKind.Conflict ? "conflict" : "build-failed");
-            }
+                await _catalog.RefreshAsync(ct);
+                if (expectedShell is not null && !ReferenceEquals(_shells.Current, expectedShell))
+                {
+                    return new PluginUpdateResult(false, "故障所属 Shell 已被替换，忽略旧故障动作", Code: "superseded");
+                }
+                var dependents = PluginDependents.Of(_catalog, descriptor, pluginId);
+                var removed = new HashSet<string>(dependents, StringComparer.Ordinal) { pluginId };
+                var now = _time.GetUtcNow();
+                var next = descriptor with { Version = descriptor.Version + 1, Plugins = [.. descriptor.Plugins.Where(p => !removed.Contains(p.Id))] };
+                var switchResult = await ShellSwitch.ApplyAsync(_shells, _descriptors, next, ct);
+                if (!switchResult.Succeeded)
+                {
+                    PluginLog.SuspendBuildFailed(_logger, pluginId, switchResult.Step ?? switchResult.Kind.ToString(), switchResult.Message ?? "");
+                    return new PluginUpdateResult(false, $"停用 {pluginId} 时 Shell 变更失败（步骤 {switchResult.Step ?? switchResult.Kind.ToString()}，插件 {switchResult.PluginId ?? "-"}）：{switchResult.Message}", plugin.Context.Version,
+                        Code: switchResult.Kind == ShellChangeKind.Conflict ? "conflict" : "build-failed");
+                }
 
-            Interlocked.Increment(ref _trips);
-            // 变更已提交：只补偿暂停记录，不重复停用。条件写入防止覆盖再次启用的状态。
-            if (!await RecordSuspensionAsync(removed, pluginId, reason, now))
-            {
-                const string message = "插件已停用，但暂停记录未保存；需要恢复时请通过插件页的启用入口或 plugin enable 重新启用。";
-                PluginLog.SuspensionIncomplete(logger, pluginId, message);
-                return new PluginUpdateResult(false, message, plugin.Context.Version, Code: "suspended-state-failed");
+                Interlocked.Increment(ref _trips);
+                // 变更已提交：只补偿暂停记录，不重复停用。条件写入防止覆盖再次启用的状态。
+                if (!await RecordSuspensionAsync(removed, pluginId, reason, now))
+                {
+                    const string message = "插件已停用，但暂停记录未保存；需要恢复时请通过插件页的启用入口或 plugin enable 重新启用。";
+                    PluginLog.SuspensionIncomplete(_logger, pluginId, message);
+                    return new PluginUpdateResult(false, message, plugin.Context.Version, Code: "suspended-state-failed");
+                }
+                PluginLog.PluginSuspended(_logger, pluginId, reason, dependents.Count);
+                return new PluginUpdateResult(true, dependents.Count > 0 ? $"连带停用：{string.Join("、", dependents)}" : null, plugin.Context.Version, Code: "suspended");
             }
-            PluginLog.PluginSuspended(logger, pluginId, reason, dependents.Count);
-            return new PluginUpdateResult(true, dependents.Count > 0 ? $"连带停用：{string.Join("、", dependents)}" : null, plugin.Context.Version, Code: "suspended");
-        }
-        finally
-        {
-            _gate.Release();
-        }
+            finally
+            {
+                _gate.Release();
+            }
+        }, cancellationToken);
+
+        return result;
     }
+
+    private Task<T> ExecuteMutationAsync<T>(string operation, Func<SiteMutationLease?, CancellationToken, Task<T>> action, CancellationToken cancellationToken) =>
+        _mutationLock is null
+            ? action(null, cancellationToken)
+            : _mutationLock.ExecuteAsync(operation, (lease, ct) => action(lease, ct), cancellationToken);
 
     private async Task<bool> RecordSuspensionAsync(HashSet<string> removed, string pluginId, string reason, DateTimeOffset at)
     {
@@ -381,16 +481,16 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
         {
             try
             {
-                var all = await states.LoadAsync(CancellationToken.None);
+                var all = await _states.LoadAsync(CancellationToken.None);
                 foreach (var id in remaining.ToArray())
                 {
-                    if (shells.IsReady && shells.Current.Descriptor.Plugins.Any(p => p.Id == id))
+                    if (_shells.IsReady && _shells.Current.Descriptor.Plugins.Any(p => p.Id == id))
                     {
                         remaining.Remove(id); // 管理员已经重新启用，旧故障不能覆盖新状态。
                         continue;
                     }
                     if (all.TryGetValue(id, out var state) && !state.IsActive &&
-                        await states.TrySuspendAsync(state, at, id == pluginId ? reason : $"依赖的插件 {pluginId} 被熔断", CancellationToken.None))
+                        await _states.TrySuspendAsync(state, at, id == pluginId ? reason : $"依赖的插件 {pluginId} 被熔断", CancellationToken.None))
                     {
                         remaining.Remove(id);
                     }
@@ -400,10 +500,10 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                PluginLog.SuspendFailed(logger, pluginId, ex);
+                PluginLog.SuspendFailed(_logger, pluginId, ex);
             }
             if (attempt < 2)
-                await Task.Delay(TimeSpan.FromSeconds(1 << attempt), time);
+                await Task.Delay(TimeSpan.FromSeconds(1 << attempt), _time);
         }
         return false;
     }

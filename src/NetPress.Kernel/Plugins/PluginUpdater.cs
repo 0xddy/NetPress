@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -130,13 +131,70 @@ public interface IPluginUpdater
 }
 
 /// <summary><see cref="IPluginUpdater"/> 的实现（宿主单例）。</summary>
-public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog catalog, ShellHost shells, IPluginStateStore states, IOptions<PluginOptions> options, TimeProvider time, ILogger<PluginUpdater> logger, IShellDescriptorStore? descriptors = null, IDistributedLock? packageLock = null) : IPluginUpdater, IDisposable
+public sealed class PluginUpdater : IPluginUpdater, IDisposable
 {
+    private readonly IPluginInstaller _installer;
+    private readonly IPluginCatalog _catalog;
+    private readonly ShellHost _shells;
+    private readonly IPluginStateStore _states;
+    private readonly IOptions<PluginOptions> _options;
+    private readonly TimeProvider _time;
+    private readonly ILogger<PluginUpdater> _logger;
+    private readonly IShellDescriptorStore? _descriptors;
+    private readonly SiteMutationLock? _mutationLock;
+
     private readonly ConcurrentDictionary<string, PluginUpdateInfo> _available = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, PluginIncompatibleUpdateInfo> _incompatible = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, PluginUpdateObservation> _observations = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _switching = new(1, 1);
     private long _lastCheckedTicks;
+
+    /// <summary>创建插件更新器（兼容既有构造函数签名）。</summary>
+    public PluginUpdater(
+        IPluginInstaller installer,
+        IPluginCatalog catalog,
+        ShellHost shells,
+        IPluginStateStore states,
+        IOptions<PluginOptions> options,
+        TimeProvider time,
+        ILogger<PluginUpdater> logger,
+        IShellDescriptorStore? descriptors = null,
+        IDistributedLock? packageLock = null)
+        : this(installer, catalog, shells, states, options, time, logger, descriptors, packageLock is null ? null : SiteMutationLock.For(packageLock))
+    {
+    }
+
+    /// <summary>创建插件更新器并使用宿主的单站点写锁协调切换与恢复操作。</summary>
+    [ActivatorUtilitiesConstructor]
+    public PluginUpdater(
+        IPluginInstaller installer,
+        IPluginCatalog catalog,
+        ShellHost shells,
+        IPluginStateStore states,
+        IOptions<PluginOptions> options,
+        TimeProvider time,
+        ILogger<PluginUpdater> logger,
+        IShellDescriptorStore? descriptors,
+        SiteMutationLock? mutationLock,
+        IDistributedLock? packageLock = null)
+    {
+        ArgumentNullException.ThrowIfNull(installer);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(shells);
+        ArgumentNullException.ThrowIfNull(states);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+        _installer = installer;
+        _catalog = catalog;
+        _shells = shells;
+        _states = states;
+        _options = options;
+        _time = time;
+        _logger = logger;
+        _descriptors = descriptors;
+        _mutationLock = mutationLock ?? (packageLock is null ? null : SiteMutationLock.For(packageLock));
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<PluginUpdateInfo> Available
@@ -187,22 +245,22 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         Expire();
-        if (!shells.IsReady)
+        if (!_shells.IsReady)
         {
             return null;
         }
 
-        var currentVersion = shells.Current.Descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId).Version;
+        var currentVersion = _shells.Current.Descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId).Version;
         if (currentVersion is null)
         {
             _observations.TryRemove(pluginId, out _);
             return null;
         }
 
-        var now = time.GetUtcNow();
+        var now = _time.GetUtcNow();
         try
         {
-            var persisted = (await states.LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
+            var persisted = (await _states.LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
             if (persisted?.ObservationFrom is { } from
                 && persisted.ObservationTo is { } to
                 && persisted.ObservationUntil is { } until)
@@ -220,7 +278,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            PluginLog.UpdateCheckFailed(logger, ex);
+            PluginLog.UpdateCheckFailed(_logger, ex);
         }
 
         return _observations.TryGetValue(pluginId, out var local) && local.Until > now && local.To == currentVersion
@@ -231,18 +289,18 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     /// <inheritdoc />
     public async Task<IReadOnlyList<PluginUpdateInfo>> CheckAsync(CancellationToken cancellationToken = default)
     {
-        if (!shells.IsReady)
+        if (!_shells.IsReady)
         {
             return Available;
         }
 
-        var now = time.GetUtcNow();
-        var installedRecords = installer.Installed();
+        var now = _time.GetUtcNow();
+        var installedRecords = _installer.Installed();
         var foundAvailable = new HashSet<string>(StringComparer.Ordinal);
         var foundIncompatible = new HashSet<string>(StringComparer.Ordinal);
 
         // 仅按当前 Shell 实际加载的来源判断资格（支持 Installed 与 Bundled；绝不把 Development 或 BuiltIn 混入更新队列）。
-        foreach (var loaded in shells.Current.Plugins)
+        foreach (var loaded in _shells.Current.Plugins)
         {
             var origin = loaded.Loaded.Descriptor.Origin;
             if (origin is not (PluginOrigin.Installed or PluginOrigin.Bundled))
@@ -265,7 +323,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             {
                 foreach (var sourceName in boundSources)
                 {
-                    var part = await installer.VersionsWithStatusAsync(packageId, sourceName, cancellationToken);
+                    var part = await _installer.VersionsWithStatusAsync(packageId, sourceName, cancellationToken);
                     allVersions.AddRange(part.Versions);
                     foreach (var failed in part.FailedSources)
                     {
@@ -275,7 +333,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             }
             else
             {
-                var part = await installer.VersionsWithStatusAsync(packageId, cancellationToken: cancellationToken);
+                var part = await _installer.VersionsWithStatusAsync(packageId, cancellationToken: cancellationToken);
                 allVersions.AddRange(part.Versions);
                 foreach (var failed in part.FailedSources)
                 {
@@ -317,7 +375,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
                         RequiresNetPress = best.Info.RequiresNetPress,
                     };
                     foundAvailable.Add(pluginId);
-                    PluginLog.UpdateAvailable(logger, pluginId, currentVersion, best.Version!, best.Info.Source);
+                    PluginLog.UpdateAvailable(_logger, pluginId, currentVersion, best.Version!, best.Info.Source);
                 }
             }
             else if (failedSources.Count > 0
@@ -375,17 +433,17 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     public async Task<PluginUpdateResult> UpdateAsync(string pluginId, string? version, PluginUpdateTrigger trigger, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        if (!options.Value.AllowRuntimeInstall)
+        if (!_options.Value.AllowRuntimeInstall)
         {
             return new PluginUpdateResult(false, "不可变部署模式（Plugins:AllowRuntimeInstall=false）：不能更新插件，换镜像或程序目录升级", Code: "immutable");
         }
 
-        if (!shells.IsReady)
+        if (!_shells.IsReady)
         {
             return new PluginUpdateResult(false, "站点还没就绪", Code: "not-ready");
         }
 
-        var loaded = shells.Current.Plugins.FirstOrDefault(p => p.Context.Id == pluginId);
+        var loaded = _shells.Current.Plugins.FirstOrDefault(p => p.Context.Id == pluginId);
         if (loaded is null)
         {
             return new PluginUpdateResult(false, $"插件 {pluginId} 没有启用，直接安装想要的版本再启用即可", Code: "not-enabled");
@@ -414,19 +472,19 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             }
         }
 
-        if (installer is PluginInstaller && options.Value.InstallDirectory is not { Length: > 0 })
+        if (_installer is PluginInstaller && _options.Value.InstallDirectory is not { Length: > 0 })
         {
             return new PluginUpdateResult(false, "没有配置安装目录（Plugins:InstallDirectory）", currentVersion, Code: "install-directory");
         }
 
-        var currentState = (await states.LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
+        var currentState = (await _states.LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
         var suppressed = currentState?.SuppressedVersion;
         if (trigger == PluginUpdateTrigger.AutoUpdate && suppressed is not null && parsedRequested is not null && parsedRequested <= suppressed)
         {
             return new PluginUpdateResult(false, $"版本 {parsedRequested.ToNormalizedString()} 曾因观察期故障自动回滚，自动更新已抑制该版本", currentVersion, parsedRequested, "suppressed");
         }
 
-        var installedRecords = installer.Installed();
+        var installedRecords = _installer.Installed();
         var boundSources = ResolveBoundSources(pluginId, currentVersion, origin, installedRecords, out var hasBoundPolicy);
         var packageId = origin == PluginOrigin.Installed ? PackageIdOf(pluginId, currentVersion, installedRecords) : pluginId;
         string? targetSource = null;
@@ -442,7 +500,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
                 return new PluginUpdateResult(false, $"版本 {cached.Latest.ToNormalizedString()} 曾因观察期故障自动回滚，自动更新已抑制该版本", currentVersion, cached.Latest, "suppressed");
             }
 
-            var verify = await installer.VersionsWithStatusAsync(packageId, cached.Source, cancellationToken);
+            var verify = await _installer.VersionsWithStatusAsync(packageId, cached.Source, cancellationToken);
             if (verify.FailedSources.Contains(cached.Source, StringComparer.OrdinalIgnoreCase))
             {
                 return new PluginUpdateResult(false, $"插件源 {cached.Source} 暂不可用，请稍后重试", currentVersion, cached.Latest, "source-unavailable");
@@ -479,13 +537,13 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             {
                 foreach (var sourceName in boundSources)
                 {
-                    var part = await installer.VersionsWithStatusAsync(packageId, sourceName, cancellationToken);
+                    var part = await _installer.VersionsWithStatusAsync(packageId, sourceName, cancellationToken);
                     allVersions.AddRange(part.Versions);
                 }
             }
             else if (!hasBoundPolicy || trigger == PluginUpdateTrigger.Manual)
             {
-                var part = await installer.VersionsWithStatusAsync(packageId, cancellationToken: cancellationToken);
+                var part = await _installer.VersionsWithStatusAsync(packageId, cancellationToken: cancellationToken);
                 allVersions.AddRange(part.Versions);
             }
 
@@ -537,7 +595,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             }
         }
 
-        var install = await installer.InstallAsync(
+        var install = await _installer.InstallAsync(
             packageId,
             targetVersion,
             new PluginInstallOptions
@@ -550,7 +608,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
         if (!install.Succeeded || install.Version is null)
         {
             var code = install.Findings.Any(static f => f.Code == "source")
-                && options.Value.ResolveEffectiveSources(targetSource).Count == 0
+                && _options.Value.ResolveEffectiveSources(targetSource).Count == 0
                 ? "no-source"
                 : "install-failed";
             return new PluginUpdateResult(false, install.Findings.Count > 0 ? install.Findings[^1].Message : $"没有装上 {pluginId} 的新版本", currentVersion, Code: code);
@@ -576,8 +634,8 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             return new PluginUpdateResult(false, $"版本 {install.Version.ToNormalizedString()} 曾因观察期故障自动回滚，自动更新已抑制该版本", currentVersion, install.Version, "suppressed");
         }
 
-        var period = options.Value.UpdateObservationPeriod;
-        var until = period > TimeSpan.Zero ? time.GetUtcNow() + period : (DateTimeOffset?)null;
+        var period = _options.Value.UpdateObservationPeriod;
+        var until = period > TimeSpan.Zero ? _time.GetUtcNow() + period : (DateTimeOffset?)null;
         var clearSuppression = suppressed is not null;
         var switched = await SwitchAsync(
             pluginId,
@@ -622,7 +680,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             }
         }
 
-        PluginLog.PluginUpdated(logger, pluginId, currentVersion, install.Version);
+        PluginLog.PluginUpdated(_logger, pluginId, currentVersion, install.Version);
         return switched with { Code = "updated" };
     }
 
@@ -637,12 +695,12 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     private async Task<PluginUpdateResult> RollbackCoreAsync(string pluginId, ShellContext? expectedShell, bool suppressFaultyVersion, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        if (!shells.IsReady)
+        if (!_shells.IsReady)
         {
             return new PluginUpdateResult(false, "站点还没就绪", Code: "not-ready");
         }
 
-        var currentShell = shells.Current;
+        var currentShell = _shells.Current;
         if (expectedShell is not null && !ReferenceEquals(currentShell, expectedShell))
         {
             return new PluginUpdateResult(false, "故障所属 Shell 已被替换，忽略旧故障回滚", Code: "superseded");
@@ -655,7 +713,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
         }
 
         var observation = await FindObservationAsync(pluginId, cancellationToken);
-        var state = (await states.LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
+        var state = (await _states.LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
         var previous = observation?.From ?? state?.PreviousVersion;
         if (previous is null)
         {
@@ -667,8 +725,8 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             return new PluginUpdateResult(false, $"插件 {pluginId} 已经在 {previous.ToNormalizedString()}", current.Version, current.Version, "same-version");
         }
 
-        await catalog.RefreshAsync(cancellationToken);
-        if (!catalog.Find(pluginId).Any(d => d.Version == previous))
+        await _catalog.RefreshAsync(cancellationToken);
+        if (!_catalog.Find(pluginId).Any(d => d.Version == previous))
         {
             return new PluginUpdateResult(false, $"上一版本 {previous.ToNormalizedString()} 的包已经不在了，没法回滚", current.Version, previous, "not-installed");
         }
@@ -696,7 +754,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
         }
 
         _observations.TryRemove(pluginId, out _);
-        PluginLog.PluginRolledBack(logger, pluginId, current.Version, previous);
+        PluginLog.PluginRolledBack(_logger, pluginId, current.Version, previous);
         return switched with { Code = "rolled-back" };
     }
 
@@ -704,104 +762,111 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     public async Task<PluginUpdateResult> RestoreBundledAsync(string pluginId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        if (!options.Value.AllowRuntimeInstall)
+        if (!_options.Value.AllowRuntimeInstall)
         {
             return new PluginUpdateResult(false, "不可变部署模式（Plugins:AllowRuntimeInstall=false）：不能修改覆盖包", Code: "immutable");
         }
 
-        if (!shells.IsReady)
+        if (!_shells.IsReady)
         {
             return new PluginUpdateResult(false, "站点还没就绪", Code: "not-ready");
         }
 
-        if (installer is not PluginInstaller concreteInstaller)
+        if (_installer is not PluginInstaller concreteInstaller)
         {
             return new PluginUpdateResult(false, "当前安装器不支持恢复随附版本", Code: "unsupported");
         }
 
-        await using var packageMutation = packageLock is null ? null : await packageLock.AcquireAsync(PluginInstaller.LockPrefix + pluginId, cancellationToken);
-        await _switching.WaitAsync(cancellationToken);
-        try
+        return await ExecuteMutationAsync("plugin-restore-bundled", async (lease, ct) =>
         {
-            await catalog.RefreshAsync(cancellationToken);
-            var bundled = catalog.Find(pluginId).FirstOrDefault(static d => d.Origin == PluginOrigin.Bundled);
-            if (bundled is null)
+            await _switching.WaitAsync(ct);
+            try
             {
-                return new PluginUpdateResult(false, $"插件 {pluginId} 没有随附版本", Code: "no-bundled");
-            }
-
-            if (!await concreteInstaller.HasOverridePackagesLockedAsync(pluginId, cancellationToken))
-            {
-                return new PluginUpdateResult(false, $"插件 {pluginId} 当前没有已安装的覆盖包", bundled.Version, bundled.Version, "not-overridden");
-            }
-
-            var descriptor = shells.Current.Descriptor;
-            var currentRef = descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId);
-            var fromVersion = currentRef.Id is not null ? currentRef.Version : catalog.Find(pluginId).FirstOrDefault(static d => d.Origin == PluginOrigin.Installed)?.Version;
-            var clearMutation = new PluginUpdateStateMutation
-            {
-                PluginId = pluginId,
-                UpdateObservation = true,
-                ObservationFrom = null,
-                ObservationTo = null,
-                ObservationUntil = null,
-                ObservationDescriptorVersion = null,
-                UpdateSuppression = true,
-                SuppressedVersion = null,
-            };
-
-            if (currentRef.Id is not null)
-            {
-                // 即使随附版与覆盖包同版本号，也显式按 Origin=Bundled 构建并先切上，验证成功后再移除覆盖包。
-                var nextPlugins = descriptor.Plugins.Select(p => p.Id == pluginId ? new PluginRef(p.Id, bundled.Version) : p).ToList();
-                var next = descriptor with { Version = descriptor.Version + 1, Plugins = nextPlugins };
-                var preferred = new Dictionary<string, PluginOrigin>(StringComparer.Ordinal) { [pluginId] = PluginOrigin.Bundled };
-                var result = await ShellSwitch.ApplyWithStateAsync(shells, descriptors, next, clearMutation, preferred, cancellationToken);
-                if (!result.Succeeded)
+                await _catalog.RefreshAsync(ct);
+                var bundled = _catalog.Find(pluginId).FirstOrDefault(static d => d.Origin == PluginOrigin.Bundled);
+                if (bundled is null)
                 {
-                    return result.Kind == ShellChangeKind.BuildFailed
-                        ? new PluginUpdateResult(false, $"恢复随附版本 {bundled.Version.ToNormalizedString()} 时 Shell 构建失败（步骤 {result.Step}，插件 {result.PluginId ?? "-"}）：{result.Message}", fromVersion, bundled.Version, "build-failed")
-                        : new PluginUpdateResult(false, $"恢复随附版本 {bundled.Version.ToNormalizedString()} 时站点描述被别的节点改过：{result.Message}", fromVersion, bundled.Version, "conflict");
+                    return new PluginUpdateResult(false, $"插件 {pluginId} 没有随附版本", Code: "no-bundled");
                 }
 
-                if (descriptors is null || !descriptors.SupportsAtomicPluginStateMutation)
+                var hasOverride = lease is not null
+                    ? await concreteInstaller.HasOverridePackagesLockedAsync(lease, pluginId, ct)
+                    : await concreteInstaller.HasOverridePackagesLockedAsync(pluginId, ct);
+                if (!hasOverride)
                 {
-                    await states.ApplyUpdateMutationAsync(clearMutation, CancellationToken.None);
+                    return new PluginUpdateResult(false, $"插件 {pluginId} 当前没有已安装的覆盖包", bundled.Version, bundled.Version, "not-overridden");
                 }
-            }
-            else
-            {
-                await states.ApplyUpdateMutationAsync(clearMutation, cancellationToken);
-            }
 
-            var removed = await concreteInstaller.RemoveOverridePackagesLockedAsync(pluginId, cancellationToken);
-            if (!removed.Succeeded)
-            {
-                return new PluginUpdateResult(false, removed.Message ?? $"无法移除 {pluginId} 的覆盖包", fromVersion, bundled.Version, removed.Code ?? "package-store");
-            }
+                var descriptor = (_descriptors is null ? null : await _descriptors.LoadAsync(ct)) ?? _shells.Current.Descriptor;
+                var currentRef = descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId);
+                var fromVersion = currentRef.Id is not null ? currentRef.Version : _catalog.Find(pluginId).FirstOrDefault(static d => d.Origin == PluginOrigin.Installed)?.Version;
+                var clearMutation = new PluginUpdateStateMutation
+                {
+                    PluginId = pluginId,
+                    UpdateObservation = true,
+                    ObservationFrom = null,
+                    ObservationTo = null,
+                    ObservationUntil = null,
+                    ObservationDescriptorVersion = null,
+                    UpdateSuppression = true,
+                    SuppressedVersion = null,
+                };
 
-            _observations.TryRemove(pluginId, out _);
-            _available.TryRemove(pluginId, out _);
-            _incompatible.TryRemove(pluginId, out _);
-            return new PluginUpdateResult(true, null, fromVersion, bundled.Version, "restored-bundled");
-        }
-        finally
-        {
-            _switching.Release();
-        }
+                if (currentRef.Id is not null)
+                {
+                    // 即使随附版与覆盖包同版本号，也显式按 Origin=Bundled 构建并先切上，验证成功后再移除覆盖包。
+                    var nextPlugins = descriptor.Plugins.Select(p => p.Id == pluginId ? new PluginRef(p.Id, bundled.Version) : p).ToList();
+                    var next = descriptor with { Version = descriptor.Version + 1, Plugins = nextPlugins };
+                    var preferred = new Dictionary<string, PluginOrigin>(StringComparer.Ordinal) { [pluginId] = PluginOrigin.Bundled };
+                    var result = await ShellSwitch.ApplyWithStateAsync(_shells, _descriptors, next, clearMutation, preferred, ct);
+                    if (!result.Succeeded)
+                    {
+                        return result.Kind == ShellChangeKind.BuildFailed
+                            ? new PluginUpdateResult(false, $"恢复随附版本 {bundled.Version.ToNormalizedString()} 时 Shell 构建失败（步骤 {result.Step}，插件 {result.PluginId ?? "-"}）：{result.Message}", fromVersion, bundled.Version, "build-failed")
+                            : new PluginUpdateResult(false, $"恢复随附版本 {bundled.Version.ToNormalizedString()} 时站点描述被别的节点改过：{result.Message}", fromVersion, bundled.Version, "conflict");
+                    }
+
+                    if (_descriptors is null || !_descriptors.SupportsAtomicPluginStateMutation)
+                    {
+                        await _states.ApplyUpdateMutationAsync(clearMutation, CancellationToken.None);
+                    }
+                }
+                else
+                {
+                    await _states.ApplyUpdateMutationAsync(clearMutation, ct);
+                }
+
+                var removed = lease is not null
+                    ? await concreteInstaller.RemoveOverridePackagesLockedAsync(lease, pluginId, ct)
+                    : await concreteInstaller.RemoveOverridePackagesLockedAsync(pluginId, ct);
+                if (!removed.Succeeded)
+                {
+                    return new PluginUpdateResult(false, removed.Message ?? $"无法移除 {pluginId} 的覆盖包", fromVersion, bundled.Version, removed.Code ?? "package-store");
+                }
+
+                _observations.TryRemove(pluginId, out _);
+                _available.TryRemove(pluginId, out _);
+                _incompatible.TryRemove(pluginId, out _);
+                return new PluginUpdateResult(true, null, fromVersion, bundled.Version, "restored-bundled");
+            }
+            finally
+            {
+                _switching.Release();
+            }
+        }, cancellationToken);
     }
 
     /// <inheritdoc />
     public Task<bool> SetAutoUpdateAsync(string pluginId, bool enabled, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        return states.SetAutoUpdateAsync(pluginId, enabled, cancellationToken);
+        return _states.SetAutoUpdateAsync(pluginId, enabled, cancellationToken);
     }
 
     /// <summary>按运行来源决定该插件优先查询的源列表；上传包、URL 安装包或原源已移除时不阻塞更新检查，按插件 ID 在全部生效源中自动匹配。</summary>
     private List<string> ResolveBoundSources(string pluginId, SemanticVersion version, PluginOrigin origin, IReadOnlyList<InstalledPackageInfo> installedRecords, out bool hasBoundPolicy)
     {
-        var effective = options.Value.ResolveEffectiveSources();
+        var effective = _options.Value.ResolveEffectiveSources();
         if (origin == PluginOrigin.Bundled)
         {
             var official = effective.FirstOrDefault(static s => string.Equals(s.Name, PluginOptions.OfficialMarketplaceSourceName, StringComparison.OrdinalIgnoreCase));
@@ -853,7 +918,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             return 2;
         }
 
-        return options.Value.ResolveEffectiveSources().Any(s => string.Equals(s.Name, sourceName, StringComparison.OrdinalIgnoreCase) && s.IsMarketplace) ? 1 : 0;
+        return _options.Value.ResolveEffectiveSources().Any(s => string.Equals(s.Name, sourceName, StringComparison.OrdinalIgnoreCase) && s.IsMarketplace) ? 1 : 0;
     }
 
     /// <summary>已安装记录里的包 ID（nuspec 的 id）；没记录就当作与插件 ID 相同。</summary>
@@ -865,58 +930,63 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     }
 
     /// <summary>把站点描述里的版本换掉并重建 Shell（<see cref="ShellSwitch"/>）；构建失败则描述不动（旧 Shell 照常服务），保存冲突则这次切换不算数（码 <c>conflict</c>）。</summary>
-    private async Task<PluginUpdateResult> SwitchAsync(
+    private Task<PluginUpdateResult> SwitchAsync(
         string pluginId,
         SemanticVersion from,
         SemanticVersion to,
         CancellationToken cancellationToken,
         ShellContext? expectedShell = null,
-        Func<long, PluginUpdateStateMutation>? buildMutation = null)
-    {
-        await using var packageMutation = packageLock is null ? null : await packageLock.AcquireAsync(PluginInstaller.LockPrefix + pluginId, cancellationToken);
-        await _switching.WaitAsync(cancellationToken);
-        try
+        Func<long, PluginUpdateStateMutation>? buildMutation = null) =>
+        ExecuteMutationAsync("plugin-switch", async (_, ct) =>
         {
-            var currentShell = shells.Current;
-            if ((expectedShell is not null && !ReferenceEquals(currentShell, expectedShell)) ||
-                currentShell.Descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId).Version != from)
+            await _switching.WaitAsync(ct);
+            try
             {
-                return new PluginUpdateResult(false, "站点已切换该插件，请按当前版本重试", Code: "superseded");
-            }
-
-            var descriptor = currentShell.Descriptor;
-            var plugins = descriptor.Plugins.Select(p => p.Id == pluginId ? new PluginRef(p.Id, to) : p).ToList();
-            var next = descriptor with { Version = descriptor.Version + 1, Plugins = plugins };
-            var mutation = buildMutation?.Invoke(next.Version);
-            var result = await ShellSwitch.ApplyWithStateAsync(shells, descriptors, next, mutation, preferredOrigins: null, cancellationToken);
-            if (result.Kind == ShellChangeKind.Applied)
-            {
-                if (mutation is not null && (descriptors is null || !descriptors.SupportsAtomicPluginStateMutation))
+                var currentShell = _shells.Current;
+                if ((expectedShell is not null && !ReferenceEquals(currentShell, expectedShell)) ||
+                    currentShell.Descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId).Version != from)
                 {
-                    await states.ApplyUpdateMutationAsync(mutation, CancellationToken.None);
+                    return new PluginUpdateResult(false, "站点已切换该插件，请按当前版本重试", Code: "superseded");
                 }
 
-                return new PluginUpdateResult(true, null, from, to);
-            }
+                var descriptor = currentShell.Descriptor;
+                var plugins = descriptor.Plugins.Select(p => p.Id == pluginId ? new PluginRef(p.Id, to) : p).ToList();
+                var next = descriptor with { Version = descriptor.Version + 1, Plugins = plugins };
+                var mutation = buildMutation?.Invoke(next.Version);
+                var result = await ShellSwitch.ApplyWithStateAsync(_shells, _descriptors, next, mutation, preferredOrigins: null, ct);
+                if (result.Kind == ShellChangeKind.Applied)
+                {
+                    if (mutation is not null && (_descriptors is null || !_descriptors.SupportsAtomicPluginStateMutation))
+                    {
+                        await _states.ApplyUpdateMutationAsync(mutation, CancellationToken.None);
+                    }
 
-            return result.Kind switch
+                    return new PluginUpdateResult(true, null, from, to);
+                }
+
+                return result.Kind switch
+                {
+                    ShellChangeKind.BuildFailed => new PluginUpdateResult(false, $"切到 {to.ToNormalizedString()} 时 Shell 构建失败（步骤 {result.Step}，插件 {result.PluginId ?? "-"}）：{result.Message}；站点仍在 {from.ToNormalizedString()}", from, to, "build-failed"),
+                    _ => new PluginUpdateResult(false, $"切到 {to.ToNormalizedString()} 时站点描述被别的节点改过：{result.Message}；这次切换没有保存", from, to, "conflict"),
+                };
+            }
+            finally
             {
-                ShellChangeKind.BuildFailed => new PluginUpdateResult(false, $"切到 {to.ToNormalizedString()} 时 Shell 构建失败（步骤 {result.Step}，插件 {result.PluginId ?? "-"}）：{result.Message}；站点仍在 {from.ToNormalizedString()}", from, to, "build-failed"),
-                _ => new PluginUpdateResult(false, $"切到 {to.ToNormalizedString()} 时站点描述被别的节点改过：{result.Message}；这次切换没有保存", from, to, "conflict"),
-            };
-        }
-        finally
-        {
-            _switching.Release();
-        }
-    }
+                _switching.Release();
+            }
+        }, cancellationToken);
+
+    private Task<T> ExecuteMutationAsync<T>(string operation, Func<SiteMutationLease?, CancellationToken, Task<T>> action, CancellationToken cancellationToken) =>
+        _mutationLock is null
+            ? action(null, cancellationToken)
+            : _mutationLock.ExecuteAsync(operation, (lease, ct) => action(lease, ct), cancellationToken);
 
     /// <inheritdoc />
     public void Dispose() => _switching.Dispose();
 
     private void Expire()
     {
-        var now = time.GetUtcNow();
+        var now = _time.GetUtcNow();
         var current = VersionsInUse();
         foreach (var (id, observation) in _observations)
         {
@@ -928,7 +998,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     }
 
     private Dictionary<string, SemanticVersion> VersionsInUse() =>
-        (shells.IsReady ? shells.Current.Descriptor.Plugins : []).ToDictionary(static p => p.Id, static p => p.Version, StringComparer.Ordinal);
+        (_shells.IsReady ? _shells.Current.Descriptor.Plugins : []).ToDictionary(static p => p.Id, static p => p.Version, StringComparer.Ordinal);
 }
 
 /// <summary>

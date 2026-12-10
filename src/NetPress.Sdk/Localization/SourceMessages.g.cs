@@ -3410,6 +3410,7 @@ internal static class SourceMessages
         ["PluginAction.RolledBackTo"] = ["\u5DF2\u56DE\u6EDA\u5230 {0}\u3002"],
         ["PluginAction.SelectThePluginsYouWantToActOnFirst"] = ["\u5148\u52FE\u9009\u8981\u5904\u7406\u7684\u63D2\u4EF6\u3002"],
         ["PluginAction.TheUpdateDidNotGoThrough"] = ["\u6CA1\u6709\u66F4\u65B0\u6210\u3002"],
+        ["PluginAction.TrySinglePackageOnlyUninstall"] = ["{0}\uFF08\u8BF7\u524D\u5F80\u63D2\u4EF6\u8BE6\u60C5\u9875\uFF0C\u53D6\u6D88\u52FE\u9009\u300C\u540C\u65F6\u5220\u9664\u6570\u636E\u300D\u540E\u5355\u72EC\u5378\u8F7D\u63D2\u4EF6\u5305\uFF09"],
         ["PluginAction.TurnedOffAutoUpdatesForPlugins"] = ["\u5DF2\u4E3A {0} \u4E2A\u63D2\u4EF6\u5173\u95ED\u81EA\u52A8\u66F4\u65B0\u3002"],
         ["PluginAction.TurnedOnAutoUpdatesForPlugins"] = ["\u5DF2\u4E3A {0} \u4E2A\u63D2\u4EF6\u5F00\u542F\u81EA\u52A8\u66F4\u65B0\u3002"],
         ["PluginAction.Uninstalled"] = ["\u5DF2\u5378\u8F7D\u3002"],

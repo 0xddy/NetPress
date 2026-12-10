@@ -234,20 +234,83 @@ public sealed class PluginPackageStore(IServiceScopeFactory scopes) : IPluginPac
             return null;
         }
 
-        var rows = await db.PluginPackageGenerations.AsNoTracking()
+        var generations = await db.PluginPackageGenerations.AsNoTracking()
             .OrderBy(static g => g.Id)
             .Select(static g => new { g.Id, g.Removed })
             .ToListAsync(cancellationToken);
-        if (rows.Count == 0)
+        var packages = (await db.PluginPackages.AsNoTracking()
+            .OrderBy(static p => p.PluginId).ThenBy(static p => p.Version)
+            .Select(static p => new { p.PluginId, p.Version, p.Sha256 })
+            .ToListAsync(cancellationToken))
+            .Where(static p => PluginId.IsValid(p.PluginId))
+            .ToList();
+
+        if (generations.Count == 0 && packages.Count == 0)
         {
             return "";
         }
 
-        var builder = new StringBuilder(rows.Count * 36);
-        foreach (var row in rows)
+        var builder = new StringBuilder(generations.Count * 36 + packages.Count * 96);
+        foreach (var row in generations)
         {
             builder.Append(row.Id.ToString("N"));
             builder.Append(row.Removed ? ":1;" : ":0;");
+        }
+
+        foreach (var pkg in packages)
+        {
+            builder.Append(pkg.PluginId);
+            builder.Append('@');
+            builder.Append(pkg.Version);
+            builder.Append(':');
+            builder.Append(pkg.Sha256);
+            builder.Append(';');
+        }
+
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> GetThemeGenerationTokenAsync(CancellationToken cancellationToken = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        if (!await db.GetService<IHistoryRepository>().ExistsAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        var generations = await db.ThemePackageGenerations.AsNoTracking()
+            .OrderBy(static g => g.Id)
+            .Select(static g => new { g.Id, g.Removed })
+            .ToListAsync(cancellationToken);
+        var packages = (await db.PluginPackages.AsNoTracking()
+            .OrderBy(static p => p.PluginId).ThenBy(static p => p.Version)
+            .Select(static p => new { p.PluginId, p.Version, p.Sha256 })
+            .ToListAsync(cancellationToken))
+            .Where(static p => ThemeManifest.IsValidId(p.PluginId))
+            .ToList();
+
+        if (generations.Count == 0 && packages.Count == 0)
+        {
+            return "";
+        }
+
+        var builder = new StringBuilder(generations.Count * 36 + packages.Count * 96);
+        foreach (var row in generations)
+        {
+            builder.Append(row.Id.ToString("N"));
+            builder.Append(row.Removed ? ":1;" : ":0;");
+        }
+
+        foreach (var pkg in packages)
+        {
+            builder.Append(pkg.PluginId);
+            builder.Append('@');
+            builder.Append(pkg.Version);
+            builder.Append(':');
+            builder.Append(pkg.Sha256);
+            builder.Append(';');
         }
 
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
