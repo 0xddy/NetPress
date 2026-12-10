@@ -44,7 +44,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": true,
-      "version": "1.0.0-preview.0.822.64",
+      "version": "1.0.0-preview.0.822.65",
       "category": "security",
       "icon": "plugins/marketplace-icons/netpress.antispam.png",
       "tags": [
@@ -65,7 +65,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": true,
-      "version": "1.0.0-preview.0.822.64",
+      "version": "1.0.0-preview.0.822.65",
       "category": "communication",
       "icon": "plugins/marketplace-icons/netpress.mailer.png",
       "tags": [
