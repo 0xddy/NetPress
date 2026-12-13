@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
@@ -45,6 +47,7 @@ using NetPress.Settings;
 using NetPress.Shells;
 using NetPress.Testing;
 using NetPress.Theming;
+using NetPress.Users;
 using NuGet.Versioning;
 
 namespace NetPress.Integration.Tests;
@@ -415,6 +418,326 @@ internal static class DatabaseAssertions
         await 反垃圾三库迁移并发信誉与叶节点安全删除(site, publicRevision, cancellationToken);
         await 邮件插件三库迁移日志与零缓存失效(site, publicRevision, cancellationToken);
         await 动态可回收插件迁移与跨库唯一键及只读拒迁(provider, connectionString, cancellationToken);
+        await 用户关系筛选排序与角色统计(site, provider, connectionString, publicRevision, cancellationToken);
+    }
+
+    private static async Task 用户关系筛选排序与角色统计(
+        TestSite site,
+        IDatabaseProvider provider,
+        string connectionString,
+        DatabaseCacheRevision publicRevision,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = site.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+        var roles = scope.ServiceProvider.GetRequiredService<IRoleDirectory>();
+
+        // 1. 通过三库中性 MigrationBuilder 创建临时关系表（非事务 DDL，兼容 MySQL）
+        var migration = new MigrationBuilder(db.Database.ProviderName);
+        migration.CreateTable("np_test_user_memberships", columns => new
+        {
+            id = columns.Column<int>(nullable: false),
+            user_id = columns.Column<long>(nullable: false),
+            tier = columns.Column<string>(maxLength: 32, nullable: false),
+            is_active = columns.Column<int>(nullable: false),
+        }, constraints: table => table.PrimaryKey("pk_np_test_user_memberships", static row => row.id));
+        migration.CreateTable("np_test_user_wallets", columns => new
+        {
+            user_id = columns.Column<long>(nullable: false),
+            balance_cents = columns.Column<long>(nullable: true),
+        }, constraints: table => table.PrimaryKey("pk_np_test_user_wallets", static row => row.user_id));
+        migration.CreateTable("np_test_user_dup_sort", columns => new
+        {
+            id = columns.Column<int>(nullable: false),
+            user_id = columns.Column<long>(nullable: false),
+            sort_value = columns.Column<long>(nullable: false),
+        }, constraints: table => table.PrimaryKey("pk_np_test_user_dup_sort", static row => row.id));
+
+        foreach (var command in db.GetService<IMigrationsSqlGenerator>().Generate(migration.Operations))
+        {
+            await db.Database.ExecuteSqlRawAsync(command.CommandText, cancellationToken);
+        }
+
+        try
+        {
+            var runTag = "ureg-" + Guid.NewGuid().ToString("N")[..8];
+            async Task<User> CreateUser(string suffix, params string[] userRoles)
+            {
+                var name = $"{runTag}_{suffix}";
+                var res = await users.SaveAsync(new UserDraft { UserName = name, Email = $"{name}@example.test", DisplayName = name, Roles = userRoles }, "SecretPass123!", cancellationToken);
+                Assert.False(res.Vetoed, string.Join("；", res.Messages));
+                return res.User!;
+            }
+
+            var uNeg = await CreateUser("neg", CoreRoles.Subscriber);
+            var uZero = await CreateUser("zero", CoreRoles.Editor);
+            var uTie1 = await CreateUser("tie1", CoreRoles.Author, CoreRoles.Editor);
+            var uTie2 = await CreateUser("tie2", CoreRoles.Author);
+            var uTop = await CreateUser("top", CoreRoles.Administrator);
+            var uNull = await CreateUser("null");
+            var uMissing = await CreateUser("missing");
+
+            // 刻意给 uTie1 插两行有效会员记录以验证 EXISTS 去重语义；给 np_test_user_dup_sort 插重复 user_id 验证排序唯一性防护
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO np_test_user_memberships (id, user_id, tier, is_active) VALUES
+                    (1, {uTie1.Id}, {runTag + "-vip"}, 1),
+                    (2, {uTie1.Id}, {runTag + "-vip"}, 1),
+                    (3, {uTop.Id}, {runTag + "-vip"}, 1),
+                    (4, {uNeg.Id}, {runTag + "-basic"}, 0),
+                    (5, {uZero.Id}, {runTag + "-basic"}, 1);
+                INSERT INTO np_test_user_wallets (user_id, balance_cents) VALUES
+                    ({uNeg.Id}, -500),
+                    ({uZero.Id}, 0),
+                    ({uTie1.Id}, 1000),
+                    ({uTie2.Id}, 1000),
+                    ({uTop.Id}, 5000),
+                    ({uNull.Id}, NULL);
+                INSERT INTO np_test_user_dup_sort (id, user_id, sort_value) VALUES
+                    (1, {uTop.Id}, 10),
+                    (2, {uTop.Id}, 20);
+                """,
+                cancellationToken);
+
+            using var mysqlRevision = provider.Name == "mysql" && provider is IDatabaseCacheRevisionProvider tracked
+                ? tracked.CreateCacheRevision(connectionString)
+                : null;
+            var publicBefore = await publicRevision.ReadAsync(cancellationToken);
+            var mysqlBefore = mysqlRevision is null ? 0 : await mysqlRevision.ReadAsync(cancellationToken);
+
+            // DB01-DB05：EXISTS / NOT EXISTS / 多筛选 AND / 同模板不同参数无串用 / 重复投影不重复返回用户
+            var vipTier = runTag + "-vip";
+            var basicTier = runTag + "-basic";
+            var vipPage = await users.QueryAsync(new UserQuery
+            {
+                RelationalFilters =
+                [
+                    new UserRelationalFilter($"SELECT user_id FROM np_test_user_memberships WHERE tier = {vipTier} AND is_active = {1}"),
+                ],
+                Order = UserOrder.IdAscending,
+            }, cancellationToken);
+            Assert.Equal([uTie1.Id, uTop.Id], vipPage.Items.Select(static u => u.Id));
+            Assert.Equal(2, vipPage.Total);
+
+            var nonVipInRun = await users.QueryAsync(new UserQuery
+            {
+                Search = runTag,
+                RelationalFilters =
+                [
+                    new UserRelationalFilter($"SELECT user_id FROM np_test_user_memberships WHERE tier = {vipTier} AND is_active = {1}", Exclude: true),
+                ],
+                Order = UserOrder.IdAscending,
+            }, cancellationToken);
+            Assert.Equal([uNeg.Id, uZero.Id, uTie2.Id, uNull.Id, uMissing.Id], nonVipInRun.Items.Select(static u => u.Id));
+
+            // 同一 SQL 模板 + 不同参数值连续组合（测试 EF Core 参数隔离，不与 basicTier 混淆）
+            var bandPage = await users.QueryAsync(new UserQuery
+            {
+                Search = runTag,
+                RelationalFilters =
+                [
+                    new UserRelationalFilter($"SELECT user_id FROM np_test_user_wallets WHERE balance_cents >= {0L}"),
+                    new UserRelationalFilter($"SELECT user_id FROM np_test_user_wallets WHERE balance_cents <= {1000L}"),
+                ],
+                Order = UserOrder.IdAscending,
+            }, cancellationToken);
+            Assert.Equal([uZero.Id, uTie1.Id, uTie2.Id], bandPage.Items.Select(static u => u.Id));
+
+            var emptyRel = await users.QueryAsync(new UserQuery
+            {
+                Search = runTag,
+                RelationalFilters =
+                [
+                    new UserRelationalFilter($"SELECT user_id FROM np_test_user_memberships WHERE tier = {basicTier} AND is_active = {99}"),
+                ],
+            }, cancellationToken);
+            Assert.Empty(emptyRel.Items);
+            Assert.Equal(0, emptyRel.Total);
+
+            // DB07-DB11：OrderByNumber 升序/倒序（负数/0/正数/NULL/缺失记录 + 同值按 UID 升序稳定分页）
+            var walletOrderDesc = new UserNumericOrder($"SELECT user_id, balance_cents AS sort_value FROM np_test_user_wallets", Descending: true);
+            var walletOrderAsc = new UserNumericOrder($"SELECT user_id, balance_cents AS sort_value FROM np_test_user_wallets", Descending: false);
+
+            var asc1 = await users.QueryAsync(new UserQuery { Search = runTag, OrderByNumber = walletOrderAsc }.Paged(1, 3), cancellationToken);
+            var asc2 = await users.QueryAsync(new UserQuery { Search = runTag, OrderByNumber = walletOrderAsc }.Paged(2, 3), cancellationToken);
+            var asc3 = await users.QueryAsync(new UserQuery { Search = runTag, OrderByNumber = walletOrderAsc }.Paged(3, 3), cancellationToken);
+            Assert.Equal(7, asc1.Total);
+            Assert.Equal([uNeg.Id, uZero.Id, uTie1.Id, uTie2.Id, uTop.Id, uNull.Id, uMissing.Id],
+                asc1.Items.Concat(asc2.Items).Concat(asc3.Items).Select(static u => u.Id));
+
+            var desc1 = await users.QueryAsync(new UserQuery { Search = runTag, OrderByNumber = walletOrderDesc }.Paged(1, 3), cancellationToken);
+            var desc2 = await users.QueryAsync(new UserQuery { Search = runTag, OrderByNumber = walletOrderDesc }.Paged(2, 3), cancellationToken);
+            var desc3 = await users.QueryAsync(new UserQuery { Search = runTag, OrderByNumber = walletOrderDesc }.Paged(3, 3), cancellationToken);
+            Assert.Equal([uTop.Id, uTie1.Id, uTie2.Id, uZero.Id, uNeg.Id, uNull.Id, uMissing.Id],
+                desc1.Items.Concat(desc2.Items).Concat(desc3.Items).Select(static u => u.Id));
+
+            // 筛选 + 数字排序组合：Total 只算筛选后的记录数
+            var filteredSorted = await users.QueryAsync(new UserQuery
+            {
+                Search = runTag,
+                RelationalFilters =
+                [
+                    new UserRelationalFilter($"SELECT user_id FROM np_test_user_memberships WHERE is_active = {1}"),
+                ],
+                OrderByNumber = walletOrderDesc,
+            }.Paged(1, 2), cancellationToken);
+            Assert.Equal(3, filteredSorted.Total);
+            Assert.Equal([uTop.Id, uTie1.Id], filteredSorted.Items.Select(static u => u.Id));
+
+            // 超出最后一页：直接返回空，不查多余记录
+            var beyond = await users.QueryAsync(new UserQuery { Search = runTag, OrderByNumber = walletOrderDesc }.Paged(5, 3), cancellationToken);
+            Assert.Empty(beyond.Items);
+            Assert.Equal(7, beyond.Total);
+
+            // DB13：排序投影违反 user_id 唯一契约时抛出 InvalidOperationException，绝不静默返回重复行
+            await Assert.ThrowsAsync<InvalidOperationException>(() => users.QueryAsync(new UserQuery
+            {
+                Search = runTag,
+                OrderByNumber = new UserNumericOrder($"SELECT user_id, sort_value FROM np_test_user_dup_sort", Descending: true),
+            }, cancellationToken));
+
+            // DB16-DB17：多角色与零角色统计正确且仅执行单次 GROUP BY 查询
+            var allRoles = await roles.AllAsync(cancellationToken);
+            IReadOnlyDictionary<long, int> roleCounts;
+            using (var sqlCapture = SqlCommandCapture.Begin())
+            {
+                roleCounts = await users.CountByRoleAsync(allRoles, cancellationToken);
+                Assert.Single(sqlCapture.Commands);
+            }
+            var totalCount = await users.CountAsync(new UserQuery(), cancellationToken);
+            var editorRoleId = allRoles.Single(static r => r.Name == CoreRoles.Editor).Id;
+            var authorRoleId = allRoles.Single(static r => r.Name == CoreRoles.Author).Id;
+            var expectedEditor = await db.UserRoles.CountAsync(ur => ur.RoleId == editorRoleId, cancellationToken);
+            var expectedAuthor = await db.UserRoles.CountAsync(ur => ur.RoleId == authorRoleId, cancellationToken);
+            Assert.Equal(expectedEditor, roleCounts[editorRoleId]);
+            Assert.Equal(expectedAuthor, roleCounts[authorRoleId]);
+            Assert.True(totalCount >= 7);
+
+            // DB18-DB19：关系查询不推进公开修订号与 MySQL 缓存修订号
+            Assert.Equal(publicBefore, await publicRevision.ReadAsync(cancellationToken));
+            if (mysqlRevision is not null)
+            {
+                Assert.Equal(mysqlBefore, await mysqlRevision.ReadAsync(cancellationToken));
+            }
+
+            // DB20：三库迁移均含 last_login_at / last_login_ip 与索引、LastLogin 排序 NULL 置尾，且登录记录不推进公开输出版本
+            var schemaConnection = db.Database.GetDbConnection();
+            var closeSchemaConn = schemaConnection.State != System.Data.ConnectionState.Open;
+            if (closeSchemaConn)
+            {
+                await schemaConnection.OpenAsync(cancellationToken);
+            }
+
+            try
+            {
+                await using var schemaCmd = schemaConnection.CreateCommand();
+                schemaCmd.CommandText = provider.Name switch
+                {
+                    "sqlite" => """
+                        SELECT count(*) FROM sqlite_master
+                        WHERE type = 'index' AND tbl_name = 'user_profiles' AND name = 'ix_user_profiles_last_login_at'
+                        """,
+                    "mysql" => """
+                        SELECT count(*) FROM information_schema.statistics
+                        WHERE table_schema = DATABASE() AND table_name = 'user_profiles' AND index_name = 'ix_user_profiles_last_login_at'
+                        """,
+                    "postgresql" => """
+                        SELECT count(*) FROM pg_catalog.pg_indexes
+                        WHERE schemaname = pg_catalog.current_schema() AND tablename = 'user_profiles' AND indexname = 'ix_user_profiles_last_login_at'
+                        """,
+                    _ => throw new NotSupportedException(provider.Name),
+                };
+                Assert.Equal(1L, Convert.ToInt64(await schemaCmd.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture));
+            }
+            finally
+            {
+                if (closeSchemaConn)
+                {
+                    await schemaConnection.CloseAsync();
+                }
+            }
+
+            var loginBase = new DateTimeOffset(2026, 11, 17, 14, 21, 8, 123, 456, TimeSpan.Zero);
+            Assert.Equal(1, await UserSignInService.RecordLastLoginAsync(db, uTop.Id, loginBase.AddMinutes(10), "2001:db8::99", cancellationToken));
+            Assert.Equal(1, await UserSignInService.RecordLastLoginAsync(db, uTie1.Id, loginBase.AddMinutes(5), "203.0.113.10:8080", cancellationToken));
+            Assert.Equal(1, await UserSignInService.RecordLastLoginAsync(db, uTie2.Id, loginBase.AddMinutes(5), "[2001:db8::2]:443", cancellationToken));
+
+            var loginDescIds = (await users.QueryAsync(new UserQuery { Search = runTag, Order = UserOrder.LastLoginDescending }, cancellationToken)).Items.Select(static u => u.Id).ToArray();
+            var loginAscIds = (await users.QueryAsync(new UserQuery { Search = runTag, Order = UserOrder.LastLoginAscending }, cancellationToken)).Items.Select(static u => u.Id).ToArray();
+            Assert.Equal([uTop.Id, uTie2.Id, uTie1.Id], loginDescIds[..3]);
+            Assert.Equal([uTie1.Id, uTie2.Id, uTop.Id], loginAscIds[..3]);
+            Assert.Equal(publicBefore, await publicRevision.ReadAsync(cancellationToken));
+        }
+        finally
+        {
+            var drop = new MigrationBuilder(db.Database.ProviderName);
+            drop.DropTable("np_test_user_dup_sort");
+            drop.DropTable("np_test_user_wallets");
+            drop.DropTable("np_test_user_memberships");
+            foreach (var command in db.GetService<IMigrationsSqlGenerator>().Generate(drop.Operations))
+            {
+                await db.Database.ExecuteSqlRawAsync(command.CommandText, cancellationToken);
+            }
+        }
+    }
+
+    private sealed class SqlCommandCapture : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
+    {
+        private static readonly AsyncLocal<SqlCommandCapture?> Active = new();
+        private readonly SqlCommandCapture? _previous;
+        private readonly List<IDisposable> _subscriptions = [];
+        private readonly ConcurrentQueue<string> _commands = new();
+
+        private SqlCommandCapture()
+        {
+            _previous = Active.Value;
+            Active.Value = this;
+        }
+
+        public IEnumerable<string> Commands => _commands;
+
+        public static SqlCommandCapture Begin()
+        {
+            var capture = new SqlCommandCapture();
+            capture._subscriptions.Add(DiagnosticListener.AllListeners.Subscribe(capture));
+            return capture;
+        }
+
+        public void OnNext(DiagnosticListener value)
+        {
+            if (string.Equals(value.Name, DbLoggerCategory.Name, StringComparison.Ordinal))
+            {
+                _subscriptions.Add(value.Subscribe(this));
+            }
+        }
+
+        public void OnNext(KeyValuePair<string, object?> value)
+        {
+            if (ReferenceEquals(Active.Value, this)
+                && string.Equals(value.Key, RelationalEventId.CommandExecuting.Name, StringComparison.Ordinal)
+                && value.Value is CommandEventData data)
+            {
+                _commands.Enqueue(data.Command.CommandText);
+            }
+        }
+
+        public void OnError(Exception error) { }
+
+        public void OnCompleted() { }
+
+        public void Dispose()
+        {
+            if (ReferenceEquals(Active.Value, this))
+            {
+                Active.Value = _previous;
+            }
+
+            foreach (var sub in _subscriptions)
+            {
+                sub.Dispose();
+            }
+        }
     }
 
     private static async Task 邮件插件三库迁移日志与零缓存失效(

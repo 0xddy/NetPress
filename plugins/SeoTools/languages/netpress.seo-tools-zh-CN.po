@@ -2537,6 +2537,10 @@ msgstr "自动使用默认术语"
 msgid "Term #{0}"
 msgstr "术语 #{0}"
 
+#: plugins/SeoTools/wwwroot/editor/seo.js
+msgid "Could not update the primary term."
+msgstr "无法更新主术语选择。"
+
 #: plugins/SeoTools/SeoToolsPlugin.cs:72
 msgid "Primary term ID"
 msgstr "主术语 ID"

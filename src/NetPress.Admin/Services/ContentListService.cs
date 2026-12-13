@@ -33,6 +33,27 @@ public sealed record ContentTaxonomyFilter(TaxonomyDefinition Taxonomy, IReadOnl
 /// <param name="RemoveUrl">去掉这条后的地址。</param>
 public sealed record ContentListChip(string Key, string Value, string RemoveUrl);
 
+/// <summary>内容列表的一个筛选下拉控件（分类法、作者或插件筛选组）。</summary>
+/// <param name="Key">筛选键（分类法名、<c>author</c> 或分组名；未分组筛选为空）。</param>
+/// <param name="Id">表单控件 <c>id</c>。</param>
+/// <param name="Name">查询参数名（<c>term.*</c>、<c>author</c> 或 <c>filter</c>）。</param>
+/// <param name="Label">浮层内的可见标签。</param>
+/// <param name="AccessibleLabel">工具栏内的读屏标签。</param>
+/// <param name="EmptyLabel">工具栏空选项文案。</param>
+/// <param name="PopoverEmptyLabel">浮层空选项文案。</param>
+/// <param name="Options">候选项。</param>
+/// <param name="Selected">当前选中的值。</param>
+public sealed record ContentListFilterControl(
+    string Key,
+    string Id,
+    string Name,
+    string Label,
+    string AccessibleLabel,
+    string EmptyLabel,
+    string PopoverEmptyLabel,
+    IReadOnlyList<(string Value, string Label)> Options,
+    string? Selected);
+
 /// <summary>表格的一列。</summary>
 /// <param name="Id">列 ID。</param>
 /// <param name="Label">表头。</param>
@@ -206,8 +227,20 @@ public sealed record ContentListModel
     /// <summary>清除全部筛选后的地址。</summary>
     public required string ClearUrl { get; init; }
 
+    /// <summary>直接平铺在工具栏主行的筛选控件（最多 3 个）。</summary>
+    public IReadOnlyList<ContentListFilterControl> PrimaryFilters { get; init; } = [];
+
+    /// <summary>折叠在「更多筛选」浮层中的筛选控件。</summary>
+    public IReadOnlyList<ContentListFilterControl> OverflowFilters { get; init; } = [];
+
+    /// <summary>重置全部折叠筛选后的地址（保留主行筛选与搜索词）。</summary>
+    public string OverflowResetUrl { get; init; } = "";
+
     /// <summary>列。</summary>
     public required IReadOnlyList<ContentListColumn> Columns { get; init; }
+
+    /// <summary>缺省隐藏的列 ID（用户未保存过显示选项时默认不勾选，仍在「显示选项」中可按需打开）。</summary>
+    public IReadOnlySet<string> DefaultHiddenColumns { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>行。</summary>
     public required IReadOnlyList<ContentListRow> Rows { get; init; }
@@ -250,6 +283,8 @@ public sealed class ContentListService(
     IStringLocalizer translator,
     ICommentStore? comments = null)
 {
+    private static readonly IReadOnlySet<string> EmptyColumns = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>核心批量操作的 ID。</summary>
     public static class Actions
     {
@@ -405,23 +440,49 @@ public sealed class ContentListService(
             await LoadSitePagePropertiesAsync(type, query, rows, cancellationToken);
         }
 
-        // 芯片与分类法下拉（多分类法一次批量预载，分层分类术语一并留给快速编辑复用）
+        // 芯片与分类法下拉（多分类法一次批量预载，分层分类术语与未筛选到的扁平分类法按需裁剪，避免多余查询）
+        var hiddenFilters = definition?.HiddenFilters ?? EmptyColumns;
+        var filterableTaxonomies = attached.Where(t => (t.FilterInList ?? t.Hierarchical) && !hiddenFilters.Contains(t.Name)).ToList();
+        var filterableTaxonomyNames = filterableTaxonomies.Select(static t => t.Name).ToHashSet(StringComparer.Ordinal);
+        var hasEditableRows = !inTrash && rows.Any(static r => r.CanEdit);
+        var preloadTaxonomies = attached
+            .Where(t => filterableTaxonomyNames.Contains(t.Name) || (hasEditableRows && t.Hierarchical) || query.Term(t.Name) is not null)
+            .Select(static t => t.Name)
+            .ToArray();
         var chips = new List<ContentListChip>();
         var filterKeys = new List<string>();
-        var taxonomyFilters = new List<ContentTaxonomyFilter>(attached.Count);
-        var termsByTaxonomy = attached.Count == 0
+        var taxonomyFilters = new List<ContentTaxonomyFilter>(filterableTaxonomies.Count);
+        var controls = new List<ContentListFilterControl>();
+        var termsByTaxonomy = preloadTaxonomies.Length == 0
             ? new Dictionary<string, IReadOnlyList<Term>>(StringComparer.Ordinal)
-            : await terms.ForTaxonomiesAsync([.. attached.Select(static t => t.Name)], TermQuery.MaxPageSize, hideEmpty: false, cancellationToken);
+            : await terms.ForTaxonomiesAsync(preloadTaxonomies, TermQuery.MaxPageSize, hideEmpty: false, cancellationToken);
         foreach (var taxonomy in attached)
         {
             var options = termsByTaxonomy.GetValueOrDefault(taxonomy.Name) ?? [];
             var selected = query.Term(taxonomy.Name);
-            taxonomyFilters.Add(new ContentTaxonomyFilter(taxonomy, Flatten(options, taxonomy.Hierarchical), selected));
             filterKeys.Add("term." + taxonomy.Name);
             if (selected is not null)
             {
                 var label = options.FirstOrDefault(t => t.Slug == selected)?.Name ?? selected;
                 chips.Add(new ContentListChip(Label(taxonomy), label, query.With("term." + taxonomy.Name, null)));
+            }
+
+            if (filterableTaxonomyNames.Contains(taxonomy.Name))
+            {
+                var flattened = Flatten(options, taxonomy.Hierarchical);
+                taxonomyFilters.Add(new ContentTaxonomyFilter(taxonomy, flattened, selected));
+                var itemLabel = admin.Localize(taxonomy.PluginId, TermListService.Item(taxonomy));
+                var emptyLabel = translator["ContentEdit.All", itemLabel].Value;
+                controls.Add(new ContentListFilterControl(
+                    taxonomy.Name,
+                    "np-filter-" + taxonomy.Name,
+                    "term." + taxonomy.Name,
+                    Label(taxonomy),
+                    translator["ContentList.FilterBy", itemLabel].Value,
+                    emptyLabel,
+                    emptyLabel,
+                    flattened,
+                    selected));
             }
         }
 
@@ -431,19 +492,69 @@ public sealed class ContentListService(
             var name = rows.FirstOrDefault(r => r.Content.AuthorId == selectedAuthor)?.AuthorName
                 ?? knownAuthors.GetValueOrDefault(selectedAuthor)?.DisplayName
                 ?? (await users.ForIdsAsync([selectedAuthor], cancellationToken)).Values.FirstOrDefault()?.DisplayName
-                ?? selectedAuthor.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                ?? selectedAuthor.ToString(CultureInfo.InvariantCulture);
             chips.Add(new ContentListChip(translator["Rows.Author"].Value, name, query.With("author", null)));
+        }
+
+        if (!sitePages && editOthers && authorOptions.Count > 1 && !hiddenFilters.Contains("author"))
+        {
+            controls.Add(new ContentListFilterControl(
+                "author",
+                "np-filter-author",
+                "author",
+                translator["Rows.Author"].Value,
+                translator["ContentList.FilterByAuthor"].Value,
+                translator["ContentList.AllAuthors"].Value,
+                translator["ContentList.AllAuthors"].Value,
+                [.. authorOptions.Select(static a => (a.Id.ToString(CultureInfo.InvariantCulture), a.DisplayName))],
+                query.Author?.ToString(CultureInfo.InvariantCulture)));
         }
 
         filterKeys.Add("filter");
         foreach (var filter in activeFilters)
         {
-            chips.Add(new ContentListChip(translator["AuditLogPage.Filter"].Value, admin.Localize(filter.PluginId, filter.Label), query.With("filter", null)));
+            var chipKey = filter.Group is { } groupLabel ? admin.Localize(filter.PluginId, groupLabel) : translator["AuditLogPage.Filter"].Value;
+            chips.Add(new ContentListChip(chipKey, admin.Localize(filter.PluginId, filter.Label), query.WithoutValue("filter", filter.Id)));
         }
+
+        if (definition is not null)
+        {
+            var extraIndex = 0;
+            foreach (var groupByKey in definition.Filters.GroupBy(static filter => (filter.Group, Plugin: filter.Group is null ? "" : filter.PluginId)))
+            {
+                if (groupByKey.Key.Group is { } rawGroup && hiddenFilters.Contains(rawGroup))
+                {
+                    continue;
+                }
+
+                var id = extraIndex == 0 ? "np-filter-extra" : FormattableString.Invariant($"np-filter-extra-{extraIndex}");
+                extraIndex++;
+                var label = groupByKey.Key.Group is { } raw ? admin.Localize(groupByKey.Key.Plugin, raw) : translator["ContentList.MoreFilters"].Value;
+                var options = groupByKey.Select(f => (f.Id, admin.Localize(f.PluginId, f.Label))).ToArray();
+                var selected = groupByKey.FirstOrDefault(f => query.Filters.Contains(f.Id))?.Id;
+                controls.Add(new ContentListFilterControl(
+                    groupByKey.Key.Group ?? "",
+                    id,
+                    "filter",
+                    label,
+                    label,
+                    label,
+                    translator["PatternsPanel.All"].Value,
+                    options,
+                    selected));
+            }
+        }
+
+        var (primaryFilters, overflowFilters) = PartitionFilters(controls, definition?.PrimaryFilters ?? []);
+        var overflowResetKeys = overflowFilters.Where(static c => c.Name != "filter").Select(static c => c.Name);
+        var overflowResetValues = overflowFilters
+            .Where(static c => c.Name == "filter" && c.Selected is not null)
+            .Select(static c => ("filter", c.Selected!));
+        var overflowResetUrl = query.WithoutValues(overflowResetKeys, overflowResetValues);
 
         // 快速编辑 / 批量编辑：本页有能编辑的行、不在回收站（同 WordPress：回收站里没有「快速编辑」与「编辑」）
         var canPublish = owned.Contains(Capabilities.Content(group, Capabilities.Publish));
-        var quick = !inTrash && rows.Any(static r => r.CanEdit)
+        var quick = hasEditableRows
             ? await QuickEditOptionsAsync(type, attached, canPublish, editOthers ? authorOptions : [], termsByTaxonomy, cancellationToken)
             : null;
 
@@ -494,7 +605,11 @@ public sealed class ContentListService(
             Authors = authorOptions,
             Chips = chips,
             ClearUrl = query.Without(filterKeys),
+            PrimaryFilters = primaryFilters,
+            OverflowFilters = overflowFilters,
+            OverflowResetUrl = overflowResetUrl,
             Columns = columns,
+            DefaultHiddenColumns = definition?.DefaultHiddenColumns ?? EmptyColumns,
             Rows = rows,
             Page = page,
             CanCreate = owned.Contains(Capabilities.Content(group, Capabilities.Create)),
@@ -591,8 +706,8 @@ public sealed class ContentListService(
     /// <param name="query">列表页当前的地址状态（行里的筛选链接用它）。</param>
     /// <param name="content">内容。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>列与那一行；没有查看能力为 <see langword="null"/>。</returns>
-    public async Task<(IReadOnlyList<ContentListColumn> Columns, ContentListRow Row)?> LoadRowAsync(ContentTypeDefinition type, ListQuery query, Content content, CancellationToken cancellationToken = default)
+    /// <returns>列、那一行与缺省隐藏的列 ID；没有查看能力为 <see langword="null"/>。</returns>
+    public async Task<(IReadOnlyList<ContentListColumn> Columns, ContentListRow Row, IReadOnlySet<string> DefaultHiddenColumns)?> LoadRowAsync(ContentTypeDefinition type, ListQuery query, Content content, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(query);
@@ -617,7 +732,7 @@ public sealed class ContentListService(
         }
 
         var rows = await BuildRowsAsync(type, [content], columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), expanded, knownAuthors, cancellationToken);
-        return (columns, rows[0]);
+        return (columns, rows[0], definition?.DefaultHiddenColumns ?? EmptyColumns);
     }
 
     private async Task<List<ContentListRow>> BuildRowsAsync(ContentTypeDefinition type, IReadOnlyList<Content> items, IReadOnlyList<ContentListColumn> columns, ListQuery query, bool editOthers, bool canModerateComments, bool expanded, Dictionary<long, User> preloadedAuthors, CancellationToken cancellationToken)
@@ -1029,6 +1144,64 @@ public sealed class ContentListService(
         }
 
         return result;
+    }
+
+    private static (IReadOnlyList<ContentListFilterControl> Primary, IReadOnlyList<ContentListFilterControl> Overflow) PartitionFilters(
+        List<ContentListFilterControl> controls,
+        IReadOnlyList<string> explicitPrimary)
+    {
+        const int maxInlineWithoutOverflow = 3;
+        const int defaultPrimaryWhenOverflowing = 2;
+        const int maxExplicitPrimaryFilters = 3;
+
+        if (controls.Count == 0)
+        {
+            return ([], []);
+        }
+
+        if (explicitPrimary.Count > 0)
+        {
+            var picked = new HashSet<int>();
+            var primary = new List<ContentListFilterControl>(Math.Min(maxExplicitPrimaryFilters, controls.Count));
+            foreach (var key in explicitPrimary)
+            {
+                if (primary.Count >= maxExplicitPrimaryFilters)
+                {
+                    break;
+                }
+
+                for (var i = 0; i < controls.Count; i++)
+                {
+                    if (!picked.Contains(i) && string.Equals(controls[i].Key, key, StringComparison.Ordinal))
+                    {
+                        picked.Add(i);
+                        primary.Add(controls[i]);
+                        break;
+                    }
+                }
+            }
+
+            if (primary.Count > 0)
+            {
+                var overflow = new List<ContentListFilterControl>(controls.Count - primary.Count);
+                for (var i = 0; i < controls.Count; i++)
+                {
+                    if (!picked.Contains(i))
+                    {
+                        overflow.Add(controls[i]);
+                    }
+                }
+
+                return (primary, overflow);
+            }
+        }
+
+        if (controls.Count <= maxInlineWithoutOverflow)
+        {
+            return (controls, []);
+        }
+
+        return ([.. controls.Take(defaultPrimaryWhenOverflowing)], [.. controls.Skip(defaultPrimaryWhenOverflowing)]);
     }
 
     private static string? FormatField(System.Text.Json.JsonElement value, IStringLocalizer translator) => value.ValueKind switch

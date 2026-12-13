@@ -56,9 +56,9 @@
       <NpButton Type="submit" Size="NpSize.Sm" data-np-long="@T["PluginInstallPage.InstallingAndRebuildingTheSiteRuntime"].Value">@T["PluginInstallPage.InstallNow"].Value</NpButton>
     </div>
     <div class="pg-upload__opts">
-      <NpCheckbox Name="enable" SubmitValue="1" Value="true" Text="@T["PluginInstallPage.ActivateAfterInstall"].Value" />
-      <NpCheckbox Name="audit" SubmitValue="1" Value="true" Text="@T["PluginInstallPage.CheckTheVulnerabilityDatabase"].Value" />
-      <NpCheckbox Name="force" SubmitValue="1" Value="@_forced" Text="@T["PluginInstallPage.ForceInstall"].Value" title="@T["PluginInstallPage.OverrideErrorsFromTheAuditSignatureAndHashErrorsCannot"].Value" />
+      <NpCheckbox Id="np-install-upload-enable" Name="enable" SubmitValue="1" Value="true" Text="@T["PluginInstallPage.ActivateAfterInstall"].Value" />
+      <NpCheckbox Id="np-install-upload-audit" Name="audit" SubmitValue="1" Value="true" Text="@T["PluginInstallPage.CheckTheVulnerabilityDatabase"].Value" />
+      <NpCheckbox Id="np-install-upload-force" Name="force" SubmitValue="1" Value="@_forced" Text="@T["PluginInstallPage.ForceInstall"].Value" title="@T["PluginInstallPage.OverrideErrorsFromTheAuditSignatureAndHashErrorsCannot"].Value" />
       <span class="pg-upload__sha">
         <label for="np-install-upload-sha">@T["PluginInstallPage.ExpectedSHA"].Value</label>
         <input class="np-input np-mono" id="np-install-upload-sha" type="text" name="sha256" placeholder="@T["PluginInstallPage.CanBeLeftEmpty"].Value" />
@@ -305,9 +305,9 @@
           <NpInput Id="np-install-version" Name="version" Label="@T["PluginDetailPage.Version"].Value" Value="@picked.Version" Mono Help="@T["PluginInstallPage.LeaveEmptyToInstallTheLatestStableVersion"].Value" />
           <NpInput Id="np-install-sha" Name="sha256" Label="@T["PluginInstallPage.ExpectedSHA"].Value" Value="@(picked.Sha256 ?? "")" Mono Placeholder="@T["PluginInstallPage.CanBeLeftEmpty"].Value" />
           <div class="np-choice-list">
-            <NpCheckbox Name="enable" SubmitValue="1" Value="true" Text="@T["PluginInstallPage.ActivateAfterInstall"].Value" />
-            <NpCheckbox Name="audit" SubmitValue="1" Value="true" Text="@T["PluginInstallPage.CheckTheVulnerabilityDatabase"].Value" />
-            <NpCheckbox Name="force" SubmitValue="1" Text="@T["PluginInstallPage.ForceInstall"].Value" Help="@T["PluginInstallPage.OverrideErrorsFromTheAuditSignatureAndHashErrorsCannot"].Value" />
+            <NpCheckbox Id="np-install-source-enable" Name="enable" SubmitValue="1" Value="true" Text="@T["PluginInstallPage.ActivateAfterInstall"].Value" />
+            <NpCheckbox Id="np-install-source-audit" Name="audit" SubmitValue="1" Value="true" Text="@T["PluginInstallPage.CheckTheVulnerabilityDatabase"].Value" />
+            <NpCheckbox Id="np-install-source-force" Name="force" SubmitValue="1" Text="@T["PluginInstallPage.ForceInstall"].Value" Help="@T["PluginInstallPage.OverrideErrorsFromTheAuditSignatureAndHashErrorsCannot"].Value" />
           </div>
         </ChildContent>
         <Footer>

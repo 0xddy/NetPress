@@ -3892,6 +3892,7 @@ static NetPress.Contents.Taxonomies.TermAdminList.operator ==(NetPress.Contents.
 static NetPress.Contents.Taxonomies.TermAdminPanel.operator !=(NetPress.Contents.Taxonomies.TermAdminPanel? left, NetPress.Contents.Taxonomies.TermAdminPanel? right) -> bool
 static NetPress.Contents.Taxonomies.TermAdminPanel.operator ==(NetPress.Contents.Taxonomies.TermAdminPanel? left, NetPress.Contents.Taxonomies.TermAdminPanel? right) -> bool
 static readonly NetPress.Contents.Taxonomies.TermHooks.AdminFields -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Fields.FieldDefinition!>!, NetPress.Contents.Taxonomies.TaxonomyDefinition!>!
+static readonly NetPress.Contents.Taxonomies.TermHooks.AdminCreateFields -> NetPress.Hooks.FilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Fields.FieldDefinition!>!, NetPress.Contents.Taxonomies.TaxonomyDefinition!>!
 static readonly NetPress.Contents.Taxonomies.TermHooks.AdminColumns -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermAdminColumn!>!, NetPress.Contents.Taxonomies.TermAdminList!>!
 static readonly NetPress.Contents.Taxonomies.TermHooks.AdminPanels -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermAdminPanel!>!, NetPress.Contents.Taxonomies.Term!>!
 NetPress.Admin.AdminListBuilder.FilterInGroup(string! group, string! id, string! label, System.Func<NetPress.Contents.ContentQuery!, System.IServiceProvider!, NetPress.Contents.ContentQuery!>! apply) -> NetPress.Admin.AdminListBuilder!
@@ -5000,3 +5001,273 @@ static NetPress.Audit.AuditSensitiveSetting.WholeSetting(string! settingKey) -> 
 NetPress.Audit.AuditServiceCollectionExtensions
 static NetPress.Audit.AuditServiceCollectionExtensions.AddAuditSensitiveSetting(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! settingKey) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static NetPress.Audit.AuditServiceCollectionExtensions.AddAuditSensitiveSettingFields(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! settingKey, params string![]! fields) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+NetPress.IContentModelExtensionBuilder
+NetPress.IContentModelExtensionBuilder.AddContentFields(string! contentType, System.Action<NetPress.Contents.Fields.FieldsBuilder!>! configure) -> void
+NetPress.IContentModelExtensionBuilder.AddTaxonomyFields(string! taxonomy, System.Action<NetPress.Contents.Fields.FieldsBuilder!>! configure) -> void
+NetPress.IContentModelExtensionBuilder.ConfigureAdminList(string! contentType, System.Action<NetPress.Admin.AdminListBuilder!>! configure) -> void
+NetPress.IContentModelExtensionBuilder.ContentTypes.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentTypeDefinition!>!
+NetPress.IContentModelExtensionBuilder.FindContentType(string! name) -> NetPress.Contents.ContentTypeDefinition?
+NetPress.IContentModelExtensionBuilder.FindTaxonomy(string! name) -> NetPress.Contents.Taxonomies.TaxonomyDefinition?
+NetPress.IContentModelExtensionBuilder.Plugin.get -> NetPress.PluginContext!
+NetPress.IContentModelExtensionBuilder.Taxonomies.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TaxonomyDefinition!>!
+virtual NetPress.Plugin.ExtendContentModel(NetPress.IContentModelExtensionBuilder! model) -> void
+NetPress.Admin.AdminListBuilder.DefaultHiddenColumn(params System.Collections.Generic.IReadOnlyList<string!>! ids) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListDefinition.DefaultHiddenColumns.get -> System.Collections.Generic.IReadOnlySet<string!>!
+NetPress.Admin.AdminListDefinition.DefaultHiddenColumns.init -> void
+NetPress.Admin.AdminListBuilder.HideFilter(params System.Collections.Generic.IReadOnlyList<string!>! keys) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListBuilder.PrimaryFilter(params System.Collections.Generic.IReadOnlyList<string!>! keys) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListDefinition.HiddenFilters.get -> System.Collections.Generic.IReadOnlySet<string!>!
+NetPress.Admin.AdminListDefinition.HiddenFilters.init -> void
+NetPress.Admin.AdminListDefinition.PrimaryFilters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Admin.AdminListDefinition.PrimaryFilters.init -> void
+NetPress.Contents.Taxonomies.TaxonomyBuilder.FilterInList(bool show = true) -> NetPress.Contents.Taxonomies.TaxonomyBuilder!
+NetPress.Contents.Taxonomies.TaxonomyDefinition.FilterInList.get -> bool?
+NetPress.Contents.Taxonomies.TaxonomyDefinition.FilterInList.init -> void
+NetPress.Users.IUserDirectory.CountAsync(NetPress.Users.UserQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+NetPress.Users.IUserDirectory.CountByRoleAsync(System.Collections.Generic.IReadOnlyList<NetPress.Users.Role!>! roles, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<long, int>!>!
+NetPress.Users.UserAdminCell
+NetPress.Users.UserAdminCell.<Clone>$() -> NetPress.Users.UserAdminCell!
+NetPress.Users.UserAdminCell.Badge.get -> string?
+NetPress.Users.UserAdminCell.Badge.init -> void
+NetPress.Users.UserAdminCell.BadgeTone.get -> NetPress.Admin.AdminNoticeTone?
+NetPress.Users.UserAdminCell.BadgeTone.init -> void
+NetPress.Users.UserAdminCell.Deconstruct(out string! Text) -> void
+NetPress.Users.UserAdminCell.Equals(NetPress.Users.UserAdminCell? other) -> bool
+NetPress.Users.UserAdminCell.Secondary.get -> string?
+NetPress.Users.UserAdminCell.Secondary.init -> void
+NetPress.Users.UserAdminCell.Text.get -> string!
+NetPress.Users.UserAdminCell.Text.init -> void
+NetPress.Users.UserAdminCell.Url.get -> string?
+NetPress.Users.UserAdminCell.Url.init -> void
+NetPress.Users.UserAdminCell.UserAdminCell(string! Text) -> void
+NetPress.Users.UserAdminColumn
+NetPress.Users.UserAdminColumn.<Clone>$() -> NetPress.Users.UserAdminColumn!
+NetPress.Users.UserAdminColumn.Align.get -> NetPress.Admin.AdminAlign
+NetPress.Users.UserAdminColumn.Align.init -> void
+NetPress.Users.UserAdminColumn.Capability.get -> string?
+NetPress.Users.UserAdminColumn.Capability.init -> void
+NetPress.Users.UserAdminColumn.Deconstruct(out string! Id, out string! Label) -> void
+NetPress.Users.UserAdminColumn.DefaultHidden.get -> bool
+NetPress.Users.UserAdminColumn.DefaultHidden.init -> void
+NetPress.Users.UserAdminColumn.Equals(NetPress.Users.UserAdminColumn? other) -> bool
+NetPress.Users.UserAdminColumn.Id.get -> string!
+NetPress.Users.UserAdminColumn.Id.init -> void
+NetPress.Users.UserAdminColumn.Label.get -> string!
+NetPress.Users.UserAdminColumn.Label.init -> void
+NetPress.Users.UserAdminColumn.NumberOrder.get -> NetPress.Users.UserNumericOrder?
+NetPress.Users.UserAdminColumn.NumberOrder.init -> void
+NetPress.Users.UserAdminColumn.Order.get -> int
+NetPress.Users.UserAdminColumn.Order.init -> void
+NetPress.Users.UserAdminColumn.UserAdminColumn(string! Id, string! Label) -> void
+NetPress.Users.UserAdminColumnLoader
+NetPress.Users.UserAdminColumnSet
+NetPress.Users.UserAdminColumnSet.<Clone>$() -> NetPress.Users.UserAdminColumnSet!
+NetPress.Users.UserAdminColumnSet.Columns.get -> System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminColumn!>!
+NetPress.Users.UserAdminColumnSet.Columns.init -> void
+NetPress.Users.UserAdminColumnSet.Deconstruct(out string! PluginId, out System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminColumn!>! Columns, out NetPress.Users.UserAdminColumnLoader! LoadAsync) -> void
+NetPress.Users.UserAdminColumnSet.Equals(NetPress.Users.UserAdminColumnSet? other) -> bool
+NetPress.Users.UserAdminColumnSet.LoadAsync.get -> NetPress.Users.UserAdminColumnLoader!
+NetPress.Users.UserAdminColumnSet.LoadAsync.init -> void
+NetPress.Users.UserAdminColumnSet.PluginId.get -> string!
+NetPress.Users.UserAdminColumnSet.PluginId.init -> void
+NetPress.Users.UserAdminColumnSet.UserAdminColumnSet(string! PluginId, System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminColumn!>! Columns, NetPress.Users.UserAdminColumnLoader! LoadAsync) -> void
+NetPress.Users.UserAdminColumnValues
+NetPress.Users.UserAdminColumnValues.<Clone>$() -> NetPress.Users.UserAdminColumnValues!
+NetPress.Users.UserAdminColumnValues.Deconstruct(out string! Id, out System.Collections.Generic.IReadOnlyDictionary<long, NetPress.Users.UserAdminCell!>! Values) -> void
+NetPress.Users.UserAdminColumnValues.Equals(NetPress.Users.UserAdminColumnValues? other) -> bool
+NetPress.Users.UserAdminColumnValues.Id.get -> string!
+NetPress.Users.UserAdminColumnValues.Id.init -> void
+NetPress.Users.UserAdminColumnValues.UserAdminColumnValues(string! Id, System.Collections.Generic.IReadOnlyDictionary<long, NetPress.Users.UserAdminCell!>! Values) -> void
+NetPress.Users.UserAdminColumnValues.Values.get -> System.Collections.Generic.IReadOnlyDictionary<long, NetPress.Users.UserAdminCell!>!
+NetPress.Users.UserAdminColumnValues.Values.init -> void
+NetPress.Users.UserAdminFilterApply
+NetPress.Users.UserAdminFilterGroup
+NetPress.Users.UserAdminFilterGroup.<Clone>$() -> NetPress.Users.UserAdminFilterGroup!
+NetPress.Users.UserAdminFilterGroup.Capability.get -> string?
+NetPress.Users.UserAdminFilterGroup.Capability.init -> void
+NetPress.Users.UserAdminFilterGroup.Deconstruct(out string! PluginId, out string! Id, out string! Label, out System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminFilterOption!>! Options) -> void
+NetPress.Users.UserAdminFilterGroup.EmptyLabel.get -> string?
+NetPress.Users.UserAdminFilterGroup.EmptyLabel.init -> void
+NetPress.Users.UserAdminFilterGroup.Equals(NetPress.Users.UserAdminFilterGroup? other) -> bool
+NetPress.Users.UserAdminFilterGroup.Id.get -> string!
+NetPress.Users.UserAdminFilterGroup.Id.init -> void
+NetPress.Users.UserAdminFilterGroup.Label.get -> string!
+NetPress.Users.UserAdminFilterGroup.Label.init -> void
+NetPress.Users.UserAdminFilterGroup.Options.get -> System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminFilterOption!>!
+NetPress.Users.UserAdminFilterGroup.Options.init -> void
+NetPress.Users.UserAdminFilterGroup.Order.get -> int
+NetPress.Users.UserAdminFilterGroup.Order.init -> void
+NetPress.Users.UserAdminFilterGroup.PluginId.get -> string!
+NetPress.Users.UserAdminFilterGroup.PluginId.init -> void
+NetPress.Users.UserAdminFilterGroup.UserAdminFilterGroup(string! PluginId, string! Id, string! Label, System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminFilterOption!>! Options) -> void
+NetPress.Users.UserAdminFilterOption
+NetPress.Users.UserAdminFilterOption.<Clone>$() -> NetPress.Users.UserAdminFilterOption!
+NetPress.Users.UserAdminFilterOption.Apply.get -> NetPress.Users.UserAdminFilterApply!
+NetPress.Users.UserAdminFilterOption.Apply.init -> void
+NetPress.Users.UserAdminFilterOption.Capability.get -> string?
+NetPress.Users.UserAdminFilterOption.Capability.init -> void
+NetPress.Users.UserAdminFilterOption.Deconstruct(out string! Id, out string! Label, out NetPress.Users.UserAdminFilterApply! Apply) -> void
+NetPress.Users.UserAdminFilterOption.Equals(NetPress.Users.UserAdminFilterOption? other) -> bool
+NetPress.Users.UserAdminFilterOption.Id.get -> string!
+NetPress.Users.UserAdminFilterOption.Id.init -> void
+NetPress.Users.UserAdminFilterOption.Label.get -> string!
+NetPress.Users.UserAdminFilterOption.Label.init -> void
+NetPress.Users.UserAdminFilterOption.Order.get -> int
+NetPress.Users.UserAdminFilterOption.Order.init -> void
+NetPress.Users.UserAdminFilterOption.UserAdminFilterOption(string! Id, string! Label, NetPress.Users.UserAdminFilterApply! Apply) -> void
+NetPress.Users.UserAdminList
+NetPress.Users.UserAdminList.<Clone>$() -> NetPress.Users.UserAdminList!
+NetPress.Users.UserAdminList.ColumnIds.get -> System.Collections.Generic.IReadOnlySet<string!>!
+NetPress.Users.UserAdminList.ColumnIds.init -> void
+NetPress.Users.UserAdminList.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Users.User!>! Users, out System.Security.Claims.ClaimsPrincipal! Viewer, out System.Collections.Generic.IReadOnlySet<string!>! ColumnIds) -> void
+NetPress.Users.UserAdminList.Equals(NetPress.Users.UserAdminList? other) -> bool
+NetPress.Users.UserAdminList.UserAdminList(System.Collections.Generic.IReadOnlyList<NetPress.Users.User!>! Users, System.Security.Claims.ClaimsPrincipal! Viewer, System.Collections.Generic.IReadOnlySet<string!>! ColumnIds) -> void
+NetPress.Users.UserAdminList.Users.get -> System.Collections.Generic.IReadOnlyList<NetPress.Users.User!>!
+NetPress.Users.UserAdminList.Users.init -> void
+NetPress.Users.UserAdminList.Viewer.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Users.UserAdminList.Viewer.init -> void
+NetPress.Users.UserAdminListContext
+NetPress.Users.UserAdminListContext.<Clone>$() -> NetPress.Users.UserAdminListContext!
+NetPress.Users.UserAdminListContext.Capabilities.get -> System.Collections.Generic.IReadOnlySet<string!>!
+NetPress.Users.UserAdminListContext.Capabilities.init -> void
+NetPress.Users.UserAdminListContext.Deconstruct(out System.Security.Claims.ClaimsPrincipal! Viewer, out System.Collections.Generic.IReadOnlySet<string!>! Capabilities) -> void
+NetPress.Users.UserAdminListContext.Equals(NetPress.Users.UserAdminListContext? other) -> bool
+NetPress.Users.UserAdminListContext.UserAdminListContext(System.Security.Claims.ClaimsPrincipal! Viewer, System.Collections.Generic.IReadOnlySet<string!>! Capabilities) -> void
+NetPress.Users.UserAdminListContext.Viewer.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Users.UserAdminListContext.Viewer.init -> void
+NetPress.Users.UserAdminRowAction
+NetPress.Users.UserAdminRowAction.<Clone>$() -> NetPress.Users.UserAdminRowAction!
+NetPress.Users.UserAdminRowAction.AriaLabel.get -> string?
+NetPress.Users.UserAdminRowAction.AriaLabel.init -> void
+NetPress.Users.UserAdminRowAction.Capability.get -> string?
+NetPress.Users.UserAdminRowAction.Capability.init -> void
+NetPress.Users.UserAdminRowAction.Danger.get -> bool
+NetPress.Users.UserAdminRowAction.Danger.init -> void
+NetPress.Users.UserAdminRowAction.Deconstruct(out string! PluginId, out string! Id, out long UserId, out string! Label, out string! Url) -> void
+NetPress.Users.UserAdminRowAction.Equals(NetPress.Users.UserAdminRowAction? other) -> bool
+NetPress.Users.UserAdminRowAction.Id.get -> string!
+NetPress.Users.UserAdminRowAction.Id.init -> void
+NetPress.Users.UserAdminRowAction.Label.get -> string!
+NetPress.Users.UserAdminRowAction.Label.init -> void
+NetPress.Users.UserAdminRowAction.Order.get -> int
+NetPress.Users.UserAdminRowAction.Order.init -> void
+NetPress.Users.UserAdminRowAction.PluginId.get -> string!
+NetPress.Users.UserAdminRowAction.PluginId.init -> void
+NetPress.Users.UserAdminRowAction.Url.get -> string!
+NetPress.Users.UserAdminRowAction.Url.init -> void
+NetPress.Users.UserAdminRowAction.UserAdminRowAction(string! PluginId, string! Id, long UserId, string! Label, string! Url) -> void
+NetPress.Users.UserAdminRowAction.UserId.get -> long
+NetPress.Users.UserAdminRowAction.UserId.init -> void
+NetPress.Users.UserAdminRowActionsArgs
+NetPress.Users.UserAdminRowActionsArgs.<Clone>$() -> NetPress.Users.UserAdminRowActionsArgs!
+NetPress.Users.UserAdminRowActionsArgs.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Users.User!>! Users, out System.Security.Claims.ClaimsPrincipal! Viewer, out NetPress.Users.UserAdminSurface Surface) -> void
+NetPress.Users.UserAdminRowActionsArgs.Equals(NetPress.Users.UserAdminRowActionsArgs? other) -> bool
+NetPress.Users.UserAdminRowActionsArgs.Surface.get -> NetPress.Users.UserAdminSurface
+NetPress.Users.UserAdminRowActionsArgs.Surface.init -> void
+NetPress.Users.UserAdminRowActionsArgs.UserAdminRowActionsArgs(System.Collections.Generic.IReadOnlyList<NetPress.Users.User!>! Users, System.Security.Claims.ClaimsPrincipal! Viewer, NetPress.Users.UserAdminSurface Surface) -> void
+NetPress.Users.UserAdminRowActionsArgs.Users.get -> System.Collections.Generic.IReadOnlyList<NetPress.Users.User!>!
+NetPress.Users.UserAdminRowActionsArgs.Users.init -> void
+NetPress.Users.UserAdminRowActionsArgs.Viewer.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Users.UserAdminRowActionsArgs.Viewer.init -> void
+NetPress.Users.UserAdminSurface
+NetPress.Users.UserAdminSurface.Edit = 1 -> NetPress.Users.UserAdminSurface
+NetPress.Users.UserAdminSurface.List = 0 -> NetPress.Users.UserAdminSurface
+NetPress.Users.UserNumericOrder
+NetPress.Users.UserNumericOrder.<Clone>$() -> NetPress.Users.UserNumericOrder!
+NetPress.Users.UserNumericOrder.Deconstruct(out System.FormattableString! Projection, out bool Descending) -> void
+NetPress.Users.UserNumericOrder.Descending.get -> bool
+NetPress.Users.UserNumericOrder.Descending.init -> void
+NetPress.Users.UserNumericOrder.Equals(NetPress.Users.UserNumericOrder? other) -> bool
+NetPress.Users.UserNumericOrder.Projection.get -> System.FormattableString!
+NetPress.Users.UserNumericOrder.Projection.init -> void
+NetPress.Users.UserNumericOrder.UserNumericOrder(System.FormattableString! Projection, bool Descending) -> void
+NetPress.Users.IUserSignInService
+NetPress.Users.IUserSignInService.SignInAsync(Microsoft.AspNetCore.Http.HttpContext! http, NetPress.Users.User! user, bool persistent = false, string! method = "cookie", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Users.User.LastLoginAt.get -> System.DateTimeOffset?
+NetPress.Users.User.LastLoginAt.init -> void
+NetPress.Users.User.LastLoginIp.get -> string?
+NetPress.Users.User.LastLoginIp.init -> void
+NetPress.Users.UserOrder.CreatedAscending = 6 -> NetPress.Users.UserOrder
+NetPress.Users.UserOrder.IdAscending = 3 -> NetPress.Users.UserOrder
+NetPress.Users.UserOrder.IdDescending = 4 -> NetPress.Users.UserOrder
+NetPress.Users.UserOrder.LastLoginAscending = 8 -> NetPress.Users.UserOrder
+NetPress.Users.UserOrder.LastLoginDescending = 7 -> NetPress.Users.UserOrder
+NetPress.Users.UserOrder.UserNameDescending = 5 -> NetPress.Users.UserOrder
+NetPress.Users.UserQuery.OrderByNumber.get -> NetPress.Users.UserNumericOrder?
+NetPress.Users.UserQuery.OrderByNumber.init -> void
+NetPress.Users.UserQuery.RelationalFilters.get -> System.Collections.Generic.IReadOnlyList<NetPress.Users.UserRelationalFilter!>!
+NetPress.Users.UserQuery.RelationalFilters.init -> void
+NetPress.Users.UserRelationalFilter
+NetPress.Users.UserRelationalFilter.<Clone>$() -> NetPress.Users.UserRelationalFilter!
+NetPress.Users.UserRelationalFilter.Deconstruct(out System.FormattableString! UserIdQuery, out bool Exclude) -> void
+NetPress.Users.UserRelationalFilter.Equals(NetPress.Users.UserRelationalFilter? other) -> bool
+NetPress.Users.UserRelationalFilter.Exclude.get -> bool
+NetPress.Users.UserRelationalFilter.Exclude.init -> void
+NetPress.Users.UserRelationalFilter.UserIdQuery.get -> System.FormattableString!
+NetPress.Users.UserRelationalFilter.UserIdQuery.init -> void
+NetPress.Users.UserRelationalFilter.UserRelationalFilter(System.FormattableString! UserIdQuery, bool Exclude = false) -> void
+override NetPress.Users.UserAdminCell.Equals(object? obj) -> bool
+override NetPress.Users.UserAdminCell.GetHashCode() -> int
+override NetPress.Users.UserAdminCell.ToString() -> string!
+override NetPress.Users.UserAdminColumn.Equals(object? obj) -> bool
+override NetPress.Users.UserAdminColumn.GetHashCode() -> int
+override NetPress.Users.UserAdminColumn.ToString() -> string!
+override NetPress.Users.UserAdminColumnSet.Equals(object? obj) -> bool
+override NetPress.Users.UserAdminColumnSet.GetHashCode() -> int
+override NetPress.Users.UserAdminColumnSet.ToString() -> string!
+override NetPress.Users.UserAdminColumnValues.Equals(object? obj) -> bool
+override NetPress.Users.UserAdminColumnValues.GetHashCode() -> int
+override NetPress.Users.UserAdminColumnValues.ToString() -> string!
+override NetPress.Users.UserAdminFilterGroup.Equals(object? obj) -> bool
+override NetPress.Users.UserAdminFilterGroup.GetHashCode() -> int
+override NetPress.Users.UserAdminFilterGroup.ToString() -> string!
+override NetPress.Users.UserAdminFilterOption.Equals(object? obj) -> bool
+override NetPress.Users.UserAdminFilterOption.GetHashCode() -> int
+override NetPress.Users.UserAdminFilterOption.ToString() -> string!
+override NetPress.Users.UserAdminList.Equals(object? obj) -> bool
+override NetPress.Users.UserAdminList.GetHashCode() -> int
+override NetPress.Users.UserAdminList.ToString() -> string!
+override NetPress.Users.UserAdminListContext.Equals(object? obj) -> bool
+override NetPress.Users.UserAdminListContext.GetHashCode() -> int
+override NetPress.Users.UserAdminListContext.ToString() -> string!
+override NetPress.Users.UserAdminRowAction.Equals(object? obj) -> bool
+override NetPress.Users.UserAdminRowAction.GetHashCode() -> int
+override NetPress.Users.UserAdminRowAction.ToString() -> string!
+override NetPress.Users.UserAdminRowActionsArgs.Equals(object? obj) -> bool
+override NetPress.Users.UserAdminRowActionsArgs.GetHashCode() -> int
+override NetPress.Users.UserAdminRowActionsArgs.ToString() -> string!
+override NetPress.Users.UserNumericOrder.Equals(object? obj) -> bool
+override NetPress.Users.UserNumericOrder.GetHashCode() -> int
+override NetPress.Users.UserNumericOrder.ToString() -> string!
+override NetPress.Users.UserRelationalFilter.Equals(object? obj) -> bool
+override NetPress.Users.UserRelationalFilter.GetHashCode() -> int
+override NetPress.Users.UserRelationalFilter.ToString() -> string!
+static NetPress.Users.UserAdminCell.operator !=(NetPress.Users.UserAdminCell? left, NetPress.Users.UserAdminCell? right) -> bool
+static NetPress.Users.UserAdminCell.operator ==(NetPress.Users.UserAdminCell? left, NetPress.Users.UserAdminCell? right) -> bool
+static NetPress.Users.UserAdminColumn.operator !=(NetPress.Users.UserAdminColumn? left, NetPress.Users.UserAdminColumn? right) -> bool
+static NetPress.Users.UserAdminColumn.operator ==(NetPress.Users.UserAdminColumn? left, NetPress.Users.UserAdminColumn? right) -> bool
+static NetPress.Users.UserAdminColumnSet.operator !=(NetPress.Users.UserAdminColumnSet? left, NetPress.Users.UserAdminColumnSet? right) -> bool
+static NetPress.Users.UserAdminColumnSet.operator ==(NetPress.Users.UserAdminColumnSet? left, NetPress.Users.UserAdminColumnSet? right) -> bool
+static NetPress.Users.UserAdminColumnValues.operator !=(NetPress.Users.UserAdminColumnValues? left, NetPress.Users.UserAdminColumnValues? right) -> bool
+static NetPress.Users.UserAdminColumnValues.operator ==(NetPress.Users.UserAdminColumnValues? left, NetPress.Users.UserAdminColumnValues? right) -> bool
+static NetPress.Users.UserAdminFilterGroup.operator !=(NetPress.Users.UserAdminFilterGroup? left, NetPress.Users.UserAdminFilterGroup? right) -> bool
+static NetPress.Users.UserAdminFilterGroup.operator ==(NetPress.Users.UserAdminFilterGroup? left, NetPress.Users.UserAdminFilterGroup? right) -> bool
+static NetPress.Users.UserAdminFilterOption.operator !=(NetPress.Users.UserAdminFilterOption? left, NetPress.Users.UserAdminFilterOption? right) -> bool
+static NetPress.Users.UserAdminFilterOption.operator ==(NetPress.Users.UserAdminFilterOption? left, NetPress.Users.UserAdminFilterOption? right) -> bool
+static NetPress.Users.UserAdminList.operator !=(NetPress.Users.UserAdminList? left, NetPress.Users.UserAdminList? right) -> bool
+static NetPress.Users.UserAdminList.operator ==(NetPress.Users.UserAdminList? left, NetPress.Users.UserAdminList? right) -> bool
+static NetPress.Users.UserAdminListContext.operator !=(NetPress.Users.UserAdminListContext? left, NetPress.Users.UserAdminListContext? right) -> bool
+static NetPress.Users.UserAdminListContext.operator ==(NetPress.Users.UserAdminListContext? left, NetPress.Users.UserAdminListContext? right) -> bool
+static NetPress.Users.UserAdminRowAction.operator !=(NetPress.Users.UserAdminRowAction? left, NetPress.Users.UserAdminRowAction? right) -> bool
+static NetPress.Users.UserAdminRowAction.operator ==(NetPress.Users.UserAdminRowAction? left, NetPress.Users.UserAdminRowAction? right) -> bool
+static NetPress.Users.UserAdminRowActionsArgs.operator !=(NetPress.Users.UserAdminRowActionsArgs? left, NetPress.Users.UserAdminRowActionsArgs? right) -> bool
+static NetPress.Users.UserAdminRowActionsArgs.operator ==(NetPress.Users.UserAdminRowActionsArgs? left, NetPress.Users.UserAdminRowActionsArgs? right) -> bool
+static NetPress.Users.UserNumericOrder.operator !=(NetPress.Users.UserNumericOrder? left, NetPress.Users.UserNumericOrder? right) -> bool
+static NetPress.Users.UserNumericOrder.operator ==(NetPress.Users.UserNumericOrder? left, NetPress.Users.UserNumericOrder? right) -> bool
+static NetPress.Users.UserRelationalFilter.operator !=(NetPress.Users.UserRelationalFilter? left, NetPress.Users.UserRelationalFilter? right) -> bool
+static NetPress.Users.UserRelationalFilter.operator ==(NetPress.Users.UserRelationalFilter? left, NetPress.Users.UserRelationalFilter? right) -> bool
+static readonly NetPress.Users.UserHooks.AdminColumns -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminColumnSet!>!, NetPress.Users.UserAdminListContext!>!
+static readonly NetPress.Users.UserHooks.AdminFilters -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminFilterGroup!>!, NetPress.Users.UserAdminListContext!>!
+static readonly NetPress.Users.UserHooks.AdminRowActions -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminRowAction!>!, NetPress.Users.UserAdminRowActionsArgs!>!
+virtual NetPress.Users.UserAdminColumnLoader.Invoke(NetPress.Users.UserAdminList! list, System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminColumnValues!>!>
+virtual NetPress.Users.UserAdminFilterApply.Invoke(NetPress.Users.UserQuery! query, System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NetPress.Users.UserRelationalFilter!>

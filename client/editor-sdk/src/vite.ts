@@ -26,6 +26,7 @@ export const SHARED_SPECIFIERS: readonly string[] = [
   "prosemirror-gapcursor",
   "@netpress/editor-sdk",
   "@netpress/editor-sdk/errors",
+  "@netpress/editor/classic",
 ];
 
 /** 给 vite / rollup 的 `external`：仅外置宿主 import map 实际提供的说明符，避免运行时无法解析未映射子路径。 */

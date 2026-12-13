@@ -68,7 +68,7 @@
   }
 }
 
-<ListScreenOptions List="@ScreenKey" Columns="@ToggleColumns" Hidden="@_screen.Hidden" PerPage="@_model.Page.PageSize" Expanded="@_model.Expanded" ReturnUrl="@_model.Query.ToString()" />
+<ListScreenOptions List="@ScreenKey" Columns="@ToggleColumns" Hidden="@EffectiveHidden" PerPage="@_model.Page.PageSize" Expanded="@_model.Expanded" ReturnUrl="@_model.Query.ToString()" />
 
 @* 行操作与批量操作共用的 POST 表单：按钮与复选框用 form="np-actions" 挂上来 *@
 <form method="post" action="@Endpoints.AdminActionEndpoints.ContentPath" id="np-actions" class="np-sr">
@@ -89,11 +89,17 @@
   @BulkEditTemplate(quick)
 }
 
+@{
+  var renderedFilterNames = _model.PrimaryFilters.Concat(_model.OverflowFilters)
+    .Select(static f => f.Name)
+    .ToHashSet(StringComparer.Ordinal);
+  var activeOverflow = _model.OverflowFilters.Count(static f => f.Selected is not null);
+}
 <form method="get" action="@_model.Query.Path" id="np-filters" class="pg-list">
   <section class="np-dataview" aria-label="@ListLabel">
     @foreach (var hidden in _model.Query.Hidden())
     {
-      if (hidden.Key is not "author" && !hidden.Key.StartsWith("term.", StringComparison.Ordinal) && hidden.Key is not "filter")
+      if (!renderedFilterNames.Contains(hidden.Key))
       {
         <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
       }
@@ -119,45 +125,36 @@
         }
       </Bulk>
       <ChildContent>
-        @foreach (var taxonomy in _model.Taxonomies)
+        @foreach (var control in _model.PrimaryFilters)
         {
-          var name = "term." + taxonomy.Taxonomy.Name;
-          <label class="np-sr" for="@("np-filter-" + taxonomy.Taxonomy.Name)">@T["ContentList.FilterBy", TaxonomyLabel(taxonomy)].Value</label>
-          <select class="np-select" id="@("np-filter-" + taxonomy.Taxonomy.Name)" name="@name">
-            <option value="">@T["ContentEdit.All", TaxonomyLabel(taxonomy)].Value</option>
-            @foreach (var (slug, label) in taxonomy.Terms)
+          <label class="np-sr" for="@control.Id">@control.AccessibleLabel</label>
+          <select class="np-select" id="@control.Id" name="@control.Name">
+            <option value="">@control.EmptyLabel</option>
+            @foreach (var (value, optionLabel) in control.Options)
             {
-              <option value="@slug" selected="@(slug == taxonomy.Selected)">@label</option>
+              <option value="@value" selected="@(value == control.Selected)">@optionLabel</option>
             }
           </select>
         }
-        @if (_model.Authors.Count > 0)
-        {
-          <label class="np-sr" for="np-filter-author">@T["ContentList.FilterByAuthor"].Value</label>
-          <select class="np-select" id="np-filter-author" name="author">
-            <option value="">@T["ContentList.AllAuthors"].Value</option>
-            @foreach (var author in _model.Authors)
-            {
-              <option value="@author.Id" selected="@(author.Id == _model.Query.Author)">@author.DisplayName</option>
-            }
-          </select>
-        }
-        @foreach (var (group, index) in _model.Filters.GroupBy(static filter => (filter.Group, Plugin: filter.Group is null ? "" : filter.PluginId)).Select(static (group, index) => (group, index)))
-        {
-          var id = index == 0 ? "np-filter-extra" : FormattableString.Invariant($"np-filter-extra-{index}");
-          var label = group.Key.Group ?? T["ContentList.MoreFilters"].Value;
-          <label class="np-sr" for="@id">@label</label>
-          <select class="np-select" id="@id" name="filter">
-            <option value="">@label</option>
-            @foreach (var filter in group)
-            {
-              <option value="@filter.Id" selected="@(_model.Query.Filters.Contains(filter.Id))">@filter.Label</option>
-            }
-          </select>
-        }
-        @if (_model.Taxonomies.Count > 0 || _model.Authors.Count > 0 || _model.Filters.Count > 0)
+        @if (_model.PrimaryFilters.Count > 0)
         {
           <button type="submit" class="np-btn">@T["AuditLogPage.Filter"].Value</button>
+        }
+        @if (_model.OverflowFilters.Count > 0)
+        {
+          <button type="button"
+                  class="@NpClasses.Join("np-btn", "pg-list__more-filters-btn", activeOverflow > 0 ? "is-active" : null)"
+                  id="np-more-filters-btn"
+                  popovertarget="np-more-filters"
+                  aria-haspopup="dialog"
+                  aria-controls="np-more-filters">
+            <span>@T["ContentList.MoreFilters"].Value</span>
+            @if (activeOverflow > 0)
+            {
+              <span class="pg-list__filter-count">@activeOverflow</span>
+            }
+            <NpIcon Name="chevron-down" Size="16" />
+          </button>
         }
         @if (_model.CanEmptyTrash)
         {
@@ -169,6 +166,40 @@
         <NpPagination Id="np-pager-top" Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
       </End>
     </NpToolbar>
+
+    @if (_model.OverflowFilters.Count > 0)
+    {
+      <div id="np-more-filters"
+           class="@NpClasses.Join("np-popover", "pg-list__filter-popover", _model.OverflowFilters.Count == 1 ? "pg-list__filter-popover--single" : null)"
+           popover
+           role="dialog"
+           aria-labelledby="np-more-filters-title"
+           data-np-anchor="np-more-filters-btn">
+        <div class="np-popover__head">
+          <strong class="pg-list__filter-title" id="np-more-filters-title">@T["ContentList.MoreFilters"].Value</strong>
+          <button type="button" class="np-icon-btn np-icon-btn--sm" popovertarget="np-more-filters" popovertargetaction="hide" aria-label="@T["Common.Close"].Value"><NpIcon Name="close" Size="16" /></button>
+        </div>
+        <div class="np-popover__body pg-list__filter-fields">
+          @foreach (var control in _model.OverflowFilters)
+          {
+            <div class="np-field">
+              <label class="np-label" for="@control.Id">@control.Label</label>
+              <select class="np-select np-select--sm" id="@control.Id" name="@control.Name">
+                <option value="">@control.PopoverEmptyLabel</option>
+                @foreach (var (value, optionLabel) in control.Options)
+                {
+                  <option value="@value" selected="@(value == control.Selected)">@optionLabel</option>
+                }
+              </select>
+            </div>
+          }
+        </div>
+        <div class="np-popover__foot">
+          <a class="np-btn np-btn--sm" href="@_model.OverflowResetUrl">@T["Common.Reset"].Value</a>
+          <button type="submit" class="np-btn np-btn--primary np-btn--sm">@T["AuditLogPage.Filter"].Value</button>
+        </div>
+      </div>
+    }
 
     @if (_model.Chips.Count > 0)
     {
@@ -192,7 +223,7 @@
         @foreach (var column in compactSortColumns)
         {
           var ascending = column.Sorted == "desc";
-          <a class="np-btn np-btn--sm" href="@column.SortUrl" data-np-col="@column.Id" hidden="@_screen.Hidden.Contains(column.Id)">
+          <a class="np-btn np-btn--sm" href="@column.SortUrl" data-np-col="@column.Id" hidden="@EffectiveHidden.Contains(column.Id)">
             @column.Label
             <span aria-hidden="true">@(ascending ? "↑" : "↓")</span>
             <span class="np-sr">@(ascending ? T["SiteEditor.SortAscending"].Value : T["SiteEditor.SortDescending"].Value)</span>
@@ -210,7 +241,7 @@
         }
         @foreach (var row in _model.Rows)
         {
-          <ContentRowView Definition="_definition" Columns="_model.Columns" Hidden="_screen.Hidden" Query="_model.Query" InTrash="_model.InTrash" Row="row" />
+          <ContentRowView Definition="_definition" Columns="_model.Columns" Hidden="EffectiveHidden" Query="_model.Query" InTrash="_model.InTrash" Row="row" />
         }
       </ChildContent>
       <Footer>@HeaderRow("np-check-all-bottom")</Footer>
@@ -339,7 +370,9 @@
 
     private string ScreenKey => "content." + _type;
 
-    private int VisibleColumns => _model is null ? 0 : _model.Columns.Count(c => !_screen.Hidden.Contains(c.Id));
+    private IReadOnlySet<string> EffectiveHidden => _screen.IsSaved ? _screen.Hidden : _model?.DefaultHiddenColumns ?? AdminScreenPreferences.None.Hidden;
+
+    private int VisibleColumns => _model is null ? 0 : _model.Columns.Count(c => !EffectiveHidden.Contains(c.Id));
 
     private IReadOnlyList<(string Id, string Label)> ToggleColumns => _model is null ? [] : [.. _model.Columns.Select(static c => (c.Id, c.Label))];
 
@@ -356,7 +389,7 @@
           <NpSortHeader Label="@T["Decorations.Title"].Value" Url="@_titleSort.Url" Sorted="@_titleSort.Sorted" class="pg-list__col-title" />
           @foreach (var column in _model!.Columns)
           {
-            var hidden = _screen.Hidden.Contains(column.Id);
+            var hidden = EffectiveHidden.Contains(column.Id);
             if (column.SortUrl is not null)
             {
               <NpSortHeader Label="@column.Label" Url="@column.SortUrl" Sorted="@column.Sorted" class="@ContentRowView.ColumnClass(column)" data-np-col="@column.Id" hidden="@hidden" />
@@ -372,8 +405,6 @@
           }
         </tr>
     };
-
-    private string TaxonomyLabel(ContentTaxonomyFilter filter) => Admin.Localize(filter.Taxonomy.PluginId, TermListService.Item(filter.Taxonomy));
 
     private string TaxonomyLabel(TaxonomyDefinition taxonomy) => string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : Admin.Localize(taxonomy.PluginId, taxonomy.Label);
 

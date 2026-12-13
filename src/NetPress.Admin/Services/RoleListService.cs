@@ -115,12 +115,11 @@ public sealed class RoleListService(IRoleDirectory roles, IUserDirectory users, 
         var all = await roles.AllAsync(cancellationToken);
         // 对话框的开关只在地址里，不该跟着选角色与提交后的回跳一起带走
         var clean = ListQuery.Parse(query.Without(["new", "copy", "delete"]));
-        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var counts = await users.CountByRoleAsync(all, cancellationToken);
         var rows = new List<RoleListRow>(all.Count);
         foreach (var role in all)
         {
-            var count = (await users.QueryAsync(new UserQuery { Role = role.Name, Page = 1, PageSize = 1 }, cancellationToken)).Total;
-            counts[role.Name] = count;
+            var count = counts.GetValueOrDefault(role.Id);
             rows.Add(new RoleListRow(role, count, clean.With("role", role.Name)));
         }
 
@@ -132,12 +131,12 @@ public sealed class RoleListService(IRoleDirectory roles, IUserDirectory users, 
             Query = clean,
             Rows = rows,
             Selected = selected,
-            SelectedUserCount = counts[selected.Name],
+            SelectedUserCount = counts.GetValueOrDefault(selected.Id),
             Groups = Groups(selected),
             Creating = query.Text("new") == "1",
             Copying = copying,
             Deleting = deleting,
-            DeletingUserCount = deleting is null ? 0 : counts[deleting.Name],
+            DeletingUserCount = deleting is null ? 0 : counts.GetValueOrDefault(deleting.Id),
             DeleteTargets = deleting is null ? [] : [.. all.Where(r => r.Name != deleting.Name).Select(r => new NpOption(r.Name, CoreRoleLabels.Translate(translator, r.Label)))],
             CloseUrl = clean.ToString(),
         };

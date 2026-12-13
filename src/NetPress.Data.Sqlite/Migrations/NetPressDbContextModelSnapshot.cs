@@ -1915,6 +1915,15 @@ namespace NetPress.Data.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("fields");
 
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_login_at");
+
+                    b.Property<string>("LastLoginIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_login_ip");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1937,6 +1946,9 @@ namespace NetPress.Data.Sqlite.Migrations
 
                     b.HasKey("UserId")
                         .HasName("pk_user_profiles");
+
+                    b.HasIndex("LastLoginAt")
+                        .HasDatabaseName("ix_user_profiles_last_login_at");
 
                     b.HasIndex("Slug")
                         .IsUnique()

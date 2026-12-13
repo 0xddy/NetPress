@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -31,10 +32,20 @@ public sealed class SqliteTests : IAsyncDisposable
     public async Task 并发缓存检查合并排队查询但仍观察入场前的提交()
     {
         var cancellation = Ct;
-        await using var writer = new SqliteConnection(ConnectionString);
-        await writer.OpenAsync(cancellation);
+        var provider = new SqliteDatabaseProvider();
+        var options = new DbContextOptionsBuilder<NetPressDbContext>();
+        provider.Configure(options, ConnectionString);
+        await using var database = new NetPressDbContext(options.Options, TimeProvider.System);
+        await database.Database.OpenConnectionAsync(cancellation);
+        var writer = database.Database.GetDbConnection();
         await using var write = writer.CreateCommand();
-        write.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE revision_probe (value INTEGER);";
+        write.CommandText = "PRAGMA main.journal_mode";
+        Assert.Equal("wal", await write.ExecuteScalarAsync(cancellation));
+        write.CommandText = "PRAGMA main.synchronous";
+        Assert.Equal(1L, await write.ExecuteScalarAsync(cancellation));
+        write.CommandText = "PRAGMA busy_timeout";
+        Assert.Equal(5000L, await write.ExecuteScalarAsync(cancellation));
+        write.CommandText = "CREATE TABLE revision_probe (value INTEGER)";
         await write.ExecuteNonQueryAsync(cancellation);
 
         var reader = new SqliteConnection(ConnectionString);
@@ -362,6 +373,33 @@ public sealed class SqliteTests : IAsyncDisposable
 
         try
         {
+            // 先以显式关闭 WAL 的配置建文件，再确认只读连接不切换日志，正常插件连接可升级旧库。
+            var compatibility = new SqliteDatabaseProvider(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:Sqlite:EnableWal"] = "false",
+                ["Database:Sqlite:BusyTimeoutMilliseconds"] = "1234",
+            }).Build());
+            var legacyOptions = new DbContextOptionsBuilder();
+            compatibility.Configure(legacyOptions, fileConnStr);
+            await using (var legacy = new DbContext(legacyOptions.Options))
+            {
+                await compatibility.MigrateAsync(legacy, Ct);
+                legacy.Database.OpenConnection();
+                await using var command = legacy.Database.GetDbConnection().CreateCommand();
+                command.CommandText = "PRAGMA busy_timeout";
+                Assert.Equal(1234L, await command.ExecuteScalarAsync(Ct));
+            }
+
+            var readOnlyOptions = new DbContextOptionsBuilder();
+            provider.Configure(readOnlyOptions, fileConnStr + ";Mode=ReadOnly");
+            await using (var readOnly = new DbContext(readOnlyOptions.Options))
+            {
+                await readOnly.Database.OpenConnectionAsync(Ct);
+                await using var command = readOnly.Database.GetDbConnection().CreateCommand();
+                command.CommandText = "PRAGMA main.journal_mode";
+                Assert.Equal("delete", await command.ExecuteScalarAsync(Ct));
+            }
+
             // 1. 事务内异常（命令拦截抛错）、直接调 db.Database.MigrateAsync/Migrate 与私有 :memory: 连接均不残留锁，且后续正常迁移立刻通过。
             await using (var memory = new SqliteConnection("Data Source=:memory:"))
             {
@@ -427,11 +465,45 @@ public sealed class SqliteTests : IAsyncDisposable
                 // 随后正常迁移立即可获得锁并完成。
                 var okBuilder = new DbContextOptionsBuilder<SqliteLockSuccessDbContext>();
                 provider.Configure(okBuilder, fileConnStr, "__efmigrations_ok_lock", typeof(SqliteTests).Assembly);
+                okBuilder.UseInternalServiceProvider(pluginServices);
                 await using (var okCtx = new SqliteLockSuccessDbContext(okBuilder.Options))
                 {
                     await provider.MigrateAsync(okCtx, Ct);
                 }
                 Assert.Equal(0, await LockRowCountAsync(checkConn, Ct));
+
+                // 无迁移类的插件也只初始化一次历史表；重建 Shell 不能引起 data_version 变化。
+                var emptyBuilder = new DbContextOptionsBuilder();
+                provider.Configure(emptyBuilder, fileConnStr, "__efmigrations_empty", typeof(SqliteTests).Assembly);
+                await using var empty = new DbContext(emptyBuilder.Options);
+                await provider.MigrateAsync(empty, Ct);
+                Assert.True(await empty.GetService<IHistoryRepository>().ExistsAsync(Ct));
+                using var observer = provider.CreateCacheRevision(fileConnStr);
+                var version = await observer.ReadAsync(Ct);
+                await provider.MigrateAsync(empty, Ct);
+                await using (var rebuilt = new SqliteLockSuccessDbContext(okBuilder.Options))
+                {
+                    await provider.MigrateAsync(rebuilt, Ct);
+                }
+                Assert.Equal(version, await observer.ReadAsync(Ct));
+
+                // 写事务未结束时，另一连接仍能读取上一次提交的快照，且插件检查完全无需写锁。
+                await using (var writer = checkConn.CreateCommand())
+                {
+                    writer.CommandText = "BEGIN EXCLUSIVE; INSERT INTO np_lock_probe_ok VALUES (1)";
+                    await writer.ExecuteNonQueryAsync(Ct);
+                    await using var rebuilt = new SqliteLockSuccessDbContext(okBuilder.Options);
+                    rebuilt.Database.OpenConnection();
+                    await using var read = rebuilt.Database.GetDbConnection().CreateCommand();
+                    read.CommandText = "SELECT COUNT(*) FROM np_lock_probe_ok";
+                    Assert.Equal(0L, await read.ExecuteScalarAsync(Ct));
+                    await provider.MigrateAsync(rebuilt, Ct);
+                    Assert.Equal(version, await observer.ReadAsync(Ct));
+                    writer.CommandText = "COMMIT";
+                    await writer.ExecuteNonQueryAsync(Ct);
+                    Assert.Equal(1L, await read.ExecuteScalarAsync(Ct));
+                    Assert.True(await observer.ReadAsync(Ct) > version);
+                }
 
                 // EF Core 10 事务后 seeder 抛错时同样释放迁移锁。
                 var seederFailBuilder = new DbContextOptionsBuilder<SqliteLockSuccessDbContext>();

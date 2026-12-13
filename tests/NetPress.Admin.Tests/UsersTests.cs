@@ -8,8 +8,10 @@ using NetPress.Admin.Endpoints;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
+using NetPress.Kernel.Plugins;
 using NetPress.Media;
 using NetPress.Modules.Posts;
+using NetPress.Plugins;
 using NetPress.Testing;
 using NetPress.Users;
 
@@ -25,7 +27,25 @@ public sealed partial class UsersTests
     [Fact]
     public async Task 列表筛选删除确认能力与批量操作()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await using var site = await AdminSite.CreateAsync(
+            [
+                typeof(PostsPlugin),
+                new TypePluginSource.Entry(typeof(MembersListProbePlugin), new PluginManifest
+                {
+                    Id = "test.members",
+                    Name = "Members Probe",
+                    Version = "1.0.0",
+                    Assembly = typeof(MembersListProbePlugin).Assembly.GetName().Name + ".dll",
+                }),
+                new TypePluginSource.Entry(typeof(CommunityListProbePlugin), new PluginManifest
+                {
+                    Id = "test.community",
+                    Name = "Community Probe",
+                    Version = "1.0.0",
+                    Assembly = typeof(CommunityListProbePlugin).Assembly.GetName().Name + ".dll",
+                }),
+            ],
+            Ct);
         var self = await site.Site.Users.FindByNameAsync("admin", Ct);
         var editor = await site.Site.Users.FindByNameAsync("editor", Ct);
         var author = await site.Site.Users.FindByNameAsync("author", Ct);
@@ -440,6 +460,256 @@ public sealed partial class UsersTests
             }, Ct);
             Assert.Equal(StatusCodes.Status200OK, destroyMix.StatusCode);
             Assert.DoesNotContain(destroyMix.Headers.SetCookie, static c => c!.StartsWith("np_auth=", StringComparison.Ordinal));
+
+            // —— 步骤：用户列表扩展列、屏幕选项、分组筛选、数值排序、行操作与编辑页顶栏联动 ——
+            var coreDb = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            await coreDb.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS test_members (
+                    user_id INTEGER PRIMARY KEY,
+                    tier TEXT NOT NULL,
+                    is_active INTEGER NOT NULL,
+                    balance_cents INTEGER NULL
+                );
+                CREATE TABLE IF NOT EXISTS test_community (
+                    user_id INTEGER PRIMARY KEY,
+                    level TEXT NOT NULL
+                );
+                """,
+                Ct);
+
+            var bulk000 = (await userDir.FindByNameAsync("bulk000", Ct))!;
+            var bulk001 = (await userDir.FindByNameAsync("bulk001", Ct))!;
+            var bulk002 = (await userDir.FindByNameAsync("bulk002", Ct))!;
+            await coreDb.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT OR REPLACE INTO test_members (user_id, tier, is_active, balance_cents) VALUES
+                    ({self.Id}, 'vip', 1, 9900),
+                    ({recipient.Id}, 'vip', 1, 5000),
+                    ({bulk000.Id}, 'basic', 1, 0),
+                    ({bulk001.Id}, 'expired', 0, -250),
+                    ({bulk002.Id}, 'vip', 1, NULL);
+                INSERT OR REPLACE INTO test_community (user_id, level) VALUES
+                    ({self.Id}, 'core'),
+                    ({recipient.Id}, 'core'),
+                    ({bulk000.Id}, 'guest');
+                """,
+                Ct);
+
+            var nowUtc = TimeProvider.System.GetUtcNow().UtcDateTime;
+            var baseLoginUtc = new DateTime(nowUtc.Ticks - (nowUtc.Ticks % TimeSpan.TicksPerMicrosecond), DateTimeKind.Utc);
+            var adminLoginUtc = baseLoginUtc.AddMinutes(10);
+            var bulk000LoginUtc = baseLoginUtc.AddMinutes(5);
+            var recipientLoginUtc = baseLoginUtc.AddMinutes(1);
+            await coreDb.UserProfiles.Where(p => p.UserId == self.Id).ExecuteUpdateAsync(
+                s => s.SetProperty(static p => p.LastLoginAt, adminLoginUtc).SetProperty(static p => p.LastLoginIp, "2001:db8::1"),
+                Ct);
+            await coreDb.UserProfiles.Where(p => p.UserId == bulk000.Id).ExecuteUpdateAsync(
+                s => s.SetProperty(static p => p.LastLoginAt, bulk000LoginUtc).SetProperty(static p => p.LastLoginIp, "203.0.113.25"),
+                Ct);
+            await coreDb.UserProfiles.Where(p => p.UserId == recipient.Id).ExecuteUpdateAsync(
+                s => s.SetProperty(static p => p.LastLoginAt, recipientLoginUtc).SetProperty(static p => p.LastLoginIp, "203.0.113.9"),
+                Ct);
+            var clock = scope.ServiceProvider.GetRequiredService<Services.AdminClock>();
+
+            var tracker = scope.ServiceProvider.GetRequiredService<MembersProbeTracker>();
+            tracker.Reset();
+
+            // 原生 UID（左对齐）、紧凑注册/最后登录时间、默认隐藏的最后登录 IP（受 site:diagnostics 门控）、单对话框 ListScreenOptions、同页仅 1 次批量加载
+            var extList = await site.GetAsync("/admin/users", site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status200OK, extList.StatusCode);
+            Assert.Equal(1, tracker.ColumnLoadCalls);
+            Assert.Equal(20, tracker.LastLoadedUsersCount);
+            Assert.Equal(1, Regex.Count(extList.Body, "id=\"np-saved-list-views\""));
+            Assert.Contains("data-np-col=\"id\"", extList.Body, StringComparison.Ordinal);
+            Assert.DoesNotMatch("<th[^>]*class=\"[^\"]*np-col-num[^\"]*\"[^>]*data-np-col=\"id\"", extList.Body);
+            Assert.Contains("data-np-col=\"registered\"", extList.Body, StringComparison.Ordinal);
+            Assert.Contains("data-np-col=\"last-login\"", extList.Body, StringComparison.Ordinal);
+            Assert.DoesNotMatch("<th[^>]*data-np-col=\"last-login\"[^>]*hidden", extList.Body);
+            Assert.Matches("<th[^>]*data-np-col=\"last-login-ip\"[^>]*hidden", extList.Body);
+            Assert.Contains("data-np-col=\"test.members.status\"", extList.Body, StringComparison.Ordinal);
+            Assert.Contains("data-np-col=\"test.community.status\"", extList.Body, StringComparison.Ordinal);
+            Assert.Matches("<th[^>]*data-np-col=\"test\\.members\\.balance\"[^>]*hidden", extList.Body);
+
+            // 动态文本 HTML 编码防 XSS，且非法外链/穿越链在列单元格中降级为纯文本、在行操作中被过滤
+            Assert.DoesNotContain("<script>alert(1)</script>", extList.Body, StringComparison.Ordinal);
+            Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt;", extList.Body, StringComparison.Ordinal);
+            var selfRow = UserRow(extList.Body, "admin");
+            Assert.Contains(">" + clock.Tabular(self.CreatedAt) + "</time>", selfRow, StringComparison.Ordinal);
+            Assert.Contains($"title=\"{clock.TabularFull(adminLoginUtc)}\">{clock.Tabular(adminLoginUtc)}</time>", WebUtility.HtmlDecode(selfRow), StringComparison.Ordinal);
+            var bulk001Row = UserRow(extList.Body, "bulk001");
+            Assert.Contains("data-np-col=\"last-login\"", bulk001Row, StringComparison.Ordinal);
+            Assert.Contains("<span aria-hidden=\"true\">—</span>", bulk001Row, StringComparison.Ordinal);
+            Assert.Contains($"href=\"/admin/members/user?id={self.Id}\"", selfRow, StringComparison.Ordinal);
+            Assert.Contains(">会员资产</a>", selfRow, StringComparison.Ordinal);
+            Assert.DoesNotContain("https://evil.test", selfRow, StringComparison.Ordinal);
+            Assert.DoesNotContain("javascript:alert", selfRow, StringComparison.Ordinal);
+            Assert.DoesNotContain("//evil.test", selfRow, StringComparison.Ordinal);
+            Assert.DoesNotContain("/admin/../logout", selfRow, StringComparison.Ordinal);
+            Assert.DoesNotContain("/admin/%2e%2e/logout", selfRow, StringComparison.Ordinal);
+
+            // 用户名可切倒序、UID / 注册时间 / 最后登录时间可正倒序（NULL 固定排末尾）
+            var orderDesc = await site.GetAsync("/admin/users?order=-username", site.Admin, Ct);
+            Assert.Contains("aria-sort=\"descending\"", orderDesc.Body, StringComparison.Ordinal);
+            var orderIdDesc = await site.GetAsync("/admin/users?order=-id", site.Admin, Ct);
+            var firstIdRow = RowPattern().Matches(orderIdDesc.Body).First(static m => m.Value.Contains("data-np-col-primary", StringComparison.Ordinal)).Value;
+            Assert.Contains($">{editorOnly.Id}<", firstIdRow, StringComparison.Ordinal);
+            var orderRegAsc = await site.GetAsync("/admin/users?order=registered", site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status200OK, orderRegAsc.StatusCode);
+
+            var lastLoginDescBody = TableBody((await site.GetAsync("/admin/users?order=-last-login", site.Admin, Ct)).Body);
+            var descAdminPos = lastLoginDescBody.IndexOf("admin显示名", StringComparison.Ordinal);
+            var descBulk000Pos = lastLoginDescBody.IndexOf(bulk000.UserName + "显示名", StringComparison.Ordinal);
+            var descRecipientPos = lastLoginDescBody.IndexOf(recipient.UserName + "显示名", StringComparison.Ordinal);
+            var descEditorOnlyPos = lastLoginDescBody.IndexOf(editorOnly.UserName, StringComparison.Ordinal);
+            Assert.True(descAdminPos >= 0 && descAdminPos < descBulk000Pos);
+            Assert.True(descBulk000Pos < descRecipientPos);
+            Assert.True(descRecipientPos < descEditorOnlyPos);
+            var lastLoginAscBody = TableBody((await site.GetAsync("/admin/users?order=last-login", site.Admin, Ct)).Body);
+            var ascRecipientPos = lastLoginAscBody.IndexOf(recipient.UserName + "显示名", StringComparison.Ordinal);
+            var ascBulk000Pos = lastLoginAscBody.IndexOf(bulk000.UserName + "显示名", StringComparison.Ordinal);
+            var ascAdminPos = lastLoginAscBody.IndexOf("admin显示名", StringComparison.Ordinal);
+            var ascBulk001Pos = lastLoginAscBody.IndexOf(bulk001.UserName + "显示名", StringComparison.Ordinal);
+            Assert.True(ascRecipientPos >= 0 && ascRecipientPos < ascBulk000Pos);
+            Assert.True(ascBulk000Pos < ascAdminPos);
+            Assert.True(ascAdminPos < ascBulk001Pos);
+
+            // 屏幕选项保存「全部显示」后，默认隐藏列不再输出 hidden；不带 known= 的旧版 cookie 仍维持默认隐藏新列
+            var csrfToken = TokenPattern().Match(extList.Body).Groups[1].Value;
+            var csrfCookie = extList.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+            var screenSave = await site.Site.SendAsync(new TestRequest(ScreenOptionsEndpoints.Path)
+            {
+                Method = "POST",
+                User = site.Admin,
+                ContentType = "application/x-www-form-urlencoded",
+                Body = string.Join('&', new (string Key, string Value)[]
+                {
+                    ("list", "users"),
+                    ("returnUrl", "/admin/users"),
+                    ("perPage", "20"),
+                    ("columns", "id"),
+                    ("columns", "display-name"),
+                    ("columns", "email"),
+                    ("columns", "role"),
+                    ("columns", "registered"),
+                    ("columns", "last-login"),
+                    ("columns", "last-login-ip"),
+                    ("columns", "test.members.status"),
+                    ("columns", "test.members.balance"),
+                    ("columns", "test.community.status"),
+                    ("show", "id"),
+                    ("show", "display-name"),
+                    ("show", "email"),
+                    ("show", "role"),
+                    ("show", "registered"),
+                    ("show", "last-login"),
+                    ("show", "last-login-ip"),
+                    ("show", "test.members.status"),
+                    ("show", "test.members.balance"),
+                    ("show", "test.community.status"),
+                    ("__RequestVerificationToken", csrfToken),
+                }.Select(static kv => Uri.EscapeDataString(kv.Key) + "=" + Uri.EscapeDataString(kv.Value))),
+                Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = csrfCookie },
+            }, Ct);
+            Assert.Equal(StatusCodes.Status302Found, screenSave.StatusCode);
+            var screenCookie = screenSave.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_screen_users=", StringComparison.Ordinal));
+            var shownAll = await site.Site.SendAsync(new TestRequest("/admin/users")
+            {
+                User = site.Admin,
+                Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = screenCookie },
+            }, Ct);
+            Assert.DoesNotMatch("<th[^>]*data-np-col=\"test\\.members\\.balance\"[^>]*hidden", shownAll.Body);
+            Assert.DoesNotMatch("<th[^>]*data-np-col=\"last-login-ip\"[^>]*hidden", shownAll.Body);
+            Assert.Contains("2001:db8::1", shownAll.Body, StringComparison.Ordinal);
+            Assert.Contains("203.0.113.25", shownAll.Body, StringComparison.Ordinal);
+
+            // 空页仍保留列头、屏幕选项、排序链接，且不触发 LoadAsync
+            tracker.Reset();
+            var emptyExt = await site.GetAsync("/admin/users?q=missing-ext-user-xyz", site.Admin, Ct);
+            Assert.Equal(0, tracker.ColumnLoadCalls);
+            Assert.Contains("data-np-col=\"test.members.status\"", emptyExt.Body, StringComparison.Ordinal);
+            Assert.Contains("name=\"uf.test.members.tier\"", emptyExt.Body, StringComparison.Ordinal);
+            Assert.Contains("colspan=\"10\"", emptyExt.Body, StringComparison.Ordinal);
+
+            // 分组下拉筛选 + 搜索（含纯数字 UID）+ 数字排序联动，无重复隐藏字段，芯片单删与清空全部生效
+            var combined = await site.GetAsync("/admin/users?uf.test.members.tier=vip&uf.test.community.tier=active&order=-computed:test.members.balance", site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status200OK, combined.StatusCode);
+            var combinedBody = TableBody(combined.Body);
+            Assert.Contains("admin显示名", combinedBody, StringComparison.Ordinal);
+            Assert.Contains(recipient.UserName + "显示名", combinedBody, StringComparison.Ordinal);
+            Assert.DoesNotContain(bulk000.UserName + "显示名", combinedBody, StringComparison.Ordinal);
+            Assert.DoesNotContain(bulk002.UserName + "显示名", combinedBody, StringComparison.Ordinal);
+            Assert.DoesNotContain("type=\"hidden\" name=\"uf.test.members.tier\"", combined.Body, StringComparison.Ordinal);
+            Assert.Contains("np-filterbar", combined.Body, StringComparison.Ordinal);
+            Assert.Contains("href=\"/admin/users?order=-computed%3Atest.members.balance&amp;uf.test.community.tier=active\"", combined.Body, StringComparison.Ordinal);
+            Assert.Contains("href=\"/admin/users?order=-computed%3Atest.members.balance\">清除筛选</a>", combined.Body, StringComparison.Ordinal);
+            Assert.True(combinedBody.IndexOf("admin显示名", StringComparison.Ordinal) < combinedBody.IndexOf(recipient.UserName + "显示名", StringComparison.Ordinal));
+
+            var ascNumeric = await site.GetAsync("/admin/users?uf.test.members.tier=active&order=computed:test.members.balance", site.Admin, Ct);
+            var ascBody = TableBody(ascNumeric.Body);
+            Assert.True(ascBody.IndexOf(bulk000.UserName + "显示名", StringComparison.Ordinal) < ascBody.IndexOf(recipient.UserName + "显示名", StringComparison.Ordinal));
+            Assert.True(ascBody.IndexOf(recipient.UserName + "显示名", StringComparison.Ordinal) < ascBody.IndexOf("admin显示名", StringComparison.Ordinal));
+            Assert.True(ascBody.IndexOf("admin显示名", StringComparison.Ordinal) < ascBody.IndexOf(bulk002.UserName + "显示名", StringComparison.Ordinal));
+
+            // 纯数字 UID 搜索与筛选组合
+            var uidFiltered = await site.GetAsync($"/admin/users?q={recipient.Id}&uf.test.members.tier=vip", site.Admin, Ct);
+            var uidFilteredBody = TableBody(uidFiltered.Body);
+            Assert.Contains(recipient.UserName + "显示名", uidFilteredBody, StringComparison.Ordinal);
+            Assert.DoesNotContain("admin显示名", uidFilteredBody, StringComparison.Ordinal);
+
+            // 权限边界：仅拥有 users:list 但无 members:view / site:diagnostics 的编辑者，URL 探测与登录 IP 均不得生效或泄露，空态 colspan 仍准确
+            var unauthProbe = await site.GetAsync("/admin/users?uf.test.members.tier=vip&order=-computed:test.members.balance", editorOnlyPrincipal, Ct);
+            Assert.Equal(StatusCodes.Status200OK, unauthProbe.StatusCode);
+            Assert.DoesNotContain("data-np-col=\"test.members.status\"", unauthProbe.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("name=\"uf.test.members.tier\"", unauthProbe.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("会员资产", unauthProbe.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("data-np-col=\"last-login-ip\"", unauthProbe.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("value=\"last-login-ip\"", unauthProbe.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("2001:db8::1", unauthProbe.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("203.0.113.25", unauthProbe.Body, StringComparison.Ordinal);
+            Assert.Contains(bulk001.UserName + "显示名", TableBody(unauthProbe.Body), StringComparison.Ordinal);
+
+            var unauthEmpty = await site.GetAsync("/admin/users?q=missing-ext-user-xyz", editorOnlyPrincipal, Ct);
+            Assert.Contains("colspan=\"8\"", unauthEmpty.Body, StringComparison.Ordinal);
+
+            // 筛选执行失败时禁止静默扩大结果集并隐藏批量操作
+            var brokenFilter = await site.GetAsync("/admin/users?uf.test.members.tier=broken", site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status200OK, brokenFilter.StatusCode);
+            Assert.Contains("筛选执行失败", brokenFilter.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("name=\"changeit\"", brokenFilter.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("admin显示名", TableBody(brokenFilter.Body), StringComparison.Ordinal);
+
+            // 删除确认页带着列表筛选参数进入时，候选接收者不受列表会员筛选限制
+            var deleteWithFilters = await site.GetAsync($"/admin/users?uf.test.members.tier=vip&order=-id&page=2&delete={recipient.Id}", site.Admin, Ct);
+            Assert.Contains("将所有内容归属给", deleteWithFilters.Body, StringComparison.Ordinal);
+            Assert.Contains(bulk001.UserName, deleteWithFilters.Body, StringComparison.Ordinal);
+
+            // 编辑页顶栏复用行操作（不依赖 users:create），同时展示只读注册/最后登录信息（IP 仅对 site:diagnostics 可见）；新建页不调用行操作钩子
+            await roles.GrantAsync("user-edit-only", [MembersListProbePlugin.ViewCapability], Ct);
+            tracker.Reset();
+            var editPage = await site.GetAsync($"/admin/users/{recipient.Id}", editorOnlyPrincipal, Ct);
+            Assert.Equal(StatusCodes.Status200OK, editPage.StatusCode);
+            Assert.Equal(1, tracker.EditRowActionCalls);
+            Assert.DoesNotContain("href=\"/admin/users/new\"", editPage.Body, StringComparison.Ordinal);
+            Assert.Contains($"href=\"/admin/members/user?id={recipient.Id}\"", editPage.Body, StringComparison.Ordinal);
+            Assert.Contains(">会员资产</a>", editPage.Body, StringComparison.Ordinal);
+            Assert.Contains("注册时间", editPage.Body, StringComparison.Ordinal);
+            Assert.Contains("最后登录时间", editPage.Body, StringComparison.Ordinal);
+            Assert.Contains("class=\"pg-user__time\"", editPage.Body, StringComparison.Ordinal);
+            Assert.Contains(">" + clock.Tabular(recipientLoginUtc) + "</time>", editPage.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("最后登录 IP", editPage.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("203.0.113.9", editPage.Body, StringComparison.Ordinal);
+
+            var adminEditPage = await site.GetAsync($"/admin/users/{recipient.Id}", site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status200OK, adminEditPage.StatusCode);
+            Assert.Contains("最后登录 IP", adminEditPage.Body, StringComparison.Ordinal);
+            Assert.Contains("class=\"pg-user__ip\"", adminEditPage.Body, StringComparison.Ordinal);
+            Assert.Contains("203.0.113.9", adminEditPage.Body, StringComparison.Ordinal);
+
+            tracker.Reset();
+            var newPage = await site.GetAsync("/admin/users/new", site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status200OK, newPage.StatusCode);
+            Assert.Equal(0, tracker.EditRowActionCalls);
         }
     }
 
@@ -458,6 +728,14 @@ public sealed partial class UsersTests
         }
 
         await db.SaveChangesAsync(Ct);
+    }
+
+    private static string TableBody(string html)
+    {
+        var start = html.IndexOf("<tbody>", StringComparison.Ordinal);
+        var end = start < 0 ? -1 : html.IndexOf("</tbody>", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "Expected <tbody>...</tbody> in user list HTML.");
+        return html[start..end];
     }
 
     private static string UserRow(string html, string name) =>
@@ -523,4 +801,197 @@ public sealed partial class UsersTests
 
     [GeneratedRegex("href=\"([^\"]+)\"")]
     private static partial Regex LinkPattern();
+}
+
+internal sealed class MembersProbeTracker
+{
+    public int ColumnLoadCalls { get; private set; }
+    public int LastLoadedUsersCount { get; private set; }
+    public int EditRowActionCalls { get; private set; }
+
+    public void RecordColumns(int usersCount)
+    {
+        ColumnLoadCalls++;
+        LastLoadedUsersCount = usersCount;
+    }
+
+    public void RecordEditActions() => EditRowActionCalls++;
+
+    public void Reset()
+    {
+        ColumnLoadCalls = 0;
+        LastLoadedUsersCount = 0;
+        EditRowActionCalls = 0;
+    }
+}
+
+public sealed class MembersListProbePlugin : Plugin
+{
+    public const string ViewCapability = "members:view";
+
+    public override void ConfigureServices(IServiceCollection services, PluginContext context)
+    {
+        services.AddSingleton<MembersProbeTracker>();
+    }
+
+    public override void Configure(IShellBuilder shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        shell.Capabilities.Add(ViewCapability, "查看会员列与筛选", CoreRoles.Administrator);
+
+        shell.Hooks.FilterAsync(UserHooks.AdminColumns, static (sets, _, _) =>
+        {
+            UserAdminColumnSet set = new(
+                "test.members",
+                [
+                    new UserAdminColumn("status", "会员状态")
+                    {
+                        Order = 100,
+                        Capability = ViewCapability,
+                    },
+                    new UserAdminColumn("balance", "钱包余额")
+                    {
+                        Align = AdminAlign.End,
+                        Order = 110,
+                        DefaultHidden = true,
+                        Capability = ViewCapability,
+                        NumberOrder = new UserNumericOrder($"SELECT user_id, balance_cents AS sort_value FROM test_members", Descending: true),
+                    },
+                ],
+                LoadColumnsAsync);
+            return ValueTask.FromResult<IReadOnlyList<UserAdminColumnSet>>([.. sets, set]);
+        }, id: "members-columns");
+
+        shell.Hooks.FilterAsync(UserHooks.AdminFilters, static (groups, _, _) =>
+        {
+            UserAdminFilterGroup group = new(
+                "test.members",
+                "tier",
+                "会员状态",
+                [
+                    new UserAdminFilterOption("active", "有效会员", static (_, _, _) =>
+                        ValueTask.FromResult(new UserRelationalFilter($"SELECT user_id FROM test_members WHERE is_active = {1}"))),
+                    new UserAdminFilterOption("vip", "VIP 会员", static (_, _, _) =>
+                        ValueTask.FromResult(new UserRelationalFilter($"SELECT user_id FROM test_members WHERE tier = {"vip"}"))),
+                    new UserAdminFilterOption("non-member", "非会员", static (_, _, _) =>
+                        ValueTask.FromResult(new UserRelationalFilter($"SELECT user_id FROM test_members WHERE is_active = {1}", Exclude: true))),
+                    new UserAdminFilterOption("broken", "故障筛选", static (_, _, _) =>
+                        ValueTask.FromException<UserRelationalFilter>(new InvalidOperationException("simulated filter failure"))),
+                ])
+            {
+                Order = 100,
+                Capability = ViewCapability,
+            };
+            return ValueTask.FromResult<IReadOnlyList<UserAdminFilterGroup>>([.. groups, group]);
+        }, id: "members-filters");
+
+        shell.Hooks.FilterAsync(UserHooks.AdminRowActions, static (actions, args, ctx) =>
+        {
+            if (args.Surface == UserAdminSurface.Edit)
+            {
+                ctx.Services.GetRequiredService<MembersProbeTracker>().RecordEditActions();
+            }
+
+            var list = new List<UserAdminRowAction>(actions);
+            foreach (var user in args.Users)
+            {
+                list.Add(new UserAdminRowAction("test.members", "assets", user.Id, "会员资产", $"/admin/members/user?id={user.Id}")
+                {
+                    Order = 100,
+                    Capability = ViewCapability,
+                });
+                if (string.Equals(user.UserName, "admin", StringComparison.Ordinal))
+                {
+                    list.Add(new UserAdminRowAction("test.members", "bad-http", user.Id, "外链测试", "https://evil.test") { Capability = ViewCapability });
+                    list.Add(new UserAdminRowAction("test.members", "bad-js", user.Id, "脚本测试", "javascript:alert(1)") { Capability = ViewCapability });
+                    list.Add(new UserAdminRowAction("test.members", "bad-proto", user.Id, "双斜杠测试", "//evil.test/x") { Capability = ViewCapability });
+                    list.Add(new UserAdminRowAction("test.members", "bad-dot", user.Id, "穿越测试", "/admin/../logout") { Capability = ViewCapability });
+                    list.Add(new UserAdminRowAction("test.members", "bad-enc", user.Id, "编码穿越测试", "/admin/%2e%2e/logout") { Capability = ViewCapability });
+                }
+            }
+
+            return ValueTask.FromResult<IReadOnlyList<UserAdminRowAction>>(list);
+        }, id: "members-actions");
+    }
+
+    private static ValueTask<IReadOnlyList<UserAdminColumnValues>> LoadColumnsAsync(
+        UserAdminList list,
+        IServiceProvider services,
+        CancellationToken cancellationToken)
+    {
+        services.GetRequiredService<MembersProbeTracker>().RecordColumns(list.Users.Count);
+        var status = new Dictionary<long, UserAdminCell>();
+        var balance = new Dictionary<long, UserAdminCell>();
+        foreach (var user in list.Users)
+        {
+            if (string.Equals(user.UserName, "admin", StringComparison.Ordinal))
+            {
+                status[user.Id] = new UserAdminCell("永久 VIP")
+                {
+                    Badge = "有效",
+                    BadgeTone = AdminNoticeTone.Success,
+                    Secondary = "2099-12-31",
+                    Url = "javascript:alert(1)",
+                };
+                balance[user.Id] = new UserAdminCell("99.00");
+            }
+            else
+            {
+                status[user.Id] = new UserAdminCell("普通")
+                {
+                    Url = $"/admin/members/user?id={user.Id}",
+                };
+                balance[user.Id] = new UserAdminCell("0.00");
+            }
+        }
+
+        return ValueTask.FromResult<IReadOnlyList<UserAdminColumnValues>>(
+            [
+                new UserAdminColumnValues("status", status),
+                new UserAdminColumnValues("balance", balance),
+            ]);
+    }
+}
+
+public sealed class CommunityListProbePlugin : Plugin
+{
+    public override void Configure(IShellBuilder shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        shell.Hooks.FilterAsync(UserHooks.AdminColumns, static (sets, _, _) =>
+        {
+            UserAdminColumnSet set = new(
+                "test.community",
+                [new UserAdminColumn("status", "社区状态") { Order = 120 }],
+                static (list, _, _) =>
+                {
+                    var values = list.Users.ToDictionary(
+                        static u => u.Id,
+                        static _ => new UserAdminCell("<script>alert(1)</script>")
+                        {
+                            Badge = "LV1",
+                            BadgeTone = AdminNoticeTone.Info,
+                            Secondary = "社区",
+                        });
+                    return ValueTask.FromResult<IReadOnlyList<UserAdminColumnValues>>([new UserAdminColumnValues("status", values)]);
+                });
+            return ValueTask.FromResult<IReadOnlyList<UserAdminColumnSet>>([.. sets, set]);
+        }, id: "community-columns");
+
+        shell.Hooks.FilterAsync(UserHooks.AdminFilters, static (groups, _, _) =>
+        {
+            UserAdminFilterGroup group = new(
+                "test.community",
+                "tier",
+                "社区等级",
+                [
+                    new UserAdminFilterOption("active", "核心成员", static (_, _, _) =>
+                        ValueTask.FromResult(new UserRelationalFilter($"SELECT user_id FROM test_community WHERE level = {"core"}"))),
+                ])
+            {
+                Order = 120,
+            };
+            return ValueTask.FromResult<IReadOnlyList<UserAdminFilterGroup>>([.. groups, group]);
+        }, id: "community-filters");
+    }
 }

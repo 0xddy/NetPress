@@ -16,6 +16,7 @@
     <ProjectReference Include="../../src/NetPress.Cli/NetPress.Cli.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../../plugins/WebMonitor/NetPress.Plugins.WebMonitor.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
 </Project>

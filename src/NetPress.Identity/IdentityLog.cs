@@ -19,4 +19,7 @@ internal static partial class IdentityLog
 
     [LoggerMessage(EventId = 413, Level = LogLevel.Debug, Message = "用户 {Id} 的角色由 {Before} 改为 {After}")]
     public static partial void RolesChanged(ILogger logger, long id, string before, string after);
+
+    [LoggerMessage(EventId = 414, Level = LogLevel.Warning, Message = "记录用户 {Id} 的最后登录信息失败")]
+    public static partial void LastLoginRecordFailed(ILogger logger, long id, Exception exception);
 }

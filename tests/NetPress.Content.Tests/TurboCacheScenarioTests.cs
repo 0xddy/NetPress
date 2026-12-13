@@ -683,6 +683,17 @@ public sealed class TurboCacheScenarioTests
         Assert.Contains("data-forum-marker=\"初版主题\"", Encoding.UTF8.GetString(topic1Hit.RawBytes), StringComparison.Ordinal);
         Assert.Equal(1, control.TopicRenderCount);
 
+        // 登录更新 last_login_at / last_login_ip 不得推进公开输出版本号，也不得失效已预热的 L0 页面缓存
+        var revisionBeforeLogin = await revision.ReadAsync(Ct);
+        var reloginDuringL0 = await ApiClient.SendAsync(site, "POST", "/api/v1/account/login",
+            new { userName = "admin", password = TestUsers.Password }, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, reloginDuringL0.StatusCode);
+        Assert.Equal(revisionBeforeLogin, await revision.ReadAsync(Ct));
+        var topic1AfterLogin = await SendRawAsync(site, "/forum/topic/1");
+        Assert.Equal(StatusCodes.Status200OK, topic1AfterLogin.StatusCode);
+        Assert.StartsWith("HIT-L0;", topic1AfterLogin.Headers["X-Turbo-Cache"].ToString(), StringComparison.Ordinal);
+        Assert.Equal(1, control.TopicRenderCount);
+
         var topic2Miss = await SendRawAsync(site, "/forum/topic/2");
         Assert.Equal(StatusCodes.Status200OK, topic2Miss.StatusCode);
         var articleMiss = await SendRawAsync(site, Article);

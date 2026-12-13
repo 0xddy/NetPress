@@ -29623,3 +29623,37 @@ msgstr "无法认领插件源"
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs
 msgid "Admin.ThePluginSourceNameIsRequired"
 msgstr "必须提供插件源名称。"
+
+#: src/NetPress.Admin/Services/UserListService.cs
+msgid "UserList.Uid"
+msgstr "UID"
+
+#: src/NetPress.Admin/Services/UserListService.cs
+msgid "UserList.RegisteredAt"
+msgstr "注册时间"
+
+#: src/NetPress.Admin/Services/UserListService.cs
+msgid "UserList.FilterFailed"
+msgstr "筛选执行失败，请清除筛选条件后重试。"
+
+#: src/NetPress.Admin/Services/UserListService.cs
+msgid "UserList.SortFailed"
+msgstr "排序执行失败，请清除排序后重试。"
+
+#: src/NetPress.Admin/Services/UserListService.cs
+msgid "UserList.ClearSort"
+msgstr "清除排序"
+
+#: src/NetPress.Admin/Components/Pages/UserList.razor
+msgid "UserList.PluginDataUnavailable"
+msgstr "部分扩展列数据暂时不可用。"
+
+#: src/NetPress.Admin/Services/UserListService.cs
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor
+msgid "UserList.LastLoginAt"
+msgstr "最后登录时间"
+
+#: src/NetPress.Admin/Services/UserListService.cs
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor
+msgid "UserList.LastLoginIp"
+msgstr "最后登录 IP"

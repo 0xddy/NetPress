@@ -1,7 +1,9 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
 using NetPress.Contents;
+using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Hooks;
 using NetPress.Routing;
 using NetPress.UI;
 
@@ -163,6 +165,14 @@ public sealed class TermListService(ITermStore terms, IContentTypeRegistry types
             Default = fallback,
             CountType = countType,
         };
+    }
+
+    /// <summary>渲染与提交使用同一组术语字段。</summary>
+    internal static async ValueTask<IReadOnlyList<FieldDefinition>> FormFieldsAsync(
+        IHooks hooks, TaxonomyDefinition taxonomy, bool creating, CancellationToken cancellationToken)
+    {
+        var fields = await hooks.ApplyAsync(TermHooks.AdminFields, taxonomy.Fields, taxonomy, cancellationToken);
+        return creating ? hooks.Apply(TermHooks.AdminCreateFields, fields, taxonomy) : fields;
     }
 
     /// <summary>分类法的显示名（页面标题、菜单、框标题）。</summary>

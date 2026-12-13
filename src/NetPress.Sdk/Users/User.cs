@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Http;
 using NetPress.Contents;
 using NetPress.Hooks;
 
@@ -50,6 +52,12 @@ public sealed record User
     /// <summary>资料最后更新时间。</summary>
     public required DateTimeOffset UpdatedAt { get; init; }
 
+    /// <summary>最后一次成功登录时间；从未登录为 <see langword="null"/>。</summary>
+    public DateTimeOffset? LastLoginAt { get; init; }
+
+    /// <summary>最后一次成功登录的客户端 IP（仅含纯净 IP，不含端口）；从未登录或无记录为 <see langword="null"/>。</summary>
+    public string? LastLoginIp { get; init; }
+
     /// <summary>资料的乐观并发版本号。</summary>
     public required int Version { get; init; }
 
@@ -68,7 +76,9 @@ public sealed record User
         other is not null
         && Id == other.Id && UserName == other.UserName && Email == other.Email && DisplayName == other.DisplayName && Slug == other.Slug
         && Bio == other.Bio && Website == other.Website && AvatarMediaId == other.AvatarMediaId && ContentFields.Equal(Fields, other.Fields) && Roles.SequenceEqual(other.Roles)
-        && IsLockedOut == other.IsLockedOut && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
+        && IsLockedOut == other.IsLockedOut && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt
+        && LastLoginAt == other.LastLoginAt && string.Equals(LastLoginIp, other.LastLoginIp, StringComparison.Ordinal)
+        && Version == other.Version;
 
     /// <inheritdoc />
     public override int GetHashCode() => HashCode.Combine(Id, UserName, Email, Slug, Version);
@@ -135,14 +145,42 @@ public sealed record UserDraft
 public enum UserOrder
 {
     /// <summary>显示名正序。</summary>
-    DisplayName,
+    DisplayName = 0,
 
     /// <summary>登录名正序。</summary>
-    UserName,
+    UserName = 1,
 
     /// <summary>创建时间倒序。</summary>
-    CreatedDescending,
+    CreatedDescending = 2,
+
+    /// <summary>用户 ID 正序。</summary>
+    IdAscending = 3,
+
+    /// <summary>用户 ID 倒序。</summary>
+    IdDescending = 4,
+
+    /// <summary>登录名倒序。</summary>
+    UserNameDescending = 5,
+
+    /// <summary>创建时间正序。</summary>
+    CreatedAscending = 6,
+
+    /// <summary>最后登录时间倒序（从未登录的排在末尾）。</summary>
+    LastLoginDescending = 7,
+
+    /// <summary>最后登录时间正序（从未登录的排在末尾）。</summary>
+    LastLoginAscending = 8,
 }
+
+/// <summary>可信插件代码提供的用户筛选子查询：SELECT 返回 <c>user_id</c> 列（SQL 标识符来自插件，值使用参数，不带尾部分号）。</summary>
+/// <param name="UserIdQuery">返回 <c>user_id</c> 列的可组合查询。</param>
+/// <param name="Exclude">为 <see langword="true"/> 时排除匹配的用户；否则仅保留匹配的用户。</param>
+public sealed record UserRelationalFilter(FormattableString UserIdQuery, bool Exclude = false);
+
+/// <summary>按插件已有关系数据中的整数排序。Projection 必须保证每个非空 <c>user_id</c> 最多返回一行，输出 <c>user_id</c> 与可空整数 <c>sort_value</c>；缺失值与 NULL 排在末尾，同值按用户 ID 正序。</summary>
+/// <param name="Projection">返回唯一 <c>user_id</c> 与整数 <c>sort_value</c> 的可组合 SELECT（SQL 标识符来自插件，值使用参数，不带尾部分号）。</param>
+/// <param name="Descending">数值是否倒序。</param>
+public sealed record UserNumericOrder(FormattableString Projection, bool Descending);
 
 /// <summary>用户查询。不可变。</summary>
 public sealed record UserQuery
@@ -182,6 +220,14 @@ public sealed record UserQuery
 
     /// <summary>排序。</summary>
     public UserOrder Order { get; init; } = UserOrder.DisplayName;
+
+    /// <summary>插件关系筛选条件（全部以 AND 组合），只能由可信服务端代码指定。</summary>
+    [JsonIgnore]
+    public IReadOnlyList<UserRelationalFilter> RelationalFilters { get; init; } = [];
+
+    /// <summary>在数据库分页前从插件关系数据取得整数排序值（优先于 <see cref="Order"/>），只能由可信服务端代码指定。</summary>
+    [JsonIgnore]
+    public UserNumericOrder? OrderByNumber { get; init; }
 
     /// <summary>分页。</summary>
     /// <param name="page">页码。</param>
@@ -302,8 +348,17 @@ public static class UserHooks
     /// <summary>登录成功后（cookie 登录在签票据处触发）。相当于 WordPress 的 <c>wp_login</c>。</summary>
     public static readonly ActionHook<UserSignedIn> SignedIn = new("user.signed-in");
 
-    /// <summary>密码改过之后。相当于 WordPress 的 <c>after_password_reset</c>。</summary>
+    /// <summary>密码改过之后（自己改、管理员重置、找回密码都算）。相当于 WordPress 的 <c>after_password_reset</c>。</summary>
     public static readonly ActionHook<UserPasswordChanged> PasswordChanged = new("user.password-changed");
+
+    /// <summary>给后台用户列表声明插件计算列（在用户分页查询前调用）。相当于 WordPress 的 <c>manage_users_columns</c>。</summary>
+    public static readonly AsyncFilterHook<IReadOnlyList<UserAdminColumnSet>, UserAdminListContext> AdminColumns = new("user.admin-columns");
+
+    /// <summary>给后台用户列表行与用户编辑页顶栏追加站内快捷操作。相当于 WordPress 的 <c>user_row_actions</c>。</summary>
+    public static readonly AsyncFilterHook<IReadOnlyList<UserAdminRowAction>, UserAdminRowActionsArgs> AdminRowActions = new("user.admin-row-actions");
+
+    /// <summary>给后台用户列表声明插件分组筛选（在用户分页查询前调用）。相当于 WordPress 的 <c>restrict_manage_users</c>。</summary>
+    public static readonly AsyncFilterHook<IReadOnlyList<UserAdminFilterGroup>, UserAdminListContext> AdminFilters = new("user.admin-filters");
 }
 
 /// <summary>用户的读写入口（19「用户数据」）。插件不直接碰 Identity 的表。请求作用域服务。</summary>
@@ -351,6 +406,32 @@ public interface IUserDirectory
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果页。</returns>
     Task<UserPage> QueryAsync(UserQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>按查询条件统计用户总数（忽略分页与排序）。</summary>
+    /// <param name="query">查询条件。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>匹配的用户总数。</returns>
+    async Task<int> CountAsync(UserQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return (await QueryAsync(query.Paged(1, 1), cancellationToken)).Total;
+    }
+
+    /// <summary>批量统计各角色下的用户数（同一用户有多个角色时各自计入）。</summary>
+    /// <param name="roles">要统计的角色列表。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>角色 ID 到用户数的映射。</returns>
+    async Task<IReadOnlyDictionary<long, int>> CountByRoleAsync(IReadOnlyList<Role> roles, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+        var counts = new Dictionary<long, int>(roles.Count);
+        foreach (var role in roles)
+        {
+            counts[role.Id] = await CountAsync(new UserQuery { Role = role.Name }, cancellationToken);
+        }
+
+        return counts;
+    }
 
     /// <summary>整体设置角色，触发 <c>User.RolesChanged</c>。</summary>
     /// <param name="id">用户 ID。</param>
@@ -406,4 +487,17 @@ public interface IUserDirectory
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>用户存在并已解锁为 <see langword="true"/>；不存在为 <see langword="false"/>。</returns>
     Task<bool> UnlockAsync(long id, CancellationToken cancellationToken = default);
+}
+
+/// <summary>统一交互式登录签发服务：签发认证 Cookie、记录最后登录时间与 IP，并触发 <see cref="UserHooks.SignedIn"/>。请求作用域。</summary>
+public interface IUserSignInService
+{
+    /// <summary>为已通过身份验证的用户签发交互式登录会话。</summary>
+    /// <param name="http">当前 HTTP 请求上下文。</param>
+    /// <param name="user">已通过身份验证的用户。</param>
+    /// <param name="persistent">是否签发持久登录 Cookie。</param>
+    /// <param name="method">登录方式，默认 <see cref="SignInMethods.Cookie"/>。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>完成。</returns>
+    Task SignInAsync(HttpContext http, User user, bool persistent = false, string method = SignInMethods.Cookie, CancellationToken cancellationToken = default);
 }

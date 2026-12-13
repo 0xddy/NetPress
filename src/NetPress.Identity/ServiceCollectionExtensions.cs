@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -52,6 +53,7 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddHttpContextAccessor();
+        services.AddSingleton<OAuthEphemeralKeys>();
         services.AddSingleton<IShellRegistryContributor, IdentityRegistryContributor>();
         services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
         {
@@ -60,7 +62,9 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<IHttpContextAccessor>());
             shell.AddSingleton(settings);
             shell.TryAddSingleton(I18n.Source);
-            OAuthServices.Add(shell, settings);
+            // 仅 Web 宿主预备运行期密钥，命令行和离线 Shell 不承担密钥生成开销。
+            var keys = host.GetService<IWebHostEnvironment>() is null ? null : host.GetRequiredService<OAuthEphemeralKeys>();
+            OAuthServices.Add(shell, settings, keys);
 
             shell.AddIdentityCore<UserRecord>(identity =>
                 {
@@ -177,6 +181,7 @@ public static class ServiceCollectionExtensions
                 directory.AuthContext = sp.GetRequiredService<RequestAuthContext>();
                 return directory;
             });
+            shell.AddScoped<IUserSignInService, UserSignInService>();
         }));
         services.AddSingleton<IShellPipelineContributor, AuthenticationPipeline>();
         services.AddSingleton<IShellEndpointContributor, OAuthEndpoints>();

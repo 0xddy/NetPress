@@ -288,12 +288,15 @@
 .np-screen-meta-toggle:hover, .np-screen-meta-toggle:focus-visible { color: var(--npa-text-th); }
 .np-screen-meta-toggle:focus-visible { border-color: var(--npa-focus); box-shadow: var(--npa-focus-shadow); }
 .np-screen-meta-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.np-screen-meta { margin: 0 20px -1px 0; padding: 4px 20px 12px; background: var(--npa-surface); border: 1px solid var(--npa-border); border-top: 0; }
+.np-screen-meta { margin: 0 20px -1px 0; padding: 14px 20px 16px; background: var(--npa-surface); border: 1px solid var(--npa-border); border-top: 0; }
 .np-screen-meta[hidden] { display: none; }
-.np-screen-meta__legend { padding: 8px 0; font-weight: var(--npa-fw-semibold); }
-.np-screen-meta__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 15px; }
-.np-screen-meta__number { width: 70px; }
-.np-screen-meta__submit { margin-top: 12px; }
+.np-screen-meta__form { display: flex; flex-direction: column; gap: 14px; }
+.np-screen-meta > .np-fieldset + .np-fieldset { margin-top: 14px; }
+.np-screen-meta .np-fieldset > .np-screen-meta__legend { margin: 0 0 8px; padding: 0; font-size: var(--npa-fs-md); font-weight: var(--npa-fw-semibold); color: var(--npa-text); }
+.np-screen-meta__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.np-screen-meta .np-input.np-screen-meta__number { width: 76px; flex: none; font-variant-numeric: tabular-nums; }
+.np-screen-meta__submit { margin: 2px 0 0; }
+.np-screen-meta > .np-screen-meta__submit { margin-top: 14px; }
 
 /* ── 页头：标题 + 紧跟的「新建」类按钮（WordPress .wp-heading-inline + .page-title-action） ── */
 .np-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; padding: 0; }

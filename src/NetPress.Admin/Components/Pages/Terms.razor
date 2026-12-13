@@ -338,12 +338,11 @@
             return;
         }
 
-        _fields = await Hooks.ApplyAsync(TermHooks.AdminFields, _definition.Fields, _definition, CancellationToken.None);
-
         _screen = AdminScreenOptions.Read(HttpContext, ScreenKey);
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri)).WithDefaultPageSize(_screen.PerPage);
         var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
         _model = await Lists.LoadAsync(_definition, query, cancellationToken);
+        _fields = await TermListService.FormFieldsAsync(Hooks, _definition, _model.Editing is null, cancellationToken);
         if (_model.Editing is { } term)
         {
             await LoadPanelsAsync(term, cancellationToken);

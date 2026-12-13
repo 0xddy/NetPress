@@ -33,7 +33,7 @@
         "audit" => "q from to user objectType action",
         "jobs" => "status type",
         "media" => "mode view mime m q author pageSize",
-        "users" => "q role pageSize",
+        "users" => "q role order pageSize uf.*",
         "comments" => "q status content order pageSize",
         "plugins" => "q filter pageSize",
         _ when List.StartsWith("content.", StringComparison.Ordinal) => "q status author order filter term.*",

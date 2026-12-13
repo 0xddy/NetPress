@@ -53,6 +53,7 @@ import * as toast from "./behaviors/toast";
 import * as toggle from "./behaviors/toggle";
 import * as tree from "./behaviors/tree";
 
+import type { ClassicShortcodeApi } from "../../editor-sdk/src/classic";
 import type { MediaChoice, PickOptions } from "./behaviors/media-picker";
 import type { ToastOptions } from "./behaviors/toast";
 
@@ -73,6 +74,9 @@ export interface NpUi {
 
   /** 开媒体选择器；取消给 null。 */
   pickMedia: (options?: PickOptions) => Promise<MediaChoice[] | null>;
+
+  /** 经典编辑器扩展接口（仅经典编辑器页面挂载后可用）。 */
+  readonly classic?: ClassicShortcodeApi | undefined;
 }
 
 declare global {
@@ -228,9 +232,16 @@ function schedule(): void {
   }, 0);
 }
 
+const CLASSIC_API_KEY = Symbol.for("netpress.classic.api.v1");
+
 window.npui = {
   toast: toast.toast,
   pickMedia: async (options?: PickOptions) => (await loadMediaPicker()).pickMedia(options),
+  get classic(): ClassicShortcodeApi | undefined {
+    return (globalThis as Record<symbol, unknown>)[CLASSIC_API_KEY] as
+      | ClassicShortcodeApi
+      | undefined;
+  },
 };
 
 if (document.readyState === "loading") {

@@ -64,6 +64,10 @@ public sealed partial class PackagingTests
             Assert.True(mapped.Contains(specifier), $"AdminImportMap 缺少 SDK 外置说明符：{specifier}");
         }
 
+        var mapByKey = AdminImportMap.Entries.ToDictionary(static entry => entry.Key, static entry => entry.Value, StringComparer.Ordinal);
+        Assert.True(mapByKey.TryGetValue(AdminImportMap.ClassicSpecifier, out var classicUrl));
+        Assert.Equal(classicUrl, mapByKey[AdminImportMap.EditorBase + "classic.js"]);
+
         using var packageJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "client", "editor-sdk", "package.json")));
         var exports = packageJson.RootElement.GetProperty("exports");
         foreach (var entry in exports.EnumerateObject())

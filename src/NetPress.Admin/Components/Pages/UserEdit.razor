@@ -13,6 +13,8 @@
 @page "/admin/users/{Id:long}"
 @inherits AdminPage
 @inject UserEditService Edit
+@inject UserAdminActions RowActions
+@inject AdminClock Clock
 @inject NavigationManager Navigation
 <PageTitle>@_title · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -34,6 +36,10 @@
     @if (!m.IsNew && _canCreate)
     {
       <NpButton Href="@UsersNewPath" Size="NpSize.Sm">@T["UserEdit.AddUser"].Value</NpButton>
+    }
+    @foreach (var action in _rowActions)
+    {
+      <NpButton Href="@action.Url" Size="NpSize.Sm" Variant="@(action.Danger ? NpVariant.DangerQuiet : NpVariant.Default)" aria-label="@action.AriaLabel">@action.Label</NpButton>
     }
   </Actions>
 </NpPageHeader>
@@ -174,6 +180,32 @@
           <span>@T["UserEdit.Normal"].Value</span>
         }
       </NpSettingsRow>
+      <NpSettingsRow Label="@T["UserList.RegisteredAt"].Value">
+        <time class="pg-user__time" datetime="@user.CreatedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)" title="@Clock.TabularFull(user.CreatedAt)">@Clock.Tabular(user.CreatedAt)</time>
+      </NpSettingsRow>
+      <NpSettingsRow Label="@T["UserList.LastLoginAt"].Value">
+        @if (user.LastLoginAt is { } lastLoginAt)
+        {
+          <time class="pg-user__time" datetime="@lastLoginAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)" title="@Clock.TabularFull(lastLoginAt)">@Clock.Tabular(lastLoginAt)</time>
+        }
+        else
+        {
+          <span aria-hidden="true">—</span>
+        }
+      </NpSettingsRow>
+      @if (m.CanViewLoginIp)
+      {
+        <NpSettingsRow Label="@T["UserList.LastLoginIp"].Value">
+          @if (user.LastLoginIp is { Length: > 0 } lastLoginIp)
+          {
+            <span class="pg-user__ip">@lastLoginIp</span>
+          }
+          else
+          {
+            <span aria-hidden="true">—</span>
+          }
+        </NpSettingsRow>
+      }
       @if (m.CanDelete)
       {
         <NpSettingsRow Label="@T["UserEdit.DeleteUsers"].Value">
@@ -205,6 +237,7 @@
     private User? _existing;
     private string _title = "";
     private bool _canCreate;
+    private IReadOnlyList<ResolvedUserAdminAction> _rowActions = [];
 
     /// <summary>用户 ID；新建没有。</summary>
     [Parameter]
@@ -230,6 +263,12 @@
         _existing = model.Existing;
         _model = model;
         _canCreate = Id is not null && await Admin.HasAsync(NetPress.Users.Capabilities.UsersCreate, cancellationToken);
+        if (model.Existing is { } existing)
+        {
+            var capabilities = await Admin.GetCapabilitiesAsync(cancellationToken);
+            _rowActions = (await RowActions.LoadAsync([existing], NetPress.Users.UserAdminSurface.Edit, capabilities, cancellationToken))
+                .GetValueOrDefault(existing.Id) ?? [];
+        }
     }
 
     private async Task SubmitAsync()

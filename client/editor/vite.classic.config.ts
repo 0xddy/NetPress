@@ -20,7 +20,7 @@ export default defineConfig({
     emptyOutDir: false,
     sourcemap: true,
     rollupOptions: {
-      external: [...SHARED_SPECIFIERS],
+      external: SHARED_SPECIFIERS.filter((name) => name !== "@netpress/editor/classic"),
     },
   },
 });

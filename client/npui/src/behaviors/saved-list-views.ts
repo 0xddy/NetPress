@@ -54,9 +54,17 @@ function allowed(dialog: HTMLDialogElement, name: string): boolean {
   if (/^(page|returnurl|return_url|redirect|ajax|handler|token|__.*)$/iu.test(name)) return false;
   return (dialog.dataset["keys"] ?? "")
     .split(/\s+/u)
-    .some((entry) =>
-      entry === "term.*" ? name.startsWith("term.") && name.length > 5 : entry === name,
-    );
+    .some((entry) => {
+      if (entry === "term.*") {
+        return name.startsWith("term.") && name.length > 5;
+      }
+
+      if (entry === "uf.*") {
+        return name.length <= 180 && /^uf\.[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/u.test(name);
+      }
+
+      return entry === name;
+    });
 }
 
 function status(dialog: HTMLDialogElement, message: string): void {

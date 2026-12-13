@@ -61,6 +61,27 @@
     "/api/netpress.seo-tools/v1/export",
   ]);
   const MAX_ISSUES = 200;
+  const MAX_BREADCRUMBS = 15;
+  const BREADCRUMB_WINDOW_MS = 3000;
+  const BREADCRUMB_SNAPSHOT_MAX = 5;
+  const MAX_RECENT_INPUTS = 32;
+  const INPUT_RETENTION_MS = 10000;
+  const MAX_RECENT_LOAFS = 8;
+  const MAX_RECENT_SLOW_EVENTS = 5;
+  // 帧耗时与交互响应时间分开判定。只有浏览器明确报告零阻塞且不足 100 ms 的帧才允许降级。
+  const LOAF_HINT_LIMIT_MS = 100;
+  const MAX_STACK_FRAMES = 8;
+  const EXTENSION_PROTOCOL_RE = /^(chrome-extension|moz-extension|safari-web-extension|safari-extension):$/i;
+  const SELF_WRAPPER_NAMES = new Set(["npWebMonitorFetch", "npWebMonitorConsoleError"]);
+  const SELF_SCRIPT_KEY = (() => {
+    try {
+      const u = new URL(MODULE_URL, location.href);
+      return `${u.origin}${u.pathname}`;
+    } catch {
+      return "";
+    }
+  })();
+  const SEVERITY_RANK = { hint: 1, warn: 2, error: 3 };
   const chinese = (document.documentElement.lang || "").toLowerCase().startsWith("zh");
   let cachedI18nSource = null;
   let cachedPluginMessages = null;
@@ -126,6 +147,21 @@
     lastClickLabelAt: 0,
     lastLabelForwardedControl: null,
     lastLabelForwardedAt: 0,
+    generation: 0,
+    sampleSeq: 0,
+    hasActivatedOnce: false,
+    activatedAt: 0,
+    epochMinStartTime: 0,
+    longFrameMode: "none",
+    recentInputs: [],
+    breadcrumbs: new Array(MAX_BREADCRUMBS),
+    breadcrumbHead: 0,
+    breadcrumbCount: 0,
+    recentLoafs: [],
+    recentSlowEvents: [],
+    routeHistory: [],
+    dialogOpenState: new WeakMap(),
+    lastRecordedRoute: "",
     scanTimer: 0,
     toastTimer: 0,
     pendingDeadTimers: new Set(),
@@ -177,25 +213,123 @@
     return true;
   }
 
+  function filterSafeQuery(searchParams) {
+    const kept = new URLSearchParams();
+    for (const [k, v] of searchParams.entries()) {
+      if (SAFE_QUERY_KEYS.has(k.toLowerCase())) {
+        kept.append(k, v.slice(0, 64));
+      }
+    }
+    return kept.toString();
+  }
+
   /** 清洗 URL：仅保留路径与白名单诊断参数，防止令牌/重置码/密钥进入报告与复制内容。 */
   function sanitizeUrl(raw, includeOriginForExternal = false) {
     try {
       const u = new URL(raw, document.baseURI || location.href);
-      const kept = new URLSearchParams();
-      for (const [k, v] of u.searchParams.entries()) {
-        if (SAFE_QUERY_KEYS.has(k.toLowerCase())) {
-          kept.append(k, v.slice(0, 64));
-        }
-      }
-      const qs = kept.toString();
+      const qs = filterSafeQuery(u.searchParams);
       const pathAndQuery = qs ? `${u.pathname}?${qs}` : u.pathname;
       if (includeOriginForExternal && u.origin !== location.origin) {
         return `${u.origin}${pathAndQuery}`;
       }
       return pathAndQuery;
     } catch {
-      return typeof raw === "string" ? raw.split(/[?#]/, 1)[0] : "(unknown)";
+      return typeof raw === "string" ? raw.split(/[?#]/, 1)[0].slice(0, 160) : "(unknown)";
     }
+  }
+
+  function formatSourceUrl(raw) {
+    if (typeof raw !== "string" || !raw.trim()) return "";
+    const trimmed = raw.trim();
+    try {
+      const u = new URL(trimmed, document.baseURI || location.href);
+      if (EXTENSION_PROTOCOL_RE.test(u.protocol)) {
+        const qs = filterSafeQuery(u.searchParams);
+        const path = u.pathname || "/";
+        return `extension:${u.host || "unknown"}${qs ? `${path}?${qs}` : path}`;
+      }
+      if (u.protocol === "blob:") return "blob:(inline)";
+      if (u.protocol === "data:") return "data:(inline)";
+      if (u.protocol === "javascript:") return "javascript:(inline)";
+      if (u.protocol !== "http:" && u.protocol !== "https:") {
+        return `${u.protocol.replace(/:$/, "")}:(other)`;
+      }
+      return sanitizeUrl(u.href, true);
+    } catch {
+      return trimmed.split(/[?#]/, 1)[0].trim().slice(0, 160);
+    }
+  }
+
+  function isExtensionUrl(raw) {
+    if (typeof raw !== "string" || !raw.trim()) return false;
+    try {
+      return EXTENSION_PROTOCOL_RE.test(new URL(raw.trim(), document.baseURI || location.href).protocol);
+    } catch {
+      return /^(?:chrome|moz|safari(?:-web)?)-extension:/i.test(raw.trim());
+    }
+  }
+
+  function isSelfScriptUrl(raw) {
+    if (!SELF_SCRIPT_KEY || typeof raw !== "string" || !raw.trim()) return false;
+    try {
+      const u = new URL(raw.trim(), document.baseURI || location.href);
+      return `${u.origin}${u.pathname}` === SELF_SCRIPT_KEY;
+    } catch {
+      return false;
+    }
+  }
+
+  function sanitizeUrlsInText(text) {
+    if (typeof text !== "string" || !text) return "";
+    let out = text.replace(
+      /(?:https?|chrome-extension|moz-extension|safari-web-extension|safari-extension):\/\/[^\s)'"`<>]+/gi,
+      (match) => {
+        const trailing = match.match(/[.,;:!?]+$/)?.[0] || "";
+        const core = trailing ? match.slice(0, -trailing.length) : match;
+        return `${formatSourceUrl(core) || "(url)"}${trailing}`;
+      },
+    );
+    out = out.replace(/(^|[\s("'=:[,`])(\/[^\s?#)'"`<>]*\?[^\s)'"`<>]+)/g, (_, prefix, relUrl) => {
+      const trailing = relUrl.match(/[.,;:!?]+$/)?.[0] || "";
+      const core = trailing ? relUrl.slice(0, -trailing.length) : relUrl;
+      return `${prefix}${formatSourceUrl(core) || "/"}${trailing}`;
+    });
+    out = out.replace(/(^|[\s("'=:[,`])(\?[a-z0-9_.-]+=[^\s)'"`<>]+)/gi, (_, prefix, rawQuery) => {
+      const trailing = rawQuery.match(/[.,;:!?]+$/)?.[0] || "";
+      const core = trailing ? rawQuery.slice(0, -trailing.length) : rawQuery;
+      const qs = filterSafeQuery(new URLSearchParams(core));
+      return `${prefix}${qs ? `?${qs}` : ""}${trailing}`;
+    });
+    return out;
+  }
+
+  function sanitizeInvoker(invoker, invokerType) {
+    if (typeof invoker !== "string" || !invoker.trim()) return "";
+    const trimmed = invoker.trim();
+    if (
+      invokerType === "classic-script"
+      || invokerType === "module-script"
+      || /^(https?:|\/|(?:chrome|moz|safari(?:-web)?)-extension:|blob:|data:)/i.test(trimmed)
+    ) {
+      return formatSourceUrl(trimmed);
+    }
+    const stripped = trimmed.replace(/\[[^\]]*=[^\]]*\]/g, "");
+    return sanitizeUrlsInText(stripped).replace(/\s+/g, " ").trim().slice(0, 120);
+  }
+
+  function sanitizeMarkdownCode(text) {
+    if (typeof text !== "string") return "";
+    return text.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").replace(/`/g, "'").trim();
+  }
+
+  function sanitizeMarkdownText(text) {
+    if (typeof text !== "string") return "";
+    return sanitizeUrlsInText(text)
+      .replace(/[\r\n]+/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/`/g, "'")
+      .replace(/([\[\]<>])/g, "\\$1")
+      .trim();
   }
 
   function resolveUrl(raw) {
@@ -500,35 +634,329 @@
     return rect.width > 0 && rect.height > 0;
   }
 
-  function describeElement(el) {
+  function isSensitiveTextTarget(el) {
+    if (!(el instanceof Element)) return true;
+    const tag = el.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (el instanceof HTMLElement && el.isContentEditable) return true;
+    if (isInsideEditor(el)) return true;
+    if (el.querySelector('input[type="password"], [contenteditable="true"]')) return true;
+    return false;
+  }
+
+  function extractSafeElementText(el) {
+    if (isSensitiveTextTarget(el)) return "";
+    if (!el.querySelector("input, textarea, select")) {
+      return sanitizeUrlsInText((el.textContent || "").trim().replace(/\s+/g, " ")).slice(0, 24);
+    }
+    let out = "";
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (parent && parent.closest("input, textarea, select, [contenteditable='true']")) continue;
+      out += ` ${node.nodeValue || ""}`;
+      if (out.length >= 64) break;
+    }
+    return sanitizeUrlsInText(out.trim().replace(/\s+/g, " ")).slice(0, 24);
+  }
+
+  function describeElement(el, includeText = true) {
     if (!(el instanceof Element)) return "";
     const tag = el.tagName.toLowerCase();
     if (el.id) return `${tag}#${el.id}`;
     const classes = [...el.classList].filter((c) => !c.startsWith("is-")).slice(0, 2);
     const cls = classes.length > 0 ? `.${classes.join(".")}` : "";
+    const typeAttr = tag === "input" ? el.getAttribute("type") : null;
+    const typePart = typeAttr ? `[type="${typeAttr.toLowerCase()}"]` : "";
     const nameAttr = el.getAttribute("name");
     const namePart = nameAttr ? `[name="${nameAttr}"]` : "";
-    const text = (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 24);
-    const textPart = !namePart && text ? `("${text}")` : "";
-    return `${tag}${cls}${namePart}${textPart}`;
+    const text = includeText && !namePart ? extractSafeElementText(el) : "";
+    const textPart = text ? `("${text}")` : "";
+    return `${tag}${cls}${typePart}${namePart}${textPart}`;
   }
 
-  function reportIssue({ ruleId, category, severity, message, detail = "", element = null, dedupeKey = "", live = false }) {
-    if (!state.active || state.ignoredRules.has(ruleId)) return;
-    const route = currentRoute();
+  function describeBreadcrumbTarget(el) {
+    if (!(el instanceof Element)) return "";
+    const actionTarget = el.closest('button, [role="button"], [role="tab"], [role="menuitem"], summary, label');
+    if (actionTarget) return describeElement(actionTarget, true);
+    const structural = el.closest('a, input, select, textarea, dialog') || el;
+    return describeElement(structural, false);
+  }
+
+  function recordUserInput(ts = performance.now()) {
+    state.lastUserInputAt = ts;
+    state.recentInputs.push(ts);
+    const cutoff = ts - INPUT_RETENTION_MS;
+    while (state.recentInputs.length > MAX_RECENT_INPUTS || (state.recentInputs.length > 1 && state.recentInputs[0] < cutoff)) {
+      state.recentInputs.shift();
+    }
+  }
+
+  function hasInputInWindow(start, end) {
+    for (let i = state.recentInputs.length - 1; i >= 0; i -= 1) {
+      const t = state.recentInputs[i];
+      if (t > start - 600 && t <= end) return true;
+    }
+    return false;
+  }
+
+  function pushBreadcrumb(type, summary, at = performance.now()) {
+    if (!state.active || (!hasFlag("interactions") && !hasFlag("runtime"))) return;
+    const clean = sanitizeUrlsInText(String(summary || "").replace(/\s+/g, " ").trim()).slice(0, 140);
+    if (!clean) return;
+    state.breadcrumbs[state.breadcrumbHead] = { at, type, summary: clean };
+    state.breadcrumbHead = (state.breadcrumbHead + 1) % MAX_BREADCRUMBS;
+    if (state.breadcrumbCount < MAX_BREADCRUMBS) {
+      state.breadcrumbCount += 1;
+    }
+  }
+
+  function clearBreadcrumbs() {
+    state.breadcrumbs = new Array(MAX_BREADCRUMBS);
+    state.breadcrumbHead = 0;
+    state.breadcrumbCount = 0;
+    state.recentInputs = [];
+    state.recentLoafs = [];
+    state.recentSlowEvents = [];
+    state.dialogOpenState = new WeakMap();
+    state.lastUserInputAt = 0;
+  }
+
+  function readAllBreadcrumbs() {
+    const count = state.breadcrumbCount;
+    if (count === 0) return [];
+    const start = (state.breadcrumbHead - count + MAX_BREADCRUMBS) % MAX_BREADCRUMBS;
+    const out = [];
+    for (let i = 0; i < count; i += 1) {
+      const item = state.breadcrumbs[(start + i) % MAX_BREADCRUMBS];
+      if (item) out.push({ at: Math.round(item.at), type: item.type, summary: item.summary });
+    }
+    return out;
+  }
+
+  function snapshotBreadcrumbs(eventAt, windowMs = BREADCRUMB_WINDOW_MS, maxCount = BREADCRUMB_SNAPSHOT_MAX) {
+    const count = state.breadcrumbCount;
+    if (count === 0) return [];
+    const anchor = Number.isFinite(eventAt) ? eventAt : performance.now();
+    const minAt = anchor - windowMs;
+    const maxAt = anchor;
+    const start = (state.breadcrumbHead - count + MAX_BREADCRUMBS) % MAX_BREADCRUMBS;
+    const matches = [];
+    for (let i = 0; i < count; i += 1) {
+      const entry = state.breadcrumbs[(start + i) % MAX_BREADCRUMBS];
+      if (!entry) continue;
+      if (entry.at >= minAt && entry.at <= maxAt) {
+        matches.push(entry);
+      }
+    }
+    const slice = matches.length > maxCount ? matches.slice(matches.length - maxCount) : matches;
+    return slice.map((entry) => {
+      const deltaMs = Math.min(0, Math.round(entry.at - anchor));
+      const prefix = deltaMs < 0 ? `${deltaMs}ms` : "0ms";
+      return `${prefix} ${entry.summary}`;
+    });
+  }
+
+  function recordRouteEpoch(route, startTime) {
+    state.routeHistory.push({ startTime, route });
+    if (state.routeHistory.length > 8) {
+      state.routeHistory.shift();
+    }
+  }
+
+  function routeForTimestamp(ts) {
+    for (let i = state.routeHistory.length - 1; i >= 0; i -= 1) {
+      if (state.routeHistory[i].startTime <= ts) {
+        return state.routeHistory[i].route;
+      }
+    }
+    return state.routeHistory[0]?.route || currentRoute();
+  }
+
+  function splitUrlAndLocation(locationStr) {
+    const trimmed = String(locationStr || "").trim();
+    if (!trimmed) return null;
+    const match = trimmed.match(/^(.*?):(\d+)(?::(\d+))?$/);
+    if (!match) return null;
+    const rawUrl = match[1].trim();
+    if (!rawUrl) return null;
+    return {
+      rawUrl,
+      line: match[2],
+      col: match[3] || "",
+    };
+  }
+
+  function parseStackLine(rawLine) {
+    const line = String(rawLine || "").trim();
+    if (!line) return null;
+
+    let fnName = "";
+    let locationStr = "";
+    if (line.startsWith("at ")) {
+      let body = line.slice(3).trim();
+      let isAsync = false;
+      if (body.startsWith("async ")) {
+        isAsync = true;
+        body = body.slice(6).trim();
+      }
+      if (body.endsWith(")")) {
+        const openIdx = body.lastIndexOf(" (");
+        if (openIdx > 0) {
+          fnName = body.slice(0, openIdx).trim();
+          locationStr = body.slice(openIdx + 2, -1).trim();
+        } else {
+          locationStr = body;
+        }
+      } else {
+        locationStr = body;
+      }
+      if (isAsync && fnName) {
+        fnName = `async ${fnName}`;
+      }
+    } else {
+      const atIdx = line.indexOf("@");
+      if (atIdx >= 0) {
+        fnName = line.slice(0, atIdx).trim();
+        locationStr = line.slice(atIdx + 1).trim();
+      } else {
+        return null;
+      }
+    }
+
+    const parsed = splitUrlAndLocation(locationStr);
+    if (!parsed) return null;
+    const cleanFn = fnName.replace(/^(?:async|new)\s+/, "").trim();
+    if (isSelfScriptUrl(parsed.rawUrl) || SELF_WRAPPER_NAMES.has(cleanFn)) {
+      return null;
+    }
+
+    const safeUrl = formatSourceUrl(parsed.rawUrl);
+    if (!safeUrl) return null;
+    const safeFn = fnName ? sanitizeUrlsInText(fnName).slice(0, 80) : "";
+    const loc = parsed.col ? `${safeUrl}:${parsed.line}:${parsed.col}` : `${safeUrl}:${parsed.line}`;
+    const formatted = safeFn ? `at ${safeFn} (${loc})` : `at ${loc}`;
+    return formatted.slice(0, 220);
+  }
+
+  function formatStack(errorOrStack, maxFrames = MAX_STACK_FRAMES) {
+    const raw = typeof errorOrStack === "string"
+      ? errorOrStack
+      : (errorOrStack && typeof errorOrStack.stack === "string" ? errorOrStack.stack : "");
+    if (!raw) return [];
+    const frames = [];
+    for (const line of raw.split(/\r?\n/)) {
+      const frame = parseStackLine(line);
+      if (!frame) continue;
+      frames.push(frame);
+      if (frames.length >= maxFrames) break;
+    }
+    return frames;
+  }
+
+  function captureSyntheticStack(maxFrames = MAX_STACK_FRAMES) {
+    try {
+      const err = new Error();
+      const lines = typeof err.stack === "string" ? err.stack.split(/\r?\n/) : [];
+      const frames = [];
+      for (const line of lines) {
+        const parsed = parseStackLine(line);
+        if (!parsed) continue;
+        if (parsed.includes("captureSyntheticStack (")) continue;
+        frames.push(parsed);
+        if (frames.length >= maxFrames) break;
+      }
+      return frames;
+    } catch {
+      return [];
+    }
+  }
+
+  function cloneContext(ctx) {
+    if (!ctx || typeof ctx !== "object") return null;
+    const cloned = { kind: ctx.kind };
+    if (typeof ctx.nearInput === "boolean") cloned.nearInput = ctx.nearInput;
+    if (ctx.stackSource) cloned.stackSource = ctx.stackSource;
+    if (ctx.breakdown && typeof ctx.breakdown === "object") {
+      cloned.breakdown = { ...ctx.breakdown };
+    }
+    if (Array.isArray(ctx.scripts) && ctx.scripts.length > 0) {
+      cloned.scripts = ctx.scripts.map((s) => ({ ...s }));
+    }
+    if (Array.isArray(ctx.stack) && ctx.stack.length > 0) {
+      cloned.stack = [...ctx.stack];
+    }
+    if (Array.isArray(ctx.breadcrumbs) && ctx.breadcrumbs.length > 0) {
+      cloned.breadcrumbs = [...ctx.breadcrumbs];
+    }
+    return cloned;
+  }
+
+  function buildDiagnosticContext(parts) {
+    if (!parts || !parts.kind) return null;
+    const ctx = { kind: parts.kind };
+    if (typeof parts.nearInput === "boolean") ctx.nearInput = parts.nearInput;
+    if (parts.stackSource) ctx.stackSource = parts.stackSource;
+    if (parts.breakdown) ctx.breakdown = parts.breakdown;
+    if (Array.isArray(parts.scripts) && parts.scripts.length > 0) ctx.scripts = parts.scripts;
+    if (Array.isArray(parts.stack) && parts.stack.length > 0) ctx.stack = parts.stack;
+    if (Array.isArray(parts.breadcrumbs) && parts.breadcrumbs.length > 0) ctx.breadcrumbs = parts.breadcrumbs;
+    return ctx;
+  }
+
+  function hasDiagnosticContent(ctx) {
+    if (!ctx) return false;
+    return Boolean(
+      ctx.breakdown
+      || (Array.isArray(ctx.scripts) && ctx.scripts.length > 0)
+      || (Array.isArray(ctx.stack) && ctx.stack.length > 0)
+      || (Array.isArray(ctx.breadcrumbs) && ctx.breadcrumbs.length > 0),
+    );
+  }
+
+  function selectTimingSample(issue, sample) {
+    // 同一脚本可能既有零阻塞长帧，也有更短但确实阻塞的长帧。整组字段必须来自同一个样本。
+    const rank = SEVERITY_RANK[sample.severity] - SEVERITY_RANK[issue.severity];
+    if (rank < 0 || (rank === 0 && sample.durationMs < issue.sampleDurationMs)) return;
+    issue.sampleDurationMs = sample.durationMs;
+    issue.severity = sample.severity;
+    issue.message = sample.message;
+    issue.detail = sample.detail || "";
+    issue.context = sample.context || null;
+    issue.activeSampleId = sample.sampleId || 0;
+    if (sample.element instanceof Element && sample.element.isConnected) issue.elementRef = new WeakRef(sample.element);
+  }
+
+  function reportIssue(sample) {
+    const {
+      ruleId, category, severity, message, detail = "", element = null, dedupeKey = "",
+      live = false, route = "", durationMs = null, sampleId = 0, context = null,
+    } = sample;
+    if (!state.active || state.ignoredRules.has(ruleId)) return null;
+    const resolvedRoute = route || currentRoute();
     const selector = element instanceof Element ? describeElement(element) : "";
-    const key = dedupeKey || `${ruleId}|${route}|${selector || message}`;
+    const key = dedupeKey || `${ruleId}|${resolvedRoute}|${selector || message}`;
     const now = Date.now();
     const existing = state.byKey.get(key);
 
     if (existing) {
       existing.count += 1;
       existing.lastAt = now;
-      if (detail) existing.detail = detail;
-      if (element instanceof Element && element.isConnected) existing.elementRef = new WeakRef(element);
+      if (Number.isFinite(durationMs)) {
+        selectTimingSample(existing, sample);
+      } else {
+        if ((SEVERITY_RANK[severity] || 0) > (SEVERITY_RANK[existing.severity] || 0)) {
+          existing.severity = severity;
+        }
+        if (message && !existing.message) existing.message = message;
+        if (detail) existing.detail = detail;
+        if (context) existing.context = context;
+        if (element instanceof Element && element.isConnected) existing.elementRef = new WeakRef(element);
+      }
       if (state.batchDepth === 0) renderUi();
-      if (live && (severity === "error" || severity === "warn")) showToast(existing);
-      return;
+      if (live && severity !== "hint") showToast(existing);
+      return existing;
     }
 
     const issue = {
@@ -539,11 +967,15 @@
       severity,
       message,
       detail,
-      route,
+      route: resolvedRoute,
       selector,
       count: 1,
       firstAt: now,
       lastAt: now,
+      sampleDurationMs: Number.isFinite(durationMs) ? durationMs : null,
+      activeSampleId: sampleId || 0,
+      context: context || null,
+      contextOpen: false,
       elementRef: element instanceof Element ? new WeakRef(element) : null,
     };
 
@@ -559,6 +991,7 @@
       pulseCapsule();
       showToast(issue);
     }
+    return issue;
   }
 
   function hasFlag(name) {
@@ -910,86 +1343,382 @@
 
   // ──────────────────────── 2. 实时交互探针（捕获阶段基线 + 性能观察） ────────────────────────
 
+  function intervalOverlap(aStart, aEnd, bStart, bEnd) {
+    if (!Number.isFinite(aStart) || !Number.isFinite(aEnd) || !Number.isFinite(bStart) || !Number.isFinite(bEnd)) {
+      return 0;
+    }
+    return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
+  }
+
+  function buildLoafBreakdown(entry, rawScripts) {
+    const frameEnd = entry.startTime + entry.duration;
+    const totalMs = Math.round(entry.duration);
+    // LoAF 可包含多个短任务，不能从整帧时长推算阻塞时间。保留不足 1 ms 的正值。
+    const blocking = entry.blockingDuration;
+    const blockingMs = Number.isFinite(blocking) && blocking >= 0
+      ? (blocking < 1 ? Number(blocking.toPrecision(2)) : Math.round(blocking))
+      : null;
+    let scriptSum = 0;
+    let forcedSum = 0;
+    for (const s of rawScripts) {
+      if (Number.isFinite(s?.duration)) scriptSum += s.duration;
+      if (Number.isFinite(s?.forcedStyleAndLayoutDuration)) forcedSum += s.forcedStyleAndLayoutDuration;
+    }
+    const styleLayoutMs = entry.styleAndLayoutStart > 0 && frameEnd >= entry.styleAndLayoutStart
+      ? Math.round(frameEnd - entry.styleAndLayoutStart)
+      : 0;
+    const renderMs = entry.renderStart > 0 && frameEnd >= entry.renderStart
+      ? Math.round(frameEnd - entry.renderStart)
+      : 0;
+
+    const breakdown = {
+      totalMs,
+      blockingMs,
+      scriptMs: Math.round(scriptSum),
+      forcedLayoutMs: Math.round(forcedSum),
+      styleLayoutMs,
+    };
+    if (styleLayoutMs === 0 && renderMs > 0) {
+      breakdown.renderMs = renderMs;
+    }
+    return breakdown;
+  }
+
+  function extractTopLoafScripts(rawScripts) {
+    if (!Array.isArray(rawScripts) || rawScripts.length === 0) return [];
+    const sorted = [...rawScripts].sort((a, b) => (Number(b?.duration) || 0) - (Number(a?.duration) || 0));
+    const major = sorted.filter((s) => (Number(s?.duration) || 0) >= 10);
+    const chosen = (major.length > 0 ? major : sorted.filter((s) => (Number(s?.duration) || 0) > 0)).slice(0, 3);
+    return chosen.map((s) => {
+      const rawUrl = typeof s.sourceURL === "string" ? s.sourceURL : "";
+      const rawFn = typeof s.sourceFunctionName === "string" && s.sourceFunctionName ? s.sourceFunctionName : "";
+      const item = {
+        invoker: sanitizeInvoker(s.invoker, s.invokerType),
+        invokerType: typeof s.invokerType === "string" ? s.invokerType : "",
+        url: formatSourceUrl(rawUrl),
+        fn: rawFn ? sanitizeUrlsInText(rawFn).slice(0, 120) : "(anonymous)",
+        charPos: typeof s.sourceCharPosition === "number" && s.sourceCharPosition >= 0 ? s.sourceCharPosition : -1,
+        durationMs: Math.round(Number(s.duration) || 0),
+        forcedLayoutMs: Math.round(Number(s.forcedStyleAndLayoutDuration) || 0),
+      };
+      if (isExtensionUrl(rawUrl)) item.isExtension = true;
+      if (isSelfScriptUrl(rawUrl)) item.isSelf = true;
+      return item;
+    });
+  }
+
+  function scoreEventLoafMatch(ev, loaf) {
+    const procOverlap = ev.processingEnd > ev.processingStart
+      ? intervalOverlap(ev.processingStart, ev.processingEnd, loaf.startTime, loaf.endTime)
+      : 0;
+    if (procOverlap > 0) return { tier: 2, overlap: procOverlap };
+    const fullOverlap = intervalOverlap(ev.startTime, ev.endTime, loaf.startTime, loaf.endTime);
+    return fullOverlap > 0 ? { tier: 1, overlap: fullOverlap } : null;
+  }
+
+  function isBetterLoafMatch(candidate, current) {
+    if (!candidate) return false;
+    if (!current) return true;
+    if (candidate.tier !== current.tier) return candidate.tier > current.tier;
+    return candidate.overlap > current.overlap;
+  }
+
+  function withSlowInteraction(sample) {
+    return {
+      ...sample,
+      severity: "warn",
+      detail: `${sample.detail} · ${tr("与慢交互重叠", "Overlaps a slow interaction")}`,
+    };
+  }
+
+  // 两个 PerformanceObserver 的回调顺序不固定。按时间窗口关联，慢交互只展示最匹配的帧。
+  function linkSlowEvent(rec, loaf) {
+    if (rec.generation !== loaf.generation || rec.route !== loaf.route) return false;
+    if (state.byKey.get(rec.issue.key) !== rec.issue) return false;
+    const score = scoreEventLoafMatch(rec, loaf);
+    if (!score) return false;
+
+    loaf.overlapsSlowEvent = true;
+    if (loaf.hint) {
+      const { issue, sample } = loaf.hint;
+      // 迟到的慢交互只更新原样本，不增加次数，也不重复弹窗。
+      if (state.byKey.get(issue.key) === issue) selectTimingSample(issue, withSlowInteraction(sample));
+      loaf.hint = null;
+    }
+    if (rec.issue.activeSampleId !== rec.sampleId || !isBetterLoafMatch(score, rec.matchScore)) return false;
+    rec.matchScore = score;
+    rec.issue.context.breakdown = { ...loaf.breakdown };
+    if (loaf.scripts.length > 0) {
+      rec.issue.context.scripts = loaf.scripts.map((s) => ({ ...s }));
+    } else {
+      delete rec.issue.context.scripts;
+    }
+    return true;
+  }
+
+  // 一次点击可能同时返回 pointerdown、pointerup、click。逐条保留诊断，每批只刷新一次并提示最严重的一条。
+  function processTimings(entries, collect) {
+    if (!state.active || !hasFlag("interactions")) return;
+    const batch = { dirty: false, toast: null };
+    state.batchDepth += 1;
+    try {
+      for (const entry of entries) {
+        if (entry.startTime >= state.epochMinStartTime) collect(entry, batch);
+      }
+    } finally {
+      state.batchDepth -= 1;
+    }
+    if (batch.dirty && state.batchDepth === 0) renderUi();
+    if (batch.toast) {
+      if (batch.toast.count === 1) pulseCapsule();
+      showToast(batch.toast);
+    }
+  }
+
+  function reportTiming(batch, sample, notify) {
+    const issue = reportIssue(sample);
+    if (!issue) return null;
+    batch.dirty = true;
+    if (notify && sample.severity !== "hint"
+      && (!batch.toast || SEVERITY_RANK[issue.severity] >= SEVERITY_RANK[batch.toast.severity])) {
+      batch.toast = issue;
+    }
+    return issue;
+  }
+
+  function collectSlowEvent(entry, batch) {
+    if (!["click", "pointerdown", "pointerup", "keydown", "input", "change"].includes(entry.name)) return;
+    if (entry.duration < state.interactionWarnMs) return;
+    const target = entry.target instanceof Element ? entry.target : null;
+    if (target && isIgnoredNode(target)) return;
+    const route = routeForTimestamp(entry.startTime);
+    const selector = target ? describeElement(target) : "";
+    const durationMs = Math.round(entry.duration);
+    const sampleId = ++state.sampleSeq;
+    let detail = "";
+    if (Number.isFinite(entry.processingStart)) {
+      const inputDelay = Math.max(0, Math.round(entry.processingStart - entry.startTime));
+      const processing = Math.max(0, Math.round(entry.processingEnd - entry.processingStart));
+      const present = Math.max(0, Math.round(entry.duration - (entry.processingEnd - entry.startTime)));
+      detail = tr(
+        `输入等待 ${inputDelay} ms · 回调执行 ${processing} ms · 绘制呈现 ${present} ms`,
+        `inputDelay=${inputDelay}ms · processing=${processing}ms · paint=${present}ms`,
+      );
+    }
+    const issue = reportTiming(batch, {
+      ruleId: "interaction.slow-event",
+      category: "interaction",
+      severity: entry.duration >= state.interactionWarnMs * 2.5 ? "error" : "warn",
+      message: tr(
+        `交互「${entry.name}」响应较慢（${durationMs} ms，阈值 ${state.interactionWarnMs} ms）`,
+        `Slow "${entry.name}" interaction (${durationMs} ms, threshold ${state.interactionWarnMs} ms)`,
+      ),
+      detail,
+      element: target,
+      route,
+      dedupeKey: `interaction.slow-event|${route}|${entry.name}|${selector || "window"}`,
+      durationMs,
+      sampleId,
+      context: buildDiagnosticContext({
+        kind: "slow-event",
+        nearInput: true,
+        breadcrumbs: snapshotBreadcrumbs(entry.startTime),
+      }),
+    }, true);
+    if (!issue) return;
+
+    // 即使本次交互短于同一控件的历史峰值，也要保留它的窗口供稍后到达的长帧匹配。
+    const rec = {
+      issue, sampleId, route, generation: state.generation, matchScore: null,
+      startTime: entry.startTime,
+      processingStart: entry.processingStart,
+      processingEnd: entry.processingEnd,
+      endTime: entry.startTime + entry.duration,
+    };
+    for (const loaf of state.recentLoafs) linkSlowEvent(rec, loaf);
+    state.recentSlowEvents.push(rec);
+    if (state.recentSlowEvents.length > MAX_RECENT_SLOW_EVENTS) state.recentSlowEvents.shift();
+  }
+
+  function collectLongFrame(entry, batch) {
+    const frameEnd = entry.startTime + entry.duration;
+    const rawScripts = Array.isArray(entry.scripts) ? entry.scripts : [];
+    const allSelf = rawScripts.length > 0 && rawScripts.every((s) => isSelfScriptUrl(s.sourceURL));
+    const breakdown = buildLoafBreakdown(entry, rawScripts);
+    const scripts = extractTopLoafScripts(rawScripts);
+    const processedInput = Number(entry.firstUIEventTimestamp) > 0;
+    const nearInput = processedInput || hasInputInWindow(entry.startTime, frameEnd);
+    const route = routeForTimestamp(entry.startTime);
+    const loaf = {
+      generation: state.generation, route, startTime: entry.startTime, endTime: frameEnd,
+      breakdown, scripts, overlapsSlowEvent: false, hint: null,
+    };
+    state.recentLoafs.push(loaf);
+    if (state.recentLoafs.length > MAX_RECENT_LOAFS) state.recentLoafs.shift();
+    for (const rec of state.recentSlowEvents) {
+      if (linkSlowEvent(rec, loaf)) batch.dirty = true;
+    }
+
+    if (allSelf && entry.duration < 150) return;
+    if (entry.duration < (nearInput ? 50 : 120)) return;
+
+    const topScript = scripts[0];
+    const topScriptKey = allSelf
+      ? "self:monitor.js"
+      : (topScript ? `${topScript.url || topScript.invoker || "unknown"}#${topScript.fn}` : "unknown");
+    const triggerLabel = allSelf
+      ? tr("监控自检开销", "Web Monitor self-overhead")
+      : topScript?.isExtension
+        ? tr("浏览器扩展触发", "Triggered by browser extension")
+        : processedInput
+          ? tr("帧内处理了输入事件", "Input processed during frame")
+          : nearInput
+            ? tr("交互附近", "Near user input")
+            : tr("后台任务", "Background task");
+    const shortUnblocked = entry.duration < LOAF_HINT_LIMIT_MS && entry.blockingDuration === 0;
+    const sample = {
+      ruleId: "interaction.long-task",
+      category: "interaction",
+      severity: entry.duration >= 200 ? "error" : shortUnblocked ? "hint" : "warn",
+      message: tr("检测到长动画帧（{0} ms）", "Long animation frame ({0} ms)").replace("{0}", breakdown.totalMs),
+      detail: triggerLabel,
+      route,
+      dedupeKey: `interaction.long-task|${route}|${nearInput ? "input" : "bg"}|${topScriptKey}`,
+      durationMs: breakdown.totalMs,
+      context: buildDiagnosticContext({
+        kind: "loaf", nearInput, breakdown, scripts, breadcrumbs: snapshotBreadcrumbs(entry.startTime),
+      }),
+    };
+    const correlated = shortUnblocked && loaf.overlapsSlowEvent;
+    const issue = reportTiming(batch, correlated ? withSlowInteraction(sample) : sample, nearInput && !allSelf && !shortUnblocked);
+    if (issue && shortUnblocked && !loaf.overlapsSlowEvent) loaf.hint = { issue, sample };
+  }
+
+  // 旧浏览器只提供单个长任务，不能套用 LoAF 的零阻塞降级规则。
+  function collectLongTask(entry, batch) {
+    const totalMs = Math.round(entry.duration);
+    const nearInput = hasInputInWindow(entry.startTime, entry.startTime + entry.duration);
+    const threshold = nearInput ? 50 : 120;
+    if (entry.duration < threshold) return;
+    const route = routeForTimestamp(entry.startTime);
+    const blockingMs = Math.max(0, totalMs - 50);
+    const breadcrumbs = snapshotBreadcrumbs(entry.startTime);
+    const context = buildDiagnosticContext({
+      kind: "longtask",
+      nearInput,
+      breakdown: {
+        totalMs,
+        blockingMs,
+        scriptMs: 0,
+        forcedLayoutMs: 0,
+        styleLayoutMs: 0,
+      },
+      breadcrumbs,
+    });
+    reportTiming(batch, {
+      ruleId: "interaction.long-task",
+      category: "interaction",
+      severity: entry.duration >= 200 ? "error" : "warn",
+      message: tr(
+        `检测到主线程长任务阻塞（${totalMs} ms）`,
+        `Main thread long task blocked UI (${totalMs} ms)`,
+      ),
+      detail: nearInput ? tr("发生在用户交互后 600 ms 内", "Occurred within 600 ms of user input") : "",
+      route,
+      dedupeKey: `interaction.long-task|${route}|${nearInput ? "input" : "bg"}|unknown`,
+      durationMs: totalMs,
+      context,
+    }, nearInput);
+  }
+
   function installInteractionProbes(signal) {
     state.supportsEventTiming = false;
+    state.longFrameMode = "none";
+    const useBuffered = !state.hasActivatedOnce;
+
     if (typeof PerformanceObserver === "function") {
-      try {
-        const supported = PerformanceObserver.supportedEntryTypes || [];
-        if (supported.includes("event")) {
+      const supported = PerformanceObserver.supportedEntryTypes || [];
+
+      if (supported.includes("event")) {
+        try {
           const eventObs = new PerformanceObserver((list) => {
-            if (!state.active || !hasFlag("interactions")) return;
-            for (const entry of list.getEntries()) {
-              if (!["click", "pointerdown", "pointerup", "keydown", "input", "change"].includes(entry.name)) continue;
-              if (entry.duration < state.interactionWarnMs) continue;
-              const target = entry.target instanceof Element ? entry.target : null;
-              if (target && isIgnoredNode(target)) continue;
-              const inputDelay = Math.max(0, Math.round(entry.processingStart - entry.startTime));
-              const processing = Math.max(0, Math.round(entry.processingEnd - entry.processingStart));
-              const present = Math.max(0, Math.round(entry.duration - (entry.processingEnd - entry.startTime)));
-              reportIssue({
-                ruleId: "interaction.slow-event",
-                category: "interaction",
-                severity: entry.duration >= state.interactionWarnMs * 2.5 ? "error" : "warn",
-                message: tr(
-                  `交互「${entry.name}」响应较慢（${Math.round(entry.duration)} ms，阈值 ${state.interactionWarnMs} ms）`,
-                  `Slow "${entry.name}" interaction (${Math.round(entry.duration)} ms, threshold ${state.interactionWarnMs} ms)`,
-                ),
-                detail: tr(
-                  `输入等待 ${inputDelay} ms · 回调执行 ${processing} ms · 绘制呈现 ${present} ms`,
-                  `inputDelay=${inputDelay}ms · processing=${processing}ms · paint=${present}ms`,
-                ),
-                element: target,
-                live: true,
-              });
-            }
+            if (!signal.aborted) processTimings(list.getEntries(), collectSlowEvent);
           });
           eventObs.observe({ type: "event", buffered: false, durationThreshold: Math.min(40, state.interactionWarnMs) });
           state.perfObservers.push(eventObs);
           state.supportsEventTiming = true;
+        } catch {
+          // 浏览器不支持 Event Timing 参数时回退 rAF 计时
         }
+      }
 
-        if (supported.includes("longtask")) {
+      let longFrameInstalled = false;
+
+      if (supported.includes("long-animation-frame")) {
+        try {
+          const loafObs = new PerformanceObserver((list) => {
+            if (!signal.aborted) processTimings(list.getEntries(), collectLongFrame);
+          });
+          loafObs.observe({ type: "long-animation-frame", buffered: useBuffered });
+          state.perfObservers.push(loafObs);
+          state.longFrameMode = "loaf";
+          longFrameInstalled = true;
+        } catch {
+          // LoAF 注册失败时回退 longtask
+        }
+      }
+
+      if (!longFrameInstalled && supported.includes("longtask")) {
+        try {
           const ltObs = new PerformanceObserver((list) => {
-            if (!state.active || !hasFlag("interactions")) return;
-            for (const entry of list.getEntries()) {
-              const nearInput = performance.now() - state.lastUserInputAt < 600;
-              const threshold = nearInput ? 50 : 120;
-              if (entry.duration < threshold) continue;
-              reportIssue({
-                ruleId: "interaction.long-task",
-                category: "interaction",
-                severity: entry.duration >= 200 ? "error" : "warn",
-                message: tr(
-                  `检测到主线程长任务阻塞（${Math.round(entry.duration)} ms）`,
-                  `Main thread long task blocked UI (${Math.round(entry.duration)} ms)`,
-                ),
-                detail: nearInput ? tr("发生在用户交互后 600 ms 内", "Occurred within 600 ms of user input") : "",
-                dedupeKey: `interaction.long-task|${currentRoute()}|${nearInput ? "input" : "bg"}`,
-                live: nearInput,
-              });
-            }
+            if (!signal.aborted) processTimings(list.getEntries(), collectLongTask);
           });
           ltObs.observe({ type: "longtask" });
           state.perfObservers.push(ltObs);
+          state.longFrameMode = "longtask";
+        } catch {
+          // 浏览器不支持 longtask 参数时忽略
         }
-      } catch {
-        // 浏览器不支持特定 PerformanceObserver 参数时忽略
       }
     }
 
     document.addEventListener(
       "pointerdown",
       (e) => {
-        if (!isIgnoredNode(e.target)) state.lastUserInputAt = performance.now();
+        if (!state.active || isIgnoredNode(e.target)) return;
+        recordUserInput(performance.now());
       },
       { capture: true, signal },
     );
     document.addEventListener(
       "keydown",
       (e) => {
-        if (!isIgnoredNode(e.target)) {
-          state.lastUserInputAt = performance.now();
-          state.activitySeq += 1;
+        if (!state.active || isIgnoredNode(e.target)) return;
+        const now = performance.now();
+        recordUserInput(now);
+        state.activitySeq += 1;
+
+        if (e.repeat || e.isComposing || e.getModifierState?.("AltGraph")) return;
+        if (e.target instanceof HTMLInputElement && (e.target.type || "").toLowerCase() === "password") return;
+
+        const key = typeof e.key === "string" ? e.key : "";
+        if (!key) return;
+        const hasMod = e.metaKey || e.ctrlKey;
+        let label = "";
+        if (hasMod) {
+          const isAllowedNamed = /^(Enter|Escape|Tab|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|F([1-9]|1[0-2]))$/.test(key);
+          const isAlnum = /^[a-zA-Z0-9]$/.test(key);
+          if (isAllowedNamed || isAlnum) {
+            const mods = ["Mod"];
+            if (e.altKey) mods.push("Alt");
+            if (e.shiftKey) mods.push("Shift");
+            label = `${mods.join("+")}+${isAlnum ? key.toUpperCase() : key}`;
+          }
+        } else if (!e.altKey && (key === "Enter" || key === "Escape" || key === "Tab")) {
+          label = key;
+        }
+        if (label) {
+          pushBreadcrumb("key", `key ${label}`, now);
         }
       },
       { capture: true, signal },
@@ -1008,9 +1737,13 @@
     document.addEventListener(
       "click",
       (e) => {
-        if (!state.active || !hasFlag("interactions") || !(e.target instanceof Element) || isIgnoredNode(e.target)) return;
-        const clickStart = performance.now();
-        state.lastUserInputAt = clickStart;
+        if (!state.active || !(e.target instanceof Element) || isIgnoredNode(e.target)) return;
+        const now = performance.now();
+        const clickStart = e.timeStamp > 0 && e.timeStamp <= now ? e.timeStamp : now;
+        recordUserInput(clickStart);
+        pushBreadcrumb("click", `click ${describeBreadcrumbTarget(e.target)}`, clickStart);
+
+        if (!hasFlag("interactions")) return;
 
         const target = e.target;
         const interactive = target.closest('label, button, [role="button"], [role="tab"], .np-check, .np-switch');
@@ -1091,22 +1824,13 @@
         }
 
         if (!state.supportsEventTiming) {
+          const clickGen = state.generation;
+          const clickEl = interactive || target;
           requestAnimationFrame(() => {
-            if (!state.active) return;
-            const elapsed = performance.now() - clickStart;
-            if (elapsed >= state.interactionWarnMs) {
-              reportIssue({
-                ruleId: "interaction.slow-event",
-                category: "interaction",
-                severity: elapsed >= state.interactionWarnMs * 2.5 ? "error" : "warn",
-                message: tr(
-                  `点击响应较慢（${Math.round(elapsed)} ms，阈值 ${state.interactionWarnMs} ms）`,
-                  `Slow click response (${Math.round(elapsed)} ms, threshold ${state.interactionWarnMs} ms)`,
-                ),
-                element: interactive || target,
-                live: true,
-              });
-            }
+            if (!state.active || state.generation !== clickGen) return;
+            processTimings([{
+              name: "click", target: clickEl, startTime: clickStart, duration: performance.now() - clickStart,
+            }], collectSlowEvent);
           });
         }
 
@@ -1186,6 +1910,14 @@
     return "";
   }
 
+  function findStackErrorArg(args) {
+    for (const arg of args) {
+      if (arg instanceof Error) return arg;
+      if (isObjectLike(arg) && typeof arg.stack === "string" && arg.stack.trim()) return arg;
+    }
+    return null;
+  }
+
   function installRuntimeProbes(signal) {
     window.addEventListener(
       "error",
@@ -1205,13 +1937,28 @@
           }
           return;
         }
-        if (!hasFlag("runtime") || !event.message) return;
+        const rawMsg = event.message || (event.error instanceof Error ? event.error.message : "");
+        if (!hasFlag("runtime") || !rawMsg) return;
+        const now = performance.now();
+        const safeMsg = sanitizeUrlsInText(rawMsg);
+        const stack = formatStack(event.error);
+        if (stack.length === 0 && event.filename && !isSelfScriptUrl(event.filename)) {
+          const safeFile = formatSourceUrl(event.filename);
+          if (safeFile) {
+            stack.push(`at ${safeFile}:${event.lineno || 0}:${event.colno || 0}`);
+          }
+        }
+        const safeLoc = event.filename && !isSelfScriptUrl(event.filename)
+          ? `${formatSourceUrl(event.filename)}:${event.lineno || 0}:${event.colno || 0}`
+          : (stack[0] || "");
+        const breadcrumbs = snapshotBreadcrumbs(now);
         reportIssue({
           ruleId: "runtime.js-error",
           category: "runtime",
           severity: "error",
-          message: tr(`未捕获 JS 错误：${event.message}`, `Uncaught JS error: ${event.message}`),
-          detail: event.filename ? `${sanitizeUrl(event.filename, true)}:${event.lineno}:${event.colno}` : "",
+          message: tr(`未捕获 JS 错误：${safeMsg}`, `Uncaught JS error: ${safeMsg}`),
+          detail: safeLoc,
+          context: buildDiagnosticContext({ kind: "error", stack, breadcrumbs }),
           live: true,
         });
       },
@@ -1222,12 +1969,17 @@
       "unhandledrejection",
       (event) => {
         if (!state.active || !hasFlag("runtime")) return;
-        const text = formatConsoleArg(event.reason) || "Promise rejected";
+        const now = performance.now();
+        const text = sanitizeUrlsInText(formatConsoleArg(event.reason) || "Promise rejected");
+        const stack = formatStack(event.reason);
+        const breadcrumbs = snapshotBreadcrumbs(now);
         reportIssue({
           ruleId: "runtime.unhandled-rejection",
           category: "runtime",
           severity: "error",
           message: tr(`未处理 Promise 拒绝：${text}`, `Unhandled promise rejection: ${text}`),
+          detail: stack[0] || "",
+          context: buildDiagnosticContext({ kind: "error", stack, breadcrumbs }),
           live: true,
         });
       },
@@ -1236,17 +1988,29 @@
 
     if (typeof console.error === "function" && !state.wrappedConsoleError) {
       const orig = console.error;
-      const wrapped = (...args) => {
+      const wrapped = function npWebMonitorConsoleError(...args) {
         Reflect.apply(orig, console, args);
         if (!state.active || !hasFlag("runtime")) return;
         try {
-          const msg = args.map(formatConsoleArg).filter(Boolean).join(" ").slice(0, 180);
-          if (!msg) return;
+          const rawJoined = args.map((a) => sanitizeUrlsInText(formatConsoleArg(a))).filter(Boolean).join(" ");
+          if (!rawJoined) return;
+          const now = performance.now();
+          const msg = rawJoined.slice(0, 180);
+          const errArg = findStackErrorArg(args);
+          let stack = errArg ? formatStack(errArg) : [];
+          let stackSource = "";
+          if (stack.length === 0) {
+            stack = captureSyntheticStack();
+            if (stack.length > 0) stackSource = "callsite";
+          }
+          const breadcrumbs = snapshotBreadcrumbs(now);
           reportIssue({
             ruleId: "runtime.console-error",
             category: "runtime",
             severity: "error",
             message: tr(`console.error：${msg}`, `console.error: ${msg}`),
+            detail: stack[0] || "",
+            context: buildDiagnosticContext({ kind: "error", stack, stackSource, breadcrumbs }),
             live: true,
           });
         } catch {
@@ -1291,7 +2055,7 @@
           const parsedUrl = rawUrl !== null ? resolveUrl(rawUrl) : null;
           isSameOriginRequest = Boolean(parsedUrl && parsedUrl.origin === location.origin);
           isSelf = isSelfMonitorUrl(parsedUrl);
-          safeUrl = rawUrl !== null ? sanitizeUrl(rawUrl, true) : "(unknown)";
+          safeUrl = rawUrl !== null ? (formatSourceUrl(rawUrl) || "(unknown)") : "(unknown)";
 
           let methodKnown = true;
           const initMethodProp = inspectProperty(init, "method");
@@ -1336,27 +2100,39 @@
         }
 
         if (state.active && !isSelf) state.fetchSeq += 1;
+        const reqGen = state.generation;
+        const reqRoute = currentRoute();
         const start = performance.now();
         let response;
         try {
           response = await Reflect.apply(orig, this, arguments);
         } catch (err) {
           try {
-            const duration = performance.now() - start;
+            const now = performance.now();
+            const duration = now - start;
             const aborted = err && typeof err === "object" && err.name === "AbortError";
-            if (state.active && hasFlag("runtime") && !isSelf && !aborted) {
-              reportIssue({
-                ruleId: "runtime.fetch-error",
-                category: "runtime",
-                severity: "error",
-                message: tr(
-                  `网络请求失败：${method} ${safeUrl}`,
-                  `Network request failed: ${method} ${safeUrl}`,
-                ),
-                detail: `${err instanceof Error ? err.message : String(err)} (${Math.round(duration)} ms)`,
-                dedupeKey: `runtime.fetch-error|${currentRoute()}|${method}|${safeUrl}|net`,
-                live: true,
-              });
+            if (state.active && !isSelf && reqGen === state.generation) {
+              if (hasFlag("runtime") && !aborted) {
+                const breadcrumbs = snapshotBreadcrumbs(now);
+                const errText = sanitizeUrlsInText(err instanceof Error ? err.message : String(err));
+                reportIssue({
+                  ruleId: "runtime.fetch-error",
+                  category: "runtime",
+                  severity: "error",
+                  message: tr(
+                    `网络请求失败：${method} ${safeUrl}`,
+                    `Network request failed: ${method} ${safeUrl}`,
+                  ),
+                  detail: `${errText} (${Math.round(duration)} ms)`,
+                  route: reqRoute,
+                  dedupeKey: `runtime.fetch-error|${reqRoute}|${method}|${safeUrl}|net`,
+                  context: buildDiagnosticContext({ kind: "network", breadcrumbs }),
+                  live: true,
+                });
+              }
+              if (!aborted) {
+                pushBreadcrumb("fetch", `fetch ${method} ${safeUrl} → error (${Math.round(duration)}ms)`, now);
+              }
             }
           } catch {
             // 诊断上报错误绝不掩盖原始 fetch 异常
@@ -1365,35 +2141,46 @@
         }
 
         try {
-          const duration = performance.now() - start;
-          if (state.active && hasFlag("runtime") && !isSelf) {
-            if (response.status >= 400) {
-              reportIssue({
-                ruleId: "runtime.fetch-error",
-                category: "runtime",
-                severity: response.status >= 500 ? "error" : "warn",
-                message: tr(
-                  `接口异常 ${response.status}：${method} ${safeUrl}`,
-                  `HTTP ${response.status}: ${method} ${safeUrl}`,
-                ),
-                detail: `${Math.round(duration)} ms`,
-                dedupeKey: `runtime.fetch-error|${currentRoute()}|${method}|${safeUrl}|${response.status}`,
-                live: true,
-              });
-            } else if (duration >= state.slowRequestMs && !isExemptLongOperation(response, isSameOriginRequest, fallbackLongOp)) {
-              reportIssue({
-                ruleId: "runtime.fetch-slow",
-                category: "runtime",
-                severity: "warn",
-                message: tr(
-                  `慢接口（${Math.round(duration)} ms）：${method} ${safeUrl}`,
-                  `Slow request (${Math.round(duration)} ms): ${method} ${safeUrl}`,
-                ),
-                detail: `status=${response.status}, threshold=${state.slowRequestMs} ms`,
-                dedupeKey: `runtime.fetch-slow|${currentRoute()}|${method}|${safeUrl}`,
-                live: true,
-              });
+          const now = performance.now();
+          const duration = now - start;
+          if (state.active && !isSelf && reqGen === state.generation) {
+            if (hasFlag("runtime")) {
+              if (response.status >= 400) {
+                const breadcrumbs = snapshotBreadcrumbs(now);
+                reportIssue({
+                  ruleId: "runtime.fetch-error",
+                  category: "runtime",
+                  severity: response.status >= 500 ? "error" : "warn",
+                  message: tr(
+                    `接口异常 ${response.status}：${method} ${safeUrl}`,
+                    `HTTP ${response.status}: ${method} ${safeUrl}`,
+                  ),
+                  detail: `${Math.round(duration)} ms`,
+                  route: reqRoute,
+                  dedupeKey: `runtime.fetch-error|${reqRoute}|${method}|${safeUrl}|${response.status}`,
+                  context: buildDiagnosticContext({ kind: "network", breadcrumbs }),
+                  live: true,
+                });
+              } else if (duration >= state.slowRequestMs && !isExemptLongOperation(response, isSameOriginRequest, fallbackLongOp)) {
+                const breadcrumbs = snapshotBreadcrumbs(now);
+                reportIssue({
+                  ruleId: "runtime.fetch-slow",
+                  category: "runtime",
+                  severity: "warn",
+                  message: tr(
+                    `慢接口（${Math.round(duration)} ms）：${method} ${safeUrl}`,
+                    `Slow request (${Math.round(duration)} ms): ${method} ${safeUrl}`,
+                  ),
+                  detail: `status=${response.status}, threshold=${state.slowRequestMs} ms`,
+                  route: reqRoute,
+                  dedupeKey: `runtime.fetch-slow|${reqRoute}|${method}|${safeUrl}`,
+                  durationMs: Math.round(duration),
+                  context: buildDiagnosticContext({ kind: "network", breadcrumbs }),
+                  live: true,
+                });
+              }
             }
+            pushBreadcrumb("fetch", `fetch ${method} ${safeUrl} → ${response.status} (${Math.round(duration)}ms)`, now);
           }
         } catch {
           // 诊断上报错误绝不破坏调用方拿到的原生 Response
@@ -1547,12 +2334,7 @@
         window.setTimeout(() => { copyBtn.textContent = tr("复制报告", "Copy"); }, 1500);
       }
     });
-    const clearBtn = makeBtn(tr("清空", "Clear"), () => {
-      state.issues = [];
-      state.byKey.clear();
-      hideHighlight();
-      renderUi();
-    });
+    const clearBtn = makeBtn(tr("清空", "Clear"), () => clearDiagnostics());
     const settingsLink = document.createElement("a");
     settingsLink.className = "npwm-btn";
     settingsLink.href = "/admin/web-monitor";
@@ -1780,6 +2562,11 @@
           card.append(det);
         }
 
+        const ctxBlock = renderContextBlock(item);
+        if (ctxBlock) {
+          card.append(ctxBlock);
+        }
+
         const foot = document.createElement("div");
         foot.className = "npwm-item__foot";
         const routeSpan = document.createElement("span");
@@ -1832,6 +2619,80 @@
     return el;
   }
 
+  function appendContextSection(container, title, lines) {
+    if (!lines || lines.length === 0) return;
+    const sec = document.createElement("div");
+    sec.className = "npwm-context__section";
+    const lbl = document.createElement("div");
+    lbl.className = "npwm-context__label";
+    lbl.textContent = title;
+    sec.append(lbl);
+    for (const line of lines) {
+      const row = document.createElement("div");
+      row.className = "npwm-context__line";
+      row.textContent = line;
+      sec.append(row);
+    }
+    container.append(sec);
+  }
+
+  function formatBreakdownSummary(b) {
+    if (!b) return "";
+    const blocking = b.blockingMs === null ? "blocking=?" : `blocking=${b.blockingMs}ms`;
+    const parts = [`total=${b.totalMs}ms`, blocking, `js=${b.scriptMs}ms`];
+    if (b.forcedLayoutMs > 0) parts[2] += ` (forcedLayout=${b.forcedLayoutMs}ms)`;
+    if (b.styleLayoutMs > 0) parts.push(`layout=${b.styleLayoutMs}ms`);
+    else if (b.renderMs > 0) parts.push(`render=${b.renderMs}ms`);
+    return parts.join(" · ");
+  }
+
+  function renderContextBlock(item) {
+    const ctx = item.context;
+    if (!hasDiagnosticContent(ctx)) return null;
+
+    const details = document.createElement("details");
+    details.className = "npwm-context";
+    details.open = Boolean(item.contextOpen);
+    details.addEventListener("toggle", () => {
+      item.contextOpen = details.open;
+    });
+
+    const summary = document.createElement("summary");
+    summary.className = "npwm-context__summary";
+    summary.textContent = tr("诊断上下文", "Diagnostics");
+
+    const body = document.createElement("div");
+    body.className = "npwm-context__body";
+
+    if (ctx.breakdown) {
+      appendContextSection(body, tr("阶段耗时", "Breakdown"), [formatBreakdownSummary(ctx.breakdown)]);
+    }
+    if (Array.isArray(ctx.scripts) && ctx.scripts.length > 0) {
+      const scriptLines = ctx.scripts.map((s) => {
+        const badges = [`${s.durationMs}ms`];
+        if (s.forcedLayoutMs > 0) badges.push(`forcedLayout=${s.forcedLayoutMs}ms`);
+        if (s.isExtension) badges.push("[EXT]");
+        if (s.isSelf) badges.push("[SELF]");
+        const loc = s.url ? ` @ ${s.url}${s.charPos >= 0 ? `#char=${s.charPos}` : ""}` : "";
+        const via = s.invoker ? ` via ${s.invokerType ? `${s.invokerType}: ${s.invoker}` : s.invoker}` : "";
+        return `${badges.join(" ")} · ${s.fn}${loc}${via}`;
+      });
+      appendContextSection(body, tr("责任脚本", "Top Scripts"), scriptLines);
+    }
+    if (Array.isArray(ctx.stack) && ctx.stack.length > 0) {
+      const stackTitle = ctx.stackSource === "callsite"
+        ? tr("调用位置", "Call Site")
+        : tr("调用栈", "Stack");
+      appendContextSection(body, stackTitle, ctx.stack);
+    }
+    if (Array.isArray(ctx.breadcrumbs) && ctx.breadcrumbs.length > 0) {
+      appendContextSection(body, tr("前置轨迹", "Trail"), ctx.breadcrumbs);
+    }
+
+    details.append(summary, body);
+    return details;
+  }
+
   function exportMarkdown() {
     const items = filteredIssues({ category: "all", severity: "all", currentPageOnly: state.currentPageOnly });
     const lines = [
@@ -1840,9 +2701,38 @@
       "",
     ];
     for (const item of items) {
-      lines.push(`- **[${item.severity.toUpperCase()}] \`${item.ruleId}\`** (${item.category}, ×${item.count}): ${item.message}`);
-      if (item.selector || item.detail) {
-        lines.push(`  - Target: \`${item.selector || "-"}\` ${item.detail ? `— ${item.detail}` : ""}`);
+      lines.push(`- **[${item.severity.toUpperCase()}] \`${item.ruleId}\`** (${item.category}, ×${item.count}): ${sanitizeMarkdownText(item.message)}`);
+      if (item.selector) {
+        const det = item.detail ? ` — ${sanitizeMarkdownText(item.detail)}` : "";
+        lines.push(`  - Target: \`${sanitizeMarkdownCode(item.selector)}\`${det}`);
+      } else if (item.detail) {
+        lines.push(`  - Detail: ${sanitizeMarkdownText(item.detail)}`);
+      }
+      const ctx = item.context;
+      if (ctx) {
+        if (ctx.breakdown) {
+          lines.push(`  - Breakdown: ${formatBreakdownSummary(ctx.breakdown)}`);
+        }
+        if (Array.isArray(ctx.scripts) && ctx.scripts.length > 0) {
+          lines.push("  - Top Scripts:");
+          for (const s of ctx.scripts) {
+            const forced = s.forcedLayoutMs > 0 ? ` (forcedLayout \`${s.forcedLayoutMs} ms\`)` : "";
+            const ext = s.isExtension ? " [extension]" : "";
+            const self = s.isSelf ? " [self]" : "";
+            const loc = s.url ? ` @ \`${sanitizeMarkdownCode(s.url)}${s.charPos >= 0 ? `#char=${s.charPos}` : ""}\`` : "";
+            const via = s.invoker ? ` via \`${sanitizeMarkdownCode(s.invokerType ? `${s.invokerType}: ${s.invoker}` : s.invoker)}\`` : "";
+            lines.push(`    - \`${s.durationMs} ms\`${forced}${ext}${self} \`${sanitizeMarkdownCode(s.fn)}\`${loc}${via}`);
+          }
+        }
+        if (Array.isArray(ctx.stack) && ctx.stack.length > 0) {
+          lines.push(`  - ${ctx.stackSource === "callsite" ? "Call Site" : "Stack"}:`);
+          for (const frame of ctx.stack) {
+            lines.push(`    - \`${sanitizeMarkdownCode(frame)}\``);
+          }
+        }
+        if (Array.isArray(ctx.breadcrumbs) && ctx.breadcrumbs.length > 0) {
+          lines.push(`  - Trail: ${ctx.breadcrumbs.map((b) => `\`${sanitizeMarkdownCode(b)}\``).join(" → ")}`);
+        }
       }
     }
     return lines.join("\n");
@@ -1850,21 +2740,72 @@
 
   // ──────────────────────── 5. 启停生命周期与 Blazor 增强导航同步 ────────────────────────
 
+  function clearDiagnostics(skipRender = false) {
+    const now = performance.now();
+    state.generation += 1;
+    state.epochMinStartTime = now;
+    state.issues = [];
+    state.byKey.clear();
+    if (state.toastTimer) {
+      clearTimeout(state.toastTimer);
+      state.toastTimer = 0;
+    }
+    if (state.ui) state.ui.toast.hidden = true;
+    for (const id of state.pendingDeadTimers) clearTimeout(id);
+    state.pendingDeadTimers.clear();
+    clearBreadcrumbs();
+    const route = currentRoute();
+    state.lastRecordedRoute = route;
+    state.routeHistory = [{ startTime: now, route }];
+    hideHighlight();
+    if (!skipRender && state.active) {
+      renderUi();
+    }
+  }
+
+  function recordDialogBreadcrumb(dialog, isOpen) {
+    if (!(dialog instanceof HTMLDialogElement) || isIgnoredNode(dialog)) return;
+    const prev = state.dialogOpenState.get(dialog);
+    if (prev === isOpen) return;
+    state.dialogOpenState.set(dialog, isOpen);
+    pushBreadcrumb("dialog", `dialog ${isOpen ? "open" : "close"} ${describeBreadcrumbTarget(dialog)}`);
+  }
+
+  function isMonitorOnlyChildMutation(rec) {
+    if (rec.type !== "childList") return false;
+    if (rec.addedNodes.length === 0 && rec.removedNodes.length === 0) return false;
+    for (const n of rec.addedNodes) {
+      if (!isIgnoredNode(n)) return false;
+    }
+    for (const n of rec.removedNodes) {
+      if (!isIgnoredNode(n)) return false;
+    }
+    return true;
+  }
+
   function activate() {
     if (state.active || state.disposed) return;
     state.active = true;
+    state.activatedAt = performance.now();
+    state.epochMinStartTime = state.hasActivatedOnce ? state.activatedAt : 0;
+    state.lastRecordedRoute = currentRoute();
+    state.routeHistory = [{ startTime: state.epochMinStartTime, route: state.lastRecordedRoute }];
     const ac = new AbortController();
     state.activeAbort = ac;
 
     installRuntimeProbes(ac.signal);
     installInteractionProbes(ac.signal);
+    state.hasActivatedOnce = true;
 
     document.addEventListener(
       "close",
       (e) => {
-        if (e.target instanceof HTMLDialogElement && state.ui && e.target.contains(state.ui.root) && document.body) {
-          document.body.append(state.ui.root);
-          promoteTopLayer();
+        if (e.target instanceof HTMLDialogElement) {
+          recordDialogBreadcrumb(e.target, false);
+          if (state.ui && e.target.contains(state.ui.root) && document.body) {
+            document.body.append(state.ui.root);
+            promoteTopLayer();
+          }
         }
       },
       { capture: true, signal: ac.signal },
@@ -1886,22 +2827,34 @@
       const observer = new MutationObserver((records) => {
         if (!state.active) return;
         let hasAppMutation = false;
+        let appRecordCount = 0;
         let dialogChanged = false;
         for (const rec of records) {
-          if (isIgnoredNode(rec.target)) continue;
+          if (isIgnoredNode(rec.target) || isMonitorOnlyChildMutation(rec)) continue;
           hasAppMutation = true;
+          appRecordCount += 1;
           if (rec.type === "attributes" && rec.attributeName === "open" && rec.target instanceof HTMLDialogElement) {
             dialogChanged = true;
+            recordDialogBreadcrumb(rec.target, rec.target.open);
           }
           for (const added of rec.addedNodes) {
-            if (added instanceof HTMLDialogElement) dialogChanged = true;
+            if (added instanceof HTMLDialogElement) {
+              dialogChanged = true;
+              if (added.open) recordDialogBreadcrumb(added, true);
+            }
           }
           for (const removed of rec.removedNodes) {
-            if (removed instanceof HTMLDialogElement) dialogChanged = true;
+            if (removed instanceof HTMLDialogElement) {
+              dialogChanged = true;
+              if (state.dialogOpenState.get(removed) === true) recordDialogBreadcrumb(removed, false);
+            }
           }
         }
         if (!hasAppMutation) return;
         state.mutationSeq += 1;
+        if (appRecordCount >= 50) {
+          pushBreadcrumb("dom", `dom-burst (${appRecordCount} mutations)`);
+        }
         if (dialogChanged) {
           syncOverlayHost();
           scheduleScan(80);
@@ -1932,9 +2885,15 @@
     }
   }
 
-  function deactivate() {
-    if (!state.active) return;
+  function deactivate(clearExistingIssues = false) {
+    if (!state.active) {
+      if (clearExistingIssues) clearDiagnostics(true);
+      return;
+    }
     state.active = false;
+    state.generation += 1;
+    state.longFrameMode = "none";
+    state.supportsEventTiming = false;
 
     if (state.scanTimer) {
       clearTimeout(state.scanTimer);
@@ -1958,7 +2917,11 @@
     }
     state.perfObservers = [];
 
+    clearBreadcrumbs();
     restoreGlobalWrappers();
+    if (clearExistingIssues) {
+      clearDiagnostics(true);
+    }
 
     if (state.ui) {
       try {
@@ -1974,12 +2937,20 @@
     if (state.disposed) return;
     const hasMarker = readConfigFromDom();
     if (!hasMarker) {
-      deactivate();
+      deactivate(true);
       return;
     }
     if (!state.active) {
       activate();
     } else {
+      const nextRoute = currentRoute();
+      if (nextRoute !== state.lastRecordedRoute) {
+        const now = performance.now();
+        state.lastRecordedRoute = nextRoute;
+        state.recentInputs = [];
+        recordRouteEpoch(nextRoute, now);
+        pushBreadcrumb("nav", `nav ${nextRoute}`, now);
+      }
       syncOverlayHost();
       renderUi();
       scheduleScan(120);
@@ -1991,7 +2962,7 @@
   function dispose() {
     if (state.disposed) return;
     state.disposed = true;
-    deactivate();
+    deactivate(true);
     state.navAbort?.abort();
     state.navAbort = null;
     try {
@@ -2005,7 +2976,7 @@
   // ──────────────────────── 6. 公开 API（供 DevTools、设置页与 Playwright 读取） ────────────────────────
 
   function toPlainIssue(item) {
-    return {
+    const plain = {
       ruleId: item.ruleId,
       category: item.category,
       severity: item.severity,
@@ -2017,6 +2988,11 @@
       firstAt: item.firstAt,
       lastAt: item.lastAt,
     };
+    const ctx = cloneContext(item.context);
+    if (ctx) {
+      plain.context = ctx;
+    }
+    return plain;
   }
 
   const api = {
@@ -2024,12 +3000,22 @@
     moduleUrl: MODULE_URL,
     get active() { return state.active; },
     get mode() { return state.mode; },
+    get capabilities() {
+      return {
+        loaf: state.longFrameMode === "loaf",
+        longFrame: state.longFrameMode,
+        eventTiming: state.supportsEventTiming,
+      };
+    },
     getIssues(filter = {}) {
       return filteredIssues({
         category: filter.category ?? "all",
         severity: filter.severity ?? "all",
         currentPageOnly: filter.currentPageOnly ?? true,
       }).map(toPlainIssue);
+    },
+    getBreadcrumbs() {
+      return readAllBreadcrumbs();
     },
     getSummary(currentPageOnly = true) {
       return getSummary(currentPageOnly);
@@ -2039,10 +3025,7 @@
       return getSummary(true);
     },
     clear() {
-      state.issues = [];
-      state.byKey.clear();
-      hideHighlight();
-      renderUi();
+      clearDiagnostics();
     },
     open() {
       if (!state.active) return;

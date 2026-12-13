@@ -29623,3 +29623,37 @@ msgstr "Cannot claim plugin source"
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs
 msgid "Admin.ThePluginSourceNameIsRequired"
 msgstr "The plugin source name is required."
+
+#: src/NetPress.Admin/Services/UserListService.cs
+msgid "UserList.Uid"
+msgstr "UID"
+
+#: src/NetPress.Admin/Services/UserListService.cs
+msgid "UserList.RegisteredAt"
+msgstr "Registered"
+
+#: src/NetPress.Admin/Services/UserListService.cs
+msgid "UserList.FilterFailed"
+msgstr "The filter failed to execute. Clear the filter and try again."
+
+#: src/NetPress.Admin/Services/UserListService.cs
+msgid "UserList.SortFailed"
+msgstr "The sort failed to execute. Clear the sort and try again."
+
+#: src/NetPress.Admin/Services/UserListService.cs
+msgid "UserList.ClearSort"
+msgstr "Clear sort"
+
+#: src/NetPress.Admin/Components/Pages/UserList.razor
+msgid "UserList.PluginDataUnavailable"
+msgstr "Some extension column data is temporarily unavailable."
+
+#: src/NetPress.Admin/Services/UserListService.cs
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor
+msgid "UserList.LastLoginAt"
+msgstr "Last login"
+
+#: src/NetPress.Admin/Services/UserListService.cs
+#: src/NetPress.Admin/Components/Pages/UserEdit.razor
+msgid "UserList.LastLoginIp"
+msgstr "Last login IP"

@@ -70,6 +70,9 @@ public sealed record UserEditModel
     /// <summary>能重置这个用户的密码（<c>users:edit</c> 且不是自己）。</summary>
     public bool CanResetPassword { get; init; }
 
+    /// <summary>是否允许查看最后登录 IP（需 <c>site:diagnostics</c> 能力）。</summary>
+    public bool CanViewLoginIp { get; init; }
+
     /// <summary>全部角色（核心的在前）。</summary>
     public IReadOnlyList<Role> Roles { get; init; } = [];
 
@@ -478,8 +481,12 @@ public sealed class UserEditService(
         var canPromote = await capabilities.HasAsync(principal, Capabilities.UsersPromote, cancellationToken);
         var canEdit = await capabilities.HasAsync(principal, Capabilities.UsersEdit, cancellationToken);
         var canDelete = await capabilities.HasAsync(principal, Capabilities.UsersDelete, cancellationToken);
+        var canViewLoginIp = await capabilities.HasAsync(principal, Capabilities.SiteDiagnostics, cancellationToken);
         var canResetPassword = canEdit && !isSelf && existing is not null
             && !await UserSecurityPolicy.RequiresPromoteForCredentialChangeAsync(principal, existing, users, capabilities, cancellationToken);
+        var visibleExisting = existing is not null && !canViewLoginIp && existing.LastLoginIp is not null
+            ? existing with { LastLoginIp = null }
+            : existing;
 
         (string?, string)? avatar = null;
         if (input.AvatarMediaId is { } mediaId && await media.GetAsync(mediaId, cancellationToken) is { } item)
@@ -492,16 +499,17 @@ public sealed class UserEditService(
         var cut = sample.IndexOf(SlugPlaceholder, StringComparison.Ordinal);
         return new UserEditModel
         {
-            Existing = existing,
+            Existing = visibleExisting,
             Input = input,
             IsSelf = isSelf,
             CanEditRoles = canPromote && !isSelf,
-            CanDelete = canDelete && !isSelf && existing is not null,
+            CanDelete = canDelete && !isSelf && visibleExisting is not null,
             CanResetPassword = canResetPassword,
+            CanViewLoginIp = canViewLoginIp,
             Roles = await roles.AllAsync(cancellationToken),
             Avatar = avatar,
             DefaultRole = (await GeneralAsync(cancellationToken)).DefaultRole,
-            AuthorUrl = existing is null ? null : baseUrl + permalinks.AuthorArchiveFor(existing.Slug),
+            AuthorUrl = visibleExisting is null ? null : baseUrl + permalinks.AuthorArchiveFor(visibleExisting.Slug),
             SlugPrefix = baseUrl + (cut >= 0 ? sample[..cut] : sample),
             Errors = errors,
             FieldErrors = fieldErrors,

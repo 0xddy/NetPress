@@ -13,13 +13,39 @@
 .pg-list .np-bulk select { min-width: 118px; }
 .pg-list .np-toolbar .np-select { max-width: 200px; background-position: right 8px top 55%; }
 .pg-list .np-toolbar > .np-select { min-width: 124px; }
+.pg-list__more-filters-btn { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+.pg-list__more-filters-btn.is-active { border-color: var(--npa-accent); color: var(--npa-accent); }
+.pg-list:has(#np-more-filters:popover-open) .pg-list__more-filters-btn svg { transform: rotate(180deg); }
+.pg-list__filter-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--npa-r-full);
+  background: var(--npa-accent);
+  color: var(--npa-on-accent);
+  font-size: var(--npa-fs-xs);
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pg-list__filter-popover { width: min(480px, calc(100vw - 24px)); }
+.pg-list__filter-popover--single { width: min(320px, calc(100vw - 24px)); }
+.pg-list__filter-popover:popover-open { display: flex; }
+.pg-list__filter-title { font-size: var(--npa-fs-md); font-weight: var(--npa-fw-semibold); color: var(--npa-text-heading); }
+.pg-list__filter-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pg-list__filter-popover--single .pg-list__filter-fields { grid-template-columns: minmax(0, 1fr); }
+.pg-list__filter-fields .np-select { max-width: none; }
+@media (max-width: 600px) {
+  .pg-list__filter-fields { grid-template-columns: minmax(0, 1fr); }
+}
 @media (min-width: 783px) {
   /* 有扩展列时按内容分配余宽，标题保留一部分表格宽度。 */
   .pg-list__table:has(> thead .pg-list__col-extension:not([hidden])) { table-layout: auto; }
-  .pg-list__table:has(> thead .pg-list__col-extension:not([hidden])) .pg-list__col-title { width: 25%; }
+  .pg-list__table:not(.pg-users__table):has(> thead .pg-list__col-extension:not([hidden])) .pg-list__col-title { width: 25%; }
   .pg-list__table:has(> thead .pg-list__col-extension:not([hidden])) :is(.pg-list__col-author, .pg-list__col-tax, .pg-list__col-date) { width: auto; }
   .pg-list__table :is(th.pg-list__col-extension, .pg-list__col-extension > .np-th-sort) { white-space: normal; word-break: keep-all; }
-  .pg-list__table th.pg-list__col-extension.np-col-num > .np-th-sort { justify-content: flex-end; text-align: right; }
+  .pg-list__table th.np-col-num > .np-th-sort { justify-content: flex-end; text-align: right; }
+  .pg-list__table th.np-col-center > .np-th-sort { justify-content: center; text-align: center; }
   .pg-list { margin-top: calc(1px - var(--npa-sp-2)); }
   .pg-list .np-list-head + .np-toolbar { margin-top: 0; margin-bottom: 5px; }
   .pg-list .np-list-head + .np-toolbar:has(.np-pager:not(.np-pager--one)) { margin-bottom: 9px; }
@@ -54,10 +80,37 @@
   .pg-list__row-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 }
 
-/* ── 用户（users.php：角色 15%；用户名列 32 方头像左浮） ── */
+/* ── 用户（users.php：自动列宽分配、桌面端短列紧凑、移动端零横向溢出） ── */
 .pg-users__table { min-width: 640px; }
-.pg-users__col-role { width: 15%; }
 .pg-users__avatar { float: left; width: 32px; height: 32px; margin: 1px 10px 0 0; }
+.pg-users__cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pg-users__cell-main { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.pg-users__cell-secondary { font-size: var(--npa-fs-sm); color: var(--npa-text-3); min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.pg-users__col-id, .pg-users__col-registered, .pg-users__col-last-login, .pg-users__col-last-login-ip, .pg-user__ip, .pg-user__time { font-variant-numeric: tabular-nums; }
+.pg-users__ip, .pg-user__ip { font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); overflow-wrap: anywhere; }
+@media (min-width: 783px) {
+  .pg-users__table { table-layout: auto; }
+  .pg-users__table td.np-col-num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pg-users__table td.np-col-num .pg-users__cell { align-items: flex-end; text-align: right; }
+  .pg-users__table td.np-col-num .pg-users__cell-main { justify-content: flex-end; white-space: nowrap; }
+  .pg-users__table td.np-col-center { text-align: center; }
+  .pg-users__table td.np-col-center .pg-users__cell { align-items: center; text-align: center; }
+  .pg-users__table td.np-col-center .pg-users__cell-main { justify-content: center; }
+  .pg-users__col-username { width: 18%; min-width: 170px; overflow-wrap: anywhere; }
+  .pg-users__table:has(> thead .pg-list__col-extension:not([hidden])) .pg-users__col-username { width: 16%; min-width: 170px; }
+  .pg-users__col-id { width: 72px; min-width: 68px; white-space: nowrap; }
+  .pg-users__col-role { width: 1%; }
+  .pg-users__role-item { white-space: nowrap; }
+  :is(.pg-users__col-registered, .pg-users__col-last-login, .pg-users__col-last-login-ip) { width: 1%; white-space: nowrap; }
+  .pg-users__col-last-login-ip .pg-users__ip { display: inline-block; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+  .pg-users__table :is(th.np-col-num, td.np-col-num) { width: 1%; }
+  .pg-users__table :is(th.np-col-num, th.np-col-num > .np-th-sort) { white-space: nowrap; }
+  .pg-users__table td:is(.pg-users__col-display-name, .pg-users__col-email) { overflow-wrap: anywhere; }
+}
+@media (783px <= width <= 1100px) {
+  .pg-users__table :is(th:not(.np-th-sortable, .np-col-check), td:not(.np-col-check, [colspan]), .np-th-sort) { padding-inline: var(--npa-sp-1); }
+  .pg-users__table .pg-users__col-username { min-width: 144px; }
+}
 /* 「将角色变更为…」+「更改」（users.php 的 .alignleft.actions）：与批量操作那组隔开 17（工具条间距 6 + 11），组内 6 */
 .pg-users__role-change { display: inline-flex; align-items: center; gap: 6px; margin-left: 11px; }
 .pg-users__role-change .np-select { width: auto; }
@@ -66,11 +119,16 @@
   .pg-users .np-search-box { width: 100%; flex-wrap: wrap; margin-inline: 0; }
   .pg-users .np-search-box > .np-input { width: 100%; margin-inline: 0; }
   .pg-users .np-bulk { flex-wrap: wrap; row-gap: 8px; min-width: 0; padding-right: 0; }
+  .pg-users__toolbar-top .np-toolbar__main { flex-wrap: wrap; gap: 6px; }
   .pg-users__role-change { flex-basis: 100%; min-width: 0; margin-left: 0; }
   .pg-users__role-change > .np-select { flex: 0 1 auto; min-width: 0; }
   /* 窄屏在列表下操作。脚本关闭时保留上方带 name 的原生提交控件。 */
   .np-js .pg-users__toolbar-top :is(.np-bulk, .np-pager--one) { display: none; }
   .pg-users__table { min-width: 0; }
+  .pg-users__table tbody td[data-np-col]:is(.np-col-num, .np-col-center) { text-align: left; }
+  .pg-users__table tbody td:is(.pg-users__col-display-name, .pg-users__col-email, .pg-users__col-role, .pg-users__col-last-login, .pg-users__col-last-login-ip) { overflow-wrap: anywhere; }
+  .pg-users__table tbody td:is(.pg-users__col-last-login, .pg-users__col-last-login-ip):not([hidden]) { display: grid; grid-template-columns: minmax(0, 30%) minmax(0, 1fr); column-gap: 5%; padding-inline-start: 10px; }
+  .pg-users__table tbody td:is(.pg-users__col-last-login, .pg-users__col-last-login-ip)::before { position: static; width: auto; overflow-wrap: anywhere; }
   .pg-users__table .np-row-actions { visibility: visible; }
 }
 /* 删除确认页（users.php?action=delete）：段落、归属下拉、「确认删除」 */
@@ -165,15 +223,19 @@
 /* .col-wrap h2：上下 12、1.1em 粗体；行高沿用正文的 18.2px（WordPress body 的 1.4em 是绝对值继承下来的） */
 .pg-terms__title { margin: 12px 0; font-size: 1.1em; line-height: 18.2px; font-weight: var(--npa-fw-semibold); color: var(--npa-text-heading); }
 /* .form-wrap .form-field：上下 1em；输入框 95% 宽、左右 1（forms.css 的 input / select）；说明 13px 次要色、上 2 下 5（下 5 与 1em 折叠，这里 flex 里不折叠，直接不要） */
-.pg-terms__form > .np-field { margin: 1em 0; gap: 0; }
-.pg-terms__form > .np-field > .np-label { padding: 2px 0; }
-.pg-terms__form > .np-field > .np-input, .pg-terms__form > .np-field > .np-textarea { width: 95%; }
-.pg-terms__form > .np-field > .np-input, .pg-terms__form > .np-field > .np-select { margin: 0 1px; }
-.pg-terms__form > .np-field > .np-select { width: auto; max-width: 95%; align-self: flex-start; }
-.pg-terms__form > .np-field > .np-help { max-width: 95%; margin: 2px 0 0; }
+.pg-terms__form > :is(.np-field, .np-fields) { margin: 1em 0; }
+.pg-terms__form > .np-fields { gap: 1em; }
+.pg-terms__form .np-field { gap: 0; }
+.pg-terms__form .np-field > .np-label { padding: 2px 0; }
+.pg-terms__form .np-field > :is(.np-input, .np-textarea, .np-select) { width: 95%; }
+.pg-terms__form .np-field > :is(.np-input, .np-select) { margin: 0 1px; }
+.pg-terms__form:has(> .np-fields) .np-textarea { margin-inline: 1px; }
+.pg-terms__form .np-field > .np-select { max-width: 95%; }
+.pg-terms__form > .np-field > .np-select { width: auto; align-self: flex-start; }
+.pg-terms__form .np-field > .np-help { max-width: 95%; margin: 2px 0 0; }
 /* 文本框在 WordPress 里是行内块，下面留着一截字的下沿（约 4px）才到说明 */
 .pg-terms__form .np-textarea { min-height: 118px; }
-.pg-terms__form > .np-field > .np-textarea { margin-bottom: 4px; }
+.pg-terms__form .np-field > .np-textarea:has(+ .np-help) { margin-bottom: 4px; }
 /* .col-wrap p.submit：上 -10 与字段的 1em 折叠成 3，再加上内边距 10 —— 这里字段的 1em 不折叠，直接从说明下面 13 开始 */
 .pg-terms__submit { margin: 0; padding: 0 0 10px; }
 .pg-terms__errors { margin: 0 0 var(--npa-sp-3); }

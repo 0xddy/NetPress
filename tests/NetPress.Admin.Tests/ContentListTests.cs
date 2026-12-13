@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -217,6 +219,306 @@ public sealed partial class ContentListTests
         Assert.Contains("table-view-list", (await site.GetAsync("/admin/posts", site.Admin, Ct)).Body, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task 内容列表缺省隐藏列与显示选项快速编辑联动()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin), typeof(DefaultHiddenListPlugin)], Ct);
+        var adminId = site.Admin.GetUserId()!.Value;
+        long postId;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            postId = await Save(contents, new ContentDraft("post") { Title = "初版标题", Status = ContentStatus.Published, AuthorId = adminId });
+        }
+
+        static void AssertCheckbox(string html, string id, bool expectedChecked)
+        {
+            var match = Regex.Match(html, $@"<input\b[^>]*name=""show""[^>]*value=""{Regex.Escape(id)}""[^>]*>");
+            Assert.True(match.Success, $"未找到显示选项复选框：{id}");
+            Assert.Equal(expectedChecked, Regex.IsMatch(match.Value, @"\bchecked\b"));
+        }
+
+        static void AssertColumnHidden(string html, string id, bool expectedHidden, int expectedMinMatches = 1)
+        {
+            var matches = Regex.Matches(html, $@"<(?:a|th|td)\b[^>]*data-np-col=""{Regex.Escape(id)}""[^>]*>");
+            Assert.True(matches.Count >= expectedMinMatches, $"列 {id} 匹配元素数量不足：实际 {matches.Count}");
+            foreach (Match match in matches)
+            {
+                Assert.Equal(expectedHidden, Regex.IsMatch(match.Value, @"\bhidden(?:\s*=|\s|>|/)"));
+            }
+        }
+
+        string[] allColumns = ["author", PostsPlugin.CategoryTaxonomy, PostsPlugin.TagTaxonomy, "summary", "metric", "date"];
+        string[] defaultHiddenColumns = ["author", PostsPlugin.TagTaxonomy, "metric"];
+        string[] defaultVisibleColumns = [PostsPlugin.CategoryTaxonomy, "summary", "date"];
+
+        // —— 步骤 1：首次访问 /admin/posts（无显示选项 Cookie）按 DefaultHiddenColumns 默认不勾选并输出 hidden ——
+        var initial = await site.GetAsync("/admin/posts", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, initial.StatusCode);
+        Assert.DoesNotContain("name=\"show\" value=\"comments\"", initial.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-col=\"comments\"", initial.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"show\" value=\"secret\"", initial.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-col=\"secret\"", initial.Body, StringComparison.Ordinal);
+        foreach (var id in defaultHiddenColumns)
+        {
+            AssertCheckbox(initial.Body, id, expectedChecked: false);
+            AssertColumnHidden(initial.Body, id, expectedHidden: true, expectedMinMatches: id == "metric" ? 4 : 3);
+        }
+
+        foreach (var id in defaultVisibleColumns)
+        {
+            AssertCheckbox(initial.Body, id, expectedChecked: true);
+            AssertColumnHidden(initial.Body, id, expectedHidden: false, expectedMinMatches: 3);
+        }
+
+        Assert.Contains("colspan=\"5\" data-np-colspan", initial.Body, StringComparison.Ordinal);
+        var emptyDrafts = await site.GetAsync("/admin/posts?status=draft", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, emptyDrafts.StatusCode);
+        Assert.Contains("<td colspan=\"5\">", emptyDrafts.Body, StringComparison.Ordinal);
+
+        var (token, csrfCookie) = await CsrfAsync(site, site.Admin);
+        var csrfHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = csrfCookie };
+
+        // —— 步骤 2：未保存显示选项 Cookie 时快速编辑保存，返回的局部行仍沿用缺省隐藏集合 ——
+        var version1 = (await GetAsync(site, postId)).Version;
+        var inlineInitial = await site.FormAsync(
+            Endpoints.ContentEditEndpoints.InlinePath,
+            Fields(
+                ("type", "post"),
+                ("id", postId.ToString(CultureInfo.InvariantCulture)),
+                ("version", version1.ToString(CultureInfo.InvariantCulture)),
+                ("title", "快速编辑一次"),
+                ("returnUrl", "/admin/posts"),
+                ("__RequestVerificationToken", token)),
+            site.Admin,
+            csrfHeaders,
+            Ct);
+        Assert.Equal(StatusCodes.Status200OK, inlineInitial.StatusCode);
+        using (var doc = JsonDocument.Parse(inlineInitial.Body))
+        {
+            Assert.True(doc.RootElement.TryGetProperty("row", out var rowElement), inlineInitial.Body);
+            var rowHtml = rowElement.GetString()!;
+            Assert.Contains("快速编辑一次", rowHtml, StringComparison.Ordinal);
+            foreach (var id in defaultHiddenColumns)
+            {
+                AssertColumnHidden(rowHtml, id, expectedHidden: true);
+            }
+
+            foreach (var id in defaultVisibleColumns)
+            {
+                AssertColumnHidden(rowHtml, id, expectedHidden: false);
+            }
+        }
+
+        // —— 步骤 3：保存显示选项勾选全部 6 列后，列表页与快速编辑局部行均展开全部列 ——
+        var saveAllFields = new List<KeyValuePair<string, string>>
+        {
+            new("list", "content.post"),
+            new("ajax", "1"),
+            new("returnUrl", "/admin/posts"),
+            new("__RequestVerificationToken", token),
+        };
+        foreach (var id in allColumns)
+        {
+            saveAllFields.Add(new("columns", id));
+            saveAllFields.Add(new("show", id));
+        }
+
+        var saveAll = await site.FormAsync(Endpoints.ScreenOptionsEndpoints.Path, saveAllFields, site.Admin, csrfHeaders, Ct);
+        Assert.Equal(StatusCodes.Status204NoContent, saveAll.StatusCode);
+        var allShownCookie = saveAll.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_screen_content_post=", StringComparison.Ordinal));
+        var allShownHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = $"{csrfCookie}; {allShownCookie}" };
+
+        var reopenedAll = await site.GetAsync("/admin/posts", site.Admin, allShownHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, reopenedAll.StatusCode);
+        foreach (var id in allColumns)
+        {
+            AssertCheckbox(reopenedAll.Body, id, expectedChecked: true);
+            AssertColumnHidden(reopenedAll.Body, id, expectedHidden: false, expectedMinMatches: id == "metric" ? 4 : 3);
+        }
+
+        Assert.Contains("colspan=\"8\" data-np-colspan", reopenedAll.Body, StringComparison.Ordinal);
+
+        var version2 = (await GetAsync(site, postId)).Version;
+        var inlineSaved = await site.FormAsync(
+            Endpoints.ContentEditEndpoints.InlinePath,
+            Fields(
+                ("type", "post"),
+                ("id", postId.ToString(CultureInfo.InvariantCulture)),
+                ("version", version2.ToString(CultureInfo.InvariantCulture)),
+                ("title", "快速编辑二次"),
+                ("returnUrl", "/admin/posts"),
+                ("__RequestVerificationToken", token)),
+            site.Admin,
+            allShownHeaders,
+            Ct);
+        Assert.Equal(StatusCodes.Status200OK, inlineSaved.StatusCode);
+        using (var doc = JsonDocument.Parse(inlineSaved.Body))
+        {
+            Assert.True(doc.RootElement.TryGetProperty("row", out var rowElement), inlineSaved.Body);
+            var rowHtml = rowElement.GetString()!;
+            Assert.Contains("快速编辑二次", rowHtml, StringComparison.Ordinal);
+            foreach (var id in allColumns)
+            {
+                AssertColumnHidden(rowHtml, id, expectedHidden: false);
+            }
+        }
+
+        // —— 步骤 4：再次保存显示选项仅隐藏 category，用户显式设置优先于 DefaultHiddenColumns ——
+        var saveCustomFields = new List<KeyValuePair<string, string>>
+        {
+            new("list", "content.post"),
+            new("ajax", "1"),
+            new("returnUrl", "/admin/posts"),
+            new("__RequestVerificationToken", token),
+        };
+        foreach (var id in allColumns)
+        {
+            saveCustomFields.Add(new("columns", id));
+            if (id != PostsPlugin.CategoryTaxonomy)
+            {
+                saveCustomFields.Add(new("show", id));
+            }
+        }
+
+        var saveCustom = await site.FormAsync(Endpoints.ScreenOptionsEndpoints.Path, saveCustomFields, site.Admin, allShownHeaders, Ct);
+        Assert.Equal(StatusCodes.Status204NoContent, saveCustom.StatusCode);
+        var customCookie = saveCustom.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_screen_content_post=", StringComparison.Ordinal));
+        var customHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = $"{csrfCookie}; {customCookie}" };
+
+        var reopenedCustom = await site.GetAsync("/admin/posts", site.Admin, customHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, reopenedCustom.StatusCode);
+        AssertCheckbox(reopenedCustom.Body, PostsPlugin.CategoryTaxonomy, expectedChecked: false);
+        AssertColumnHidden(reopenedCustom.Body, PostsPlugin.CategoryTaxonomy, expectedHidden: true, expectedMinMatches: 3);
+        foreach (var id in defaultHiddenColumns)
+        {
+            AssertCheckbox(reopenedCustom.Body, id, expectedChecked: true);
+            AssertColumnHidden(reopenedCustom.Body, id, expectedHidden: false, expectedMinMatches: id == "metric" ? 4 : 3);
+        }
+
+        Assert.Contains("colspan=\"7\" data-np-colspan", reopenedCustom.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 内容列表筛选克制与更多筛选浮层分级()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(FilterPopoverListPlugin)], Ct);
+        var adminId = site.Admin.GetUserId()!.Value;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var terms = scope.ServiceProvider.GetRequiredService<ITermStore>();
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var gear = (await terms.SaveAsync(new TermDraft(PostsPlugin.CategoryTaxonomy) { Name = "装备", Slug = "gear" }, Ct)).Term!;
+            var whisper = (await terms.SaveAsync(new TermDraft(PostsPlugin.TagTaxonomy) { Name = "轻语", Slug = "whisper" }, Ct)).Term!;
+            var calm = (await terms.SaveAsync(new TermDraft("mood") { Name = "舒缓", Slug = "calm" }, Ct)).Term!;
+            var internalTerm = (await terms.SaveAsync(new TermDraft("internal-group") { Name = "内部", Slug = "internal" }, Ct)).Term!;
+            var jp = (await terms.SaveAsync(new TermDraft("tb-region") { Name = "日本", Slug = "jp" }, Ct)).Term!;
+            var dlsite = (await terms.SaveAsync(new TermDraft("tb-platform") { Name = "DLsite", Slug = "dlsite" }, Ct)).Term!;
+
+            await Save(contents, new ContentDraft("post")
+            {
+                Title = "目标作品",
+                Status = ContentStatus.Published,
+                AuthorId = adminId,
+                Sticky = true,
+                Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
+                {
+                    [PostsPlugin.CategoryTaxonomy] = [gear.Id],
+                    [PostsPlugin.TagTaxonomy] = [whisper.Id],
+                    ["mood"] = [calm.Id],
+                    ["internal-group"] = [internalTerm.Id],
+                    ["tb-region"] = [jp.Id],
+                    ["tb-platform"] = [dlsite.Id],
+                },
+            });
+
+            await Save(contents, new ContentDraft("post")
+            {
+                Title = "无关作品",
+                Status = ContentStatus.Published,
+                AuthorId = adminId,
+                Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
+                {
+                    [PostsPlugin.CategoryTaxonomy] = [gear.Id],
+                    ["tb-region"] = [jp.Id],
+                },
+            });
+        }
+
+        // —— 步骤 1：扁平标签、FilterInList(false) 与 HideFilter 默认不渲染下拉；FilterInList(true) 可用；主行仅外露 2 个主筛 + 更多筛选按钮 ——
+        var initial = await site.GetAsync("/admin/posts", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, initial.StatusCode);
+        Assert.DoesNotContain("id=\"np-filter-tag\"", initial.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-filter-internal-group\"", initial.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(">隐藏组<", initial.Body, StringComparison.Ordinal);
+
+        var popoverStart = initial.Body.IndexOf("id=\"np-more-filters\"", StringComparison.Ordinal);
+        var tableStart = initial.Body.IndexOf("class=\"np-table-wrap\"", StringComparison.Ordinal);
+        Assert.True(popoverStart > 0 && tableStart > popoverStart);
+        var toolbarHtml = initial.Body[..popoverStart];
+        var popoverHtml = initial.Body[popoverStart..tableStart];
+
+        Assert.Contains("id=\"np-filter-category\"", toolbarHtml, StringComparison.Ordinal);
+        Assert.Contains(">作品筛选</option>", toolbarHtml, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-more-filters-btn\"", toolbarHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-filter-author\"", toolbarHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-filter-tb-region\"", toolbarHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-filter-mood\"", toolbarHtml, StringComparison.Ordinal);
+
+        foreach (var overflowId in new[] { "np-filter-tb-region", "np-filter-tb-platform", "np-filter-mood", "np-filter-author" })
+        {
+            Assert.Contains($"id=\"{overflowId}\"", popoverHtml, StringComparison.Ordinal);
+        }
+
+        Assert.Contains(">SEO 评分</label>", popoverHtml, StringComparison.Ordinal);
+        Assert.Contains(">可读性评分</label>", popoverHtml, StringComparison.Ordinal);
+
+        // —— 步骤 2：URL 组合筛选（含无下拉的 tag + 主行 + 浮层多项）正确过滤并保留隐藏字段、角标与按值清除链接 ——
+        var filtered = await site.GetAsync("/admin/posts?term.tag=whisper&term.category=gear&term.tb-region=jp&filter=work-audio&filter=seo-good", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, filtered.StatusCode);
+        Assert.Contains("目标作品", filtered.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("无关作品", filtered.Body, StringComparison.Ordinal);
+        Assert.Contains("<input type=\"hidden\" name=\"term.tag\" value=\"whisper\"", filtered.Body, StringComparison.Ordinal);
+
+        var filteredPopoverStart = filtered.Body.IndexOf("id=\"np-more-filters\"", StringComparison.Ordinal);
+        var filteredToolbarHtml = filtered.Body[..filteredPopoverStart];
+        var filteredPopoverHtml = filtered.Body[filteredPopoverStart..];
+        Assert.Contains("pg-list__more-filters-btn is-active", filteredToolbarHtml, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"pg-list__filter-count\">2</span>", filteredToolbarHtml, StringComparison.Ordinal);
+
+        // SEO 评分芯片移除链接仅移除 filter=seo-good，保留主行 filter=work-audio
+        var seoChipMatch = Regex.Match(filtered.Body, "<span class=\"np-chip__key\">SEO 评分</span>.*?<a[^>]*href=\"([^\"]+)\"", RegexOptions.Singleline);
+        Assert.True(seoChipMatch.Success);
+        var seoChipRemove = System.Net.WebUtility.HtmlDecode(seoChipMatch.Groups[1].Value);
+        Assert.Contains("filter=work-audio", seoChipRemove, StringComparison.Ordinal);
+        Assert.DoesNotContain("seo-good", seoChipRemove, StringComparison.Ordinal);
+
+        // 浮层「重置」链接仅清除折叠项（term.tb-region 与 seo-good），保留 term.category、term.tag 与 filter=work-audio
+        var resetMatch = Regex.Match(filteredPopoverHtml, "<a class=\"np-btn np-btn--sm\" href=\"([^\"]+)\">重置</a>");
+        Assert.True(resetMatch.Success);
+        var resetHref = System.Net.WebUtility.HtmlDecode(resetMatch.Groups[1].Value);
+        Assert.Contains("term.category=gear", resetHref, StringComparison.Ordinal);
+        Assert.Contains("term.tag=whisper", resetHref, StringComparison.Ordinal);
+        Assert.Contains("filter=work-audio", resetHref, StringComparison.Ordinal);
+        Assert.DoesNotContain("term.tb-region", resetHref, StringComparison.Ordinal);
+        Assert.DoesNotContain("seo-good", resetHref, StringComparison.Ordinal);
+
+        // —— 步骤 3：全站只剩 1 位作者时不再渲染作者筛选下拉 ——
+        await using (var scope = site.Site.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var allUsers = (await users.QueryAsync(new UserQuery { PageSize = 100 }, Ct)).Items;
+            foreach (var user in allUsers.Where(u => u.Id != adminId))
+            {
+                Assert.True(await users.DeleteAsync(user.Id, adminId, Ct));
+            }
+        }
+
+        var singleAuthor = await site.GetAsync("/admin/posts", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, singleAuthor.StatusCode);
+        Assert.DoesNotContain("id=\"np-filter-author\"", singleAuthor.Body, StringComparison.Ordinal);
+    }
+
     private sealed record Seeded(long Published, long Scheduled, long Draft, long Pending, long Trashed);
 
     /// <summary>作者：已发布 2（一篇挂「装备」分类）、草稿 1；编辑：待审 1；管理员：回收站 1。</summary>
@@ -276,4 +578,49 @@ public sealed partial class ContentListTests
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
+}
+
+/// <summary>测试多插件列表声明并集合并缺省隐藏列、彻底隐藏列及可排序计算列。</summary>
+public sealed class DefaultHiddenListPlugin : Plugin
+{
+    public override void Configure(IShellBuilder shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        shell.Admin.Lists.For("post", list => list
+            .Computed("summary", "摘要字数", static context => ValueTask.FromResult<string?>(context.Content.Title.Length.ToString(CultureInfo.InvariantCulture)))
+            .Computed("secret", "内部标记", static _ => ValueTask.FromResult<string?>("secret"), hidden: true)
+            .AddComputed(new AdminListColumn
+            {
+                Id = "metric",
+                Label = "热度",
+                Align = AdminAlign.End,
+                NumberOrder = new ContentNumericOrder($"SELECT 0 AS content_id, 0 AS content_version, 0 AS sort_value WHERE 1 = 0", Descending: true),
+                Render = static _ => ValueTask.FromResult<string?>("42"),
+            })
+            .HideColumn("comments")
+            .DefaultHiddenColumn(PostsPlugin.TagTaxonomy, "metric"));
+
+        shell.Admin.Lists.For("post", list => list.DefaultHiddenColumn("author"));
+    }
+}
+
+/// <summary>测试列表筛选克制策略（扁平分类法、FilterInList、HideFilter、PrimaryFilter 与「更多筛选」浮层）。</summary>
+public sealed class FilterPopoverListPlugin : Plugin
+{
+    public override void Configure(IShellBuilder shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        shell.Taxonomies.Add("mood", t => t.Label("情绪").FilterInList().Public("mood").For("post"));
+        shell.Taxonomies.Add("internal-group", t => t.Label("内部分组").Hierarchical().FilterInList(false).For("post"));
+        shell.Taxonomies.Add("tb-region", t => t.Label("创作地区").Hierarchical().Public("tb-region").For("post"));
+        shell.Taxonomies.Add("tb-platform", t => t.Label("来源平台").Hierarchical().Public("tb-platform").For("post"));
+
+        shell.Admin.Lists.For("post", list => list
+            .FilterInGroup("作品筛选", "work-audio", "音声", static (q, _) => q with { Sticky = true })
+            .FilterInGroup("SEO 评分", "seo-good", "良好", static (q, _) => q with { Search = "目标" })
+            .FilterInGroup("可读性评分", "read-good", "易读", static (q, _) => q)
+            .FilterInGroup("隐藏组", "hidden-only", "隐藏项", static (q, _) => q)
+            .PrimaryFilter(PostsPlugin.CategoryTaxonomy, "作品筛选")
+            .HideFilter("隐藏组"));
+    }
 }

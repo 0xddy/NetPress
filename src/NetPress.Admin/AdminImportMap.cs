@@ -99,6 +99,7 @@ public static class AdminImportMap
         }
 
         entries.Add(new(EditorBase + "editor-sdk.js", EditorBase + "editor-sdk.js?v=" + Version));
+        entries.Add(new(EditorBase + "classic.js", EditorBase + "classic.js?v=" + Version));
         return entries;
     }
 

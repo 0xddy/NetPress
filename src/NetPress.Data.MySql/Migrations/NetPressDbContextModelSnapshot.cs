@@ -1955,6 +1955,15 @@ namespace NetPress.Data.MySql.Migrations
                         .HasColumnType("json")
                         .HasColumnName("fields");
 
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("last_login_at");
+
+                    b.Property<string>("LastLoginIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("varchar(45)")
+                        .HasColumnName("last_login_ip");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1977,6 +1986,9 @@ namespace NetPress.Data.MySql.Migrations
 
                     b.HasKey("UserId")
                         .HasName("pk_user_profiles");
+
+                    b.HasIndex("LastLoginAt")
+                        .HasDatabaseName("ix_user_profiles_last_login_at");
 
                     b.HasIndex("Slug")
                         .IsUnique()

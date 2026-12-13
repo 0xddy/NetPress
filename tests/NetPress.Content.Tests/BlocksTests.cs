@@ -810,6 +810,114 @@ public sealed class BlockDispatcherTests
         Assert.Equal("甲<!--more-->乙", more);
         Assert.Equal("<p>甲<!--more-->乙</p>\n", FreeformBlock.Autop(more));
 
+        // —— 步骤：经典正文短代码（含多段落容器与内嵌原子卡）全链路 Unautop 与渲染 ——
+        var shortcodeRegistry = new NetPress.Blocks.Shortcodes.ShortcodeRegistry();
+        var calls = new List<(string Tag, IReadOnlyDictionary<string, string> Attrs, IReadOnlyList<string> Args, string? Content)>();
+        shortcodeRegistry.Add("t_embed", (tag, attrs, args, content, _) =>
+        {
+            calls.Add((tag, attrs, args, content));
+            var slug = attrs.GetValueOrDefault("slug", "");
+            return ValueTask.FromResult(new Html($"<div class=\"embed-card\" data-slug=\"{Html.Escape(slug)}\">{Html.Escape(slug)}</div>"));
+        });
+        shortcodeRegistry.Add("t_pay", async (tag, attrs, args, content, ctx) =>
+        {
+            calls.Add((tag, attrs, args, content));
+            var inner = content ?? "";
+            if (inner.Contains('[', StringComparison.Ordinal))
+            {
+                var nested = await new NetPress.Blocks.Shortcodes.ShortcodeRuntime(shortcodeRegistry).RenderAsync(inner, ctx);
+                inner = nested.Value;
+            }
+            return new Html($"<section class=\"pay-box\" data-price=\"{Html.Escape(attrs.GetValueOrDefault("price", ""))}\">{inner}</section>");
+        });
+        shortcodeRegistry.Freeze();
+
+        var ct = TestContext.Current.CancellationToken;
+        var shortcodeRuntime = new NetPress.Blocks.Shortcodes.ShortcodeRuntime(shortcodeRegistry);
+        var shortcodeContext = new BlockRenderContext(
+            new Block { Type = "core/freeform" },
+            new BlockDefinition { Name = "core/freeform", Title = "经典" },
+            [],
+            new Dictionary<string, object?>(),
+            new ServiceCollection().BuildServiceProvider(),
+            ct);
+
+        // 1. 多段标题 + 列表 + 内嵌 [t_embed] 卡片：handler 收到的 content 首尾无孤立 </p> 或 <p>，渲染后 DOM 严格平衡
+        const string multiBlockSource = """
+            引子段落
+
+            [t_pay "vip-only" id="p1" price="3" note="a\x22b\x5Dc\x5Cd"]
+
+            <h3>隐藏标题</h3>
+
+            第一段隐藏
+
+            <ul>
+            <li>要点一</li>
+            </ul>
+
+            [t_embed slug="demo-post"]
+
+            [/t_pay]
+
+            结尾段落
+            """;
+        var autopMulti = FreeformBlock.Autop(multiBlockSource);
+        var renderedMulti = (await shortcodeRuntime.RenderAsync(autopMulti, shortcodeContext)).Value;
+        Assert.Equal(2, calls.Count);
+        Assert.Equal("t_pay", calls[0].Tag);
+        Assert.Equal(["vip-only"], calls[0].Args);
+        Assert.Equal("p1", calls[0].Attrs["id"]);
+        Assert.Equal("3", calls[0].Attrs["price"]);
+        Assert.Equal("a\"b]c\\d", calls[0].Attrs["note"]);
+        Assert.DoesNotContain("</p>", calls[0].Content!.TrimStart()[..Math.Min(4, calls[0].Content!.TrimStart().Length)], StringComparison.Ordinal);
+        Assert.DoesNotContain("<p>", calls[0].Content!.TrimEnd()[^Math.Min(3, calls[0].Content!.TrimEnd().Length)..], StringComparison.Ordinal);
+        Assert.Equal("t_embed", calls[1].Tag);
+        Assert.Null(calls[1].Content);
+
+        using var parsedMulti = new AngleSharp.Html.Parser.HtmlParser().ParseDocument($"<body>{renderedMulti}</body>");
+        Assert.Equal(2, parsedMulti.QuerySelectorAll("body > p").Length);
+        Assert.NotNull(parsedMulti.QuerySelector("section.pay-box > h3"));
+        Assert.NotNull(parsedMulti.QuerySelector("section.pay-box > ul > li"));
+        Assert.NotNull(parsedMulti.QuerySelector("section.pay-box > div.embed-card[data-slug='demo-post']"));
+        Assert.Null(parsedMulti.QuerySelector("p > section.pay-box"));
+        Assert.Null(parsedMulti.QuerySelector("p > div.embed-card"));
+
+        // 2. 单换行粘连与紧邻内容边界
+        calls.Clear();
+        var brEdgeRendered = (await shortcodeRuntime.RenderAsync(
+            FreeformBlock.Autop("[t_pay price=\"5\"]\n甲\n\n乙\n[/t_pay]"),
+            shortcodeContext)).Value;
+        Assert.Equal("<section class=\"pay-box\" data-price=\"5\">\n<p>甲</p>\n<p>乙</p>\n</section>\n", brEdgeRendered);
+
+        calls.Clear();
+        var flushEdgeRendered = (await shortcodeRuntime.RenderAsync(
+            FreeformBlock.Autop("[t_pay price=\"6\"]甲\n\n乙[/t_pay]"),
+            shortcodeContext)).Value;
+        Assert.Equal("<section class=\"pay-box\" data-price=\"6\">\n<p>甲</p>\n<p>乙</p>\n</section>\n", flushEdgeRendered);
+
+        // 3. 单行紧凑配对、空配对、正文以右括号开头，以及代码示例中的闭标签保护
+        calls.Clear();
+        var compactRendered = (await shortcodeRuntime.RenderAsync(
+            FreeformBlock.Autop("[t_pay]单行<strong>加粗</strong>[/t_pay]\n\n[t_pay][/t_pay]\n\n[t_pay]]abc[/t_pay]\n\n[t_pay]前文\n<pre><code>[/t_pay]</code></pre>\n后文[/t_pay]"),
+            shortcodeContext)).Value;
+        Assert.Equal("<section class=\"pay-box\" data-price=\"\">单行<strong>加粗</strong></section>\n<section class=\"pay-box\" data-price=\"\"></section>\n<section class=\"pay-box\" data-price=\"\">]abc</section>\n<section class=\"pay-box\" data-price=\"\">\n<p>前文</p>\n<pre><code>[/t_pay]</code></pre>\n<p>后文</p>\n</section>\n", compactRendered);
+        Assert.Equal("", calls[1].Content);
+        Assert.Equal("]abc", calls[2].Content);
+        Assert.Contains("<code>[/t_pay]</code>", calls[3].Content, StringComparison.Ordinal);
+
+        // 4. 行内短代码、双括号转义、带属性段落保留，长未闭合输入不超时
+        calls.Clear();
+        var inlineAndEscaped = FreeformBlock.Autop("前 [t_pay]甲[/t_pay] 后\n\n[[t_pay]]") + "\n<p class=\"has-text-align-center\">[t_pay]居中[/t_pay]</p>";
+        var inlineRendered = (await shortcodeRuntime.RenderAsync(inlineAndEscaped, shortcodeContext)).Value;
+        Assert.StartsWith("<p>前 <section class=\"pay-box\"", inlineRendered, StringComparison.Ordinal);
+        Assert.Contains("<p>[t_pay]</p>", inlineRendered, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"has-text-align-center\"><section class=\"pay-box\"", inlineRendered, StringComparison.Ordinal);
+
+        var longUnclosed = string.Concat(Enumerable.Repeat("[t_pay] ", 200)) + "正文";
+        var unclosedResult = await shortcodeRuntime.RenderAsync(FreeformBlock.Autop(longUnclosed), shortcodeContext);
+        Assert.Contains("正文", unclosedResult.Value, StringComparison.Ordinal);
+
         // —— 步骤：异步入口与同步入口一致 ——
         var grouped = BlockTree.Parse("""{ "blocks": [ { "type": "core/group", "attrs": { "lock": { "move": true, "remove": true }, "templateLock": "all" }, "children": [ { "type": "core/paragraph", "attrs": { "text": "甲", "lock": { "move": false, "remove": true } } } ] } ] }""");
         var plain = new CoreBlockRenderer();

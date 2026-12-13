@@ -20,9 +20,18 @@ public abstract class Plugin
     {
     }
 
-    /// <summary>注册钩子和注册表项。此后钩子表与注册表冻结，运行期不可再改。</summary>
+    /// <summary>注册钩子和注册表项。此后进入内容模型扩展阶段。</summary>
     /// <param name="shell">Shell 构建器，所有注册自动记到当前插件名下。</param>
     public virtual void Configure(IShellBuilder shell)
+    {
+    }
+
+    /// <summary>
+    /// 在全部插件完成 <see cref="Configure"/> 后、注册表冻结前，基于最终内容模型为既有内容类型与分类法追加字段或配置后台列表。
+    /// 此阶段内容类型、分类法及其挂接关系已锁定，不能新增或替换模型结构。
+    /// </summary>
+    /// <param name="model">内容模型扩展构建器，所有登记自动记到当前插件名下。</param>
+    public virtual void ExtendContentModel(IContentModelExtensionBuilder model)
     {
     }
 

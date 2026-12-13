@@ -116,6 +116,18 @@ public sealed class AdminClock(TimeProvider time, ISiteInfo site, AdminFormats f
         return Listed(value) + $" (UTC{sign}{offset:hh\\:mm})";
     }
 
+    /// <summary>后台数据表格用的紧凑等宽写法（按站点时区输出 24 小时制）：<c>2026-11-17 22:21</c>。</summary>
+    /// <param name="value">时间。</param>
+    /// <returns>文字。</returns>
+    public string Tabular(DateTimeOffset value) =>
+        Local(value).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>后台数据表格用的完整悬停写法（按站点时区输出 24 小时制，精确到秒与该时刻的时区偏移）：<c>2026-11-17 22:21:08 (UTC+08:00)</c>。</summary>
+    /// <param name="value">时间。</param>
+    /// <returns>文字。</returns>
+    public string TabularFull(DateTimeOffset value) =>
+        Local(value).ToString("yyyy-MM-dd HH:mm:ss '(UTC'zzz')'", CultureInfo.InvariantCulture);
+
     /// <summary>按某个格式串写一个时刻；格式串不合法（别的入口写进设置的）时退回缺省格式，不让整页 500。</summary>
     /// <param name="value">时间。</param>
     /// <param name="format">格式串。</param>

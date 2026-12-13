@@ -3,6 +3,8 @@
  * 声明只写这一份；编辑器与控件都从这里拿。
  */
 
+import type { ClassicShortcodeApi } from "./classic.js";
+
 /** 一档派生尺寸（npui 的 MediaVariant）。 */
 export interface MediaVariant {
   readonly url: string;
@@ -81,7 +83,7 @@ export type MediaPicker = (options?: PickOptions) => Promise<readonly MediaChoic
 declare global {
   interface Window {
     /** 后台的 NP/UI 行为层；编辑器只用媒体选择器。 */
-    npui?: { readonly pickMedia?: MediaPicker } | undefined;
+    npui?: { readonly pickMedia?: MediaPicker; readonly classic?: ClassicShortcodeApi } | undefined;
   }
 }
 

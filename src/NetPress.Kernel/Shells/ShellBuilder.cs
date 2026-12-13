@@ -289,6 +289,27 @@ public sealed class ShellBuilder : IShellContextBuilder
                 }
             }
 
+            foreach (var entry in registries.Entries)
+            {
+                if (entry.Instance is IModelExtensionRegistry lockable)
+                {
+                    lockable.EnterModelExtensionPhase();
+                }
+            }
+
+            foreach (var plugin in plugins)
+            {
+                var extension = new PluginContentModelExtensionBuilder(plugin.Context, registries);
+                try
+                {
+                    plugin.Instance.ExtendContentModel(extension);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    throw new ShellBuildException(ShellBuildStep.Configure, plugin.Context.Id, $"插件 {plugin.Context.Id} 的 ExtendContentModel 抛出异常：{ex.Message}", ex);
+                }
+            }
+
             timings.Add(new ShellBuildStepTiming(ShellBuildStep.Configure, Stopwatch.GetElapsedTime(step)));
 
             // 7. 主题配置：主题子系统执行主题程序集的 Configure（父先子后）；在插件之后、冻结之前

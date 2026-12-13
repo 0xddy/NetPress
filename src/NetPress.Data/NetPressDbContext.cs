@@ -611,10 +611,12 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             profile.Property(static p => p.Slug).HasMaxLength(200).IsRequired();
             profile.Property(static p => p.Bio).HasMaxLength(2000);
             profile.Property(static p => p.Website).HasMaxLength(200);
+            profile.Property(static p => p.LastLoginIp).HasMaxLength(45);
             profile.Property(static p => p.Fields).HasColumnType(json).IsRequired();
             profile.Property(static p => p.Version).IsConcurrencyToken();
             profile.HasOne<UserRecord>().WithOne().HasForeignKey<UserProfileRecord>(static p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             profile.HasIndex(static p => p.Slug).IsUnique();
+            profile.HasIndex(static p => p.LastLoginAt);
         });
 
         builder.Entity<ThemeTemplateRecord>(template =>

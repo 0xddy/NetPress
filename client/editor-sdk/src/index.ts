@@ -44,6 +44,17 @@ export type { InspectorPanelProps } from "./panel.js";
 export { InspectorPanel } from "./panel.js";
 export type { MediaArtwork, MediaChoice, MediaDisplay, MediaPicker, MediaVariant, PickOptions } from "./host.js";
 export { mediaPicker } from "./host.js";
+export type {
+  ClassicEditorHandle,
+  ClassicShortcodeActionReason,
+  ClassicShortcodeActionResult,
+  ClassicShortcodeApi,
+  ClassicShortcodeAtomView,
+  ClassicShortcodeContainerHeaderView,
+  ClassicShortcodeKind,
+  ClassicShortcodeRenderContext,
+  ClassicShortcodeViewSpec,
+} from "./classic.js";
 export * from "./controls/index.js";
 export { Icon, WpIcon, hasWpIcon, iconPath, iconSvg } from "./ui/icon.js";
 export type { Localizer, PluralTranslation, TranslationDomain, Translations } from "./i18n.js";

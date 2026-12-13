@@ -17,6 +17,10 @@ internal static class SeoTermAdmin
 {
     public static void Configure(IShellBuilder shell)
     {
+        shell.Hooks.Filter(TermHooks.AdminCreateFields, static (fields, taxonomy) =>
+            taxonomy is { IsPublic: true, Archive: not null }
+                ? [.. fields.Where(static field => !SeoFields.All.Contains(field.Name, StringComparer.Ordinal))]
+                : fields, id: "term-create-fields");
         shell.Hooks.FilterAsync(TermHooks.AdminPanels, PanelsAsync, id: "term-seo-panel");
         shell.Hooks.FilterAsync(TermHooks.AdminColumns, ColumnsAsync, id: "term-seo-columns");
     }

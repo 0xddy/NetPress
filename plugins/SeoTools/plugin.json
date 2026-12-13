@@ -6,7 +6,7 @@
   "description": "搜索外观、内容分析、结构化数据、站点地图与 SEO 迁移工具。",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.822.59" },
+  "requires": { "netpress": ">=1.0.0-preview.0.823.1" },
   "dependencies": { "netpress.posts": "*" },
   "assembly": "NetPress.Plugins.SeoTools.dll",
   "category": "seo"

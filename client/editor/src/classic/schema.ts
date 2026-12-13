@@ -6,6 +6,11 @@
 import { __ } from "@netpress/editor-sdk";
 import { Schema, type DOMOutputSpec, type Node as PmNode, type Mark } from "prosemirror-model";
 import { classicPreview } from "./preview";
+import {
+  normalizeShortcodeAttrs,
+  sanitizeVerifiedAtomRaw,
+  sanitizeVerifiedContainerOpenRaw,
+} from "./shortcodes";
 
 type Align = "left" | "center" | "right" | null;
 
@@ -60,18 +65,54 @@ export const RAW_TAGS = [
   "embed",
 ];
 
+function readJsonRecord(raw: string | null): Record<string, string> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v !== null && v !== undefined) out[k.toLowerCase()] = String(v);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function readJsonList(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.map((item) => String(item ?? "")) : [];
+  } catch {
+    return [];
+  }
+}
+
+function formatShortcodeFallback(tag: string, attrs: Record<string, string>, args: string[]): string {
+  const parts = [`[${tag}]`];
+  for (const arg of args) {
+    if (arg) parts.push(arg);
+  }
+  for (const [k, v] of Object.entries(attrs)) {
+    parts.push(`${k}=${v}`);
+  }
+  return parts.join(" ");
+}
+
 export const schema = new Schema({
   nodes: {
     doc: { content: "block+" },
     paragraph: {
-      group: "block",
+      group: "block flow_block container_block",
       content: "inline*",
       attrs: { align: { default: null }, indent: { default: 0 } },
       parseDOM: [{ tag: "p", getAttrs: blockAttrs }],
       toDOM: (node): DOMOutputSpec => ["p", blockClasses(node), 0],
     },
     heading: {
-      group: "block",
+      group: "block flow_block container_block",
       content: "inline*",
       defining: true,
       attrs: { level: { default: 2 }, align: { default: null }, indent: { default: 0 } },
@@ -82,14 +123,14 @@ export const schema = new Schema({
       toDOM: (node): DOMOutputSpec => [`h${node.attrs["level"]}`, blockClasses(node), 0],
     },
     blockquote: {
-      group: "block",
-      content: "block+",
+      group: "block flow_block container_block",
+      content: "flow_block+",
       defining: true,
       parseDOM: [{ tag: "blockquote" }],
       toDOM: (): DOMOutputSpec => ["blockquote", 0],
     },
     code_block: {
-      group: "block",
+      group: "block flow_block container_block",
       content: "text*",
       marks: "",
       code: true,
@@ -98,13 +139,13 @@ export const schema = new Schema({
       toDOM: (): DOMOutputSpec => ["pre", 0],
     },
     bullet_list: {
-      group: "block",
+      group: "block flow_block container_block",
       content: "list_item+",
       parseDOM: [{ tag: "ul" }],
       toDOM: (): DOMOutputSpec => ["ul", 0],
     },
     ordered_list: {
-      group: "block",
+      group: "block flow_block container_block",
       content: "list_item+",
       attrs: { start: { default: 1 } },
       parseDOM: [
@@ -124,13 +165,13 @@ export const schema = new Schema({
       ],
     },
     list_item: {
-      content: "paragraph block*",
+      content: "paragraph flow_block*",
       defining: true,
       parseDOM: [{ tag: "li" }],
       toDOM: (): DOMOutputSpec => ["li", 0],
     },
     horizontal_rule: {
-      group: "block",
+      group: "block flow_block container_block",
       parseDOM: [{ tag: "hr:not([data-np-more])" }],
       toDOM: (): DOMOutputSpec => ["hr"],
     },
@@ -152,7 +193,7 @@ export const schema = new Schema({
       ],
     },
     raw: {
-      group: "block",
+      group: "block flow_block container_block",
       atom: true,
       selectable: true,
       attrs: { html: { default: "" } },
@@ -170,6 +211,157 @@ export const schema = new Schema({
         box.dataset["npRaw"] = "";
         // 只展示白名单重建的被动 DOM，序列化仍从 html 属性读取原文。
         return box;
+      },
+    },
+    shortcode_atom: {
+      group: "block container_block",
+      atom: true,
+      selectable: true,
+      draggable: false,
+      attrs: {
+        tag: {},
+        attrs: { default: {} },
+        args: { default: [] },
+        raw: { default: "" },
+        paired: { default: false },
+        selfClosing: { default: false },
+      },
+      parseDOM: [
+        {
+          tag: "np-sc-atom[data-tag]",
+          priority: 70,
+          getAttrs: (dom) => {
+            const el = dom as HTMLElement;
+            const tag = (el.getAttribute("data-tag") ?? "").trim();
+            if (!tag) return false;
+            const attrs = normalizeShortcodeAttrs(readJsonRecord(el.getAttribute("data-attrs")));
+            const args = readJsonList(el.getAttribute("data-args"));
+            const paired = el.getAttribute("data-paired") === "1";
+            const selfClosing = !paired && el.getAttribute("data-self-closing") === "1";
+            const raw = sanitizeVerifiedAtomRaw(
+              tag,
+              attrs,
+              args,
+              el.getAttribute("data-raw") ?? "",
+              paired,
+              selfClosing,
+            );
+            return { tag, attrs, args, raw, paired, selfClosing };
+          },
+        },
+        {
+          tag: "div[data-np-sc-atom][data-np-sc-tag]",
+          priority: 70,
+          getAttrs: (dom) => {
+            const el = dom as HTMLElement;
+            const tag = (el.getAttribute("data-np-sc-tag") ?? "").trim();
+            if (!tag) return false;
+            const attrs = normalizeShortcodeAttrs(readJsonRecord(el.getAttribute("data-np-sc-attrs")));
+            const args = readJsonList(el.getAttribute("data-np-sc-args"));
+            const paired = el.getAttribute("data-np-sc-paired") === "1";
+            const selfClosing = !paired && el.getAttribute("data-np-sc-self-closing") === "1";
+            const raw = sanitizeVerifiedAtomRaw(
+              tag,
+              attrs,
+              args,
+              el.getAttribute("data-np-sc-raw") ?? "",
+              paired,
+              selfClosing,
+            );
+            return { tag, attrs, args, raw, paired, selfClosing };
+          },
+        },
+      ],
+      toDOM: (node): DOMOutputSpec => {
+        const tag = String(node.attrs["tag"] ?? "");
+        const attrs = (node.attrs["attrs"] as Record<string, string>) ?? {};
+        const args = (node.attrs["args"] as string[]) ?? [];
+        return [
+          "div",
+          {
+            class: "npc-sc-atom",
+            "data-np-sc-atom": "",
+            "data-np-sc-tag": tag,
+            "data-np-sc-attrs": JSON.stringify(attrs),
+            "data-np-sc-args": JSON.stringify(args),
+            "data-np-sc-raw": String(node.attrs["raw"] ?? ""),
+            "data-np-sc-paired": node.attrs["paired"] ? "1" : "0",
+            "data-np-sc-self-closing": node.attrs["selfClosing"] ? "1" : "0",
+            contenteditable: "false",
+          },
+          ["span", { class: "npc-sc-atom__fallback" }, formatShortcodeFallback(tag, attrs, args)],
+        ];
+      },
+    },
+    shortcode_container: {
+      group: "block",
+      content: "container_block+",
+      defining: true,
+      isolating: true,
+      selectable: true,
+      attrs: {
+        tag: {},
+        attrs: { default: {} },
+        args: { default: [] },
+        openRaw: { default: "" },
+      },
+      parseDOM: [
+        {
+          tag: "np-sc-container[data-tag]",
+          priority: 70,
+          getAttrs: (dom) => {
+            const el = dom as HTMLElement;
+            const tag = (el.getAttribute("data-tag") ?? "").trim();
+            if (!tag) return false;
+            const attrs = normalizeShortcodeAttrs(readJsonRecord(el.getAttribute("data-attrs")));
+            const args = readJsonList(el.getAttribute("data-args"));
+            const openRaw = sanitizeVerifiedContainerOpenRaw(
+              tag,
+              attrs,
+              args,
+              el.getAttribute("data-open-raw") ?? "",
+            );
+            return { tag, attrs, args, openRaw };
+          },
+        },
+        {
+          tag: "div[data-np-sc-container][data-np-sc-tag]",
+          priority: 70,
+          contentElement: (dom) =>
+            (dom as HTMLElement).querySelector<HTMLElement>("[data-np-sc-body]") ??
+            (dom as HTMLElement),
+          getAttrs: (dom) => {
+            const el = dom as HTMLElement;
+            const tag = (el.getAttribute("data-np-sc-tag") ?? "").trim();
+            if (!tag) return false;
+            const attrs = normalizeShortcodeAttrs(readJsonRecord(el.getAttribute("data-np-sc-attrs")));
+            const args = readJsonList(el.getAttribute("data-np-sc-args"));
+            const openRaw = sanitizeVerifiedContainerOpenRaw(
+              tag,
+              attrs,
+              args,
+              el.getAttribute("data-np-sc-open-raw") ?? "",
+            );
+            return { tag, attrs, args, openRaw };
+          },
+        },
+      ],
+      toDOM: (node): DOMOutputSpec => {
+        const tag = String(node.attrs["tag"] ?? "");
+        const attrs = (node.attrs["attrs"] as Record<string, string>) ?? {};
+        const args = (node.attrs["args"] as string[]) ?? [];
+        return [
+          "div",
+          {
+            class: "npc-sc-container",
+            "data-np-sc-container": "",
+            "data-np-sc-tag": tag,
+            "data-np-sc-attrs": JSON.stringify(attrs),
+            "data-np-sc-args": JSON.stringify(args),
+            "data-np-sc-open-raw": String(node.attrs["openRaw"] ?? ""),
+          },
+          ["div", { class: "npc-sc-container__body", "data-np-sc-body": "" }, 0],
+        ];
       },
     },
     text: { group: "inline" },

@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./classic": {
+      "types": "./src/classic/main.ts",
+      "import": "../../src/NetPress.Admin/wwwroot/editor/classic.js"
+    }
+  },
   "description": "NetPress 区块编辑器：Preact + ProseMirror，作为后台的 JS 应用页挂进内容编辑页。",
   "scripts": {
     "dev": "vite --config vite.spike.config.ts",

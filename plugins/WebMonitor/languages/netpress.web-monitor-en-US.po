@@ -28,10 +28,6 @@ msgid "1. Unstyled Native Checkbox"
 msgstr "1. Unstyled Native Checkbox"
 
 #: plugins/WebMonitor/wwwroot/admin/web-monitor.js
-msgid "2. Simulated Slow Click (160 ms)"
-msgstr "2. Simulated Slow Click (160 ms)"
-
-#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
 msgid "3. Dead Click Button"
 msgstr "3. Dead Click Button"
 
@@ -374,3 +370,103 @@ msgstr "Locate"
 #: plugins/WebMonitor/wwwroot/monitor.js
 msgid "Ignore"
 msgstr "Ignore"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Web Monitor self-overhead"
+msgstr "Web Monitor self-overhead"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Triggered by browser extension"
+msgstr "Triggered by browser extension"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Input processed during frame"
+msgstr "Input processed during frame"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Near user input"
+msgstr "Near user input"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Overlaps a slow interaction"
+msgstr "Overlaps a slow interaction"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Long animation frame ({0} ms)"
+msgstr "Long animation frame ({0} ms)"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Background task"
+msgstr "Background task"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Diagnostics"
+msgstr "Diagnostics"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Breakdown"
+msgstr "Breakdown"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Top Scripts"
+msgstr "Top Scripts"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Call Site"
+msgstr "Call Site"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Stack"
+msgstr "Stack"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Trail"
+msgstr "Trail"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "2. Simulated Slow Click & Long Frame"
+msgstr "2. Simulated Slow Click & Long Frame"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "300 ms Forced Layout"
+msgstr "300 ms Forced Layout"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "800 ms Heavy Block"
+msgstr "800 ms Heavy Block"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Simulated ~300 ms script + forced layout block."
+msgstr "Simulated ~300 ms script + forced layout block."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Blocked main thread for ~800 ms."
+msgstr "Blocked main thread for ~800 ms."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "7. Runtime Errors & Stack Capture"
+msgstr "7. Runtime Errors & Stack Capture"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Uncaught JS Error"
+msgstr "Uncaught JS Error"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Unhandled Rejection"
+msgstr "Unhandled Rejection"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Console Error"
+msgstr "Console Error"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Scheduled uncaught JS error."
+msgstr "Scheduled uncaught JS error."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Triggered unhandled promise rejection."
+msgstr "Triggered unhandled promise rejection."
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Emitted console.error with Error stack."
+msgstr "Emitted console.error with Error stack."

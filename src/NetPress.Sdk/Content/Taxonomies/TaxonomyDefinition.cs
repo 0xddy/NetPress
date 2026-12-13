@@ -32,6 +32,9 @@ public sealed record TaxonomyDefinition
     /// <summary>是否提供标签云选择入口；未指定时沿用 <see cref="ShowInAdmin"/>，不限制已有区块的渲染。</summary>
     public bool? ShowTagCloud { get; init; }
 
+    /// <summary>是否在后台内容列表页提供该分类法的筛选下拉；未指定时仅分层分类法（<see cref="Hierarchical"/>）提供，扁平分类法（如标签）仍可通过 URL 与列表术语链接筛选。</summary>
+    public bool? FilterInList { get; init; }
+
     /// <summary>术语归档的路径段，如 <c>category</c> → <c>/category/{slug}</c>；不公开为 <see langword="null"/>。</summary>
     public string? Archive { get; init; }
 
@@ -100,6 +103,15 @@ public sealed class TaxonomyBuilder
     public TaxonomyBuilder TagCloud(bool show = true)
     {
         _definition = _definition with { ShowTagCloud = show };
+        return this;
+    }
+
+    /// <summary>指定是否在后台内容列表页提供该分类法的筛选下拉（未调用时默认仅分层分类法提供）。</summary>
+    /// <param name="show">是否提供列表筛选下拉。</param>
+    /// <returns>构建器。</returns>
+    public TaxonomyBuilder FilterInList(bool show = true)
+    {
+        _definition = _definition with { FilterInList = show };
         return this;
     }
 
@@ -198,7 +210,7 @@ public sealed class TaxonomyBuilder
         ArgumentNullException.ThrowIfNull(configure);
         var fields = new List<FieldDefinition>(_definition.Fields);
         configure(new FieldsBuilder(fields));
-        _definition = _definition with { Fields = fields };
+        _definition = _definition with { Fields = [.. fields] };
         return this;
     }
 

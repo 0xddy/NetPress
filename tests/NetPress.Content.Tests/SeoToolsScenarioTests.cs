@@ -6,9 +6,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Admin;
 using NetPress.Blocks;
+using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
+using NetPress.Hooks;
 using NetPress.Jobs;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
@@ -16,9 +19,12 @@ using NetPress.Modules.Feeds;
 using NetPress.Modules.Posts;
 using NetPress.Modules.Seo;
 using NetPress.Modules.Sitemaps;
+using NetPress.Plugins;
 using NetPress.Plugins.SeoTools;
+using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Testing;
+using NetPress.Transfer;
 
 namespace NetPress.Contents.Tests;
 
@@ -28,10 +34,31 @@ public sealed class SeoToolsScenarioTests
     private const string Url = "https://seo-tools.example.test";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private static readonly string BoundaryTax48 = "tax-" + new string('a', 44);
+    private static readonly string BoundaryTax49 = "tax-" + new string('b', 45);
+    private static readonly string BoundaryTax50 = "tax-" + new string('c', 46);
+
     [Fact]
     public async Task 站点SEO设置编改迁移公开输出与停用保留()
     {
-        TypePluginSource.Entry[] builtins = [typeof(PostsPlugin), typeof(SeoPlugin), typeof(SitemapsPlugin), typeof(FeedsPlugin)];
+        var fixtureAssembly = typeof(SeoToolsScenarioTests).Assembly.GetName().Name + ".dll";
+        var earlyFixture = new TypePluginSource.Entry(typeof(EarlyTaxonomyFixturePlugin), new PluginManifest
+        {
+            Id = "aaa.seo-early-fixture",
+            Name = "Early taxonomy fixture",
+            Version = "1.0.0",
+            Assembly = fixtureAssembly,
+            Dependencies = new Dictionary<string, string>(StringComparer.Ordinal) { ["netpress.posts"] = "*" },
+        }, PluginOrigin.Development);
+        var lateFixture = new TypePluginSource.Entry(typeof(LateTaxonomyFixturePlugin), new PluginManifest
+        {
+            Id = "zzz.seo-late-fixture",
+            Name = "Late taxonomy fixture",
+            Version = "1.0.0",
+            Assembly = fixtureAssembly,
+            Dependencies = new Dictionary<string, string>(StringComparer.Ordinal) { ["netpress.posts"] = "*" },
+        }, PluginOrigin.Development);
+        TypePluginSource.Entry[] builtins = [typeof(PostsPlugin), typeof(SeoPlugin), typeof(SitemapsPlugin), typeof(FeedsPlugin), earlyFixture, lateFixture];
         TypePluginSource.Entry[] enabled = [.. builtins, new(typeof(SeoToolsPlugin), Origin: PluginOrigin.Development)];
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync(
@@ -422,6 +449,145 @@ public sealed class SeoToolsScenarioTests
         Assert.Equal(1, ApiClient.Json(await ApplyAsync(clear, await PreviewAsync(clear))).GetProperty("appliedCount").GetInt32());
         Assert.False((await ReadMappedContentAsync()).Fields.ContainsKey("seo_primary_category"));
 
+        // —— 步骤：带连字符层级分类法（含早/晚于 SEO 注册）、48/49/50 字符边界、晚注册类型与分类法、面板/归一化/面包屑/WXR ——
+        await using (var modelScope = site.CreateScope())
+        {
+            var contentTypes = modelScope.ServiceProvider.GetRequiredService<IContentTypeRegistry>();
+            var taxonomyRegistry = modelScope.ServiceProvider.GetRequiredService<ITaxonomyRegistry>();
+            var listRegistry = modelScope.ServiceProvider.GetRequiredService<IAdminListRegistry>();
+            var postDef = contentTypes.Get("post");
+
+            var field48 = "seo_primary_" + BoundaryTax48.Replace('-', '_');
+            var field49 = "seo_pt_" + BoundaryTax49.Replace('-', '_');
+            var field50 = "seo_pt_" + BoundaryTax50.Replace('-', '_');
+            Assert.Equal(60, field48.Length);
+            Assert.Equal(56, field49.Length);
+            Assert.Equal(57, field50.Length);
+
+            foreach (var (taxName, expectedField) in new[]
+            {
+                ("category", "seo_primary_category"),
+                ("work-region", "seo_primary_work_region"),
+                ("creator-group", "seo_primary_creator_group"),
+                (BoundaryTax48, field48),
+                (BoundaryTax49, field49),
+                (BoundaryTax50, field50),
+            })
+            {
+                var field = postDef.Field(expectedField);
+                Assert.NotNull(field);
+                Assert.Equal(FieldTypes.Integer, field!.Type);
+                Assert.Equal(taxName, field.Label);
+                Assert.Equal("Primary term ID", field.Description);
+            }
+
+            var lateType = contentTypes.Get("work-item");
+            Assert.NotNull(lateType.Field("seo_title"));
+            Assert.NotNull(lateType.Field("seo_primary_work_format"));
+            Assert.Contains(listRegistry.Find("work-item")!.Columns, static column => column.Id == "seo-score");
+            Assert.NotNull(taxonomyRegistry.Get("work-series").Field("seo_title"));
+
+            var hooks = modelScope.ServiceProvider.GetRequiredService<IHooks>();
+            var panels = await hooks.ApplyAsync(ContentEditorHooks.Panels, [], postDef, Ct);
+            var seoPanel = Assert.Single(panels, static panel => panel.PluginId == "netpress.seo-tools");
+            Assert.Contains("seo_primary_work_region", seoPanel.Fields);
+            Assert.Contains("seo_primary_creator_group", seoPanel.Fields);
+            Assert.Contains(field50, seoPanel.Fields);
+            var panelPrimary = seoPanel.Data!.Value.GetProperty("primaryFields");
+            Assert.Equal("seo_primary_work_region", panelPrimary.GetProperty("work-region").GetString());
+            Assert.Equal("seo_primary_creator_group", panelPrimary.GetProperty("creator-group").GetString());
+            Assert.Equal(field50, panelPrimary.GetProperty(BoundaryTax50).GetString());
+        }
+
+        var regionAlpha = (await site.Terms.SaveAsync(new TermDraft("work-region") { Name = "Region Alpha", Slug = "region-alpha" }, Ct)).Term!;
+        const string regionAdmin = "/admin/terms/work-region";
+        using (var create = new HtmlParser().ParseDocument((await site.SendAsync(regionAdmin, users.Admin, Ct)).Body))
+        {
+            var field = Assert.Single(create.QuerySelectorAll(".pg-terms__form [name^='field.']"));
+            Assert.Equal("field.homepage_template", field.GetAttribute("name"));
+        }
+        using (var termEdit = new HtmlParser().ParseDocument((await site.SendAsync($"{regionAdmin}?edit={regionAlpha.Id}", users.Admin, Ct)).Body))
+        {
+            Assert.NotNull(termEdit.QuerySelector(".pg-term-edit [name='field.homepage_template']"));
+            Assert.NotNull(termEdit.QuerySelector("[data-np-term-panel] [name='field.seo_title']"));
+        }
+
+        var regionBeta = (await site.Terms.SaveAsync(new TermDraft("work-region") { Name = "Region Beta", Slug = "region-beta" }, Ct)).Term!;
+        var longTerm = (await site.Terms.SaveAsync(new TermDraft(BoundaryTax50) { Name = "Long Tax Term", Slug = "long-tax-term" }, Ct)).Term!;
+        var longField50 = "seo_pt_" + BoundaryTax50.Replace('-', '_');
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var currentPost = (await store.GetAsync(post.Id, Ct))!;
+            var fieldsWithHyphen = new Dictionary<string, JsonElement>(currentPost.Fields, StringComparer.Ordinal)
+            {
+                ["seo_primary_work_region"] = JsonSerializer.SerializeToElement(regionBeta.Id),
+                [longField50] = JsonSerializer.SerializeToElement(longTerm.Id),
+            };
+            var savedPrimary = await store.SaveAsync(currentPost.ToDraft() with
+            {
+                Fields = fieldsWithHyphen,
+                Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
+                {
+                    ["category"] = [category.Id, selectedTerm.Id],
+                    ["work-region"] = [regionAlpha.Id, regionBeta.Id],
+                    [BoundaryTax50] = [longTerm.Id],
+                },
+            }, Ct);
+            Assert.False(savedPrimary.Vetoed);
+            Assert.Equal(regionBeta.Id, savedPrimary.Content!.Fields["seo_primary_work_region"].GetInt64());
+            Assert.Equal(longTerm.Id, savedPrimary.Content!.Fields[longField50].GetInt64());
+
+            var crumbsSettings = JsonNode.Parse((await ApiClient.GetAsync(site, Api + "/settings", users.Admin, cancellationToken: Ct)).Body)!;
+            crumbsSettings["breadcrumbTaxonomy"] = "work-region";
+            Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Api + "/settings", crumbsSettings, users.Admin, cancellationToken: Ct)).StatusCode);
+
+            using (var crumbsHtml = new HtmlParser().ParseDocument((await site.SendAsync("/public-guide", Ct)).Body))
+            {
+                var graph = Assert.Single(crumbsHtml.QuerySelectorAll("script[type='application/ld+json']")).TextContent;
+                Assert.Contains("BreadcrumbList", graph, StringComparison.Ordinal);
+                Assert.Contains("Region Beta", graph, StringComparison.Ordinal);
+            }
+
+            // 解除长分类法术语关联后，NormalizeAsync 必须识别 seo_pt_* 前缀并自动清理。
+            var clearedLong = await store.SaveAsync(savedPrimary.Content.ToDraft() with
+            {
+                Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
+                {
+                    ["category"] = [category.Id, selectedTerm.Id],
+                    ["work-region"] = [regionAlpha.Id, regionBeta.Id],
+                },
+            }, Ct);
+            Assert.False(clearedLong.Content!.Fields.ContainsKey(longField50));
+            Assert.Equal(regionBeta.Id, clearedLong.Content.Fields["seo_primary_work_region"].GetInt64());
+
+            // 整站 WXR 钩子（WxrHooks.ContentFields）应将 _yoast_wpseo_primary_work-region 映射到 seo_primary_work_region。
+            var hooks = scope.ServiceProvider.GetRequiredService<IHooks>();
+            var postDef = scope.ServiceProvider.GetRequiredService<IContentTypeRegistry>().Get("post");
+            var problems = new List<string>();
+            var wxrContext = new WxrContentFieldsContext(
+                postDef,
+                [new KeyValuePair<string, string>("_yoast_wpseo_primary_work-region", "9999")],
+                (tax, id) => tax == "work-region" && id == 9999 ? regionAlpha.Id : null,
+                problems.Add);
+            var importedFields = await hooks.ApplyAsync(WxrHooks.ContentFields, new Dictionary<string, JsonElement>(), wxrContext, Ct);
+            Assert.Empty(problems);
+            Assert.Equal(regionAlpha.Id, importedFields["seo_primary_work_region"].GetInt64());
+        }
+
+        var hyphenWxr = FormattableString.Invariant($"""
+            <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/"><channel>
+            <wp:wxr_version>1.2</wp:wxr_version>
+            <wp:term><wp:term_id>{sourceId + 500}</wp:term_id><wp:term_taxonomy>work-region</wp:term_taxonomy><wp:term_slug>region-alpha</wp:term_slug></wp:term>
+            <item><title>Guide</title><wp:post_type>post</wp:post_type><wp:post_name>public-guide</wp:post_name>
+            <category domain="work-region" nicename="region-alpha">region-alpha</category>
+            <wp:postmeta><wp:meta_key>_yoast_wpseo_primary_work-region</wp:meta_key><wp:meta_value>{sourceId + 500}</wp:meta_value></wp:postmeta></item></channel></rss>
+            """);
+        var hyphenPreview = await PreviewAsync(hyphenWxr);
+        Assert.Equal(1, hyphenPreview.GetProperty("matchCount").GetInt32());
+        Assert.Equal(1, ApiClient.Json(await ApplyAsync(hyphenWxr, hyphenPreview)).GetProperty("appliedCount").GetInt32());
+        Assert.Equal(regionAlpha.Id, (await ReadMappedContentAsync()).Fields["seo_primary_work_region"].GetInt64());
+
         var noMapSettings = JsonNode.Parse((await ApiClient.GetAsync(site, Api + "/settings", users.Admin, cancellationToken: Ct)).Body)!;
         noMapSettings["features"]!["sitemap"] = false;
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Api + "/settings", noMapSettings, users.Admin, cancellationToken: Ct)).StatusCode);
@@ -629,6 +795,29 @@ public sealed class SeoToolsScenarioTests
     }
 
     private sealed class AssessmentInterceptor : IInterceptor;
+
+    private sealed class EarlyTaxonomyFixturePlugin : Plugin
+    {
+        public override void Configure(IShellBuilder shell)
+        {
+            shell.Taxonomies.Add("work-region", static t => t.Label("Work region").Hierarchical().Public("work-region").For("post")
+                .Fields(static fields => fields.Text("homepage_template", "Homepage template")));
+            shell.Taxonomies.Add(BoundaryTax48, static t => t.Label("Boundary 48").Hierarchical().For("post"));
+            shell.Taxonomies.Add(BoundaryTax49, static t => t.Label("Boundary 49").Hierarchical().For("post"));
+            shell.Taxonomies.Add(BoundaryTax50, static t => t.Label("Boundary 50").Hierarchical().For("post"));
+        }
+    }
+
+    private sealed class LateTaxonomyFixturePlugin : Plugin
+    {
+        public override void Configure(IShellBuilder shell)
+        {
+            shell.Taxonomies.Add("creator-group", static t => t.Label("Creator group").Hierarchical().Public("creator-group").For("post"));
+            shell.Taxonomies.Add("work-format", static t => t.Label("Work format").Hierarchical().Public("work-format"));
+            shell.Taxonomies.Add("work-series", static t => t.Label("Work series").Public("work-series").For("post"));
+            shell.ContentTypes.Add("work-item", static t => t.Label("Work item").Public("/works/{slug}", "works").Taxonomies("work-format"));
+        }
+    }
 
     private static JsonElement Text(string value) => JsonSerializer.SerializeToElement(value);
 }

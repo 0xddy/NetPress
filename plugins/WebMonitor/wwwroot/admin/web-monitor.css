@@ -44,6 +44,20 @@
   justify-self: start;
 }
 
+.wm-sandbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--npa-sp-2);
+}
+
+.wm-sandbox-probe {
+  height: 4px;
+  width: 36px;
+  overflow: hidden;
+  background: var(--npa-border);
+  border-radius: 2px;
+}
+
 .wm-sandbox-item__title {
   font-weight: var(--npa-fw-semibold);
   color: var(--npa-text-heading);

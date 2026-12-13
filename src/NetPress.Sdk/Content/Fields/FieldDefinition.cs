@@ -143,6 +143,6 @@ public static partial class FieldNames
     /// <returns>合法时为 <see langword="true"/>。</returns>
     public static bool IsValid([NotNullWhen(true)] string? name) => name is not null && name.Length <= 60 && Pattern().IsMatch(name);
 
-    [GeneratedRegex("^[a-z][a-z0-9_]*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[a-z][a-z0-9_]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex Pattern();
 }

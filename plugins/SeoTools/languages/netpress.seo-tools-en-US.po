@@ -2537,6 +2537,10 @@ msgstr "No primary term"
 msgid "Term #{0}"
 msgstr "Term #{0}"
 
+#: plugins/SeoTools/wwwroot/editor/seo.js
+msgid "Could not update the primary term."
+msgstr "Could not update the primary term."
+
 #: plugins/SeoTools/SeoToolsPlugin.cs:72
 msgid "Primary term ID"
 msgstr "Primary term ID"

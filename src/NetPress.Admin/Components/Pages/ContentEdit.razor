@@ -30,6 +30,7 @@
 @inject ContentTemplatePreferences TemplatePreferences
 @inject NetPress.Hooks.IHooks Hooks
 @inject IReadOnlyList<PluginContext> Plugins
+@inject IServiceProvider Services
 @if (_definition is null)
 {
   return;
@@ -111,6 +112,8 @@
     private readonly List<(string Module, string Context)> _classicPanels = [];
     private string _editorContext = "{}";
     private string _editorData = "{}";
+    private string _classicContext = "{\"wrap\":\"#np-classic\"}";
+    private HashSet<string>? _registeredShortcodeTags;
     private string? _siteEditorReturn;
     private string _nonce = "";
     private Content? _existing;
@@ -223,6 +226,11 @@
         }
         else
         {
+            if (Services.GetService(typeof(NetPress.Blocks.IShortcodeRegistry)) is NetPress.Blocks.IShortcodeRegistry shortcodes && shortcodes.All.Count > 0)
+            {
+                _registeredShortcodeTags = new HashSet<string>(shortcodes.All.Select(static s => s.Tag), StringComparer.Ordinal);
+                _classicContext = System.Text.Json.JsonSerializer.Serialize(new { wrap = "#np-classic", shortcodes = _registeredShortcodeTags.ToArray() });
+            }
             var seen = new HashSet<(string Plugin, string Id)>();
             foreach (var panel in _editorPanels)
             {
@@ -452,7 +460,7 @@
               <textarea class="npc-area" id="np-edit-content" name="content" rows="20" cols="40" autocomplete="off" aria-label="@T["Create.Content"].Value" readonly="@locked">@input.Content</textarea>
             </div>
             <div class="npc-mount" hidden data-np-mount="module" data-np-module="@AdminImportMap.ClassicSpecifier" data-np-style="@AdminImportMap.ClassicStyle" data-enhance-nav="false">
-              <script type="application/json" data-np-ctx nonce="@_nonce">{"wrap":"#np-classic"}</script>
+              <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_classicContext)</script>
             </div>
           </div>
           <table class="npc-status" role="presentation">
@@ -1120,7 +1128,18 @@
         return (local.ToString("yyyy-MM-dd'T'HH:mm", i), local.ToString("yyyy", i), local.Month, local.ToString("dd", i), local.ToString("HH", i), local.ToString("mm", i));
     }
 
-    /// <summary>字数（与经典编辑器脚本一样：去掉标签与空白后的字符数），没有脚本时也显示。</summary>
-    private static int WordCount(string html) =>
-        System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(html ?? "", "<!--[\\s\\S]*?-->|<[^>]*>", " "), "\\s+", "").Length;
+    /// <summary>字数（与经典编辑器脚本一样：去掉已知简码标签、HTML 标签与空白后的字符数），没有脚本时也显示。</summary>
+    private int WordCount(string html)
+    {
+        var source = html ?? "";
+        if (_registeredShortcodeTags is { Count: > 0 } && source.Contains('[', StringComparison.Ordinal))
+        {
+            var tags = string.Join('|', _registeredShortcodeTags.Select(static tag => System.Text.RegularExpressions.Regex.Escape(tag)));
+            source = System.Text.RegularExpressions.Regex.Replace(
+                source,
+                @"<!--[\s\S]*?-->|(?i:<(pre|code)\b[^>]*>[\s\S]*?</\1>)|(\[(\[)?/?(?:" + tags + @")(?![\w-])(?:[^\]\/]|\/(?!\]))*\/?\](\])?)",
+                static match => !match.Groups[2].Success || (match.Groups[3].Success && match.Groups[4].Success) ? match.Value : "");
+        }
+        return System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(source, "<!--[\\s\\S]*?-->|<[^>]*>", " "), "\\s+", "").Length;
+    }
 }

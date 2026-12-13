@@ -64,19 +64,6 @@ public sealed class SeoToolsPlugin : Plugin
         shell.Capabilities.Add(Advanced, "Edit advanced SEO metadata", CoreRoles.Administrator, CoreRoles.Editor);
 
         RegisterPages(shell);
-        foreach (var type in shell.ContentTypes.All.Where(IsManagedType).ToArray())
-        {
-            var primaryFields = SeoPrimaryTerms.FieldsFor(type, shell.Taxonomies).Values;
-            shell.ContentTypes.Modify(type.Name, builder => builder.Fields(fields =>
-            {
-                SeoFields.Declare(fields);
-                foreach (var name in primaryFields)
-                    fields.Integer(name, "Primary term ID", min: 1);
-            }));
-            shell.Admin.Lists.For(type.Name, RegisterList);
-        }
-        foreach (var taxonomy in shell.Taxonomies.All.Where(static taxonomy => taxonomy.IsPublic && taxonomy.Archive is not null).ToArray())
-            shell.Taxonomies.Modify(taxonomy.Name, static builder => builder.Fields(SeoFields.Declare));
 
         shell.Hooks.FilterAsync(ContentEditorHooks.Panels, EditorPanelAsync, id: "document");
         shell.Hooks.FilterAsync(WxrHooks.ContentFields, SeoTransfer.ImportSiteFieldsAsync, id: "wxr-private-fields");
@@ -136,6 +123,27 @@ public sealed class SeoToolsPlugin : Plugin
         shell.Jobs.Add<SeoLinkBackfill, bool>(SeoLinkBackfill.JobType);
         SeoStructuredBlocks.Configure(shell);
         shell.Api.Map("v1", SeoApi.Map);
+    }
+
+    /// <inheritdoc />
+    public override void ExtendContentModel(IContentModelExtensionBuilder model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var taxonomies = model.Taxonomies;
+        foreach (var type in model.ContentTypes.Where(IsManagedType))
+        {
+            var primaryFields = SeoPrimaryTerms.CandidatesFor(type, taxonomies);
+            model.AddContentFields(type.Name, fields =>
+            {
+                SeoFields.Declare(fields);
+                foreach (var (taxonomy, name) in primaryFields)
+                    fields.Add(SeoPrimaryTerms.CreateField(taxonomy.Name, name));
+            });
+            model.ConfigureAdminList(type.Name, RegisterList);
+        }
+
+        foreach (var taxonomy in taxonomies.Where(static taxonomy => taxonomy.IsPublic && taxonomy.Archive is not null))
+            model.AddTaxonomyFields(taxonomy.Name, SeoFields.Declare);
     }
 
     /// <inheritdoc />

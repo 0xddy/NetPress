@@ -204,7 +204,7 @@ internal sealed class CliRuntime : IAsyncDisposable
         {
             "POSTGRESQL" or "POSTGRES" or "NPGSQL" => new PostgreSqlDatabaseProvider(),
             "MYSQL" => new MySqlDatabaseProvider(),
-            "" or "SQLITE" => new SqliteDatabaseProvider(),
+            "" or "SQLITE" => new SqliteDatabaseProvider(configuration),
             _ => throw new InvalidOperationException("数据库提供者必须是 sqlite、postgresql 或 mysql。"),
         };
         var configuredConnectionString = settings.ConnectionString ?? configuration.GetConnectionString("netpress");

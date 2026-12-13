@@ -22,7 +22,7 @@ public sealed class FieldsBuilder
     }
 
     /// <summary>已声明的字段。</summary>
-    public IReadOnlyList<FieldDefinition> Fields => _fields;
+    public IReadOnlyList<FieldDefinition> Fields => _fields.AsReadOnly();
 
     /// <summary>加一个任意类型的字段。</summary>
     /// <param name="definition">定义。</param>

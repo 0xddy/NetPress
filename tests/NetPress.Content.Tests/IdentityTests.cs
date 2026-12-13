@@ -218,6 +218,71 @@ public sealed class IdentityTests
         Assert.Equal(["alice-two", "Alice"], (await users.QueryAsync(new UserQuery { Order = UserOrder.CreatedDescending }, Ct)).Items.Select(static u => u.UserName));
         Assert.Equal(2, (await users.ForIdsAsync([alice.Id, alice2.Id, 9999], Ct)).Count);
 
+        // UID 搜索、扩展排序与角色独立统计
+        var aliceUidText = alice.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal([alice.Id], (await users.QueryAsync(new UserQuery { Search = $" {aliceUidText} " }, Ct)).Items.Select(static u => u.Id));
+        Assert.Empty((await users.QueryAsync(new UserQuery { Search = aliceUidText, ExcludeIds = [alice.Id] }, Ct)).Items);
+        Assert.Empty((await users.QueryAsync(new UserQuery { Search = "0" }, Ct)).Items);
+        Assert.Empty((await users.QueryAsync(new UserQuery { Search = "-1" }, Ct)).Items);
+        Assert.Empty((await users.QueryAsync(new UserQuery { Search = "+" + aliceUidText }, Ct)).Items);
+        Assert.Empty((await users.QueryAsync(new UserQuery { Search = "9999999999999999999999999" }, Ct)).Items);
+        Assert.Empty((await users.QueryAsync(new UserQuery { DisplayNameSearch = aliceUidText }, Ct)).Items);
+        Assert.Empty((await users.QueryAsync(new UserQuery { PublicNameSearch = aliceUidText }, Ct)).Items);
+
+        var numericUser = (await users.SaveAsync(new UserDraft { UserName = aliceUidText + "9", Email = "num@example.com", DisplayName = "数字号", Roles = [] }, "secret-pass-1", Ct)).User!;
+        Assert.Equal([alice.Id, numericUser.Id], (await users.QueryAsync(new UserQuery { Search = aliceUidText, Order = UserOrder.IdAscending }, Ct)).Items.Select(static u => u.Id));
+        Assert.Equal([numericUser.Id, alice2.Id, alice.Id], (await users.QueryAsync(new UserQuery { Order = UserOrder.IdDescending }, Ct)).Items.Select(static u => u.Id));
+        Assert.Equal([alice.Id, alice2.Id, numericUser.Id], (await users.QueryAsync(new UserQuery { Order = UserOrder.IdAscending }, Ct)).Items.Select(static u => u.Id));
+        Assert.Equal(["alice-two", "Alice", numericUser.UserName], (await users.QueryAsync(new UserQuery { Order = UserOrder.UserNameDescending }, Ct)).Items.Select(static u => u.UserName));
+        Assert.Equal(["Alice", "alice-two", numericUser.UserName], (await users.QueryAsync(new UserQuery { Order = UserOrder.CreatedAscending }, Ct)).Items.Select(static u => u.UserName));
+
+        // 最后登录 IP 严格归一与微秒级防倒退写入，及 NULL 固定置尾排序
+        Assert.Equal("203.0.113.5", NetPress.Identity.UserSignInService.NormalizeLoginIp("203.0.113.5"));
+        Assert.Equal("203.0.113.5", NetPress.Identity.UserSignInService.NormalizeLoginIp("203.0.113.5:54321"));
+        Assert.Equal("2001:db8::1", NetPress.Identity.UserSignInService.NormalizeLoginIp("2001:db8::1"));
+        Assert.Equal("2001:db8::1", NetPress.Identity.UserSignInService.NormalizeLoginIp("[2001:db8::1]:8443"));
+        Assert.Equal("fe80::1", NetPress.Identity.UserSignInService.NormalizeLoginIp("fe80::1%eth0"));
+        Assert.Equal("203.0.113.10", NetPress.Identity.UserSignInService.NormalizeLoginIp("::ffff:203.0.113.10"));
+        Assert.Null(NetPress.Identity.UserSignInService.NormalizeLoginIp("198.51.100.1, 203.0.113.2"));
+        Assert.Null(NetPress.Identity.UserSignInService.NormalizeLoginIp("12345"));
+        Assert.Null(NetPress.Identity.UserSignInService.NormalizeLoginIp("not-an-ip"));
+        Assert.Null(NetPress.Identity.UserSignInService.NormalizeLoginIp(new string('a', 46)));
+
+        var db = scope.ServiceProvider.GetRequiredService<NetPress.Data.NetPressDbContext>();
+        var aliceBeforeLogin = (await users.GetAsync(alice.Id, Ct))!;
+        var rawLoginAt = new DateTimeOffset(2026, 11, 17, 14, 21, 8, 123, 456, TimeSpan.Zero).AddTicks(7);
+        var truncatedLoginAt = new DateTimeOffset(2026, 11, 17, 14, 21, 8, 123, 456, TimeSpan.Zero);
+        Assert.Equal(1, await NetPress.Identity.UserSignInService.RecordLastLoginAsync(db, alice.Id, rawLoginAt, "[2001:db8::5]:44321", Ct));
+        Assert.Equal(0, await NetPress.Identity.UserSignInService.RecordLastLoginAsync(db, alice.Id, rawLoginAt.AddMinutes(-5), "198.51.100.9", Ct));
+        var aliceAfterLogin = (await users.GetAsync(alice.Id, Ct))!;
+        Assert.Equal(aliceBeforeLogin.Version, aliceAfterLogin.Version);
+        Assert.Equal(aliceBeforeLogin.UpdatedAt, aliceAfterLogin.UpdatedAt);
+        Assert.Equal(truncatedLoginAt, aliceAfterLogin.LastLoginAt);
+        Assert.Equal("2001:db8::5", aliceAfterLogin.LastLoginIp);
+
+        var earlierLoginAt = truncatedLoginAt.AddMinutes(-10);
+        Assert.Equal(1, await NetPress.Identity.UserSignInService.RecordLastLoginAsync(db, numericUser.Id, earlierLoginAt, "203.0.113.20:9000", Ct));
+        Assert.Equal(["Alice", numericUser.UserName, "alice-two"], (await users.QueryAsync(new UserQuery { Order = UserOrder.LastLoginDescending }, Ct)).Items.Select(static u => u.UserName));
+        Assert.Equal([numericUser.UserName, "Alice", "alice-two"], (await users.QueryAsync(new UserQuery { Order = UserOrder.LastLoginAscending }, Ct)).Items.Select(static u => u.UserName));
+        Assert.Equal(1, await NetPress.Identity.UserSignInService.RecordLastLoginAsync(db, alice2.Id, earlierLoginAt, null, Ct));
+        Assert.Equal(["Alice", numericUser.UserName, "alice-two"], (await users.QueryAsync(new UserQuery { Order = UserOrder.LastLoginDescending }, Ct)).Items.Select(static u => u.UserName));
+        Assert.Equal(["alice-two", numericUser.UserName, "Alice"], (await users.QueryAsync(new UserQuery { Order = UserOrder.LastLoginAscending }, Ct)).Items.Select(static u => u.UserName));
+
+        // 构造总人数 != 各角色人数之和（3 人，其中 1 人 0 角色、1 人 1 角色、1 人 2 角色 -> 总角色计次 3；再加为 4）
+        await users.SetRolesAsync(alice.Id, [CoreRoles.Editor], Ct);
+        var totalUsers = await users.CountAsync(new UserQuery(), Ct);
+        var roleCounts = await users.CountByRoleAsync(await roles.AllAsync(Ct), Ct);
+        Assert.Equal(3, totalUsers);
+        Assert.Equal(2, roleCounts[editorRole.Id]);
+        Assert.Equal(1, roleCounts[authorRole.Id]);
+        Assert.Equal(3, roleCounts.Values.Sum());
+        await users.SetRolesAsync(alice.Id, [CoreRoles.Author, CoreRoles.Editor], Ct);
+        roleCounts = await users.CountByRoleAsync(await roles.AllAsync(Ct), Ct);
+        Assert.Equal(4, roleCounts.Values.Sum());
+        Assert.Equal(3, await users.CountAsync(new UserQuery(), Ct));
+        Assert.True(await users.DeleteAsync(numericUser.Id, alice.Id, Ct));
+        await users.SetRolesAsync(alice.Id, [], Ct);
+
         // 删除：内容转给别人
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
         var post = (await contents.SaveAsync(new ContentDraft("post") { Title = "文", AuthorId = alice2.Id }, Ct)).Content!;

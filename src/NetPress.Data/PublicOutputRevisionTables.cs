@@ -23,6 +23,7 @@ public static class PublicOutputRevisionTables
     public static IReadOnlyList<string> OperationalColumns(string table) => table switch
     {
         "users" => ["access_failed_count", "concurrency_stamp", "password_hash", "security_stamp"],
+        "user_profiles" => ["last_login_at", "last_login_ip"],
         _ => [],
     };
 

@@ -1,4 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NetPress.Contents;
+using NetPress.Contents.Fields;
+using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
 using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Plugins;
@@ -182,5 +186,132 @@ public sealed class ShellBuilderTests
         // 内核自己带两个核心注册表（后台菜单、命令面板），插件开放的是第三个
         Assert.Equal(TestPlugin.IdOf<RegistryProviderPlugin>(), site.Shell.Registries.Entries.Single(static e => e.PluginId != RegistrySet.CorePluginId).PluginId);
         Assert.Equal([TestPlugin.IdOf<RegistryProviderPlugin>(), TestPlugin.IdOf<RegistryConsumerPlugin>()], site.Shell.Plugins.Select(static p => p.Context.Id));
+    }
+
+    [Fact]
+    public async Task ExtendContentModel在全部Configure之后执行且锁定结构修改()
+    {
+        Assert.False(ContentTypeNames.IsValid("work-region\n"));
+        Assert.False(ContentTypeNames.IsValidSegment("work-region\n"));
+        Assert.False(FieldNames.IsValid("seo_primary_a\n"));
+
+        await using var fixture = new ShellFixture();
+        await using var site = await fixture.CreateSiteAsync(
+            plugins:
+            [
+                TestPlugin.Of<LateContentPlugin>(origin: PluginOrigin.Development),
+                TestPlugin.Of<EarlyModelExtenderPlugin>(origin: PluginOrigin.Development),
+            ],
+            hostServices: static services => services.AddSingleton<IShellRegistryContributor, ContentModelTestContributor>(),
+            cancellationToken: Ct);
+
+        Assert.Null(site.ShellHost.SafeMode);
+        Assert.Contains(site.Shell.Registries.Entries, static e => e.DeclaredType == typeof(IContentTypeRegistry));
+        var types = site.Shell.Services.GetRequiredService<IContentTypeRegistry>();
+        var taxonomies = site.Shell.Services.GetRequiredService<ITaxonomyRegistry>();
+        var lists = site.Shell.Services.GetRequiredService<NetPress.Admin.IAdminListRegistry>();
+        Assert.NotNull(types.Get("late-item").Field("ext_flag"));
+        Assert.NotNull(taxonomies.Get("late-tax").Field("ext_tax_note"));
+        Assert.Contains(lists.Find("late-item")!.Columns, static c => c.Id == "ext_flag");
+
+        var bypassContent = await site.ReloadAsync([TestPlugin.Of<LateContentPlugin>(origin: PluginOrigin.Development), TestPlugin.Of<BypassAddTypeInExtendPlugin>(origin: PluginOrigin.Development)], Ct);
+        Assert.False(bypassContent.Succeeded);
+        Assert.Equal(ShellBuildStep.Configure, bypassContent.Error!.Step);
+        Assert.Equal(TestPlugin.IdOf<BypassAddTypeInExtendPlugin>(), bypassContent.Error.PluginId);
+        Assert.IsType<InvalidOperationException>(bypassContent.Error.InnerException);
+
+        var bypassTax = await site.ReloadAsync([TestPlugin.Of<LateContentPlugin>(origin: PluginOrigin.Development), TestPlugin.Of<BypassModifyTaxInExtendPlugin>(origin: PluginOrigin.Development)], Ct);
+        Assert.False(bypassTax.Succeeded);
+        Assert.Equal(ShellBuildStep.Configure, bypassTax.Error!.Step);
+        Assert.Equal(TestPlugin.IdOf<BypassModifyTaxInExtendPlugin>(), bypassTax.Error.PluginId);
+        Assert.IsType<InvalidOperationException>(bypassTax.Error.InnerException);
+
+        var missingContent = await site.ReloadAsync([TestPlugin.Of<MissingContentTargetPlugin>(origin: PluginOrigin.Development)], Ct);
+        Assert.False(missingContent.Succeeded);
+        Assert.Equal(ShellBuildStep.Configure, missingContent.Error!.Step);
+        Assert.IsType<KeyNotFoundException>(missingContent.Error.InnerException);
+
+        var missingTax = await site.ReloadAsync([TestPlugin.Of<MissingTaxonomyTargetPlugin>(origin: PluginOrigin.Development)], Ct);
+        Assert.False(missingTax.Succeeded);
+        Assert.Equal(ShellBuildStep.Configure, missingTax.Error!.Step);
+        Assert.IsType<KeyNotFoundException>(missingTax.Error.InnerException);
+
+        var missingList = await site.ReloadAsync([TestPlugin.Of<MissingListTargetPlugin>(origin: PluginOrigin.Development)], Ct);
+        Assert.False(missingList.Succeeded);
+        Assert.Equal(ShellBuildStep.Configure, missingList.Error!.Step);
+        Assert.IsType<KeyNotFoundException>(missingList.Error.InnerException);
+    }
+
+    private sealed class ContentModelTestContributor(ILoggerFactory loggerFactory) : IShellRegistryContributor
+    {
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
+            registries.Add(typeof(IContentTypeRegistry), new ContentTypeRegistry(loggerFactory.CreateLogger<ContentTypeRegistry>()), RegistrySet.CorePluginId);
+            registries.Add(typeof(ITaxonomyRegistry), new TaxonomyRegistry(loggerFactory.CreateLogger<TaxonomyRegistry>()), RegistrySet.CorePluginId);
+        }
+    }
+
+    private sealed class EarlyModelExtenderPlugin : Plugin
+    {
+        public override void ExtendContentModel(IContentModelExtensionBuilder model)
+        {
+            foreach (var type in model.ContentTypes)
+            {
+                model.AddContentFields(type.Name, static f => f.Boolean("ext_flag", "Extended"));
+                model.ConfigureAdminList(type.Name, static list => list.Column("ext_flag", "Extended"));
+            }
+
+            foreach (var taxonomy in model.Taxonomies)
+            {
+                model.AddTaxonomyFields(taxonomy.Name, static f => f.Text("ext_tax_note", "Note"));
+            }
+        }
+    }
+
+    private sealed class LateContentPlugin : Plugin
+    {
+        public override void Configure(IShellBuilder shell)
+        {
+            shell.Taxonomies.Add("late-tax", static t => t.Label("Late tax").Public("late-tax"));
+            shell.ContentTypes.Add("late-item", static t => t.Label("Late item").Public("/late/{slug}").Taxonomies("late-tax"));
+        }
+    }
+
+    private sealed class BypassAddTypeInExtendPlugin : Plugin
+    {
+        private IContentTypeRegistry? _types;
+
+        public override void Configure(IShellBuilder shell) => _types = shell.ContentTypes;
+
+        public override void ExtendContentModel(IContentModelExtensionBuilder model) =>
+            _types!.Add("illegal-type", static t => t.Label("Illegal"));
+    }
+
+    private sealed class BypassModifyTaxInExtendPlugin : Plugin
+    {
+        private ITaxonomyRegistry? _taxonomies;
+
+        public override void Configure(IShellBuilder shell) => _taxonomies = shell.Taxonomies;
+
+        public override void ExtendContentModel(IContentModelExtensionBuilder model) =>
+            _taxonomies!.Modify("late-tax", static t => t.Label("Mutated"));
+    }
+
+    private sealed class MissingContentTargetPlugin : Plugin
+    {
+        public override void ExtendContentModel(IContentModelExtensionBuilder model) =>
+            model.AddContentFields("missing-type", static f => f.Text("a", "A"));
+    }
+
+    private sealed class MissingTaxonomyTargetPlugin : Plugin
+    {
+        public override void ExtendContentModel(IContentModelExtensionBuilder model) =>
+            model.AddTaxonomyFields("missing-tax", static f => f.Text("a", "A"));
+    }
+
+    private sealed class MissingListTargetPlugin : Plugin
+    {
+        public override void ExtendContentModel(IContentModelExtensionBuilder model) =>
+            model.ConfigureAdminList("missing-type", static list => list.Column("a", "A"));
     }
 }

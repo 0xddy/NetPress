@@ -118,10 +118,11 @@ public static class RoleEndpoints
     private static async Task<IResult> ListAsync(IRoleDirectory roles, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var all = await roles.AllAsync(cancellationToken);
+        var counts = await users.CountByRoleAsync(all, cancellationToken);
         var result = new List<RoleResponse>(all.Count);
         foreach (var role in all)
         {
-            result.Add(new RoleResponse(role.Name, role.IsCore ? translator[role.Label] : role.Label, role.IsCore, role.Capabilities, await CountAsync(users, role.Name, cancellationToken)));
+            result.Add(new RoleResponse(role.Name, role.IsCore ? translator[role.Label] : role.Label, role.IsCore, role.Capabilities, counts.GetValueOrDefault(role.Id)));
         }
 
         return Results.Ok(result.ToArray());
@@ -251,8 +252,8 @@ public static class RoleEndpoints
     internal static string[] Moved(IReadOnlyList<string> roles, string from, string to) =>
         [.. roles.Where(r => r != from).Append(to).Distinct(StringComparer.Ordinal)];
 
-    private static async Task<int> CountAsync(IUserDirectory users, string role, CancellationToken cancellationToken) =>
-        (await users.QueryAsync(new UserQuery { Role = role, Page = 1, PageSize = 1 }, cancellationToken)).Total;
+    private static Task<int> CountAsync(IUserDirectory users, string role, CancellationToken cancellationToken) =>
+        users.CountAsync(new UserQuery { Role = role }, cancellationToken);
 
     private static async Task<List<User>> MembersAsync(IUserDirectory users, string role, CancellationToken cancellationToken)
     {

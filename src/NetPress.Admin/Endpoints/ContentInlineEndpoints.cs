@@ -83,7 +83,8 @@ internal static class ContentInlineEndpoints
             return;
         }
 
-        var hidden = AdminScreenOptions.Read(http, "content." + type.Name).Hidden;
+        var screen = AdminScreenOptions.Read(http, "content." + type.Name);
+        var hidden = screen.IsSaved ? screen.Hidden : loaded.DefaultHiddenColumns;
         await using var renderer = new HtmlRenderer(http.RequestServices, loggerFactory);
         var html = await renderer.Dispatcher.InvokeAsync(async () =>
         {

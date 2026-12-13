@@ -43,7 +43,7 @@ IDatabaseProvider database = builder.Configuration["Database:Provider"]?.ToUpper
 {
     "POSTGRESQL" or "POSTGRES" or "NPGSQL" => new PostgreSqlDatabaseProvider(),
     "MYSQL" => new MySqlDatabaseProvider(),
-    null or "" or "SQLITE" => new SqliteDatabaseProvider(),
+    null or "" or "SQLITE" => new SqliteDatabaseProvider(builder.Configuration),
     _ => throw new InvalidOperationException("Database:Provider 必须是 sqlite、postgresql 或 mysql。"),
 };
 var configuredConnectionString = builder.Configuration.GetConnectionString("netpress");

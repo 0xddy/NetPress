@@ -302,30 +302,66 @@ export default function mount(el, ctx) {
     rawLbl.append(rawChk, node("span", "", t("Raw checkbox without .np-check")));
     item1.append(rawLbl, node("div", "np-help", t("Triggers npui.bare-checkbox-radio and interaction.missing-pointer / text-select on rapid click.")));
 
-    // 2. 慢点击阻塞
+    // 2. 慢点击与长帧阻塞（含强制回流与 >=600 ms 交互）
     const item2 = node("div", "wm-sandbox-item");
-    item2.append(node("div", "wm-sandbox-item__title", t("2. Simulated Slow Click (160 ms)")));
+    item2.append(node("div", "wm-sandbox-item__title", t("2. Simulated Slow Click & Long Frame")));
+    const slowActions = node("div", "wm-sandbox-actions");
     const slowBtn = button(t("Trigger 160 ms Block"));
+    slowBtn.dataset.wmSandbox = "block-160";
+    const reflowBtn = button(t("300 ms Forced Layout"));
+    reflowBtn.dataset.wmSandbox = "reflow-300";
+    const block800Btn = button(t("800 ms Heavy Block"));
+    block800Btn.dataset.wmSandbox = "block-800";
+    const reflowProbe = node("div", "wm-sandbox-probe");
+    reflowProbe.setAttribute("aria-hidden", "true");
     const slowOut = node("span", "np-help");
-    slowBtn.addEventListener("click", () => {
+
+    function simulateSlowClick160() {
       const end = performance.now() + 160;
       while (performance.now() < end) {
         // 故意阻塞主线程以触发慢交互与长任务监控
       }
       slowOut.textContent = t("Blocked main thread for ~160 ms.");
-    });
-    item2.append(slowBtn, slowOut);
+    }
+
+    function simulateForcedLayoutLongTask() {
+      const end = performance.now() + 300;
+      let tick = 0;
+      while (performance.now() < end) {
+        reflowProbe.style.width = `${36 + (tick % 24)}px`;
+        reflowProbe.style.paddingLeft = `${tick % 8}px`;
+        void reflowProbe.offsetHeight;
+        tick += 1;
+      }
+      slowOut.textContent = t("Simulated ~300 ms script + forced layout block.");
+    }
+
+    function simulateHeavyMainThreadBlock() {
+      const end = performance.now() + 800;
+      while (performance.now() < end) {
+        // 故意阻塞主线程 800 ms 以验证 >=600 ms 交互仍归因为 nearInput
+      }
+      slowOut.textContent = t("Blocked main thread for ~800 ms.");
+    }
+
+    slowBtn.addEventListener("click", simulateSlowClick160);
+    reflowBtn.addEventListener("click", simulateForcedLayoutLongTask);
+    block800Btn.addEventListener("click", simulateHeavyMainThreadBlock);
+    slowActions.append(slowBtn, reflowBtn, block800Btn);
+    item2.append(slowActions, reflowProbe, slowOut);
 
     // 3. 疑似死点击
     const item3 = node("div", "wm-sandbox-item");
     item3.append(node("div", "wm-sandbox-item__title", t("3. Dead Click Button")));
     const deadBtn = button(t("Click (No Effect)"));
+    deadBtn.dataset.wmSandbox = "dead-click";
     item3.append(deadBtn, node("div", "np-help", t("Has no handler or DOM/network effect; triggers interaction.dead-click after 350 ms.")));
 
     // 4. 禁用态 not-allowed 光标
     const item4 = node("div", "wm-sandbox-item");
     item4.append(node("div", "wm-sandbox-item__title", t("4. Disabled not-allowed Cursor")));
     const badDisabled = button(t("Disabled with not-allowed"));
+    badDisabled.dataset.wmSandbox = "disabled-bad";
     badDisabled.classList.add("wm-sandbox-disabled-bad");
     badDisabled.disabled = true;
     item4.append(badDisabled, node("div", "np-help", t("Triggers interaction.disabled-not-allowed.")));
@@ -334,6 +370,7 @@ export default function mount(el, ctx) {
     const item5 = node("div", "wm-sandbox-item");
     item5.append(node("div", "wm-sandbox-item__title", t("5. HTTP 404 Fetch Error")));
     const errBtn = button(t("Request Missing Endpoint"));
+    errBtn.dataset.wmSandbox = "fetch-404";
     const errOut = node("span", "np-help");
     errBtn.addEventListener("click", async () => {
       try {
@@ -349,13 +386,49 @@ export default function mount(el, ctx) {
     const item6 = node("div", "wm-sandbox-item");
     item6.append(node("div", "wm-sandbox-item__title", t("6. Inspect & Copy Report")));
     const openBtn = button(t("Scan & Open Monitor Drawer"), "primary");
+    openBtn.dataset.wmSandbox = "open-drawer";
     openBtn.addEventListener("click", () => {
       window.__npWebMonitor?.scanNow?.();
       window.__npWebMonitor?.open?.();
     });
     item6.append(openBtn, node("div", "np-help", t("Hover items inside the drawer to highlight offending elements live.")));
 
-    grid.append(item1, item2, item3, item4, item5, item6);
+    // 7. 运行时异常与调用栈捕获
+    const item7 = node("div", "wm-sandbox-item");
+    item7.append(node("div", "wm-sandbox-item__title", t("7. Runtime Errors & Stack Capture")));
+    const errActions = node("div", "wm-sandbox-actions");
+    const jsErrBtn = button(t("Uncaught JS Error"));
+    jsErrBtn.dataset.wmSandbox = "js-error";
+    const rejBtn = button(t("Unhandled Rejection"));
+    rejBtn.dataset.wmSandbox = "promise-rejection";
+    const conBtn = button(t("Console Error"));
+    conBtn.dataset.wmSandbox = "console-error";
+    const errStackOut = node("span", "np-help");
+
+    function triggerSandboxJsError() {
+      window.setTimeout(function throwSandboxUncaughtError() {
+        throw new Error("Sandbox uncaught JS error");
+      }, 0);
+      errStackOut.textContent = t("Scheduled uncaught JS error.");
+    }
+
+    function triggerSandboxPromiseRejection() {
+      Promise.reject(new Error("Sandbox unhandled promise rejection"));
+      errStackOut.textContent = t("Triggered unhandled promise rejection.");
+    }
+
+    function triggerSandboxConsoleError() {
+      console.error(new Error("Sandbox console.error"));
+      errStackOut.textContent = t("Emitted console.error with Error stack.");
+    }
+
+    jsErrBtn.addEventListener("click", triggerSandboxJsError);
+    rejBtn.addEventListener("click", triggerSandboxPromiseRejection);
+    conBtn.addEventListener("click", triggerSandboxConsoleError);
+    errActions.append(jsErrBtn, rejBtn, conBtn);
+    item7.append(errActions, errStackOut);
+
+    grid.append(item1, item2, item3, item4, item5, item6, item7);
     stack.append(card(t("Interactive Monitor Verification"), [grid]));
     panelHost.replaceChildren(stack);
     window.__npWebMonitor?.scanNow?.();

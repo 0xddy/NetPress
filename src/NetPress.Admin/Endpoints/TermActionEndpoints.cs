@@ -193,8 +193,8 @@ public static class TermActionEndpoints
         }
 
         // 自定义字段经编辑器注册表读（与内容编辑页、设置页同一套）
-        var visible = await http.RequestServices.GetRequiredService<IHooks>()
-            .ApplyAsync(TermHooks.AdminFields, taxonomy.Fields, taxonomy, cancellationToken);
+        var id = long.TryParse(form["id"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0 ? parsed : (long?)null;
+        var visible = await TermListService.FormFieldsAsync(http.RequestServices.GetRequiredService<IHooks>(), taxonomy, id is null, cancellationToken);
         var read = AdminFieldForm.Read(visible, form, http.RequestServices, editors, pluginId: taxonomy.PluginId);
         errors.AddRange(read.Errors.Values);
         if (errors.Count > 0)
@@ -202,7 +202,6 @@ public static class TermActionEndpoints
             return Failed(returnUrl, errors);
         }
 
-        var id = long.TryParse(form["id"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0 ? parsed : (long?)null;
         var fields = new Dictionary<string, JsonElement>(read.Values, StringComparer.Ordinal);
         if (id is { } termId)
         {

@@ -157,7 +157,9 @@ server {
 
 ## 四、数据库选择（默认免配置）
 
-- **SQLite（默认）**：内置免安装，数据直接存在 `/data/netpress.db`，个人博客与中小站点无需额外配置。
+- **SQLite（默认）** 将数据保存在 `/data/netpress.db`。可写文件库默认开启 WAL，写入时其他连接仍能读取已提交的数据。请挂载整个数据目录，确保可以在库文件旁创建 `-wal` 和 `-shm` 文件。宿主与 CLI 使用相同的环境变量。
+  - `Database__Sqlite__BusyTimeoutMilliseconds` 默认为 `5000`，控制 SQLite 原生忙等待时间，驱动的命令超时与重试仍单独生效。
+  - WAL 下默认使用 `synchronous=NORMAL`，断电时最近提交的数据可能丢失。文件系统不支持共享内存或需要保留原同步策略时，可设置 `Database__Sqlite__EnableWal=false`，停止自动启用 WAL 和调整同步策略。WAL 模式保存在数据库文件中，已有库若要切回回滚日志，请先停止所有访问、备份，再用 SQLite 执行 `PRAGMA journal_mode=DELETE;`。
 - **外接 PostgreSQL / MySQL 8.4+**：如需独立数据库，只需在启动容器时增加两个环境变量：
 
 ```bash
@@ -172,7 +174,7 @@ server {
 
 ## 五、日常维护：备份、升级、搬家
 
-- **备份**：所有数据都在 Docker 卷 `netpress-data`（容器内 `/data`；直接运行时为 `DataDirectory` 或同级 `data/` 目录）中。停服务或直接备份该数据目录（及外置数据库）即可完整保留文章、设置、媒体文件、已装主题和插件。
+- **备份**时先停服务，复制完整的 Docker 卷 `netpress-data`（容器内 `/data`，直接运行时为 `DataDirectory` 或同级 `data/` 目录），并单独备份外置数据库。在线备份 SQLite 请用 SQLite 备份接口或 `.backup`，同时备份媒体、主题和插件。运行中只复制 `netpress.db` 可能遗漏已经提交到 WAL 的数据。
 - **升级**：Docker 部署重新 `docker build -t netpress .` 后挂载**同一个 `netpress-data` 卷**重启；直接运行发布包时保留 `DataDirectory`/`data/` 目录、覆盖程序文件后重启服务，数据库结构会自动升级。
 - **从 WordPress 搬家**：在 WordPress 后台「工具 → 导出」下载 XML 文件，再到 NetPress 后台 **「工具 → 导入」** 上传，即可迁入文章、页面、分类标签、评论与附件。
 - **主题与插件**：可在后台 **「外观 → 主题」** 与 **「插件」** 页面直接切换、启停或上传安装包（仓库在 `plugins/` 目录附带了 `TurboCache`、`SeoTools`、`Redirection`、`QueryMonitor` 等官方扩展）。

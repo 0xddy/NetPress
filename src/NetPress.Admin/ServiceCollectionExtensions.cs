@@ -113,6 +113,8 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<AdminAuditTrail>();
             shell.AddScoped<RoleListService>();
             shell.AddScoped<ApplicationAdminService>();
+            shell.AddScoped<UserAdminActions>();
+            shell.AddScoped<UserListService>();
             shell.AddScoped<UserEditService>();
             shell.AddScoped<AccountService>();
             shell.TryAddSingleton<SiteStore>();

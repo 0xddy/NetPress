@@ -75,7 +75,7 @@ internal sealed partial class AdminAssetService(IHooks hooks, AdminContext admin
         }
 
         var pathPart = trimmed.Split(['?', '#'], 2)[0];
-        if (HasUnsafePathSegment(pathPart))
+        if (AdminPaths.HasUnsafePathSegment(pathPart))
         {
             return null;
         }
@@ -105,61 +105,7 @@ internal sealed partial class AdminAssetService(IHooks hooks, AdminContext admin
             return null;
         }
 
-        return HasUnsafePathSegment(candidate.Split(['?', '#'], 2)[0]) ? null : candidate;
-    }
-
-    /// <summary>按浏览器 URL 路径规则校验各段：拒绝字面点段、百分号编码点段（如 <c>%2e%2e</c>）及编码斜杠/反斜杠。</summary>
-    private static bool HasUnsafePathSegment(string path)
-    {
-        foreach (var rawSegment in path.Split('/'))
-        {
-            if (rawSegment is "." or "..")
-            {
-                return true;
-            }
-
-            if (rawSegment.Contains('%', StringComparison.Ordinal))
-            {
-                string decoded;
-                try
-                {
-                    decoded = Uri.UnescapeDataString(rawSegment);
-                }
-                catch (UriFormatException)
-                {
-                    return true;
-                }
-
-                if (decoded is "." or ".."
-                    || decoded.Contains('/', StringComparison.Ordinal)
-                    || decoded.Contains('\\', StringComparison.Ordinal)
-                    || decoded.Any(char.IsControl))
-                {
-                    return true;
-                }
-
-                // 防双重编码（如 %252e%252e）。
-                if (decoded.Contains('%', StringComparison.Ordinal))
-                {
-                    try
-                    {
-                        var twice = Uri.UnescapeDataString(decoded);
-                        if (twice is "." or ".."
-                            || twice.Contains('/', StringComparison.Ordinal)
-                            || twice.Contains('\\', StringComparison.Ordinal))
-                        {
-                            return true;
-                        }
-                    }
-                    catch (UriFormatException)
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
+        return AdminPaths.HasUnsafePathSegment(candidate.Split(['?', '#'], 2)[0]) ? null : candidate;
     }
 
     private static Dictionary<string, object>? SanitizeAttributes(IReadOnlyDictionary<string, string>? raw)

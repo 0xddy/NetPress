@@ -333,6 +333,132 @@
   border-color: var(--npa-accent);
 }
 
+/* GapCursor：文档首尾及相邻短代码块之间的落点光标 */
+.npc-content .ProseMirror-gapcursor {
+  display: none;
+  pointer-events: none;
+  position: relative;
+  margin: 0.5em 0;
+}
+.npc-content .ProseMirror-gapcursor::after {
+  content: "";
+  display: block;
+  position: relative;
+  top: 0;
+  width: 100%;
+  border-top: 1px solid var(--npa-text-body);
+  animation: npc-gapcursor-blink 1.1s steps(2, start) infinite;
+}
+.npc-content.ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+@keyframes npc-gapcursor-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* 短代码原子卡片与容器块可视化外壳 */
+.npc-sc-atom {
+  margin: 1em 0;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface-subtle);
+  user-select: none;
+}
+.npc-sc-atom.ProseMirror-selectednode,
+.npc-sc-container.ProseMirror-selectednode {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 2px;
+}
+.npc-sc-atom__fallback,
+.npc-sc-container__fallback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--npa-sp-2);
+  padding: 6px 10px;
+  font-family: var(--npa-font);
+  font-size: var(--npa-fs-sm);
+  line-height: 1.4;
+}
+.npc-sc-container {
+  margin: 1em 0;
+  border: 1px dashed var(--npa-border-strong);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface);
+}
+.npc-sc-container__head {
+  background: var(--npa-surface-subtle);
+  border-bottom: 1px solid var(--npa-border-light);
+  user-select: none;
+}
+.npc-sc-container__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--npa-sp-2);
+  min-width: 0;
+}
+.npc-sc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-accent-soft);
+  color: var(--npa-accent);
+  font-family: var(--npa-font-mono);
+  font-size: var(--npa-fs-xs);
+  font-weight: var(--npa-fw-semibold);
+}
+.npc-sc-summary {
+  color: var(--npa-text-2);
+  font-family: var(--npa-font-mono);
+  font-size: var(--npa-fs-xs);
+  overflow-wrap: anywhere;
+}
+.npc-sc-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--npa-sp-1);
+}
+.npc-sc-action {
+  padding: 2px 8px;
+  border: 1px solid var(--npa-border-light);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface);
+  color: var(--npa-text-2);
+  font-size: var(--npa-fs-xs);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.npc-sc-action:hover:not(:disabled) {
+  border-color: var(--npa-border-strong);
+  color: var(--npa-text-heading);
+}
+.npc-sc-action:focus-visible {
+  box-shadow: var(--npa-focus-shadow);
+  outline: 2px solid transparent;
+}
+.npc-sc-action--danger:hover:not(:disabled) {
+  color: var(--npa-danger-link);
+}
+.npc-sc-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.npc-sc-container__body {
+  padding: 8px 12px;
+  min-height: 2em;
+}
+.npc-sc-container__body > :first-child {
+  margin-top: 0;
+}
+.npc-sc-container__body > :last-child {
+  margin-bottom: 0;
+}
+
 /* 无干扰写作：编辑器铺满窗口 */
 .npc-wrap.is-dfw {
   position: fixed;

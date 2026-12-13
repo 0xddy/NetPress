@@ -183,7 +183,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": true,
-      "version": "1.0.0-preview.0.822.63",
+      "version": "1.0.0-preview.0.822.64",
       "category": "seo",
       "icon": "plugins/marketplace-icons/netpress.seo-tools.png",
       "tags": [
@@ -224,7 +224,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": false,
-      "version": "1.0.0-preview.0.822.64",
+      "version": "1.0.0-preview.0.822.65",
       "category": "developer",
       "icon": "plugins/marketplace-icons/netpress.web-monitor.png",
       "tags": [

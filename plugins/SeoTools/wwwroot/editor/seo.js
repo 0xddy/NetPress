@@ -139,8 +139,9 @@ export default function mount(el, ctx) {
       const inputId = `${id}-${field}`;
       const empty = node("option", { value: "" }, t("No primary term"));
       const select = node("select", { id: inputId, class: "np-select" }, empty);
+      const error = node("p", { id: `${inputId}-error`, class: "np-field-error", role: "alert", hidden: "" });
       const label = taxonomy.name === "category" ? t("Primary category") : sprintf(t("Primary term in {0}"), taxonomy.label);
-      const control = node("div", { class: "npseo-field", hidden: "" }, node("label", { class: "np-label", for: inputId }, label), select);
+      const control = node("div", { class: "npseo-field", hidden: "" }, node("label", { class: "np-label", for: inputId }, label), select, error);
       let options = new Map();
 
       async function loadTermName(termId) {
@@ -163,16 +164,29 @@ export default function mount(el, ctx) {
       }
 
       select.addEventListener("change", () => {
-        const assigned = ctx.get().terms?.[taxonomy.name] ?? [];
+        const current = ctx.get();
+        const assigned = current.terms?.[taxonomy.name] ?? [];
         if (assigned.length > 1 && (!select.value || assigned.some((termId) => String(termId) === select.value))) {
-          ctx.setField(field, select.value);
+          if (ctx.setField(field, select.value)) {
+            error.hidden = true;
+            updateText(error, "");
+          } else {
+            const currentValue = String(current.fields?.[field] ?? "");
+            select.value = options.has(currentValue) ? currentValue : "";
+            updateText(error, t("Could not update the primary term."));
+            error.hidden = false;
+          }
         }
         schedule();
       });
       fieldUpdates.push(({ fields, terms }) => {
         const assigned = new Set((terms?.[taxonomy.name] ?? []).map(String));
         control.hidden = assigned.size < 2;
-        if (control.hidden) assigned.clear();
+        if (control.hidden) {
+          assigned.clear();
+          error.hidden = true;
+          updateText(error, "");
+        }
         if (assigned.size !== options.size || [...assigned].some((termId) => !options.has(termId))) {
           options = new Map([...assigned].map((termId) => {
             if (!names.has(termId)) {

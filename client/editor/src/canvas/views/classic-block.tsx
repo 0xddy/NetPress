@@ -6,7 +6,7 @@ import { closeHistory } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
 import type { NodeViewConstructor } from "prosemirror-view";
 import { Modal } from "../../app/components/Modal";
-import { ClassicEditor } from "../../classic/main";
+import { ClassicEditor } from "../../classic/editor";
 import { autop } from "../../classic/html";
 import { classicPreview } from "../../classic/preview";
 import { bindingsOf } from "../../bindings/service";

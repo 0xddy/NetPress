@@ -833,6 +833,46 @@ public sealed partial class ContentEditTests
                 Assert.Contains("data-np-binding-text=\"true\"", html, StringComparison.Ordinal);
                 Assert.Equal(value is not null, html.Contains("data-np-binding-empty=\"true\"", StringComparison.Ordinal));
             }
+
+            // 多选选项字段（如 seo_robots）：逐项输出唯一 DOM id 并保留统一 name，提交回写正常。
+            var robotsField = new FieldDefinition
+            {
+                Name = "seo_robots",
+                Label = "附加机器人指令",
+                Type = FieldTypes.Select,
+                Settings = JsonSerializer.SerializeToElement(new SelectSettings
+                {
+                    Options = ["noimageindex", "noarchive", "nosnippet"],
+                    Multiple = true,
+                }, FieldJsonContext.Default.SelectSettings),
+            };
+            var robotsValue = JsonSerializer.SerializeToElement(new[] { "noarchive" });
+            var choiceHtml = await renderer.Dispatcher.InvokeAsync(async () =>
+            {
+                var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["Field"] = new AdminFieldContext(robotsField, Services.AdminFieldForm.NameOf(robotsField), Services.AdminFieldForm.IdOf(robotsField), robotsValue, null, false),
+                });
+                var rendered = await renderer.RenderComponentAsync<Components.Fields.ChoiceFieldEditor>(parameters);
+                return rendered.ToHtmlString();
+            });
+            var choiceIds = IdPattern().Matches(choiceHtml).Select(static m => m.Groups[1].Value).ToList();
+            Assert.Empty(choiceIds.GroupBy(static id => id, StringComparer.Ordinal).Where(static g => g.Count() > 1).Select(static g => g.Key));
+            Assert.Contains("id=\"np-field-seo-robots-0\"", choiceHtml, StringComparison.Ordinal);
+            Assert.Contains("id=\"np-field-seo-robots-1\"", choiceHtml, StringComparison.Ordinal);
+            Assert.Contains("id=\"np-field-seo-robots-2\"", choiceHtml, StringComparison.Ordinal);
+            Assert.DoesNotContain("id=\"field.seo_robots\"", choiceHtml, StringComparison.Ordinal);
+            Assert.Equal(3, choiceHtml.Split("name=\"field.seo_robots\"").Length - 1);
+            Assert.DoesNotMatch("value=\"noimageindex\"[^>]*checked", choiceHtml);
+            Assert.Matches("value=\"noarchive\"[^>]*checked", choiceHtml);
+            Assert.DoesNotMatch("value=\"nosnippet\"[^>]*checked", choiceHtml);
+            var choiceForm = new FormCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>(StringComparer.Ordinal)
+            {
+                ["field.seo_robots"] = new(["noimageindex", "nosnippet"]),
+            });
+            var choiceParsed = Services.AdminFieldForm.Read([robotsField], choiceForm, services, editors);
+            Assert.True(choiceParsed.IsValid);
+            Assert.Equal(["noimageindex", "nosnippet"], choiceParsed.Values["seo_robots"].EnumerateArray().Select(static x => x.GetString()).ToArray());
         }
 
         // 投稿者不能借它碰别人的内容
@@ -1023,12 +1063,15 @@ public sealed partial class ContentEditTests
         Assert.Equal(StatusCodes.Status200OK, listResponse.StatusCode);
         Assert.Single(listTermSql);
         Assert.Contains("UNION ALL", listTermSql[0], StringComparison.OrdinalIgnoreCase);
-        foreach (var taxonomy in new[] { "category", "tag", "tb-media", "tb-region", "tb-platform", "tb-format", "tb-acquisition" })
+        foreach (var taxonomy in new[] { "category", "tb-media", "tb-region", "tb-platform", "tb-format", "tb-acquisition" })
         {
             Assert.Contains($"id=\"np-filter-{taxonomy}\"", listResponse.Body, StringComparison.Ordinal);
         }
 
-        Assert.Contains("轻语</option>", listResponse.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"np-filter-tag\"", listResponse.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-more-filters-btn\"", listResponse.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-more-filters\"", listResponse.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("轻语</option>", listResponse.Body, StringComparison.Ordinal);
         Assert.Contains("音声</option>", listResponse.Body, StringComparison.Ordinal);
         Assert.Contains("DLsite</option>", listResponse.Body, StringComparison.Ordinal);
         // 仅在快速编辑模板（不含批量编辑模板）内按全部 6 个分层分类法核对实际预载术语的复选框控件
@@ -1325,4 +1368,7 @@ public sealed partial class ContentEditTests
 
     [GeneratedRegex("<script type=\"application/json\" id=\"np-editor-data\"[^>]*>(.*?)</script>", RegexOptions.Singleline)]
     private static partial Regex EditorDataPattern();
+
+    [GeneratedRegex("\\bid=\"([^\"]+)\"")]
+    private static partial Regex IdPattern();
 }

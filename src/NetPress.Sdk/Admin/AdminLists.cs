@@ -136,6 +136,15 @@ public sealed record AdminListDefinition(string ContentType)
 
     /// <summary>被插件隐藏的核心列 ID（作者、分类法、日期……）。</summary>
     public IReadOnlySet<string> HiddenColumns { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>缺省隐藏的列 ID（首次进入列表时不勾选，仍在「显示选项」中可按需打开）。</summary>
+    public IReadOnlySet<string> DefaultHiddenColumns { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>优先平铺在工具栏主行的筛选键顺序（分类法名、<c>author</c> 或分组筛选名；最多外露前 3 个，其余自动收纳进「更多筛选」面板）。</summary>
+    public IReadOnlyList<string> PrimaryFilters { get; init; } = [];
+
+    /// <summary>在列表筛选 UI 中隐藏的筛选键（分类法名、<c>author</c> 或分组筛选名；不阻断 URL 参数直接筛选）。</summary>
+    public IReadOnlySet<string> HiddenFilters { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 }
 
 /// <summary>流式登记列表声明（19「列表页」）。</summary>
@@ -145,6 +154,9 @@ public sealed class AdminListBuilder
     private readonly List<AdminListFilter> _filters = [];
     private readonly List<AdminBulkAction> _bulk = [];
     private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _defaultHidden = new(StringComparer.Ordinal);
+    private readonly List<string> _primaryFilters = [];
+    private readonly HashSet<string> _hiddenFilters = new(StringComparer.Ordinal);
     private (string Field, bool Descending)? _sort;
 
     /// <summary>创建。</summary>
@@ -304,6 +316,54 @@ public sealed class AdminListBuilder
         return this;
     }
 
+    /// <summary>将一个或多个列设为缺省隐藏（首次进入列表时不勾选，仍在「显示选项」中可按需打开）。</summary>
+    /// <param name="ids">列 ID（如 <c>author</c>、分类法名、<c>date</c> 或插件列 ID）。</param>
+    /// <returns>构建器。</returns>
+    public AdminListBuilder DefaultHiddenColumn(params IReadOnlyList<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        foreach (var id in ids)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(id);
+            _defaultHidden.Add(id);
+        }
+
+        return this;
+    }
+
+    /// <summary>指定优先平铺在列表工具栏主行的筛选（分类法名、<c>author</c> 或 <see cref="FilterInGroup"/> 的组名；其余筛选收纳进「更多筛选」面板）。</summary>
+    /// <param name="keys">筛选键。</param>
+    /// <returns>构建器。</returns>
+    public AdminListBuilder PrimaryFilter(params IReadOnlyList<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        foreach (var key in keys)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(key);
+            if (!_primaryFilters.Contains(key, StringComparer.Ordinal))
+            {
+                _primaryFilters.Add(key);
+            }
+        }
+
+        return this;
+    }
+
+    /// <summary>隐藏列表筛选 UI 中的一个或多个筛选（分类法名、<c>author</c> 或 <see cref="FilterInGroup"/> 的组名）。</summary>
+    /// <param name="keys">筛选键。</param>
+    /// <returns>构建器。</returns>
+    public AdminListBuilder HideFilter(params IReadOnlyList<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        foreach (var key in keys)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(key);
+            _hiddenFilters.Add(key);
+        }
+
+        return this;
+    }
+
     /// <summary>合并到已有声明。</summary>
     /// <param name="existing">已有声明；没有为 <see langword="null"/>。</param>
     /// <returns>合并后的声明。</returns>
@@ -312,6 +372,19 @@ public sealed class AdminListBuilder
         var baseline = existing ?? new AdminListDefinition(ContentType);
         var hidden = new HashSet<string>(baseline.HiddenColumns, StringComparer.Ordinal);
         hidden.UnionWith(_hidden);
+        var defaultHidden = new HashSet<string>(baseline.DefaultHiddenColumns, StringComparer.Ordinal);
+        defaultHidden.UnionWith(_defaultHidden);
+        var primaryFilters = new List<string>(baseline.PrimaryFilters);
+        foreach (var key in _primaryFilters)
+        {
+            if (!primaryFilters.Contains(key, StringComparer.Ordinal))
+            {
+                primaryFilters.Add(key);
+            }
+        }
+
+        var hiddenFilters = new HashSet<string>(baseline.HiddenFilters, StringComparer.Ordinal);
+        hiddenFilters.UnionWith(_hiddenFilters);
         return baseline with
         {
             Columns = [.. baseline.Columns, .. _columns],
@@ -319,6 +392,9 @@ public sealed class AdminListBuilder
             BulkActions = [.. baseline.BulkActions, .. _bulk],
             DefaultSort = _sort ?? baseline.DefaultSort,
             HiddenColumns = hidden,
+            DefaultHiddenColumns = defaultHidden,
+            PrimaryFilters = primaryFilters,
+            HiddenFilters = hiddenFilters,
         };
     }
 }

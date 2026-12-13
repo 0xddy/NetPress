@@ -28,10 +28,6 @@ msgid "1. Unstyled Native Checkbox"
 msgstr "1. 未复用 NPUI 的裸原生复选框"
 
 #: plugins/WebMonitor/wwwroot/admin/web-monitor.js
-msgid "2. Simulated Slow Click (160 ms)"
-msgstr "2. 模拟慢点击阻塞（160 ms）"
-
-#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
 msgid "3. Dead Click Button"
 msgstr "3. 疑似死点击按钮"
 
@@ -374,3 +370,103 @@ msgstr "定位"
 #: plugins/WebMonitor/wwwroot/monitor.js
 msgid "Ignore"
 msgstr "忽略此类"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Web Monitor self-overhead"
+msgstr "监控自检开销"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Triggered by browser extension"
+msgstr "浏览器扩展触发"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Input processed during frame"
+msgstr "帧内处理了输入事件"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Near user input"
+msgstr "交互附近"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Overlaps a slow interaction"
+msgstr "与慢交互重叠"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Long animation frame ({0} ms)"
+msgstr "检测到长动画帧（{0} ms）"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Background task"
+msgstr "后台任务"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Diagnostics"
+msgstr "诊断上下文"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Breakdown"
+msgstr "阶段耗时"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Top Scripts"
+msgstr "责任脚本"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Call Site"
+msgstr "调用位置"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Stack"
+msgstr "调用栈"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
+msgid "Trail"
+msgstr "前置轨迹"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "2. Simulated Slow Click & Long Frame"
+msgstr "2. 模拟慢点击与长帧阻塞"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "300 ms Forced Layout"
+msgstr "300 ms 强制回流"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "800 ms Heavy Block"
+msgstr "800 ms 重度阻塞"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Simulated ~300 ms script + forced layout block."
+msgstr "已模拟约 300 ms 脚本执行与强制回流阻塞。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Blocked main thread for ~800 ms."
+msgstr "已模拟主线程阻塞约 800 ms。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "7. Runtime Errors & Stack Capture"
+msgstr "7. 运行时异常与调用栈捕获"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Uncaught JS Error"
+msgstr "未捕获 JS 错误"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Unhandled Rejection"
+msgstr "未处理 Promise 拒绝"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Console Error"
+msgstr "Console 错误"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Scheduled uncaught JS error."
+msgstr "已触发未捕获 JS 异常。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Triggered unhandled promise rejection."
+msgstr "已触发未处理 Promise 拒绝。"
+
+#: plugins/WebMonitor/wwwroot/admin/web-monitor.js
+msgid "Emitted console.error with Error stack."
+msgstr "已输出携带调用栈的 console.error。"

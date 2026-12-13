@@ -41,6 +41,12 @@ public sealed class UserProfileRecord : ITimestamped, IVersioned
     /// <summary>字段值 JSON 对象。</summary>
     public required string Fields { get; set; }
 
+    /// <summary>最后一次成功登录时间（UTC）；从未登录为 <see langword="null"/>。</summary>
+    public DateTime? LastLoginAt { get; set; }
+
+    /// <summary>最后一次成功登录的客户端 IP（仅存归一后的纯 IPv4/IPv6，不含端口与区域 ID）；无记录为 <see langword="null"/>。</summary>
+    public string? LastLoginIp { get; set; }
+
     /// <inheritdoc />
     public DateTime CreatedAt { get; set; }
 

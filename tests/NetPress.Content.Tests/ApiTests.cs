@@ -21,10 +21,25 @@ using NetPress.Users;
 namespace NetPress.Contents.Tests;
 
 /// <summary>活动类型（两个可索引字段）、一组插件端点（公开 / 按能力）、给文章响应加一个字段的钩子。</summary>
+public sealed class SignedInProbe
+{
+    public UserSignedIn? Last { get; set; }
+}
+
 public sealed class ApiPlugin : Plugin
 {
+    public override void ConfigureServices(IServiceCollection services, PluginContext context)
+    {
+        services.AddSingleton<SignedInProbe>();
+    }
+
     public override void Configure(IShellBuilder shell)
     {
+        shell.Hooks.On(UserHooks.SignedIn, static (e, ctx) =>
+        {
+            ctx.Services.GetRequiredService<SignedInProbe>().Last = e;
+            return ValueTask.CompletedTask;
+        }, id: "api-signin-ip-probe");
         shell.ContentTypes.Add("event", t => t
             .Label("活动")
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Author)
@@ -438,12 +453,22 @@ public sealed class AuthApiTests
         var login = await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "author", password = TestUsers.Password }, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, login.StatusCode);
         Assert.Equal("author@example.com", ApiClient.Json(login).GetProperty("email").GetString());
+        Assert.False(ApiClient.Json(login).TryGetProperty("lastLoginIp", out _));
         var auth = ApiClient.Cookie(login, "np_auth");
 
         // —— 步骤：防伪令牌 ——
         // 带 cookie：/me 200、角色从库里来；写请求没防伪头 403；取令牌后带头就行
         var me = await ApiClient.GetAsync(site, "/api/v1/me", headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, me.StatusCode);
+        Assert.False(ApiClient.Json(me).TryGetProperty("lastLoginIp", out _));
+        await using (var loginCheckScope = site.CreateScope())
+        {
+            var signedAuthor = await loginCheckScope.ServiceProvider.GetRequiredService<IUserDirectory>().FindByNameAsync("author", Ct);
+            Assert.NotNull(signedAuthor?.LastLoginAt);
+        }
+        var adminUsersRes = await ApiClient.GetAsync(site, "/api/v1/users", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, adminUsersRes.StatusCode);
+        Assert.DoesNotContain("lastLoginIp", adminUsersRes.Body, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(["author"], ApiClient.Json(me).GetProperty("roles").EnumerateArray().Select(static r => r.GetString()));
         // 普通 Cookie 登录请求内，Cookie 校验、角色转换与能力判定合并为单次主库鉴权投影查询。
         var authSqlCount = 0;
@@ -539,6 +564,97 @@ public sealed class AuthApiTests
         // 模板里的 user 反映 cookie 身份与库里的角色
         var home = await ApiClient.GetAsync(site, "/", headers: ApiClient.Headers(("Cookie", editorAuth)), cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, home.StatusCode);
+
+        // 表单登录记录 LastLoginAt；IUserSignInService 写入 ::ffff: IPv4 映射地址与失败不阻断正常登录及 SignedIn 钩子
+        await using (var signInScope = site.CreateScope())
+        {
+            var dir = signInScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var editorUser = await dir.FindByNameAsync("editor", Ct);
+            Assert.NotNull(editorUser?.LastLoginAt);
+
+            var subscriberUser = (await dir.FindByNameAsync("subscriber", Ct))!;
+            var hooks = signInScope.ServiceProvider.GetRequiredService<NetPress.Hooks.IHooks>();
+            var probe = signInScope.ServiceProvider.GetRequiredService<SignedInProbe>();
+            probe.Last = null;
+
+            var signInService = signInScope.ServiceProvider.GetRequiredService<IUserSignInService>();
+            var ipContext = new DefaultHttpContext { RequestServices = signInScope.ServiceProvider };
+            ipContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("::ffff:203.0.113.42");
+            await signInService.SignInAsync(ipContext, subscriberUser, persistent: false, SignInMethods.Cookie, Ct);
+            Assert.NotNull(probe.Last);
+            Assert.Equal(subscriberUser.Id, probe.Last.UserId);
+            Assert.Equal("203.0.113.42", probe.Last.Ip);
+            var subscriberAfter = await dir.GetAsync(subscriberUser.Id, Ct);
+            Assert.NotNull(subscriberAfter?.LastLoginAt);
+            Assert.Equal("203.0.113.42", subscriberAfter.LastLoginIp);
+
+            // 模拟底层数据库写入失败：只记告警日志，不阻断 Cookie 签发与 SignedIn 钩子
+            probe.Last = null;
+            var warnLogger = new RecordingSignInLogger();
+            var authRecorder = new RecordingAuthService();
+            var resilientService = new NetPress.Identity.UserSignInService(
+                new ThrowingScopeFactory(),
+                hooks,
+                TimeProvider.System,
+                warnLogger);
+            await using var authProvider = new ServiceCollection()
+                .AddSingleton<Microsoft.AspNetCore.Authentication.IAuthenticationService>(authRecorder)
+                .BuildServiceProvider();
+            var fallbackContext = new DefaultHttpContext { RequestServices = authProvider };
+            fallbackContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("198.51.100.77");
+            await resilientService.SignInAsync(fallbackContext, editorUser, persistent: true, SignInMethods.Cookie, Ct);
+            Assert.Equal(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme, authRecorder.LastScheme);
+            Assert.Equal(editorUser.Id.ToString(CultureInfo.InvariantCulture), authRecorder.LastPrincipal?.FindFirst(NetPressClaims.UserId)?.Value);
+            Assert.True(authRecorder.LastProperties?.IsPersistent);
+            Assert.NotNull(probe.Last);
+            Assert.Equal(editorUser.Id, probe.Last.UserId);
+            Assert.Equal("198.51.100.77", probe.Last.Ip);
+            Assert.Contains(warnLogger.Entries, static entry => entry.Level == Microsoft.Extensions.Logging.LogLevel.Warning && entry.EventId == 414);
+        }
+    }
+
+    private sealed class ThrowingScopeFactory : IServiceScopeFactory
+    {
+        public IServiceScope CreateScope() => throw new InvalidOperationException("simulated db outage");
+    }
+
+    private sealed class RecordingAuthService : Microsoft.AspNetCore.Authentication.IAuthenticationService
+    {
+        public string? LastScheme { get; private set; }
+        public ClaimsPrincipal? LastPrincipal { get; private set; }
+        public Microsoft.AspNetCore.Authentication.AuthenticationProperties? LastProperties { get; private set; }
+
+        public Task<Microsoft.AspNetCore.Authentication.AuthenticateResult> AuthenticateAsync(HttpContext context, string? scheme) =>
+            Task.FromResult(Microsoft.AspNetCore.Authentication.AuthenticateResult.NoResult());
+
+        public Task ChallengeAsync(HttpContext context, string? scheme, Microsoft.AspNetCore.Authentication.AuthenticationProperties? properties) =>
+            Task.CompletedTask;
+
+        public Task ForbidAsync(HttpContext context, string? scheme, Microsoft.AspNetCore.Authentication.AuthenticationProperties? properties) =>
+            Task.CompletedTask;
+
+        public Task SignInAsync(HttpContext context, string? scheme, ClaimsPrincipal principal, Microsoft.AspNetCore.Authentication.AuthenticationProperties? properties)
+        {
+            LastScheme = scheme;
+            LastPrincipal = principal;
+            LastProperties = properties;
+            return Task.CompletedTask;
+        }
+
+        public Task SignOutAsync(HttpContext context, string? scheme, Microsoft.AspNetCore.Authentication.AuthenticationProperties? properties) =>
+            Task.CompletedTask;
+    }
+
+    private sealed class RecordingSignInLogger : Microsoft.Extensions.Logging.ILogger<NetPress.Identity.UserSignInService>
+    {
+        public List<(Microsoft.Extensions.Logging.LogLevel Level, int EventId)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add((logLevel, eventId.Id));
     }
 
     private sealed class EfAuthSqlCounter : IObserver<System.Diagnostics.DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable

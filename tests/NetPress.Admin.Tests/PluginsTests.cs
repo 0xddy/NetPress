@@ -292,6 +292,17 @@ public sealed partial class PluginsTests
         Assert.Equal(StatusCodes.Status200OK, confirmDialog.StatusCode);
         Assert.Contains("name=\"source\" value=\"official\"", confirmDialog.Body, StringComparison.Ordinal);
         Assert.Contains($"value=\"{StubMarketplaceInstaller.SeoSha256}\"", confirmDialog.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-install-upload-enable\"", confirmDialog.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-install-upload-audit\"", confirmDialog.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-install-upload-force\"", confirmDialog.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-install-source-enable\"", confirmDialog.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-install-source-audit\"", confirmDialog.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"np-install-source-force\"", confirmDialog.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"enable\"", confirmDialog.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"audit\"", confirmDialog.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"force\"", confirmDialog.Body, StringComparison.Ordinal);
+        var domIds = IdPattern().Matches(confirmDialog.Body).Select(static m => m.Groups[1].Value).ToList();
+        Assert.Empty(domIds.GroupBy(static id => id, StringComparer.Ordinal).Where(static g => g.Count() > 1).Select(static g => g.Key));
 
         // —— 步骤 4：未安装插件的市场详情路由返回 200 且含厚窗标记；原 /admin/plugins/{id} 维持 404 ——
         var marketDetail = await site.GetAsync("/admin/plugins/marketplace/official/netpress.plugins.seotools", site.Admin, Ct);
@@ -581,4 +592,7 @@ public sealed partial class PluginsTests
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex("\\bid=\"([^\"]+)\"")]
+    private static partial Regex IdPattern();
 }

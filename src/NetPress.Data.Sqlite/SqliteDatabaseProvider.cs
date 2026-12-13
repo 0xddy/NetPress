@@ -1,5 +1,8 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace NetPress.Data.Sqlite;
@@ -8,6 +11,20 @@ namespace NetPress.Data.Sqlite;
 public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IPublicPageRevisionProvider, IContentIdReservation
 {
     private static readonly SqliteDialect Dialect = new SqliteDialect();
+    private readonly SqliteSessionInterceptor _session;
+
+    /// <summary>使用文件库默认的 WAL 与 5 秒忙等待。</summary>
+    public SqliteDatabaseProvider() : this(null) { }
+
+    /// <summary>从宿主或命令行的 <c>Database:Sqlite</c> 配置读取文件库选项。</summary>
+    /// <param name="configuration">站点配置；为空时使用默认值。</param>
+    public SqliteDatabaseProvider(IConfiguration? configuration)
+    {
+        var settings = configuration?.GetSection("Database:Sqlite");
+        _session = new SqliteSessionInterceptor(
+            settings?.GetValue<bool?>("EnableWal") ?? true,
+            settings?.GetValue<int?>("BusyTimeoutMilliseconds") ?? 5000);
+    }
 
     /// <inheritdoc />
     public bool IsUniqueViolation(DbException exception)
@@ -56,7 +73,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
         ArgumentNullException.ThrowIfNull(options);
         DatabaseDialect.Configure(options, Dialect);
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsAssembly(typeof(SqliteDatabaseProvider).Assembly.GetName().Name));
-        options.AddInterceptors(SqliteContentFunctions.Instance);
+        options.AddInterceptors(_session, SqliteContentFunctions.Instance);
         options.EnableSqliteMigrationLocking();
         options.EnableDatabaseRevisionTracking(trackGeneric: false, isMySql: false);
     }
@@ -68,7 +85,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
         ArgumentNullException.ThrowIfNull(migrationsAssembly);
         DatabaseDialect.Configure(options, Dialect);
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsHistoryTable(migrationsHistoryTable).MigrationsAssembly(migrationsAssembly));
-        options.AddInterceptors(SqliteContentFunctions.Instance);
+        options.AddInterceptors(_session, SqliteContentFunctions.Instance);
         options.EnableSqliteMigrationLocking();
         options.EnableDatabaseRevisionTracking(trackGeneric: false, isMySql: false);
     }
@@ -77,9 +94,24 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
     public async Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(database);
-        var hadPendingMigrations = (await database.Database.GetPendingMigrationsAsync(cancellationToken)).Any();
-        await database.Database.MigrateAsync(cancellationToken);
-        await SqlitePublicOutputRevision.EnsureAsync(database, hadPendingMigrations, cancellationToken);
+        // 由提供者先打开文件并复用连接。否则 EF 创建新文件时会无条件启用 WAL，绕过站点配置。
+        await database.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            // EF 即使没有待执行迁移也会写入再删除迁移锁。无迁移类的插件只在首次建历史表时进入 EF。
+            var hasMigrations = database.Database.GetMigrations().Any();
+            var hadPendingMigrations = hasMigrations && (await database.Database.GetPendingMigrationsAsync(cancellationToken)).Any();
+            if (hadPendingMigrations || (!hasMigrations && !await database.GetService<IHistoryRepository>().ExistsAsync(cancellationToken)))
+            {
+                await database.Database.MigrateAsync(cancellationToken);
+            }
+
+            await SqlitePublicOutputRevision.EnsureAsync(database, hadPendingMigrations, cancellationToken);
+        }
+        finally
+        {
+            await database.Database.CloseConnectionAsync();
+        }
     }
 
     /// <inheritdoc />
@@ -94,11 +126,11 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>
-        new(new Microsoft.Data.Sqlite.SqliteConnection(connectionString), "PRAGMA main.data_version");
+        new(_session.CreateObserver(connectionString), "PRAGMA main.data_version");
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreatePageRevision(string connectionString) =>
-        DatabaseCacheRevision.ForPublicPages(new Microsoft.Data.Sqlite.SqliteConnection(connectionString));
+        DatabaseCacheRevision.ForPublicPages(_session.CreateObserver(connectionString));
 
     private sealed class SqliteFeatures : IDatabaseFeatures
     {

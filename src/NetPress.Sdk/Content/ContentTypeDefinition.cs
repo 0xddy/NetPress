@@ -274,7 +274,7 @@ public sealed class ContentTypeBuilder
         ArgumentNullException.ThrowIfNull(configure);
         var fields = new List<FieldDefinition>(_definition.Fields);
         configure(new FieldsBuilder(fields));
-        _definition = _definition with { Fields = fields };
+        _definition = _definition with { Fields = [.. fields] };
         return this;
     }
 
@@ -368,6 +368,6 @@ public static partial class ContentTypeNames
     /// <returns>合法时为 <see langword="true"/>。</returns>
     public static bool IsValidSegment([NotNullWhen(true)] string? segment) => segment is not null && segment.Length <= 100 && Pattern().IsMatch(segment);
 
-    [GeneratedRegex("^[a-z][a-z0-9-]*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[a-z][a-z0-9-]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex Pattern();
 }

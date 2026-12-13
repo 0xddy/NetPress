@@ -2,16 +2,29 @@
 // - 进可视化：先 autop（同服务端 FreeformBlock.Autop：块级元素之外空行隔开的文字成段，段内单换行成 <br>），<!--more--> 换成占位，再按 schema 解析。
 // - 回代码：同 WordPress 的 removep——没带属性的段落去掉 <p>，段与段之间空一行，段内 <br> 变换行；别的块原样，列表一项一行。
 
-import { DOMParser as PmDOMParser, DOMSerializer, type Node as PmNode } from "prosemirror-model";
+import {
+  DOMParser as PmDOMParser,
+  DOMSerializer,
+  type Fragment,
+  type Node as PmNode,
+} from "prosemirror-model";
 import { RAW_TAGS, schema } from "./schema";
+import {
+  formatShortcodeAtom,
+  formatShortcodeContainer,
+  preprocessShortcodes,
+  stripShortcodesForWordCount,
+  type ClassicShortcodeKind,
+} from "./shortcodes";
 
 const BLOCK_TAGS = new Set(
-  "p h1 h2 h3 h4 h5 h6 ul ol li blockquote pre figure figcaption table thead tbody tfoot tr td th caption div hr dl dt dd details summary section article aside header footer nav address iframe video audio form fieldset legend style script noscript".split(
+  "p h1 h2 h3 h4 h5 h6 ul ol li blockquote pre figure figcaption table thead tbody tfoot tr td th caption div hr dl dt dd details summary section article aside header footer nav address iframe video audio form fieldset legend style script noscript np-sc-atom np-sc-container".split(
     " ",
   ),
 );
 const VOID_TAGS = new Set(["hr", "br", "img", "input", "source", "track", "wbr", "col", "embed"]);
-const TOKEN = /(<!--[\s\S]*?-->)|<(\/)?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g;
+const TOKEN =
+  /(<!--[\s\S]*?-->)|<(\/)?([a-zA-Z][a-zA-Z0-9-]*)(?![a-zA-Z0-9-])(?:"[^"]*"|'[^']*'|[^>])*>/g;
 
 /** 自动分段（与服务端一致）。 */
 export function autop(html: string): string {
@@ -90,8 +103,15 @@ function closeOf(text: string, name: string, from: number): number {
 }
 
 /** 经典 HTML → 可视化文档。 */
-export function parseHtml(html: string): PmNode {
-  const prepared = autop(html);
+export function parseHtml(
+  html: string,
+  shortcodes?: ReadonlyMap<string, ClassicShortcodeKind>,
+): PmNode {
+  const source =
+    shortcodes && shortcodes.size > 0 && html.includes("[")
+      ? preprocessShortcodes(html, shortcodes, autop)
+      : html;
+  const prepared = autop(source);
   const dom = new window.DOMParser().parseFromString(
     `<!doctype html><body>${prepared}</body>`,
     "text/html",
@@ -191,7 +211,13 @@ export function parsePreservedHtml(html: string): PmNode {
 
 /** 可视化文档 → 经典 HTML（removep 形态）。 */
 export function serializeHtml(doc: PmNode, preserveParagraphs = false): string {
+  return serializeFragment(doc.content, preserveParagraphs);
+}
+
+/** 序列化任意 ProseMirror Fragment 为经典 HTML（支持容器块与原子卡片递归）。 */
+export function serializeFragment(fragment: Fragment, preserveParagraphs = false): string {
   const raws: string[] = [];
+  const shortcodes: string[] = [];
   const base = DOMSerializer.fromSchema(schema);
   const serializer = new DOMSerializer(
     {
@@ -201,12 +227,38 @@ export function serializeHtml(doc: PmNode, preserveParagraphs = false): string {
         return ["np-raw", { "data-i": String(raws.length - 1) }];
       },
       more: () => ["np-more"],
+      shortcode_atom: (node) => {
+        const text = formatShortcodeAtom(
+          String(node.attrs["tag"] ?? ""),
+          (node.attrs["attrs"] as Record<string, string>) ?? {},
+          (node.attrs["args"] as string[]) ?? [],
+          String(node.attrs["raw"] ?? ""),
+          Boolean(node.attrs["paired"]),
+          Boolean(node.attrs["selfClosing"]),
+        );
+        shortcodes.push(text);
+        return ["np-sc-out", { "data-i": String(shortcodes.length - 1) }];
+      },
+      shortcode_container: (node) => {
+        const inner = serializeFragment(node.content, preserveParagraphs);
+        const compact = isCompactContainerContent(node);
+        const text = formatShortcodeContainer(
+          String(node.attrs["tag"] ?? ""),
+          (node.attrs["attrs"] as Record<string, string>) ?? {},
+          (node.attrs["args"] as string[]) ?? [],
+          String(node.attrs["openRaw"] ?? ""),
+          inner,
+          compact,
+        );
+        shortcodes.push(text);
+        return ["np-sc-out", { "data-i": String(shortcodes.length - 1) }];
+      },
     },
     base.marks,
   );
 
   const holder = document.createElement("div");
-  holder.append(serializer.serializeFragment(doc.content));
+  holder.append(serializer.serializeFragment(fragment));
   // 列表项只有一段时不要 <p>（同 TinyMCE 的输出）
   for (const li of Array.from(holder.querySelectorAll("li"))) {
     const only = li.firstElementChild;
@@ -235,7 +287,32 @@ export function serializeHtml(doc: PmNode, preserveParagraphs = false): string {
   return parts
     .join(preserveParagraphs ? "\n" : "\n\n")
     .replace(/<np-more><\/np-more>/g, "<!--more-->")
-    .replace(/<np-raw data-i="(\d+)"><\/np-raw>/g, (_, i: string) => raws[Number(i)] ?? "");
+    .replace(/<np-raw data-i="(\d+)"><\/np-raw>/g, (_, i: string) => raws[Number(i)] ?? "")
+    .replace(/<np-sc-out data-i="(\d+)"><\/np-sc-out>/g, (_, i: string) => shortcodes[Number(i)] ?? "");
+}
+
+function isCompactContainerContent(node: PmNode): boolean {
+  if (node.childCount !== 1) {
+    return false;
+  }
+
+  const only = node.firstChild!;
+  if (
+    only.type !== schema.nodes["paragraph"] ||
+    only.attrs["align"] ||
+    only.attrs["indent"]
+  ) {
+    return false;
+  }
+
+  const hardBreak = schema.nodes["hard_break"];
+  let hasBreak = false;
+  only.forEach((child) => {
+    if (child.type === hardBreak || (child.isText && child.text?.includes("\n"))) {
+      hasBreak = true;
+    }
+  });
+  return !hasBreak;
 }
 
 /** 列表、引用里每一项 / 每一段换一行，代码视图里好读一些。 */
@@ -249,9 +326,13 @@ function pretty(html: string): string {
     .replace(/<\/p><\/blockquote>/g, "</p>\n</blockquote>");
 }
 
-/** 字数（WordPress 中文版的「字数统计」：去掉标签与空白后的字符数）。 */
-export function countWords(html: string): number {
-  const text = html
+/** 字数（WordPress 中文版的「字数统计」：去掉已知简码标签、HTML 标签与空白后的字符数）。 */
+export function countWords(html: string, knownTags?: ReadonlySet<string>): number {
+  const source =
+    knownTags && knownTags.size > 0 && html.includes("[")
+      ? stripShortcodesForWordCount(html, knownTags)
+      : html;
+  const text = source
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;|&#160;/g, " ")

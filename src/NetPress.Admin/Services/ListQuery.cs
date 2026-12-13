@@ -65,6 +65,10 @@ public sealed class ListQuery
         ? [.. values.OfType<string>().Where(static value => !string.IsNullOrWhiteSpace(value))]
         : [];
 
+    internal int RawCount(string key) => _values.TryGetValue(key, out var values) ? values.Count : 0;
+
+    internal IEnumerable<string> Keys => _values.Keys;
+
     /// <summary>读一个整数参数。</summary>
     /// <param name="key">参数名。</param>
     /// <returns>值；不是整数为 <see langword="null"/>。</returns>
@@ -121,6 +125,48 @@ public sealed class ListQuery
         foreach (var key in keys)
         {
             copy.Remove(key);
+        }
+
+        copy.Remove("page");
+        return Build(Path, copy);
+    }
+
+    /// <summary>仅去掉某个多值参数中的指定值。</summary>
+    /// <param name="key">参数名。</param>
+    /// <param name="value">要移除的值。</param>
+    /// <returns>新地址。</returns>
+    public string WithoutValue(string key, string value) => WithoutValues([], [(key, value)]);
+
+    /// <summary>去掉指定整键以及指定多值参数中的特定值。</summary>
+    /// <param name="keys">要整体移除的参数名。</param>
+    /// <param name="values">要逐值移除的参数名与值。</param>
+    /// <returns>新地址。</returns>
+    public string WithoutValues(IEnumerable<string> keys, IEnumerable<(string Key, string Value)> values)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        ArgumentNullException.ThrowIfNull(values);
+        var copy = new Dictionary<string, StringValues>(_values, StringComparer.Ordinal);
+        foreach (var key in keys)
+        {
+            copy.Remove(key);
+        }
+
+        foreach (var (key, value) in values)
+        {
+            if (!copy.TryGetValue(key, out var existing))
+            {
+                continue;
+            }
+
+            var remaining = existing.Where(v => !string.Equals(v, value, StringComparison.Ordinal)).ToArray();
+            if (remaining.Length == 0)
+            {
+                copy.Remove(key);
+            }
+            else
+            {
+                copy[key] = remaining;
+            }
         }
 
         copy.Remove("page");

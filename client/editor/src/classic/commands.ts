@@ -1,15 +1,46 @@
 // 经典编辑器工具条的命令（照 WordPress TinyMCE 的那一套）：段落格式、粗斜删、列表、引用、对齐、链接、更多、水平线、缩进、清除格式。
 
 import { __ } from "@netpress/editor-sdk";
-import { lift, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
-import type { Mark, MarkType, NodeType } from "prosemirror-model";
+import { setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
+import type { Mark, MarkType, NodeType, ResolvedPos } from "prosemirror-model";
 import { liftListItem, sinkListItem, wrapInList } from "prosemirror-schema-list";
-import type { Command, EditorState, Transaction } from "prosemirror-state";
+import { NodeSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
+import { liftTarget } from "prosemirror-transform";
 import { linkAt } from "../canvas/marks";
 import { classicIndentMax, isAlignable, schema } from "./schema";
 
 const nodes = schema.nodes as Record<string, NodeType>;
 const marks = schema.marks as Record<string, MarkType>;
+
+function isShortcodeNodeSelection(state: EditorState): boolean {
+  if (!(state.selection instanceof NodeSelection)) {
+    return false;
+  }
+
+  const name = state.selection.node.type.name;
+  return name === "shortcode_atom" || name === "shortcode_container";
+}
+
+function containerOf($pos: ResolvedPos): number {
+  const containerType = nodes["shortcode_container"];
+  for (let d = $pos.depth; d >= 1; d--) {
+    if ($pos.node(d).type === containerType) {
+      return d;
+    }
+  }
+  return 0;
+}
+
+function sameContainerBoundary(state: EditorState): boolean {
+  const { $from, $to } = state.selection;
+  const fromDepth = containerOf($from);
+  const toDepth = containerOf($to);
+  if (fromDepth !== toDepth) {
+    return false;
+  }
+
+  return fromDepth === 0 || $from.before(fromDepth) === $to.before(toDepth);
+}
 
 /** 段落格式下拉的选项（WordPress：段落、一级至六级标题、预格式化）。 */
 export const FORMATS: ReadonlyArray<{ value: string; label: string }> = [
@@ -75,25 +106,29 @@ export function currentFormat(state: EditorState): string {
 
 /** 把选区里的文本块改成某种格式。 */
 export function setFormat(value: string): Command {
-  if (value === "pre") {
-    return setBlockType(nodes["code_block"]!);
-  }
-
-  if (/^h[1-6]$/.test(value)) {
-    return setBlockType(nodes["heading"]!, { level: Number(value.slice(1)) });
-  }
-
-  return setBlockType(nodes["paragraph"]!);
+  const inner =
+    value === "pre"
+      ? setBlockType(nodes["code_block"]!)
+      : /^h[1-6]$/.test(value)
+        ? setBlockType(nodes["heading"]!, { level: Number(value.slice(1)) })
+        : setBlockType(nodes["paragraph"]!);
+  return (state, dispatch, view) =>
+    isShortcodeNodeSelection(state) ? false : inner(state, dispatch, view);
 }
 
 /** 行内格式开关。 */
 export function mark(name: "strong" | "em" | "del"): Command {
-  return toggleMark(marks[name]!);
+  const inner = toggleMark(marks[name]!);
+  return (state, dispatch, view) =>
+    isShortcodeNodeSelection(state) ? false : inner(state, dispatch, view);
 }
 
 /** 指定主题颜色或清除颜色；光标处的操作作用于随后输入的文字。 */
 export function setTextColor(color: string | null): Command {
   return (state, dispatch) => {
+    if (isShortcodeNodeSelection(state)) {
+      return false;
+    }
     const type = marks["textColor"]!;
     const { empty, $from } = state.selection;
     if (
@@ -155,13 +190,21 @@ export function markActive(state: EditorState, name: string): boolean {
   return state.doc.rangeHasMark(from, to, type);
 }
 
-/** 选区在哪种列表里（最近的一层）。 */
+/** 选区在哪种列表里（最近的一层；非空跨段选区要求共享同一列表）。 */
 export function listType(state: EditorState): "bullet_list" | "ordered_list" | null {
-  const { $from } = state.selection;
+  const { $from, $to, empty } = state.selection;
   for (let depth = $from.depth; depth > 0; depth--) {
-    const name = $from.node(depth).type.name;
+    const node = $from.node(depth);
+    const name = node.type.name;
     if (name === "bullet_list" || name === "ordered_list") {
-      return name;
+      if (empty) {
+        return name;
+      }
+
+      if ($to.depth >= depth && $to.node(depth) === node) {
+        return name;
+      }
+      return null;
     }
   }
 
@@ -171,6 +214,10 @@ export function listType(state: EditorState): "bullet_list" | "ordered_list" | n
 /** 列表开关：同类就退出，别的列表就换类型，不在列表里就包起来。 */
 export function toggleList(name: "bullet_list" | "ordered_list"): Command {
   return (state, dispatch, view) => {
+    if (isShortcodeNodeSelection(state) || !sameContainerBoundary(state)) {
+      return false;
+    }
+
     const current = listType(state);
     if (current === name) {
       return liftListItem(nodes["list_item"]!)(state, dispatch, view);
@@ -194,23 +241,49 @@ export function toggleList(name: "bullet_list" | "ordered_list"): Command {
   };
 }
 
-/** 选区是不是在引用里。 */
-export function inQuote(state: EditorState): boolean {
-  const { $from } = state.selection;
-  for (let depth = $from.depth; depth > 0; depth--) {
-    if ($from.node(depth).type === nodes["blockquote"]) {
-      return true;
+function sharedQuoteDepth(state: EditorState): number {
+  const quoteType = nodes["blockquote"]!;
+  const { $from, $to } = state.selection;
+  const maxDepth = Math.min($from.depth, $to.depth);
+  for (let depth = maxDepth; depth > 0; depth--) {
+    const node = $from.node(depth);
+    if (node.type === quoteType && $to.node(depth) === node) {
+      return depth;
     }
   }
-
-  return false;
+  return 0;
 }
 
-/** 引用开关。 */
-export const toggleQuote: Command = (state, dispatch, view) =>
-  inQuote(state)
-    ? lift(state, dispatch, view)
-    : wrapIn(nodes["blockquote"]!)(state, dispatch, view);
+/** 选区是不是在引用里。 */
+export function inQuote(state: EditorState): boolean {
+  return sharedQuoteDepth(state) > 0;
+}
+
+/** 引用开关（容器内取消引用时仅剥除 blockquote 层，不将正文 lift 出容器）。 */
+export const toggleQuote: Command = (state, dispatch, view) => {
+  if (isShortcodeNodeSelection(state) || !sameContainerBoundary(state)) {
+    return false;
+  }
+
+  const quoteDepth = sharedQuoteDepth(state);
+  if (quoteDepth > 0) {
+    const { $from, $to } = state.selection;
+    const range = $from.blockRange($to, (node) => node.type === nodes["blockquote"]);
+    if (!range) {
+      return false;
+    }
+
+    const target = liftTarget(range);
+    if (target === null || target < containerOf($from)) {
+      return false;
+    }
+
+    dispatch?.(state.tr.lift(range, target).scrollIntoView());
+    return true;
+  }
+
+  return wrapIn(nodes["blockquote"]!)(state, dispatch, view);
+};
 
 /** 选区里文本块的对齐（第一个块为准）：没设是空串，不在文本块里是 null。 */
 export function currentAlign(state: EditorState): string | null {
@@ -229,6 +302,9 @@ export function currentAlign(state: EditorState): string | null {
 /** 设对齐；再点一次同一个就取消（回到默认的左对齐）。 */
 export function setAlign(value: "left" | "center" | "right"): Command {
   return (state, dispatch) => {
+    if (isShortcodeNodeSelection(state)) {
+      return false;
+    }
     const next = currentAlign(state) === value || value === "left" ? null : value;
     const tr = state.tr;
     let changed = false;
@@ -293,6 +369,9 @@ export function classicLinkValue(state: EditorState): {
 /** 修改链接时只动选区；光标在已有链接内时，编辑整个连续的链接。 */
 export function applyClassicLink(href: string, newTab: boolean, text?: string): Command {
   return (state, dispatch) => {
+    if (isShortcodeNodeSelection(state)) {
+      return false;
+    }
     const type = marks["link"]!;
     const { from, to, mark, text: original } = linkFields(state);
     const address = href.trim();
@@ -354,6 +433,9 @@ export const outdentList: Command = liftListItem(nodes["list_item"]!);
 
 function changeIndent(delta: 1 | -1): Command {
   return (state, dispatch, view) => {
+    if (isShortcodeNodeSelection(state)) {
+      return false;
+    }
     if (listType(state)) {
       return (delta === 1 ? indentList : outdentList)(state, dispatch, view);
     }
@@ -377,6 +459,9 @@ export const outdent = changeIndent(-1);
 
 /** 清除选区内的文字装饰；光标处只改变随后输入的文字，保留标题、代码及链接等语义。 */
 export const clearFormatting: Command = (state, dispatch) => {
+  if (isShortcodeNodeSelection(state)) {
+    return false;
+  }
   const { from, to, empty } = state.selection;
   const tr = state.tr;
   updateColor(state, tr, null);

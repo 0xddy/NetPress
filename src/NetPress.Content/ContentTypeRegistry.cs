@@ -1,14 +1,16 @@
 using Microsoft.Extensions.Logging;
+using NetPress.Contents.Fields;
 using NetPress.Kernel.Shells;
 
 namespace NetPress.Contents;
 
 /// <summary>核心的内容类型注册表，每个 Shell 一份。记录每个类型由谁注册、被谁覆盖；冻结后只读。</summary>
-public sealed class ContentTypeRegistry : IContentTypeRegistry, IFreezableRegistry, IPluginScopedRegistry
+public sealed class ContentTypeRegistry : IContentTypeRegistry, IFreezableRegistry, IPluginScopedRegistry, IModelExtensionRegistry, IContentTypeFieldExtender
 {
     private readonly List<ContentTypeDefinition> _definitions = [];
     private readonly List<string> _overrides = [];
     private readonly ILogger _logger;
+    private bool _modelExtensionPhase;
 
     /// <summary>创建注册表。</summary>
     /// <param name="logger">日志。</param>
@@ -51,6 +53,36 @@ public sealed class ContentTypeRegistry : IContentTypeRegistry, IFreezableRegist
 
     /// <inheritdoc />
     public void Freeze() => IsFrozen = true;
+
+    /// <inheritdoc />
+    public void EnterModelExtensionPhase() => _modelExtensionPhase = true;
+
+    /// <inheritdoc />
+    public IReadOnlyList<ContentTypeDefinition> SnapshotContentTypes() => [.. _definitions];
+
+    /// <inheritdoc />
+    public ContentTypeDefinition? FindContentType(string name) => Find(name);
+
+    /// <inheritdoc />
+    public void AddContentFields(string contentType, Action<FieldsBuilder> configure, string pluginId)
+    {
+        ArgumentNullException.ThrowIfNull(contentType);
+        ArgumentNullException.ThrowIfNull(configure);
+        if (IsFrozen)
+        {
+            throw new InvalidOperationException("内容类型注册表已冻结，只能在 Shell 构建期扩展字段");
+        }
+
+        var index = _definitions.FindIndex(d => d.Name == contentType);
+        if (index < 0)
+        {
+            throw new KeyNotFoundException($"内容类型 {contentType} 没有注册");
+        }
+
+        var builder = new ContentTypeBuilder(_definitions[index]);
+        builder.Fields(configure);
+        _definitions[index] = builder.Definition with { Name = contentType, PluginId = _definitions[index].PluginId };
+    }
 
     /// <inheritdoc />
     public IRegistry ForPlugin(PluginContext plugin)
@@ -127,10 +159,15 @@ public sealed class ContentTypeRegistry : IContentTypeRegistry, IFreezableRegist
         {
             throw new InvalidOperationException("内容类型注册表已冻结，只能在 Shell 构建期（Plugin.Configure）注册");
         }
+
+        if (_modelExtensionPhase)
+        {
+            throw new InvalidOperationException("内容模型结构已锁定，扩展阶段只能通过 IContentModelExtensionBuilder 追加字段");
+        }
     }
 
     /// <summary>插件视角：写入记到该插件名下。</summary>
-    private sealed class PluginView(ContentTypeRegistry core, string pluginId) : IContentTypeRegistry
+    private sealed class PluginView(ContentTypeRegistry core, string pluginId) : IContentTypeRegistry, IContentTypeFieldExtender
     {
         public string Name => core.Name;
 
@@ -145,5 +182,12 @@ public sealed class ContentTypeRegistry : IContentTypeRegistry, IFreezableRegist
         public ContentTypeDefinition? Find(string name) => core.Find(name);
 
         public ContentTypeDefinition Get(string name) => core.Get(name);
+
+        public IReadOnlyList<ContentTypeDefinition> SnapshotContentTypes() => core.SnapshotContentTypes();
+
+        public ContentTypeDefinition? FindContentType(string name) => core.FindContentType(name);
+
+        public void AddContentFields(string contentType, Action<FieldsBuilder> configure, string _) =>
+            core.AddContentFields(contentType, configure, pluginId);
     }
 }

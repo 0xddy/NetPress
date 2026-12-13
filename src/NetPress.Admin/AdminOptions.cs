@@ -306,4 +306,84 @@ public static class AdminPaths
     /// <param name="value">候选值。</param>
     /// <returns>站内路径；不合法为 <see langword="null"/>。</returns>
     public static string? Local(string? value) => NetPress.Kernel.Http.UrlSafety.TryLocal(value);
+
+    /// <summary>只接受安全的后台站内链接：必须以 <c>/admin/</c> 开头，拒绝协议相对地址、控制字符、反斜杠及路径穿越（含编码点段）。</summary>
+    /// <param name="value">候选链接。</param>
+    /// <returns>校验通过的站内链接（保留合法查询串与片段）；不合法为 <see langword="null"/>。</returns>
+    internal static string? TryAdminLink(string? value)
+    {
+        var trimmed = value?.Trim();
+        if (Local(trimmed) is not { } local)
+        {
+            return null;
+        }
+
+        var path = local.Split(['?', '#'], 2)[0];
+        if (!path.StartsWith(Root + "/", StringComparison.Ordinal) || HasUnsafePathSegment(path))
+        {
+            return null;
+        }
+
+        if (!Uri.TryCreate(new Uri("https://netpress.local"), path, out var resolved)
+            || !resolved.AbsolutePath.StartsWith(Root + "/", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return local;
+    }
+
+    /// <summary>按浏览器 URL 路径规则校验各段：拒绝字面点段、百分号编码点段（如 <c>%2e%2e</c>）及编码斜杠/反斜杠。</summary>
+    internal static bool HasUnsafePathSegment(string path)
+    {
+        foreach (var rawSegment in path.Split('/'))
+        {
+            if (rawSegment is "." or "..")
+            {
+                return true;
+            }
+
+            if (rawSegment.Contains('%', StringComparison.Ordinal))
+            {
+                string decoded;
+                try
+                {
+                    decoded = Uri.UnescapeDataString(rawSegment);
+                }
+                catch (UriFormatException)
+                {
+                    return true;
+                }
+
+                if (decoded is "." or ".."
+                    || decoded.Contains('/', StringComparison.Ordinal)
+                    || decoded.Contains('\\', StringComparison.Ordinal)
+                    || decoded.Any(char.IsControl))
+                {
+                    return true;
+                }
+
+                // 防双重编码（如 %252e%252e）。
+                if (decoded.Contains('%', StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        var twice = Uri.UnescapeDataString(decoded);
+                        if (twice is "." or ".."
+                            || twice.Contains('/', StringComparison.Ordinal)
+                            || twice.Contains('\\', StringComparison.Ordinal))
+                        {
+                            return true;
+                        }
+                    }
+                    catch (UriFormatException)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
 }

@@ -19,7 +19,7 @@ namespace NetPress.Identity;
 /// <see cref="IUserDirectory"/> 的 Identity 实现：账户经 <see cref="UserManager{TUser}"/>（密码哈希、登录名 / 邮箱 / 密码校验），
 /// 资料在 <c>user_profiles</c>，角色经 Identity 的用户角色表。请求作用域。
 /// </summary>
-public sealed class UserDirectory : IUserDirectory
+public sealed partial class UserDirectory : IUserDirectory
 {
     private const string FallbackSlug = "user";
     private const string RecoveryProvider = "NetPress.Recovery";
@@ -308,96 +308,6 @@ public sealed class UserDirectory : IUserDirectory
     }
 
     /// <inheritdoc />
-    public async Task<UserPage> QueryAsync(UserQuery query, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(query);
-        var page = Math.Max(query.Page, 1);
-        var size = Math.Clamp(query.PageSize, 1, UserQuery.MaxPageSize);
-        var source = _db.Users.AsNoTracking()
-            .Join(_db.UserProfiles.AsNoTracking(), static u => u.Id, static p => p.UserId, static (u, p) => new { Account = u, Profile = p });
-        if (query.Ids.Count > 0)
-        {
-            var ids = query.Ids;
-            source = source.Where(x => ids.Contains(x.Account.Id));
-        }
-        if (query.ExcludeIds.Count > 0)
-        {
-            var excluded = query.ExcludeIds;
-            source = source.Where(x => !excluded.Contains(x.Account.Id));
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim().ToLowerInvariant()) + "%";
-            source = source.Where(x => EF.Functions.Like(ContentSearchFunctions.Fold(x.Account.UserName)!, pattern, DatabaseDialect.LikeEscape)
-                || EF.Functions.Like(ContentSearchFunctions.Fold(x.Profile.DisplayName)!, pattern, DatabaseDialect.LikeEscape)
-                || EF.Functions.Like(ContentSearchFunctions.Fold(x.Account.Email)!, pattern, DatabaseDialect.LikeEscape));
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.DisplayNameSearch))
-        {
-            var pattern = "%" + DatabaseDialect.EscapeLike(query.DisplayNameSearch.Trim().ToLowerInvariant()) + "%";
-            source = source.Where(x => EF.Functions.Like(ContentSearchFunctions.Fold(x.Profile.DisplayName)!, pattern, DatabaseDialect.LikeEscape));
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.PublicNameSearch))
-        {
-            var pattern = "%" + DatabaseDialect.EscapeLike(query.PublicNameSearch.Trim().ToLowerInvariant()) + "%";
-            source = source.Where(x => EF.Functions.Like(ContentSearchFunctions.Fold(x.Profile.DisplayName)!, pattern, DatabaseDialect.LikeEscape)
-                || EF.Functions.Like(ContentSearchFunctions.Fold(x.Profile.Slug)!, pattern, DatabaseDialect.LikeEscape));
-        }
-
-        if (query.Roles.Count > 0)
-        {
-            var names = query.Roles;
-            var roleIds = _db.Roles.Where(r => names.Contains(r.Name!)).Select(static r => r.Id);
-            source = source.Where(x => _db.UserRoles.Any(ur => ur.UserId == x.Account.Id && roleIds.Contains(ur.RoleId)));
-        }
-
-        if (query.Role is { } role)
-        {
-            var roleIds = _db.Roles.Where(r => r.Name == role).Select(static r => r.Id);
-            source = source.Where(x => _db.UserRoles.Any(ur => ur.UserId == x.Account.Id && roleIds.Contains(ur.RoleId)));
-        }
-
-        var ordered = query.Order switch
-        {
-            UserOrder.UserName => source.OrderBy(static x => x.Account.UserName).ThenBy(static x => x.Account.Id),
-            UserOrder.CreatedDescending => source.OrderByDescending(static x => x.Profile.CreatedAt).ThenByDescending(static x => x.Account.Id),
-            _ => source.OrderBy(static x => x.Profile.DisplayName).ThenBy(static x => x.Account.Id),
-        };
-
-        if (page == 1)
-        {
-            // 第 1 页未满页时总数即行数，免去一次多余的 COUNT(*) 往返。
-            var firstRows = await ordered.Take(size).ToListAsync(cancellationToken);
-            if (firstRows.Count == 0)
-            {
-                return new UserPage([], page, size, 0);
-            }
-
-            var firstTotal = firstRows.Count < size ? firstRows.Count : await source.CountAsync(cancellationToken);
-            var firstRoles = await RolesForAsync([.. firstRows.Select(static r => r.Account.Id)], cancellationToken);
-            return new UserPage([.. firstRows.Select(r => Map(r.Account, r.Profile, firstRoles.GetValueOrDefault(r.Account.Id) ?? []))], page, size, firstTotal);
-        }
-
-        var total = await source.CountAsync(cancellationToken);
-        if ((long)(page - 1) * size >= total)
-        {
-            return new UserPage([], page, size, total);
-        }
-
-        var rows = await ordered.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
-        if (rows.Count == 0)
-        {
-            return new UserPage([], page, size, total);
-        }
-
-        var roles = await RolesForAsync([.. rows.Select(static r => r.Account.Id)], cancellationToken);
-        return new UserPage([.. rows.Select(r => Map(r.Account, r.Profile, roles.GetValueOrDefault(r.Account.Id) ?? []))], page, size, total);
-    }
-
-    /// <inheritdoc />
     public async Task<UserSaveResult> SetRolesAsync(long id, IReadOnlyList<string> roles, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(roles);
@@ -671,6 +581,8 @@ public sealed class UserDirectory : IUserDirectory
         IsLockedOut = account.LockoutEnd is { } end && end > _time.GetUtcNow(),
         CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(profile.CreatedAt, DateTimeKind.Utc)),
         UpdatedAt = new DateTimeOffset(DateTime.SpecifyKind(profile.UpdatedAt, DateTimeKind.Utc)),
+        LastLoginAt = profile.LastLoginAt is { } lastLoginAt ? new DateTimeOffset(DateTime.SpecifyKind(lastLoginAt, DateTimeKind.Utc)) : null,
+        LastLoginIp = profile.LastLoginIp,
         Version = profile.Version,
     };
 
