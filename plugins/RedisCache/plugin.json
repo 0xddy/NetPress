@@ -6,7 +6,7 @@
   "description": "为站点对象缓存与页面输出缓存提供共享 Redis 存储。",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.822.59" },
+  "requires": { "netpress": ">=1.0.0-preview.0.823.2" },
   "settingsTabs": { "/admin/cache-connections/redis": "Redis" },
   "assembly": "NetPress.Plugins.RedisCache.dll",
   "category": "tools"

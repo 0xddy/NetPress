@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
+using NetPress.Diagnostics;
 using NetPress.Jobs;
+using NetPress.Kernel.Diagnostics;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
@@ -27,7 +30,17 @@ public enum SiteHealthSeverity
 /// <param name="Severity">分级。</param>
 /// <param name="Badge">标签徽标：「性能」或「安全」。</param>
 /// <param name="Description">展开后的说明段落。</param>
-public sealed record SiteHealthCheck(string Id, string Title, SiteHealthSeverity Severity, string Badge, IReadOnlyList<string> Description);
+public sealed record SiteHealthCheck(string Id, string Title, SiteHealthSeverity Severity, string Badge, IReadOnlyList<string> Description)
+{
+    /// <summary>可选操作按钮文本。</summary>
+    public string? ActionLabel { get; init; }
+
+    /// <summary>可选站内操作路径。</summary>
+    public string? ActionUrl { get; init; }
+
+    /// <summary>查看或触发操作所需的权限能力。</summary>
+    public string? RequiredCapability { get; init; }
+}
 
 /// <summary>站点健康总评：各检查项、分数与「良好 / 有待改进 / 有关键问题」。</summary>
 /// <param name="Checks">全部检查项，按页面呈现顺序。</param>
@@ -90,7 +103,18 @@ public sealed record SiteHealthReport(IReadOnlyList<SiteHealthCheck> Checks)
 /// 运行时是否安全模式、插件熔断 / 故障、失败的任务、邮件有没有配置、未回收的旧运行时与插件上下文、可用更新、钩子出错、构建告警、插件目录问题。
 /// 只读内核快照，不刷新插件目录（刷新是诊断页自己的事）。请求作用域。
 /// </summary>
-public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states, IPluginUpdater updater, IPluginCatalog catalog, IJobQueue jobs, IMailTransport mail, TimeProvider time, IStringLocalizer translator, ISearchIndexManager? search = null)
+public sealed class SiteHealthService(
+    ShellHost shells,
+    IPluginStateStore states,
+    IPluginUpdater updater,
+    IPluginCatalog catalog,
+    IJobQueue jobs,
+    IMailTransport mail,
+    TimeProvider time,
+    IStringLocalizer translator,
+    ISearchIndexManager? search = null,
+    IEnumerable<ISiteHealthContributor>? contributors = null,
+    ILogger<SiteHealthService>? logger = null)
 {
     /// <summary>「性能」徽标。</summary>
     public string Performance => translator["SiteHealth.Performance"].Value;
@@ -247,6 +271,26 @@ public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states
                 [.. catalog.Problems.Select(p => translator["Announce.Label", p.Path, p.Message].Value)])
             : new SiteHealthCheck(Keys.Problems, translator["SiteHealth.AllPackagesInThePluginDirectoryCanBeRead"].Value, SiteHealthSeverity.Good, Security, [translator["SiteHealth.NoPackageInThePluginDirectoryHasABrokenManifest"].Value]));
 
+        if (contributors is not null)
+        {
+            foreach (var item in SiteHealthEvaluator.Collect(contributors, logger))
+            {
+                var severity = item.Status == SiteHealthStatus.Degraded ? SiteHealthSeverity.Recommended : SiteHealthSeverity.Good;
+                var badge = string.Equals(item.Category, "security", StringComparison.OrdinalIgnoreCase) ? Security : Performance;
+                var description = string.IsNullOrWhiteSpace(item.Description) ? Array.Empty<string>() : new[] { item.Description };
+                var safeActionUrl = IsSafeSitePath(item.ActionUrl) ? item.ActionUrl : null;
+                checks.Add(new SiteHealthCheck(item.Id, item.Title, severity, badge, description)
+                {
+                    ActionLabel = safeActionUrl is null ? null : item.ActionLabel,
+                    ActionUrl = safeActionUrl,
+                    RequiredCapability = item.RequiredCapability,
+                });
+            }
+        }
+
         return new SiteHealthReport(checks) { Translator = translator };
     }
+
+    private static bool IsSafeSitePath(string? url) =>
+        !string.IsNullOrWhiteSpace(url) && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal);
 }

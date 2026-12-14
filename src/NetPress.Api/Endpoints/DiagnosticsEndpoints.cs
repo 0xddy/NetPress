@@ -1,8 +1,11 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Api.Models;
+using NetPress.Diagnostics;
+using NetPress.Kernel.Diagnostics;
 using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
@@ -30,6 +33,7 @@ public static class DiagnosticsEndpoints
         diagnostics.MapGet("/registries", GetRegistries).WithName("GetRegistryDiagnostics").WithSummary("本 Shell 的注册表：声明类型、实例类型、开放它的插件");  // i18n: ignore
         diagnostics.MapGet("/loader", GetLoader).WithName("GetLoaderDiagnostics").WithSummary("插件加载器：已加载的上下文、已卸载的上下文及是否存活、疑似泄漏数");  // i18n: ignore
         diagnostics.MapGet("/plugins", GetPluginsAsync).WithName("GetPluginDiagnostics").WithSummary("插件健康：故障中的、被熔断暂停的、熔断次数、可用更新、观察期、已安装的包、发现问题");  // i18n: ignore
+        diagnostics.MapGet("/health", GetHealth).WithName("GetHealthDiagnostics").WithSummary("组件运行健康快照：状态、错误码、失败时间与连续失败次数");  // i18n: ignore
     }
 
     private static async Task<IResult> GetAllAsync(
@@ -40,6 +44,7 @@ public static class DiagnosticsEndpoints
         IPluginInstaller installer,
         IPluginCatalog catalog,
         IOptions<PluginOptions> options,
+        ILoggerFactory loggers,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -55,7 +60,8 @@ public static class DiagnosticsEndpoints
                 settings.AutoSuspend,
                 settings.UpdateCheckInterval.TotalSeconds,
                 settings.UpdateObservationPeriod.TotalSeconds,
-                settings.SyncPackages)));
+                settings.SyncPackages),
+            DescribeHealth(shells, loggers.CreateLogger("NetPress.Api.Diagnostics"))));
     }
 
     private static IResult GetShell(ShellHost shells) => Results.Ok(DescribeShell(shells));
@@ -89,6 +95,26 @@ public static class DiagnosticsEndpoints
         IPluginCatalog catalog,
         CancellationToken cancellationToken) =>
         Results.Ok(await DescribePluginsAsync(shells, breaker, updater, states, installer, catalog, cancellationToken));
+
+    private static IResult GetHealth(ShellHost shells, ILoggerFactory loggers) =>
+        Results.Ok(DescribeHealth(shells, loggers.CreateLogger("NetPress.Api.Diagnostics")));
+
+    private static DiagnosticsHealthResponse DescribeHealth(ShellHost shells, ILogger logger)
+    {
+        var contributions = SiteHealthEvaluator.CollectFromHost(shells, logger);
+        var anyDegraded = contributions.Any(static item => item.Status == SiteHealthStatus.Degraded);
+        var components = contributions.Select(static item => new DiagnosticsHealthComponentResponse(
+            item.Id,
+            item.Status == SiteHealthStatus.Degraded ? "degraded" : "healthy",
+            item.Title,
+            item.Description,
+            item.ErrorCode,
+            item.LastFailedAt,
+            item.DegradedSince,
+            item.ConsecutiveFailures,
+            item.ActionUrl)).ToArray();
+        return new DiagnosticsHealthResponse(anyDegraded ? "degraded" : "healthy", components);
+    }
 
     private static DiagnosticsShellResponse DescribeShell(ShellHost shells)
     {

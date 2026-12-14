@@ -240,7 +240,7 @@ public sealed partial class ContentListTests
 
         static void AssertColumnHidden(string html, string id, bool expectedHidden, int expectedMinMatches = 1)
         {
-            var matches = Regex.Matches(html, $@"<(?:a|th|td)\b[^>]*data-np-col=""{Regex.Escape(id)}""[^>]*>");
+            var matches = Regex.Matches(html, $@"<(?:th|td)\b[^>]*data-np-col=""{Regex.Escape(id)}""[^>]*>");
             Assert.True(matches.Count >= expectedMinMatches, $"列 {id} 匹配元素数量不足：实际 {matches.Count}");
             foreach (Match match in matches)
             {
@@ -262,7 +262,7 @@ public sealed partial class ContentListTests
         foreach (var id in defaultHiddenColumns)
         {
             AssertCheckbox(initial.Body, id, expectedChecked: false);
-            AssertColumnHidden(initial.Body, id, expectedHidden: true, expectedMinMatches: id == "metric" ? 4 : 3);
+            AssertColumnHidden(initial.Body, id, expectedHidden: true, expectedMinMatches: 3);
         }
 
         foreach (var id in defaultVisibleColumns)
@@ -272,6 +272,7 @@ public sealed partial class ContentListTests
         }
 
         Assert.Contains("colspan=\"5\" data-np-colspan", initial.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("pg-list__compact-sort", initial.Body, StringComparison.Ordinal);
         var emptyDrafts = await site.GetAsync("/admin/posts?status=draft", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, emptyDrafts.StatusCode);
         Assert.Contains("<td colspan=\"5\">", emptyDrafts.Body, StringComparison.Ordinal);
@@ -334,7 +335,7 @@ public sealed partial class ContentListTests
         foreach (var id in allColumns)
         {
             AssertCheckbox(reopenedAll.Body, id, expectedChecked: true);
-            AssertColumnHidden(reopenedAll.Body, id, expectedHidden: false, expectedMinMatches: id == "metric" ? 4 : 3);
+            AssertColumnHidden(reopenedAll.Body, id, expectedHidden: false, expectedMinMatches: 3);
         }
 
         Assert.Contains("colspan=\"8\" data-np-colspan", reopenedAll.Body, StringComparison.Ordinal);
@@ -393,7 +394,7 @@ public sealed partial class ContentListTests
         foreach (var id in defaultHiddenColumns)
         {
             AssertCheckbox(reopenedCustom.Body, id, expectedChecked: true);
-            AssertColumnHidden(reopenedCustom.Body, id, expectedHidden: false, expectedMinMatches: id == "metric" ? 4 : 3);
+            AssertColumnHidden(reopenedCustom.Body, id, expectedHidden: false, expectedMinMatches: 3);
         }
 
         Assert.Contains("colspan=\"7\" data-np-colspan", reopenedCustom.Body, StringComparison.Ordinal);

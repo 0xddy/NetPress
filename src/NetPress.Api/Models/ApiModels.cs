@@ -2356,20 +2356,50 @@ public sealed record DiagnosticsPluginsResponse(
 /// <param name="SyncPackages">是否把包同步到共享存储供其他节点取。</param>
 public sealed record DiagnosticsOptionsResponse(bool AllowRuntimeInstall, bool AutoSuspend, double UpdateCheckIntervalSeconds, double UpdateObservationPeriodSeconds, bool SyncPackages);
 
-/// <summary>整页诊断数据：各部分也有自己的子路径（<c>/shell</c>、<c>/hooks</c>、<c>/registries</c>、<c>/loader</c>、<c>/plugins</c>）。</summary>
+/// <summary>组件运行健康单项快照。</summary>
+/// <param name="Id">组件稳定标识。</param>
+/// <param name="Status">组件状态：<c>healthy</c> 或 <c>degraded</c>。</param>
+/// <param name="Title">已本地化的状态标题。</param>
+/// <param name="Description">已本地化的状态详情。</param>
+/// <param name="ErrorCode">失败时的稳定错误码。</param>
+/// <param name="LastFailedAt">最近一次失败时间（UTC）。</param>
+/// <param name="DegradedSince">进入降级状态的时间（UTC）。</param>
+/// <param name="ConsecutiveFailures">连续失败次数。</param>
+/// <param name="ActionUrl">可选后台操作路径。</param>
+public sealed record DiagnosticsHealthComponentResponse(
+    string Id,
+    string Status,
+    string Title,
+    string? Description,
+    string? ErrorCode,
+    DateTimeOffset? LastFailedAt,
+    DateTimeOffset? DegradedSince,
+    int ConsecutiveFailures,
+    string? ActionUrl);
+
+/// <summary>整站组件运行健康快照。</summary>
+/// <param name="Status">整体状态：<c>healthy</c> 或 <c>degraded</c>。</param>
+/// <param name="Components">由内核与已启用插件贡献的组件健康列表。</param>
+public sealed record DiagnosticsHealthResponse(
+    string Status,
+    IReadOnlyList<DiagnosticsHealthComponentResponse> Components);
+
+/// <summary>整页诊断数据：各部分也有自己的子路径（<c>/shell</c>、<c>/hooks</c>、<c>/registries</c>、<c>/loader</c>、<c>/plugins</c>、<c>/health</c>）。</summary>
 /// <param name="Shell">当前 Shell。</param>
 /// <param name="Hooks">钩子表。</param>
 /// <param name="Registries">注册表。</param>
 /// <param name="Loader">插件加载器。</param>
 /// <param name="Plugins">插件健康情况。</param>
 /// <param name="Options">运行选项。</param>
+/// <param name="Health">组件运行健康快照。</param>
 public sealed record DiagnosticsResponse(
     DiagnosticsShellResponse Shell,
     DiagnosticsHooksResponse Hooks,
     IReadOnlyList<DiagnosticsRegistryResponse> Registries,
     DiagnosticsLoaderResponse Loader,
     DiagnosticsPluginsResponse Plugins,
-    DiagnosticsOptionsResponse Options);
+    DiagnosticsOptionsResponse Options,
+    DiagnosticsHealthResponse? Health = null);
 
 /// <summary>一个字段定义。后台表单、列表列与筛选器都按它生成。</summary>
 /// <param name="Name">字段名（JSON 里的键）。</param>
@@ -2704,6 +2734,8 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(PluginSuspendRequest))]
 [JsonSerializable(typeof(PluginDetailResponse))]
 [JsonSerializable(typeof(DiagnosticsResponse))]
+[JsonSerializable(typeof(DiagnosticsHealthResponse))]
+[JsonSerializable(typeof(DiagnosticsHealthComponentResponse))]
 [JsonSerializable(typeof(DiagnosticsShellResponse))]
 [JsonSerializable(typeof(DiagnosticsHooksResponse))]
 [JsonSerializable(typeof(DiagnosticsRegistryResponse[]))]

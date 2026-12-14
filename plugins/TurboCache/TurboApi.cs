@@ -112,17 +112,30 @@ internal static class TurboApi
     }
 
     private static async Task<IResult> PurgeAsync(
+        HttpContext http,
         TurboSettingsStore settings,
         TurboCdnService cdn,
         CancellationToken cancellationToken)
     {
-        var updated = await settings.PurgeAllAsync(cancellationToken);
-        if (updated.CdnAutoPurgeOnClear && !string.Equals(updated.CdnProvider, "none", StringComparison.Ordinal))
+        try
         {
-            _ = await cdn.PurgeAsync(updated, null, cancellationToken);
-        }
+            var updated = await settings.PurgeAllAsync(cancellationToken);
+            if (updated.CdnAutoPurgeOnClear && !string.Equals(updated.CdnProvider, "none", StringComparison.Ordinal))
+            {
+                _ = await cdn.PurgeAsync(updated, null, cancellationToken);
+            }
 
-        return Results.NoContent();
+            return Results.NoContent();
+        }
+        catch (TurboPurgeFailedException error)
+        {
+            var localizer = http.RequestServices.GetService<IStringLocalizerFactory>()?.Create(TurboCachePlugin.Id, "");
+            var detail = localizer is not null && localizer[error.Message] is { ResourceNotFound: false } found ? found.Value : error.Message;
+            return Results.Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                detail: detail,
+                extensions: error.ErrorCode is null ? null : new Dictionary<string, object?> { ["errorCode"] = error.ErrorCode });
+        }
     }
 
     private static async Task<IResult> InspectAsync(

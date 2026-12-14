@@ -7,10 +7,12 @@ using NetPress.Data;
 using NetPress.Data.MySql;
 using NetPress.Data.PostgreSql;
 using NetPress.Data.Sqlite;
+using NetPress.Diagnostics;
 using NetPress.Host;
 using NetPress.Identity;
 using NetPress.Jobs;
 using NetPress.Kernel;
+using NetPress.Kernel.Diagnostics;
 using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
@@ -174,10 +176,28 @@ public partial class Program
 {
 }
 
-internal sealed class ShellHealthCheck(ShellHost shells) : IHealthCheck
+internal sealed class ShellHealthCheck(ShellHost shells, ILogger<ShellHealthCheck> logger) : IHealthCheck
 {
-    public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>
-        Task.FromResult(shells.IsReady
-            ? HealthCheckResult.Healthy("Shell 已就绪")
-            : HealthCheckResult.Unhealthy("Shell 尚未完成初始化"));
+    public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        if (!shells.IsReady)
+        {
+            return Task.FromResult(HealthCheckResult.Unhealthy("Shell 尚未完成初始化"));
+        }
+
+        var contributions = SiteHealthEvaluator.CollectFromHost(shells, logger);
+        var degraded = contributions.Where(static item => item.Status == SiteHealthStatus.Degraded).ToArray();
+        if (degraded.Length > 0)
+        {
+            Dictionary<string, object> data = new(StringComparer.Ordinal);
+            foreach (var item in degraded)
+            {
+                data[item.Id] = item.ErrorCode ?? "degraded";
+            }
+
+            return Task.FromResult(HealthCheckResult.Degraded("部分可选组件处于降级状态", data: data));
+        }
+
+        return Task.FromResult(HealthCheckResult.Healthy("Shell 已就绪"));
+    }
 }

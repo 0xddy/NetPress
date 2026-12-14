@@ -10,8 +10,18 @@ using NUglify.JavaScript;
 
 namespace NetPress.Plugins.TurboCache;
 
-internal sealed class TurboPagePolicy(TurboSettingsStore settings) : IPublicPageCachePolicy
+internal sealed class TurboPagePolicy(TurboSettingsStore settings, TurboSettingsSnapshot snapshot) : IPublicPageCachePolicy
 {
+    public IReadOnlyCollection<string>? GetActiveStoreKeys()
+    {
+        if (!snapshot.IsInitialized)
+            return null;
+        var config = snapshot.Current;
+        if (!config.Enabled || config.Generation == Guid.Empty || string.Equals(config.Storage, "memory", StringComparison.Ordinal))
+            return Array.Empty<string>();
+        return [config.Storage];
+    }
+
     public async ValueTask<PublicPageCacheRule?> EvaluateAsync(HttpContext http, CancellationToken cancellationToken = default)
     {
         var config = await settings.ReadAsync(cancellationToken);

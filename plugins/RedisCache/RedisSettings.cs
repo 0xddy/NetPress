@@ -30,14 +30,64 @@ internal sealed class RedisSettingsEdit
     public bool Enabled { get; set; }
 }
 
+/// <summary>断联期间发生过缓存失效的待轮转版本标记。</summary>
+internal sealed class RedisRecoveryState
+{
+    public Guid? DirtyRevision { get; set; }
+}
+
 /// <summary>在站点数据库中保存连接，通过宿主的密钥环保护密码。</summary>
 internal sealed class RedisSettings(ISettingStore settings, IDistributedLock writeLock, IDataProtectionProvider protection)
 {
     internal const string Key = RedisCachePlugin.Id + ".connection";
+    internal const string RecoveryKey = RedisCachePlugin.Id + ".recovery";
     internal const string PasswordPurpose = Key + ".password.v1";
 
     internal Task<RedisConfiguration?> ReadAsync(CancellationToken cancellationToken) =>
         settings.GetAsync(Key, RedisSettingsJson.Default.RedisConfiguration, cancellationToken);
+
+    internal async Task<Guid?> ReadDirtyRevisionAsync(CancellationToken cancellationToken) =>
+        (await settings.GetAsync(RecoveryKey, RedisSettingsJson.Default.RedisRecoveryState, cancellationToken))?.DirtyRevision;
+
+    internal async Task MarkDirtyRevisionAsync(Guid revision, CancellationToken cancellationToken)
+    {
+        if (revision == Guid.Empty)
+            return;
+        await using var lease = await writeLock.AcquireAsync(RecoveryKey, cancellationToken);
+        var current = await settings.GetAsync(RecoveryKey, RedisSettingsJson.Default.RedisRecoveryState, cancellationToken);
+        if (current?.DirtyRevision == revision)
+            return;
+        await settings.SaveAsync(RecoveryKey,
+            JsonSerializer.SerializeToElement(new RedisRecoveryState { DirtyRevision = revision }, RedisSettingsJson.Default.RedisRecoveryState),
+            RedisCachePlugin.Id, cancellationToken);
+    }
+
+    internal async Task ClearDirtyRevisionAsync(Guid? expectedRevision, CancellationToken cancellationToken)
+    {
+        await using var lease = await writeLock.AcquireAsync(RecoveryKey, cancellationToken);
+        if (expectedRevision is { } expected)
+        {
+            var current = await settings.GetAsync(RecoveryKey, RedisSettingsJson.Default.RedisRecoveryState, cancellationToken);
+            if (current is null || current.DirtyRevision != expected)
+                return;
+        }
+        await settings.DeleteAsync(RecoveryKey, cancellationToken);
+    }
+
+    internal async Task<(RedisConfiguration? Configuration, bool Rotated)> RotateIfCurrentAsync(Guid expectedRevision, CancellationToken cancellationToken)
+    {
+        await using var lease = await writeLock.AcquireAsync(Key, cancellationToken);
+        var current = await ReadAsync(cancellationToken);
+        if (current is not { Enabled: true })
+            return (current, false);
+        if (current.Revision != expectedRevision)
+            return (current, false);
+
+        var next = current with { Revision = Guid.NewGuid() };
+        await WriteAsync(next, cancellationToken);
+        await ClearDirtyRevisionAsync(expectedRevision, cancellationToken);
+        return (next, true);
+    }
 
     internal async Task<RedisSettingsResult> SaveAsync(RedisSettingsEdit edit, CancellationToken cancellationToken)
     {
@@ -125,7 +175,9 @@ internal sealed record RedisSettingsResult(RedisConfiguration? Configuration, st
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(RedisConfiguration))]
+[JsonSerializable(typeof(RedisRecoveryState))]
 [JsonSerializable(typeof(RedisSettingsEdit))]
 [JsonSerializable(typeof(RedisSettingsView))]
+[JsonSerializable(typeof(RedisHealthView))]
 [JsonSerializable(typeof(RedisTestView))]
 internal sealed partial class RedisSettingsJson : JsonSerializerContext;

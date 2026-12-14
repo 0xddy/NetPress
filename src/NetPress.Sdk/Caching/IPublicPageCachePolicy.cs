@@ -54,6 +54,10 @@ public interface IPublicPageCachePolicy
     /// <param name="cancellationToken">请求取消令牌。</param>
     /// <returns>适用于本请求的规则。</returns>
     ValueTask<PublicPageCacheRule?> EvaluateAsync(HttpContext http, CancellationToken cancellationToken = default);
+
+    /// <summary>声明本策略当前正在使用的具名 <c>IOutputCacheStore</c> 键集合；返回 <see langword="null"/> 表示无法静态确定，失效时回退遍历全部已配置存储，返回空集合表示仅使用默认存储。</summary>
+    /// <returns>正在使用的具名存储键集合，或 <see langword="null"/>。</returns>
+    IReadOnlyCollection<string>? GetActiveStoreKeys() => null;
 }
 
 /// <summary>打开显式声明的公开只读结果，或清理本站某组结果。</summary>

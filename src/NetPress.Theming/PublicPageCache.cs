@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Data.Common;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -134,7 +135,7 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
                                 await page.StoreAsync(http.Response, http.RequestAborted);
                                 if (tagTracker is not null && page.TryGetInvalidatedTags(tagTracker, tagSequenceAtStart, out var invalidatedAfterStore))
                                 {
-                                    await EvictTagsAsync(store, invalidatedAfterStore, page.GetEvictableSpecificTags(), http.RequestAborted);
+                                    await EvictTagsAsync(store, invalidatedAfterStore, page.GetEvictableSpecificTags(), logger, http.RequestAborted);
                                 }
                                 else if (fastCache is not null && page.TryBuildFastEntry(http, entryPath, entryPathBase, entryOrigin, entryCulture, out var fastEntry))
                                 {
@@ -142,7 +143,7 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
                                     if (tagTracker is not null && page.TryGetInvalidatedTags(tagTracker, tagSequenceAtStart, out var invalidatedAfterFast))
                                     {
                                         var fallbackTags = page.GetEvictableSpecificTags();
-                                        await EvictTagsAsync(store, invalidatedAfterFast, fallbackTags, http.RequestAborted);
+                                        await EvictTagsAsync(store, invalidatedAfterFast, fallbackTags, logger, http.RequestAborted);
                                         await EvictFastTagsAsync(fastCache, invalidatedAfterFast, fallbackTags, http.RequestAborted);
                                     }
                                 }
@@ -158,7 +159,7 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
                             }
                             else if (tagTracker is not null && page.TryGetInvalidatedTags(tagTracker, tagSequenceAtStart, out var invalidatedAfterStore))
                             {
-                                await EvictTagsAsync(store, invalidatedAfterStore, page.GetEvictableSpecificTags(), http.RequestAborted);
+                                await EvictTagsAsync(store, invalidatedAfterStore, page.GetEvictableSpecificTags(), logger, http.RequestAborted);
                             }
                             else if (fastCache is not null && page.TryBuildFastEntry(http, entryPath, entryPathBase, entryOrigin, entryCulture, out var fastEntry))
                             {
@@ -166,15 +167,15 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
                                 if (tagTracker is not null && page.TryGetInvalidatedTags(tagTracker, tagSequenceAtStart, out var invalidatedAfterFast))
                                 {
                                     var fallbackTags = page.GetEvictableSpecificTags();
-                                    await EvictTagsAsync(store, invalidatedAfterFast, fallbackTags, http.RequestAborted);
+                                    await EvictTagsAsync(store, invalidatedAfterFast, fallbackTags, logger, http.RequestAborted);
                                     await EvictFastTagsAsync(fastCache, invalidatedAfterFast, fallbackTags, http.RequestAborted);
                                 }
                             }
                         }
                     }
-                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or DbException)
+                    catch (Exception error) when (!http.RequestAborted.IsCancellationRequested && error is IOException or UnauthorizedAccessException or DbException)
                     {
-                        PageOutputCacheLog.StoreFailed(logger, "写入或回收", error);
+                        PageOutputCacheLog.LogFailure(logger, "写入或回收", error);
                     }
                 }
                 else if (fastCache is not null && page.HasHitWarmCandidate && page.CanShare(http) && tagsStillFresh
@@ -209,11 +210,20 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
         return listed && selected is not null && selected.Lifetime > explicitLifetime ? selected with { Lifetime = explicitLifetime } : selected;
     }
 
-    private static async ValueTask EvictTagsAsync(IOutputCacheStore store, IReadOnlyList<string> invalidatedTags, IReadOnlyList<string> fallbackTags, CancellationToken cancellationToken)
+    private static async ValueTask EvictTagsAsync(IOutputCacheStore store, IReadOnlyList<string> invalidatedTags, IReadOnlyList<string> fallbackTags, ILogger logger, CancellationToken cancellationToken)
     {
         var targets = invalidatedTags.Count > 0 ? invalidatedTags : fallbackTags;
         foreach (var tag in targets)
-            await store.EvictByTagAsync(tag, cancellationToken);
+        {
+            try
+            {
+                await store.EvictByTagAsync(tag, cancellationToken);
+            }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested && error is not OperationCanceledException and not CacheStoreStrictException and not OutOfMemoryException)
+            {
+                PageOutputCacheLog.LogFailure(logger, "按标签回收", error);
+            }
+        }
     }
 
     private static async ValueTask EvictFastTagsAsync(IFastPageCache fastCache, IReadOnlyList<string> invalidatedTags, IReadOnlyList<string> fallbackTags, CancellationToken cancellationToken)
@@ -446,10 +456,10 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
             if (!revalidate)
                 bytes = await store.GetAsync(_key, cancellationToken);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested && error is IOException or UnauthorizedAccessException)
         {
             http.Response.Headers.Append("Cache-Status", "NetPress; fwd=bypass; detail=store-unavailable");
-            PageOutputCacheLog.StoreFailed(logger, "读取", error);
+            PageOutputCacheLog.LogFailure(logger, "读取", error);
             return null;
         }
         var offset = editorialVersion.HasValue ? sizeof(long) : 0;
@@ -563,8 +573,22 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
 
 internal static partial class PageOutputCacheLog
 {
+    public static void LogFailure(ILogger logger, string operation, Exception error)
+    {
+        if (error is CacheStoreUnavailableException { IsCircuitOpen: true })
+            StoreBypassed(logger, operation, error);
+        else
+            StoreFailed(logger, operation, error);
+    }
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "页面输出缓存{Operation}遇到存储故障。")]
     public static partial void StoreFailed(ILogger logger, string operation, Exception error);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "页面输出缓存{Operation}因后端熔断已旁路：{Message}")]
+    private static partial void StoreBypassed(ILogger logger, string operation, string message);
+
+    private static void StoreBypassed(ILogger logger, string operation, Exception error) =>
+        StoreBypassed(logger, operation, error.Message);
 }
 
 /// <summary>记录当前 Shell 内每个页面标签最近一次主动失效的单调序号，防止在途旧渲染在失效后重新回填 L2 或 L0；超过容量上限时自动压缩并推进保底水位以防内存泄漏。</summary>
@@ -655,7 +679,7 @@ internal sealed class PageTagInvalidationTracker
     }
 }
 
-/// <summary>同步驱逐默认与全部已登记输出缓存存储（L2）以及入口极速缓存（L0），并以两段在途失效栅栏保证单节点线性一致。</summary>
+/// <summary>同步驱逐默认与激活的具名输出缓存存储（L2）以及入口极速缓存（L0），对单个存储故障做隔离，并以两段在途失效栅栏保证单节点线性一致。</summary>
 internal sealed class PublicPageCacheInvalidator(
     IServiceProvider services,
     PageTagInvalidationTracker tracker,
@@ -667,39 +691,121 @@ internal sealed class PublicPageCacheInvalidator(
         // 第 1 阶段栅栏：拦住在失效前已开始、尚未落盘 L2 的在途旧渲染。
         tracker.RecordInvalidation(tag);
 
-        if (services.GetService<IOutputCacheStore>() is { } defaultStore)
+        ExceptionDispatchInfo? strictError = null;
+        try
         {
-            await TryEvictAsync(defaultStore, tag, cancellationToken);
-        }
-
-        foreach (var registration in services.GetServices<CacheStoreRegistration<IOutputCacheStore>>())
-        {
-            if (!registration.IsConfigured)
-                continue;
-            if (services.GetKeyedService<IOutputCacheStore>(registration.Name) is { } keyedStore)
+            if (services.GetService<IOutputCacheStore>() is { } defaultStore)
             {
-                await TryEvictAsync(keyedStore, tag, cancellationToken);
+                await TryEvictAsync(defaultStore, tag, err => strictError ??= err, cancellationToken);
+            }
+
+            var activeKeyedStores = await ResolveActiveKeyedStoresAsync();
+            foreach (var registration in services.GetServices<CacheStoreRegistration<IOutputCacheStore>>())
+            {
+                await TryEvictRegistrationAsync(registration, activeKeyedStores, tag, err => strictError ??= err, cancellationToken);
+            }
+        }
+        finally
+        {
+            // 第 2 阶段栅栏（位于 L2 物理驱逐完成后、L0 驱逐前）：拦住在 L2 物理删除前刚命中旧 L2 并企图回暖 L0 的并发读请求。
+            tracker.RecordInvalidation(tag);
+
+            if (!cancellationToken.IsCancellationRequested && services.GetService<IFastPageCache>() is { } fastCache)
+            {
+                try
+                {
+                    await fastCache.InvalidateByTagAsync(tag, cancellationToken);
+                }
+                catch (Exception error) when (ShouldIsolate(error, cancellationToken))
+                {
+                    PageOutputCacheLog.LogFailure(logger, "按标签驱逐入口缓存", error);
+                }
             }
         }
 
-        // 第 2 阶段栅栏（位于 L2 物理驱逐完成后、L0 驱逐前）：拦住在 L2 物理删除前刚命中旧 L2 并企图回暖 L0 的并发读请求。
-        tracker.RecordInvalidation(tag);
+        strictError?.Throw();
+    }
 
-        if (services.GetService<IFastPageCache>() is { } fastCache)
+    private async ValueTask<HashSet<string>?> ResolveActiveKeyedStoresAsync()
+    {
+        await using var scope = services.CreateAsyncScope();
+        var policies = scope.ServiceProvider.GetServices<IPublicPageCachePolicy>().ToArray();
+        if (policies.Length == 0)
+            return null;
+
+        HashSet<string> active = new(StringComparer.Ordinal);
+        foreach (var policy in policies)
         {
-            await fastCache.InvalidateByTagAsync(tag, cancellationToken);
+            try
+            {
+                if (policy.GetActiveStoreKeys() is not { } declared)
+                    return null;
+                foreach (var key in declared)
+                {
+                    if (!string.IsNullOrWhiteSpace(key))
+                        active.Add(key);
+                }
+            }
+            catch (Exception error) when (error is not OperationCanceledException and not OutOfMemoryException)
+            {
+                return null;
+            }
+        }
+
+        return active;
+    }
+
+    private async ValueTask TryEvictRegistrationAsync(
+        CacheStoreRegistration<IOutputCacheStore> registration,
+        HashSet<string>? activeKeyedStores,
+        string tag,
+        Action<ExceptionDispatchInfo> recordStrict,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!registration.IsConfigured)
+                return;
+            if (activeKeyedStores is not null && !activeKeyedStores.Contains(registration.Name))
+                return;
+            if (services.GetKeyedService<IOutputCacheStore>(registration.Name) is { } keyedStore)
+            {
+                await TryEvictAsync(keyedStore, tag, recordStrict, cancellationToken);
+            }
+        }
+        catch (CacheStoreStrictException error)
+        {
+            recordStrict(ExceptionDispatchInfo.Capture(error));
+        }
+        catch (Exception error) when (ShouldIsolate(error, cancellationToken))
+        {
+            PageOutputCacheLog.LogFailure(logger, "按标签驱逐", error);
         }
     }
 
-    private async ValueTask TryEvictAsync(IOutputCacheStore store, string tag, CancellationToken cancellationToken)
+    private async ValueTask TryEvictAsync(
+        IOutputCacheStore store,
+        string tag,
+        Action<ExceptionDispatchInfo> recordStrict,
+        CancellationToken cancellationToken)
     {
         try
         {
             await store.EvictByTagAsync(tag, cancellationToken);
         }
-        catch (Exception error) when (!cancellationToken.IsCancellationRequested && error is IOException or UnauthorizedAccessException)
+        catch (CacheStoreStrictException error)
         {
-            PageOutputCacheLog.StoreFailed(logger, "按标签驱逐", error);
+            recordStrict(ExceptionDispatchInfo.Capture(error));
+        }
+        catch (Exception error) when (ShouldIsolate(error, cancellationToken))
+        {
+            PageOutputCacheLog.LogFailure(logger, "按标签驱逐", error);
         }
     }
+
+    private static bool ShouldIsolate(Exception error, CancellationToken cancellationToken) =>
+        !cancellationToken.IsCancellationRequested
+        && error is not OperationCanceledException
+        && error is not CacheStoreStrictException
+        && error is not OutOfMemoryException;
 }

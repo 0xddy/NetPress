@@ -9,7 +9,6 @@
 .pg-list__col-comments { width: 5.5em; }
 .pg-list__col-comments > svg { display: block; }
 .pg-list__row-toggle { display: none; }
-.pg-list__compact-sort { display: none; }
 .pg-list .np-bulk select { min-width: 118px; }
 .pg-list .np-toolbar .np-select { max-width: 200px; background-position: right 8px top 55%; }
 .pg-list .np-toolbar > .np-select { min-width: 124px; }
@@ -62,9 +61,8 @@
   .pg-list__table:has(> thead .pg-list__col-extension:not([hidden])) :is(th:not(.np-th-sortable, .np-col-check), td:not(.np-col-check, [colspan]), .np-th-sort) { padding-inline: var(--npa-sp-1); }
 }
 @media (max-width: 782px) {
-  .pg-list__compact-sort:has(> [data-np-col]:not([hidden])) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--npa-sp-1); margin-block-end: var(--npa-sp-2); }
-  .pg-list__compact-sort > [hidden] { display: none; }
-  .pg-list__compact-sort > .np-btn { min-height: 36px; white-space: normal; }
+  :is(.pg-list, .pg-users) .np-toolbar :is(.np-select, .np-btn) { height: 36px; min-height: 36px; }
+  :is(.pg-list, .pg-users) .np-toolbar .np-select { margin-left: 0; }
   .pg-list__table > :is(thead, tbody, tfoot) > tr:not([hidden]) { display: flex; flex-wrap: wrap; }
   .pg-list__table .np-col-check { flex: 0 0 2.5em; }
   .pg-list__table .pg-list__col-title { position: relative; flex: 1; min-width: 0; }
@@ -80,7 +78,7 @@
   .pg-list__row-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 }
 
-/* ── 用户（users.php：自动列宽分配、桌面端短列紧凑、移动端零横向溢出） ── */
+/* ── 用户（users.php：自动列宽分配、--np-users-col-* 列宽变量契约、移动端零横向溢出） ── */
 .pg-users__table { min-width: 640px; }
 .pg-users__avatar { float: left; width: 32px; height: 32px; margin: 1px 10px 0 0; }
 .pg-users__cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -89,6 +87,33 @@
 .pg-users__col-id, .pg-users__col-registered, .pg-users__col-last-login, .pg-users__col-last-login-ip, .pg-user__ip, .pg-user__time { font-variant-numeric: tabular-nums; }
 .pg-users__ip, .pg-user__ip { font-family: var(--npa-font-mono); font-size: var(--npa-fs-sm); overflow-wrap: anywhere; }
 @media (min-width: 783px) {
+  /* 零优先级默认列宽变量：主题/插件通过 AdminHooks.Assets 在 .pg-users__table 或 [data-np-col] 上覆写时无需提权。 */
+  :where(.pg-users__table) {
+    --np-users-col-username: 18%;
+    --np-users-col-username-min: 164px;
+    --np-users-col-id: 68px;
+    --np-users-col-id-min: 60px;
+    --np-users-col-display-name: 11%;
+    --np-users-col-display-name-min: 96px;
+    --np-users-col-email: 22%;
+    --np-users-col-email-min: 160px;
+    --np-users-col-role: 8%;
+    --np-users-col-role-min: 88px;
+    --np-users-col-registered: 148px;
+    --np-users-col-registered-min: 144px;
+    --np-users-col-last-login: 148px;
+    --np-users-col-last-login-min: 144px;
+    --np-users-col-last-login-ip: 136px;
+    --np-users-col-last-login-ip-min: 124px;
+    --np-users-col-extension: auto;
+    --np-users-col-extension-min: 116px;
+    --np-users-col-extension-num: 108px;
+    --np-users-col-extension-num-min: 96px;
+  }
+  :where(.pg-users__table:has(> thead .pg-list__col-extension:not([hidden]))) {
+    --np-users-col-username: 15%;
+    --np-users-col-email: 18%;
+  }
   .pg-users__table { table-layout: auto; }
   .pg-users__table td.np-col-num { text-align: right; font-variant-numeric: tabular-nums; }
   .pg-users__table td.np-col-num .pg-users__cell { align-items: flex-end; text-align: right; }
@@ -96,20 +121,37 @@
   .pg-users__table td.np-col-center { text-align: center; }
   .pg-users__table td.np-col-center .pg-users__cell { align-items: center; text-align: center; }
   .pg-users__table td.np-col-center .pg-users__cell-main { justify-content: center; }
-  .pg-users__col-username { width: 18%; min-width: 170px; overflow-wrap: anywhere; }
-  .pg-users__table:has(> thead .pg-list__col-extension:not([hidden])) .pg-users__col-username { width: 16%; min-width: 170px; }
-  .pg-users__col-id { width: 72px; min-width: 68px; white-space: nowrap; }
-  .pg-users__col-role { width: 1%; }
+  .pg-users__col-username { width: var(--np-users-col-username); min-width: var(--np-users-col-username-min); overflow-wrap: anywhere; }
+  .pg-users__col-id { width: var(--np-users-col-id); min-width: var(--np-users-col-id-min); white-space: nowrap; }
+  .pg-users__col-display-name { width: var(--np-users-col-display-name); min-width: var(--np-users-col-display-name-min); }
+  .pg-users__col-email { width: var(--np-users-col-email); min-width: var(--np-users-col-email-min); }
+  .pg-users__col-role { width: var(--np-users-col-role); min-width: var(--np-users-col-role-min); }
   .pg-users__role-item { white-space: nowrap; }
-  :is(.pg-users__col-registered, .pg-users__col-last-login, .pg-users__col-last-login-ip) { width: 1%; white-space: nowrap; }
-  .pg-users__col-last-login-ip .pg-users__ip { display: inline-block; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
-  .pg-users__table :is(th.np-col-num, td.np-col-num) { width: 1%; }
-  .pg-users__table :is(th.np-col-num, th.np-col-num > .np-th-sort) { white-space: nowrap; }
+  .pg-users__col-registered { width: var(--np-users-col-registered); min-width: var(--np-users-col-registered-min); white-space: nowrap; }
+  .pg-users__col-last-login { width: var(--np-users-col-last-login); min-width: var(--np-users-col-last-login-min); white-space: nowrap; }
+  .pg-users__col-last-login-ip { width: var(--np-users-col-last-login-ip); min-width: var(--np-users-col-last-login-ip-min); white-space: nowrap; }
+  .pg-users__col-last-login-ip .pg-users__ip { display: inline-block; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+  .pg-users__table :is(th, td).pg-list__col-extension { width: var(--np-users-col-width, var(--np-users-col-extension)); min-width: var(--np-users-col-min-width, var(--np-users-col-extension-min)); }
+  .pg-users__table :is(th, td).np-col-num { width: var(--np-users-col-width, var(--np-users-col-extension-num)); min-width: var(--np-users-col-min-width, var(--np-users-col-extension-num-min)); white-space: nowrap; }
+  .pg-users__table th.np-col-num > .np-th-sort { white-space: nowrap; }
   .pg-users__table td:is(.pg-users__col-display-name, .pg-users__col-email) { overflow-wrap: anywhere; }
 }
 @media (783px <= width <= 1100px) {
+  :where(.pg-users__table) {
+    --np-users-col-username-min: 140px;
+    --np-users-col-email-min: 128px;
+    --np-users-col-role-min: 72px;
+    --np-users-col-registered: 132px;
+    --np-users-col-registered-min: 128px;
+    --np-users-col-last-login: 132px;
+    --np-users-col-last-login-min: 128px;
+    --np-users-col-last-login-ip: 120px;
+    --np-users-col-last-login-ip-min: 112px;
+    --np-users-col-extension-min: 96px;
+    --np-users-col-extension-num: 92px;
+    --np-users-col-extension-num-min: 84px;
+  }
   .pg-users__table :is(th:not(.np-th-sortable, .np-col-check), td:not(.np-col-check, [colspan]), .np-th-sort) { padding-inline: var(--npa-sp-1); }
-  .pg-users__table .pg-users__col-username { min-width: 144px; }
 }
 /* 「将角色变更为…」+「更改」（users.php 的 .alignleft.actions）：与批量操作那组隔开 17（工具条间距 6 + 11），组内 6 */
 .pg-users__role-change { display: inline-flex; align-items: center; gap: 6px; margin-left: 11px; }
@@ -124,6 +166,7 @@
   .pg-users__role-change > .np-select { flex: 0 1 auto; min-width: 0; }
   /* 窄屏在列表下操作。脚本关闭时保留上方带 name 的原生提交控件。 */
   .np-js .pg-users__toolbar-top :is(.np-bulk, .np-pager--one) { display: none; }
+  .np-js .pg-users__toolbar-top:not(:has(> :not(.np-bulk, .np-toolbar__end), > .np-toolbar__end > :not(.np-pager--one))) { display: none; }
   .pg-users__table { min-width: 0; }
   .pg-users__table tbody td[data-np-col]:is(.np-col-num, .np-col-center) { text-align: left; }
   .pg-users__table tbody td:is(.pg-users__col-display-name, .pg-users__col-email, .pg-users__col-role, .pg-users__col-last-login, .pg-users__col-last-login-ip) { overflow-wrap: anywhere; }

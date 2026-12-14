@@ -141,3 +141,90 @@ msgstr "运行中"
 #: plugins/RedisCache/wwwroot/admin/settings.js
 msgid "Inactive"
 msgstr "未启用"
+
+msgid "Degraded"
+msgstr "已降级"
+
+msgid "Checking…"
+msgstr "检测中…"
+
+msgid "Redis cache is healthy"
+msgstr "Redis 缓存运行正常"
+
+msgid "Connected to {0}:{1}."
+msgstr "已连接到 {0}:{1}。"
+
+msgid "Redis cache is unreachable ({0})"
+msgstr "Redis 缓存不可达（{0}）"
+
+msgid "Degraded since {0} ({1} consecutive failures): {2}"
+msgstr "自 {0} 起持续降级（已连续失败 {1} 次）：{2}"
+
+msgid "Open Redis settings"
+msgstr "打开 Redis 设置"
+
+msgid "Site Health"
+msgstr "站点健康"
+
+msgid "Redis cache is unreachable and has degraded to origin fallback"
+msgstr "Redis 缓存当前不可达，已自动回源降级"
+
+msgid "Endpoint {0} has failed {1} consecutive times since {2} ({3}). Page and object operations automatically fall back to origin storage."
+msgstr "节点 {0} 自 {2} 起已连续失败 {1} 次（{3}）。页面与对象缓存已自动回源降级，请尽快恢复 Redis 服务或检查连接设置。"
+
+msgid "Saved Redis credentials cannot be decrypted. Check the data protection key ring."
+msgstr "已保存的 Redis 凭据无法解密，请检查节点的数据保护密钥环。"
+
+msgid "TLS handshake with Redis failed. Check TLS settings and certificates."
+msgstr "与 Redis 的 TLS 握手失败，请检查 TLS 配置与证书。"
+
+msgid "Redis authentication failed. Check the ACL username and password."
+msgstr "Redis 身份验证失败，请检查 ACL 用户名和密码。"
+
+msgid "Redis rejected the command due to insufficient ACL permissions."
+msgstr "Redis ACL 权限不足，命令被拒绝。"
+
+msgid "The target Redis node is read-only."
+msgstr "目标 Redis 节点当前处于只读状态。"
+
+msgid "Redis rejected the operation."
+msgstr "Redis 服务端拒绝了该操作。"
+
+msgid "The Redis hostname could not be resolved."
+msgstr "无法解析 Redis 主机名。"
+
+msgid "Connection to Redis was refused. Check whether the Redis service is running."
+msgstr "Redis 连接被拒绝，请检查 Redis 服务是否已启动。"
+
+msgid "The Redis request timed out."
+msgstr "连接或读写 Redis 超时。"
+
+msgid "Unable to reach the Redis server."
+msgstr "无法连接到 Redis 服务器。"
+
+msgid "The Redis operation failed."
+msgstr "Redis 缓存操作失败。"
+
+msgid "Redis cache is not configured or enabled."
+msgstr "Redis 缓存尚未配置或未启用。"
+
+msgid "Enable and save a Redis connection before purging Redis cache."
+msgstr "请先启用并保存 Redis 连接设置后再清空 Redis 缓存。"
+
+msgid "Purge Redis cache"
+msgstr "清空 Redis 缓存"
+
+msgid "Purging Redis cache…"
+msgstr "正在清空 Redis 缓存…"
+
+msgid "Purged Redis cache namespace for this site."
+msgstr "已逻辑清空本站 Redis 缓存命名空间。"
+
+msgid "Redis cache could not be purged."
+msgstr "无法清空 Redis 缓存。"
+
+msgid "Redis cache is unreachable ({0} consecutive failures since {1}): {2}"
+msgstr "Redis 缓存不可达（自 {1} 起已连续失败 {0} 次）：{2}"
+
+msgid "Redis cache is unreachable ({0} consecutive failures): {1}"
+msgstr "Redis 缓存不可达（已连续失败 {0} 次）：{1}"

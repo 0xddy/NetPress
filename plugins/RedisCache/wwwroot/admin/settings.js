@@ -90,6 +90,8 @@ export default function mount(element, context) {
   retryWrap.hidden = true;
   const retry = button(__("Retry"));
   retryWrap.append(retry);
+  const healthAlertWrap = node("div", "redis-cache-settings__health");
+  healthAlertWrap.hidden = true;
 
   const form = node("form", "np-admin-stack");
   form.autocomplete = "off";
@@ -140,15 +142,17 @@ export default function mount(element, context) {
 
   const save = button(__("Save changes"), { type: "submit", primary: true });
   const test = button(__("Test connection"));
+  const purge = button(__("Purge Redis cache"));
   const actionsWrap = node("div", "np-savebar np-savebar--static");
   const actionsRight = node("div", "np-savebar__actions");
-  actionsRight.append(test, save);
+  actionsRight.append(purge, test, save);
   actionsWrap.append(node("span", "np-savebar__status"), actionsRight);
   form.append(card, actionsWrap);
-  panel.append(status, retryWrap, form);
+  panel.append(status, retryWrap, healthAlertWrap, form);
 
   const inputs = { host, port, username, password };
   let pending = false;
+  let savedEnabled = false;
 
   function feedback(text, tone = "info") {
     status.replaceChildren();
@@ -159,9 +163,10 @@ export default function mount(element, context) {
   }
 
   function showError(error, message) {
-    feedback(error.status === 400 ? error.message : message, "danger");
+    const serverDetail = (error?.status === 400 || error?.status === 503) && error?.message ? error.message : "";
+    feedback(serverDetail || message, "danger");
     for (const [key, control] of Object.entries(inputs)) {
-      if (error.fieldErrors?.[key]) {
+      if (error?.fieldErrors?.[key]) {
         control.setAttribute("aria-invalid", "true");
         control.setAttribute("aria-errormessage", status.id);
       }
@@ -181,12 +186,50 @@ export default function mount(element, context) {
     if (!pending) {
       save.disabled = false;
       test.disabled = host.value.trim().length === 0;
+      purge.disabled = !savedEnabled;
     }
     host.required = enabled.checked;
     password.disabled = pending || clearPassword.checked;
   }
 
+  function renderHealth(settings) {
+    const health = settings.health;
+    healthAlertWrap.replaceChildren();
+    healthAlertWrap.hidden = true;
+
+    if (!settings.enabled || !health || health.status === "disabled") {
+      activeBadge.className = "np-badge";
+      activeBadge.textContent = __("Inactive");
+      return;
+    }
+
+    if (health.status === "degraded") {
+      activeBadge.className = "np-badge np-badge--danger";
+      activeBadge.textContent = __("Degraded");
+      const detail = health.error || __("Unable to reach the Redis server.");
+      const since = health.degradedSince ? new Date(health.degradedSince).toLocaleString() : "";
+      const summary = since
+        ? __("Redis cache is unreachable ({0} consecutive failures since {1}): {2}", health.consecutiveFailures ?? 1, since, detail)
+        : __("Redis cache is unreachable ({0} consecutive failures): {1}", health.consecutiveFailures ?? 1, detail);
+      const alert = node("div", "np-inline-alert np-inline-alert--danger", summary);
+      alert.setAttribute("role", "alert");
+      healthAlertWrap.append(alert);
+      healthAlertWrap.hidden = false;
+      return;
+    }
+
+    if (health.status === "healthy") {
+      activeBadge.className = "np-badge np-badge--success";
+      activeBadge.textContent = __("Active");
+      return;
+    }
+
+    activeBadge.className = "np-badge np-badge--warning";
+    activeBadge.textContent = __("Checking…");
+  }
+
   function showSettings(settings) {
+    savedEnabled = Boolean(settings.enabled);
     host.value = settings.host;
     port.value = String(settings.port);
     username.value = settings.username ?? "";
@@ -198,8 +241,7 @@ export default function mount(element, context) {
     clearChoice.hidden = !settings.hasPassword;
     tls.checked = settings.tls;
     enabled.checked = settings.enabled;
-    activeBadge.className = settings.enabled ? "np-badge np-badge--success" : "np-badge";
-    activeBadge.textContent = settings.enabled ? __("Active") : __("Inactive");
+    renderHealth(settings);
     updateControls();
   }
 
@@ -229,44 +271,74 @@ export default function mount(element, context) {
     }
   }
 
-  async function submit(isTest) {
-    if (pending || !form.reportValidity()) return;
-    const edit = candidate();
+  async function submit(mode) {
+    if (pending) return;
+    if (mode !== "purge" && !form.reportValidity()) return;
+    const isTest = mode === "test";
+    const isPurge = mode === "purge";
+    const activeButton = isTest ? test : isPurge ? purge : save;
+    const edit = isPurge ? null : candidate();
     clearFeedback();
     pending = true;
-    setButtonLoading(isTest ? test : save, true, isTest ? __("Testing the Redis connection…") : __("Saving Redis settings…"));
-    (isTest ? save : test).disabled = true;
+    setButtonLoading(
+      activeButton,
+      true,
+      isTest ? __("Testing the Redis connection…")
+        : isPurge ? __("Purging Redis cache…")
+          : __("Saving Redis settings…"),
+    );
+    for (const btn of [test, save, purge]) {
+      if (btn !== activeButton) btn.disabled = true;
+    }
     updateControls();
 
     try {
       if (isTest) {
-        const { success } = await request("/test", "POST", edit);
-        if (success) feedback(__("Redis connection test passed."), "success");
-        else feedback(__("Redis connection test failed. Check the address, credentials, TLS, and cache permissions."), "danger");
+        const res = await request("/test", "POST", edit);
+        if (res.success) {
+          feedback(__("Redis connection test passed."), "success");
+        } else {
+          feedback(res.error || __("Redis connection test failed. Check the address, credentials, TLS, and cache permissions."), "danger");
+        }
+      } else if (isPurge) {
+        showSettings(await request("/purge", "POST", {}));
+        feedback(__("Purged Redis cache namespace for this site."), "success");
       } else {
         showSettings(await request("/settings", "PUT", edit));
         feedback(__("Redis settings saved."), "success");
       }
     } catch (error) {
       if (signal.aborted) return;
-      showError(error, isTest ? __("The Redis connection test could not be completed.") : __("Redis settings could not be saved."));
+      showError(
+        error,
+        isTest ? __("The Redis connection test could not be completed.")
+          : isPurge ? __("Redis cache could not be purged.")
+            : __("Redis settings could not be saved."),
+      );
+      if (isPurge) {
+        try {
+          showSettings(await request("/settings"));
+        } catch {
+        }
+      }
     } finally {
       pending = false;
-      setButtonLoading(isTest ? test : save, false);
+      setButtonLoading(activeButton, false);
       updateControls();
     }
   }
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    void submit(false);
+    void submit("save");
   });
   form.addEventListener("input", () => {
     if (clearPassword.checked) password.value = "";
     clearFeedback();
     updateControls();
   });
-  test.addEventListener("click", () => void submit(true));
+  test.addEventListener("click", () => void submit("test"));
+  purge.addEventListener("click", () => void submit("purge"));
   retry.addEventListener("click", () => void load());
   element.append(panel);
   void load();

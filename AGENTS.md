@@ -49,6 +49,11 @@
   - **主题与前端区块**：站内导航、Logo、站点标题与静态资源链接优先输出相对路径（如 `/`、`/_themes/*`、`/media/*`）；需要绝对基址时在模板使用 `site.url`，禁止硬编码数据库主域名。
   - **插件与模块公开输出**（前台页面、SEO / `canonical` / `og:url`、Sitemap、Feed、公开站点 API）：必须使用 `ISiteInfo.Current.ForPublic()`、`PublicUrl` 或 `PublicAbsolute(path)`；缓存含绝对 URL 的公开输出时，必须实时读取 `ISiteInfo.Current.UrlFromRequest`（禁止构造时一次性缓存）并按协议 + Host（`Scheme://Host`）隔离缓存键，避免跨域名串缓存。
   - **内部与无请求场景**：OAuth Issuer、域名别名重定向目标、账号邮件、后台任务、WXR 迁移与后台主域名设置表单继续读取 `ISiteInfo.Current.Url`（数据库主域名 `PrimaryUrl`），防止 Host 头注入或重定向死循环。
+- **外部缓存弹性与工程边界（Redis / 页面与对象缓存）**：遵循「业务热路径 Fail-Open + 熔断快退、可观测通道 Fail-Loud、显式管理操作 Fail-Fast」（见 [21-object-cache.html](docs/design/21-object-cache.html)）：
+  - **异常隔离与强语义禁区**：外部缓存适配器须递归解包 `AggregateException` 与底层厂商异常，统一包装为 `CacheStoreUnavailableException`（`IOException`）；单外部存储故障不得令已提交写请求返回 500 或阻断 L0 `IFastPageCache` 失效。分布式锁、限流、验证码/Session 等强语义依赖**禁止**套用纯缓存的 Fail-Open 降级。
+  - **强暴露与显式操作**：通过 `ISiteHealthContributor` 将故障暴露至 `/health`（`Degraded` / HTTP 200）、站点健康、诊断 API 与管理员告警，并配边沿 + 节流 `LogError` 与 `Meter` 指标；主动「测试连接 / 手动清缓存」须经 `ICacheStoreHealthProbe` 实时探测并 Fail-Fast，常规设置保存保持容错以便切回 `memory`。已启用但未被选中的外部缓存连接也会主动探测，不可达时上报 `Degraded`，运维应修复后端或停用闲置连接。
+  - **恢复防陈旧与多节点/淘汰边界**：断联期间失效持久化记录脏版本，恢复时做 O(1) 条件代际轮转（禁止 `FLUSHDB`/`SCAN`）。多节点基于数据库 `Revision` + 3–5 秒后台轮询实现秒级最终一致（毫秒级强一致需另行叠加 Pub/Sub）；换代后旧页面键随 TTL 过期，旧对象版本键依赖 Redis `maxmemory-policy`（生产建议 `allkeys-lru`）。
+  - **严格模式边界（`Caching:Redis:StrictMode`，默认 `false`）**：仅用于测试/预发环境排查显式失效与 `GroupedObjectCache` 问题；因 .NET 10 `HybridCache` 内部会吞掉部分 L2 `Get/Set` 异常且生产钩子默认 `Isolate`，**生产环境必须保持默认的 Fail-Open + 强暴露模式**。
 
 ### 前端、后台 UI 与编辑器（`client/`、`plugins/`）
 

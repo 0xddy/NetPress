@@ -138,6 +138,7 @@
 @code {
     private DiagnosticsModel? _model;
     private SiteHealthReport? _health;
+    private IReadOnlySet<string> _capabilities = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>「信息」标签里的一节：标题、计数、两列键值行；复杂的节另给正文片段。</summary>
     private sealed record InfoSection(string Key, string Title, int? Count, IReadOnlyList<(string Label, string Value)> Rows)
@@ -167,6 +168,7 @@
 
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
         var token = HttpContext?.RequestAborted ?? CancellationToken.None;
+        _capabilities = await Admin.GetCapabilitiesAsync(token);
         _model = await Data.LoadAsync(query, token);
         _health = await Health.EvaluateAsync(token);
     }
@@ -246,6 +248,13 @@
               break;
             case SiteHealthService.Keys.Faulted:
               <div class="pg-health-actions"><p><a href="@AdminPaths.Plugins">@T["DiagnosticsPage.ManageYourPlugins"].Value</a></p></div>
+              break;
+            default:
+              @if (check.ActionUrl is { Length: > 0 } actionUrl && check.ActionLabel is { Length: > 0 } actionLabel
+                   && (check.RequiredCapability is null || _capabilities.Contains(check.RequiredCapability)))
+              {
+                <div class="pg-health-actions"><p><a href="@actionUrl">@actionLabel</a></p></div>
+              }
               break;
         }
     };

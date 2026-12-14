@@ -141,3 +141,90 @@ msgstr "Active"
 #: plugins/RedisCache/wwwroot/admin/settings.js
 msgid "Inactive"
 msgstr "Inactive"
+
+msgid "Degraded"
+msgstr "Degraded"
+
+msgid "Checking…"
+msgstr "Checking…"
+
+msgid "Redis cache is healthy"
+msgstr "Redis cache is healthy"
+
+msgid "Connected to {0}:{1}."
+msgstr "Connected to {0}:{1}."
+
+msgid "Redis cache is unreachable ({0})"
+msgstr "Redis cache is unreachable ({0})"
+
+msgid "Degraded since {0} ({1} consecutive failures): {2}"
+msgstr "Degraded since {0} ({1} consecutive failures): {2}"
+
+msgid "Open Redis settings"
+msgstr "Open Redis settings"
+
+msgid "Site Health"
+msgstr "Site Health"
+
+msgid "Redis cache is unreachable and has degraded to origin fallback"
+msgstr "Redis cache is unreachable and has degraded to origin fallback"
+
+msgid "Endpoint {0} has failed {1} consecutive times since {2} ({3}). Page and object operations automatically fall back to origin storage."
+msgstr "Endpoint {0} has failed {1} consecutive times since {2} ({3}). Page and object operations automatically fall back to origin storage."
+
+msgid "Saved Redis credentials cannot be decrypted. Check the data protection key ring."
+msgstr "Saved Redis credentials cannot be decrypted. Check the data protection key ring."
+
+msgid "TLS handshake with Redis failed. Check TLS settings and certificates."
+msgstr "TLS handshake with Redis failed. Check TLS settings and certificates."
+
+msgid "Redis authentication failed. Check the ACL username and password."
+msgstr "Redis authentication failed. Check the ACL username and password."
+
+msgid "Redis rejected the command due to insufficient ACL permissions."
+msgstr "Redis rejected the command due to insufficient ACL permissions."
+
+msgid "The target Redis node is read-only."
+msgstr "The target Redis node is read-only."
+
+msgid "Redis rejected the operation."
+msgstr "Redis rejected the operation."
+
+msgid "The Redis hostname could not be resolved."
+msgstr "The Redis hostname could not be resolved."
+
+msgid "Connection to Redis was refused. Check whether the Redis service is running."
+msgstr "Connection to Redis was refused. Check whether the Redis service is running."
+
+msgid "The Redis request timed out."
+msgstr "The Redis request timed out."
+
+msgid "Unable to reach the Redis server."
+msgstr "Unable to reach the Redis server."
+
+msgid "The Redis operation failed."
+msgstr "The Redis operation failed."
+
+msgid "Redis cache is not configured or enabled."
+msgstr "Redis cache is not configured or enabled."
+
+msgid "Enable and save a Redis connection before purging Redis cache."
+msgstr "Enable and save a Redis connection before purging Redis cache."
+
+msgid "Purge Redis cache"
+msgstr "Purge Redis cache"
+
+msgid "Purging Redis cache…"
+msgstr "Purging Redis cache…"
+
+msgid "Purged Redis cache namespace for this site."
+msgstr "Purged Redis cache namespace for this site."
+
+msgid "Redis cache could not be purged."
+msgstr "Redis cache could not be purged."
+
+msgid "Redis cache is unreachable ({0} consecutive failures since {1}): {2}"
+msgstr "Redis cache is unreachable ({0} consecutive failures since {1}): {2}"
+
+msgid "Redis cache is unreachable ({0} consecutive failures): {1}"
+msgstr "Redis cache is unreachable ({0} consecutive failures): {1}"

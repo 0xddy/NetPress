@@ -794,3 +794,6 @@ msgstr "CDN 清理 Webhook 已接收全站清理请求。"
 #: plugins/TurboCache/TurboCdnService.cs
 msgid "{0} responded with HTTP {1}."
 msgstr "{0} 返回 HTTP {1}。"
+
+msgid "External cache store is unreachable."
+msgstr "外部缓存存储当前不可达，无法完成手动清空。"

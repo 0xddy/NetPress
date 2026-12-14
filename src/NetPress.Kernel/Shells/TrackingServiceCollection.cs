@@ -21,6 +21,8 @@ internal sealed class TrackingServiceCollection(IServiceCollection inner) : ISer
         typeof(NetPress.Assets.IPublicAssetTransformPolicy),
         typeof(NetPress.Assets.IPublicDocumentTransform),
         typeof(NetPress.Caching.IPublicResponsePolicy),
+        typeof(NetPress.Caching.ICacheStoreHealthProbe),
+        typeof(NetPress.Diagnostics.ISiteHealthContributor),
         typeof(NetPress.Media.IPublicImageVariantPolicy),
     ];
 

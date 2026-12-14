@@ -530,6 +530,7 @@ public sealed partial class UsersTests
             Assert.Contains("data-np-col=\"test.members.status\"", extList.Body, StringComparison.Ordinal);
             Assert.Contains("data-np-col=\"test.community.status\"", extList.Body, StringComparison.Ordinal);
             Assert.Matches("<th[^>]*data-np-col=\"test\\.members\\.balance\"[^>]*hidden", extList.Body);
+            Assert.DoesNotContain("pg-list__compact-sort", extList.Body, StringComparison.Ordinal);
 
             // 动态文本 HTML 编码防 XSS，且非法外链/穿越链在列单元格中降级为纯文本、在行操作中被过滤
             Assert.DoesNotContain("<script>alert(1)</script>", extList.Body, StringComparison.Ordinal);

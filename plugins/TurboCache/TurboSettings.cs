@@ -244,12 +244,26 @@ internal sealed record TurboSettingsView
 internal sealed class TurboSettingsSnapshot
 {
     private TurboConfiguration _current = TurboPresets.Create("balanced");
+    private int _initialized;
+
+    public bool IsInitialized => Volatile.Read(ref _initialized) == 1;
 
     public TurboConfiguration Current
     {
         get => Volatile.Read(ref _current);
-        set => Volatile.Write(ref _current, value);
+        set
+        {
+            Volatile.Write(ref _current, value);
+            Volatile.Write(ref _initialized, 1);
+        }
     }
+}
+
+/// <summary>手动清空缓存时因外部存储不可达或失效失败而触发的明确故障异常。</summary>
+internal sealed class TurboPurgeFailedException(string message, string? errorCode = null, Exception? inner = null)
+    : Exception(message, inner)
+{
+    public string? ErrorCode { get; } = errorCode;
 }
 
 /// <summary>读写并同步站点 TurboCache 配置，配置变更或手动清理会推进世代并协同清空入口缓存。</summary>
@@ -399,11 +413,47 @@ internal sealed partial class TurboSettingsStore(
         await using var lease = await writeLock.AcquireAsync(Key, cancellationToken);
         var previous = await settings.GetAsync(Key, TurboCacheJson.Default.TurboConfiguration, cancellationToken)
             ?? TurboPresets.Create("balanced");
+        await ProbeParticipatingStoresAsync(previous, cancellationToken);
         var next = previous with { Generation = Guid.NewGuid() };
-        return await CommitAsync(previous, next, cancellationToken, reason: "manual-purge");
+        return await CommitAsync(previous, next, cancellationToken, reason: "manual-purge", strictExternalFailures: true);
     }
 
-    private async Task<TurboConfiguration> CommitAsync(TurboConfiguration previous, TurboConfiguration next, CancellationToken cancellationToken, string reason = "settings-updated")
+    private async Task ProbeParticipatingStoresAsync(TurboConfiguration config, CancellationToken cancellationToken)
+    {
+        HashSet<string> targets = new(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(config.Storage) && !string.Equals(config.Storage, "memory", StringComparison.Ordinal))
+        {
+            targets.Add(config.Storage);
+        }
+
+        if (config.ObjectCacheEnabled && services.GetService<ISharedObjectCacheControl>()?.Provider is { Length: > 0 } objectProvider)
+        {
+            targets.Add(objectProvider);
+        }
+
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var probe in services.GetServices<ICacheStoreHealthProbe>())
+        {
+            if (!probe.StoreNames.Any(targets.Contains))
+            {
+                continue;
+            }
+
+            var result = await probe.ProbeAsync(cancellationToken);
+            if (!result.Healthy)
+            {
+                throw new TurboPurgeFailedException(
+                    result.Message ?? "External cache store is unreachable.",
+                    result.ErrorCode);
+            }
+        }
+    }
+
+    private async Task<TurboConfiguration> CommitAsync(TurboConfiguration previous, TurboConfiguration next, CancellationToken cancellationToken, string reason = "settings-updated", bool strictExternalFailures = false)
     {
         await settings.SaveAsync(Key, JsonSerializer.SerializeToElement(next, TurboCacheJson.Default.TurboConfiguration),
             TurboCachePlugin.Id, cancellationToken);
@@ -411,15 +461,25 @@ internal sealed partial class TurboSettingsStore(
         edge.Configure(next);
         await edge.ClearAsync(reason, cancellationToken);
 
+        Exception? purgeFailure = null;
         if (previous.Generation != Guid.Empty && Output(previous.Storage) is { } output)
         {
             try
             {
                 await output.EvictByTagAsync(previous.Tag, cancellationToken);
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested && error is IOException or UnauthorizedAccessException)
             {
                 CleanupFailed(logger, error);
+                if (strictExternalFailures)
+                    purgeFailure ??= error;
+            }
+            catch (CacheStoreStrictException error)
+            {
+                if (strictExternalFailures)
+                    purgeFailure ??= error;
+                else
+                    throw;
             }
         }
 
@@ -429,10 +489,27 @@ internal sealed partial class TurboSettingsStore(
             {
                 await objects.InvalidateAsync(cancellationToken);
             }
-            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested && error is not CacheStoreStrictException)
             {
                 CleanupFailed(logger, error);
+                if (strictExternalFailures)
+                    purgeFailure ??= error;
             }
+            catch (CacheStoreStrictException error)
+            {
+                if (strictExternalFailures)
+                    purgeFailure ??= error;
+                else
+                    throw;
+            }
+        }
+
+        if (purgeFailure is not null)
+        {
+            var code = purgeFailure is CacheStoreUnavailableException unavailable ? unavailable.ErrorCode
+                : purgeFailure is CacheStoreStrictException strict ? strict.ErrorCode
+                : null;
+            throw new TurboPurgeFailedException("External cache store is unreachable.", code, purgeFailure);
         }
 
         return next;

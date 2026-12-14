@@ -794,3 +794,6 @@ msgstr "CDN purge webhook accepted full purge request."
 #: plugins/TurboCache/TurboCdnService.cs
 msgid "{0} responded with HTTP {1}."
 msgstr "{0} responded with HTTP {1}."
+
+msgid "External cache store is unreachable."
+msgstr "External cache store is unreachable."

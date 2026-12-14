@@ -5271,3 +5271,74 @@ static readonly NetPress.Users.UserHooks.AdminFilters -> NetPress.Hooks.AsyncFil
 static readonly NetPress.Users.UserHooks.AdminRowActions -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminRowAction!>!, NetPress.Users.UserAdminRowActionsArgs!>!
 virtual NetPress.Users.UserAdminColumnLoader.Invoke(NetPress.Users.UserAdminList! list, System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Users.UserAdminColumnValues!>!>
 virtual NetPress.Users.UserAdminFilterApply.Invoke(NetPress.Users.UserQuery! query, System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NetPress.Users.UserRelationalFilter!>
+NetPress.Caching.CacheStoreProbeResult
+NetPress.Caching.CacheStoreProbeResult.<Clone>$() -> NetPress.Caching.CacheStoreProbeResult!
+NetPress.Caching.CacheStoreProbeResult.CacheStoreProbeResult(bool Healthy, string? ErrorCode = null, string? Message = null) -> void
+NetPress.Caching.CacheStoreProbeResult.Deconstruct(out bool Healthy, out string? ErrorCode, out string? Message) -> void
+NetPress.Caching.CacheStoreProbeResult.Equals(NetPress.Caching.CacheStoreProbeResult? other) -> bool
+NetPress.Caching.CacheStoreProbeResult.ErrorCode.get -> string?
+NetPress.Caching.CacheStoreProbeResult.ErrorCode.init -> void
+NetPress.Caching.CacheStoreProbeResult.Healthy.get -> bool
+NetPress.Caching.CacheStoreProbeResult.Healthy.init -> void
+NetPress.Caching.CacheStoreProbeResult.Message.get -> string?
+NetPress.Caching.CacheStoreProbeResult.Message.init -> void
+NetPress.Caching.CacheStoreStrictException
+NetPress.Caching.CacheStoreStrictException.CacheStoreStrictException(string! message) -> void
+NetPress.Caching.CacheStoreStrictException.CacheStoreStrictException(string! message, System.Exception? innerException) -> void
+NetPress.Caching.CacheStoreStrictException.ErrorCode.get -> string?
+NetPress.Caching.CacheStoreStrictException.ErrorCode.init -> void
+NetPress.Caching.CacheStoreUnavailableException
+NetPress.Caching.CacheStoreUnavailableException.CacheStoreUnavailableException(string! message) -> void
+NetPress.Caching.CacheStoreUnavailableException.CacheStoreUnavailableException(string! message, System.Exception? innerException) -> void
+NetPress.Caching.CacheStoreUnavailableException.ErrorCode.get -> string?
+NetPress.Caching.CacheStoreUnavailableException.ErrorCode.init -> void
+NetPress.Caching.CacheStoreUnavailableException.IsCircuitOpen.get -> bool
+NetPress.Caching.CacheStoreUnavailableException.IsCircuitOpen.init -> void
+NetPress.Caching.ICacheStoreHealthProbe
+NetPress.Caching.ICacheStoreHealthProbe.ProbeAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Caching.CacheStoreProbeResult!>!
+NetPress.Caching.ICacheStoreHealthProbe.StoreNames.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+NetPress.Caching.IPublicPageCachePolicy.GetActiveStoreKeys() -> System.Collections.Generic.IReadOnlyCollection<string!>?
+NetPress.Diagnostics.ISiteHealthContributor
+NetPress.Diagnostics.ISiteHealthContributor.GetSnapshot() -> NetPress.Diagnostics.SiteHealthContribution?
+NetPress.Diagnostics.SiteHealthContribution
+NetPress.Diagnostics.SiteHealthContribution.<Clone>$() -> NetPress.Diagnostics.SiteHealthContribution!
+NetPress.Diagnostics.SiteHealthContribution.ActionLabel.get -> string?
+NetPress.Diagnostics.SiteHealthContribution.ActionLabel.init -> void
+NetPress.Diagnostics.SiteHealthContribution.ActionUrl.get -> string?
+NetPress.Diagnostics.SiteHealthContribution.ActionUrl.init -> void
+NetPress.Diagnostics.SiteHealthContribution.Category.get -> string?
+NetPress.Diagnostics.SiteHealthContribution.Category.init -> void
+NetPress.Diagnostics.SiteHealthContribution.ConsecutiveFailures.get -> int
+NetPress.Diagnostics.SiteHealthContribution.ConsecutiveFailures.init -> void
+NetPress.Diagnostics.SiteHealthContribution.Deconstruct(out string! Id, out NetPress.Diagnostics.SiteHealthStatus Status, out string! Title, out string? Description) -> void
+NetPress.Diagnostics.SiteHealthContribution.DegradedSince.get -> System.DateTimeOffset?
+NetPress.Diagnostics.SiteHealthContribution.DegradedSince.init -> void
+NetPress.Diagnostics.SiteHealthContribution.Description.get -> string?
+NetPress.Diagnostics.SiteHealthContribution.Description.init -> void
+NetPress.Diagnostics.SiteHealthContribution.Equals(NetPress.Diagnostics.SiteHealthContribution? other) -> bool
+NetPress.Diagnostics.SiteHealthContribution.ErrorCode.get -> string?
+NetPress.Diagnostics.SiteHealthContribution.ErrorCode.init -> void
+NetPress.Diagnostics.SiteHealthContribution.Id.get -> string!
+NetPress.Diagnostics.SiteHealthContribution.Id.init -> void
+NetPress.Diagnostics.SiteHealthContribution.LastFailedAt.get -> System.DateTimeOffset?
+NetPress.Diagnostics.SiteHealthContribution.LastFailedAt.init -> void
+NetPress.Diagnostics.SiteHealthContribution.RequiredCapability.get -> string?
+NetPress.Diagnostics.SiteHealthContribution.RequiredCapability.init -> void
+NetPress.Diagnostics.SiteHealthContribution.SiteHealthContribution(string! Id, NetPress.Diagnostics.SiteHealthStatus Status, string! Title, string? Description = null) -> void
+NetPress.Diagnostics.SiteHealthContribution.Status.get -> NetPress.Diagnostics.SiteHealthStatus
+NetPress.Diagnostics.SiteHealthContribution.Status.init -> void
+NetPress.Diagnostics.SiteHealthContribution.Title.get -> string!
+NetPress.Diagnostics.SiteHealthContribution.Title.init -> void
+NetPress.Diagnostics.SiteHealthStatus
+NetPress.Diagnostics.SiteHealthStatus.Degraded = 1 -> NetPress.Diagnostics.SiteHealthStatus
+NetPress.Diagnostics.SiteHealthStatus.Healthy = 0 -> NetPress.Diagnostics.SiteHealthStatus
+override NetPress.Caching.CacheStoreProbeResult.Equals(object? obj) -> bool
+override NetPress.Caching.CacheStoreProbeResult.GetHashCode() -> int
+override NetPress.Caching.CacheStoreProbeResult.ToString() -> string!
+override NetPress.Diagnostics.SiteHealthContribution.Equals(object? obj) -> bool
+override NetPress.Diagnostics.SiteHealthContribution.GetHashCode() -> int
+override NetPress.Diagnostics.SiteHealthContribution.ToString() -> string!
+static NetPress.Caching.CacheStoreProbeResult.operator !=(NetPress.Caching.CacheStoreProbeResult? left, NetPress.Caching.CacheStoreProbeResult? right) -> bool
+static NetPress.Caching.CacheStoreProbeResult.operator ==(NetPress.Caching.CacheStoreProbeResult? left, NetPress.Caching.CacheStoreProbeResult? right) -> bool
+static NetPress.Diagnostics.SiteHealthContribution.operator !=(NetPress.Diagnostics.SiteHealthContribution? left, NetPress.Diagnostics.SiteHealthContribution? right) -> bool
+static NetPress.Diagnostics.SiteHealthContribution.operator ==(NetPress.Diagnostics.SiteHealthContribution? left, NetPress.Diagnostics.SiteHealthContribution? right) -> bool

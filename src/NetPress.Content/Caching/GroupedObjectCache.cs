@@ -99,7 +99,7 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
 
     public async ValueTask RemoveAsync<T>(ObjectCacheGroup<T> group, string key, CancellationToken cancellationToken = default)
     {
-        var (physical, local, _) = await EntryAsync(group, key, null, create: false, bestEffort: false, sourceVersion: null, cancellationToken);
+        var (physical, local, _) = await EntryAsync(group, key, null, create: false, bestEffort: true, sourceVersion: null, cancellationToken);
         if (physical is null)
             return;
         if (local is not null)
@@ -108,7 +108,14 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
         }
         else
         {
-            await cache.RemoveAsync(physical, cancellationToken);
+            try
+            {
+                await cache.RemoveAsync(physical, cancellationToken);
+            }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested && error is IOException or UnauthorizedAccessException)
+            {
+                LogFailure(logger, error);
+            }
         }
     }
 
@@ -131,7 +138,14 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
                 var request = services.GetRequiredKeyedService<LocalObjectCache>(ObjectCacheScope.Request);
                 request.Invalidate(Prefix(group, request.Id));
             }
-            await shared.Storage!.SetAsync(prefix, Guid.NewGuid().ToByteArray(), new DistributedCacheEntryOptions(), cancellationToken);
+            try
+            {
+                await shared.Storage!.SetAsync(prefix, Guid.NewGuid().ToByteArray(), new DistributedCacheEntryOptions(), cancellationToken);
+            }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested && error is IOException or UnauthorizedAccessException)
+            {
+                LogFailure(logger, error);
+            }
         }
     }
 
@@ -218,9 +232,9 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
             await store.SetAsync(prefix, generation.ToByteArray(), new DistributedCacheEntryOptions(), cancellationToken);
             return generation;
         }
-        catch (Exception error) when (bestEffort && !cancellationToken.IsCancellationRequested)
+        catch (Exception error) when (bestEffort && !cancellationToken.IsCancellationRequested && error is not OperationCanceledException and not CacheStoreStrictException and not OutOfMemoryException)
         {
-            LogStorageUnavailable(logger, error);
+            LogFailure(logger, error);
             return null;
         }
     }
@@ -242,8 +256,19 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
     [ImmutableObject(true)]
     private sealed record LocalFill<T>(CacheLookup<T> Entry);
 
+    private static void LogFailure(ILogger logger, Exception error)
+    {
+        if (error is CacheStoreUnavailableException { IsCircuitOpen: true })
+            LogStorageBypassed(logger, error.Message);
+        else
+            LogStorageUnavailable(logger, error);
+    }
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "对象缓存后端暂不可用。")]
     private static partial void LogStorageUnavailable(ILogger logger, Exception error);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "对象缓存后端已熔断旁路：{Message}")]
+    private static partial void LogStorageBypassed(ILogger logger, string message);
 }
 
 internal sealed class LocalObjectCache(TimeProvider time, int sizeLimit = LocalObjectCache.DefaultSizeLimit) : IDisposable

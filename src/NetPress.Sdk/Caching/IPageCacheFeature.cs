@@ -16,12 +16,12 @@ public interface IPageCacheFeature
 }
 
 /// <summary>
-/// 公开页面缓存的统一标签驱逐器：同步清理全部已配置输出缓存存储（L2）与当前节点入口极速缓存（L0），
+/// 公开页面缓存的统一标签驱逐器：按当前激活策略使用的输出缓存存储（L2，若无法确定则遍历全部已配置存储）与当前节点入口极速缓存（L0）执行故障隔离驱逐，
 /// 并以两段在途写栅栏拦截单节点旧渲染与旧 L2 命中回填（多节点部署下其他节点的 L0 依赖各自 TTL 或外部广播）。
 /// </summary>
 public interface IPublicPageCacheInvalidator
 {
-    /// <summary>按依赖标签精准驱逐公开页面缓存（含默认内存、磁盘、Redis 等已登记输出存储及入口极速缓存）。</summary>
+    /// <summary>按依赖标签精准驱逐公开页面缓存（含激活的默认内存、磁盘、Redis 等输出存储及入口极速缓存）。单个存储故障默认隔离，不阻断其余存储与 L0 失效。</summary>
     /// <param name="tag">依赖标签（如 <c>bbs:topic:1001</c>）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>完成任务。</returns>
