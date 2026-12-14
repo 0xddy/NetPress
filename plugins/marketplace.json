@@ -164,7 +164,7 @@
       "channel": "marketplace",
       "bundled": true,
       "featured": false,
-      "version": "1.0.0-preview.0.822.64",
+      "version": "1.0.0-preview.0.822.65",
       "category": "performance",
       "icon": "plugins/marketplace-icons/netpress.redis-cache.png",
       "tags": [
@@ -203,7 +203,7 @@
       "channel": "marketplace",
       "bundled": false,
       "featured": true,
-      "version": "1.0.0-preview.0.822.64",
+      "version": "1.0.0-preview.0.822.65",
       "category": "performance",
       "icon": "plugins/marketplace-icons/netpress.turbo-cache.png",
       "tags": [

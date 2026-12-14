@@ -57,7 +57,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'RedisCache/NetPress.Plugins.RedisCache.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.64</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.65</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -73,7 +73,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'TurboCache/NetPress.Plugins.TurboCache.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.64</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.65</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
