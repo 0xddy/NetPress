@@ -463,8 +463,28 @@ public sealed partial class UserDirectory : IUserDirectory
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userNameOrEmail);
         ArgumentNullException.ThrowIfNull(password);
-        var account = await _users.FindByNameAsync(userNameOrEmail.Trim()) ?? (userNameOrEmail.Contains('@', StringComparison.Ordinal) ? await _users.FindByEmailAsync(userNameOrEmail.Trim()) : null);
-        if (account is null || await _users.IsLockedOutAsync(account))
+        var trimmed = userNameOrEmail.Trim();
+        var normalizedName = _users.NormalizeName(trimmed);
+        var normalizedEmail = trimmed.Contains('@', StringComparison.Ordinal) ? _users.NormalizeEmail(trimmed) : null;
+        var wasTracked = _db.Users.Local.Any(u =>
+            string.Equals(u.NormalizedUserName, normalizedName, StringComparison.Ordinal)
+            || (normalizedEmail is not null && string.Equals(u.NormalizedEmail, normalizedEmail, StringComparison.Ordinal)));
+        var account = await _users.FindByNameAsync(trimmed)
+            ?? (normalizedEmail is not null ? await _users.FindByEmailAsync(trimmed) : null);
+        if (account is not null && wasTracked)
+        {
+            var entry = _db.Entry(account);
+            if (entry.State == EntityState.Unchanged)
+            {
+                await entry.ReloadAsync(cancellationToken);
+                if (entry.State == EntityState.Detached)
+                {
+                    account = null;
+                }
+            }
+        }
+
+        if (account is null || UserLockout.IsActive(account.LockoutEnd, _time.GetUtcNow()))
         {
             _ = _users.PasswordHasher.VerifyHashedPassword(account ?? new UserRecord(), DummyPasswordHash, password);
             return null;
@@ -475,17 +495,31 @@ public sealed partial class UserDirectory : IUserDirectory
             : _users.PasswordHasher.VerifyHashedPassword(account, account.PasswordHash, password);
         if (verified == PasswordVerificationResult.Failed)
         {
-            await _users.AccessFailedAsync(account);
+            var failed = await _users.AccessFailedAsync(account);
+            if (!failed.Succeeded)
+            {
+                IdentityLog.PasswordCheckStateUpdateFailed(_logger, account.Id, "AccessFailed", string.Join("；", failed.Errors.Select(static e => e.Description)));
+            }
+
             return null;
         }
 
         if (verified == PasswordVerificationResult.SuccessRehashNeeded)
         {
             account.PasswordHash = _users.PasswordHasher.HashPassword(account, password);
-            await _users.UpdateAsync(account);
+            var rehashed = await _users.UpdateAsync(account);
+            if (!rehashed.Succeeded)
+            {
+                IdentityLog.PasswordCheckStateUpdateFailed(_logger, account.Id, "RehashPassword", string.Join("；", rehashed.Errors.Select(static e => e.Description)));
+            }
         }
 
-        await _users.ResetAccessFailedCountAsync(account);
+        var reset = await _users.ResetAccessFailedCountAsync(account);
+        if (!reset.Succeeded)
+        {
+            IdentityLog.PasswordCheckStateUpdateFailed(_logger, account.Id, "ResetAccessFailedCount", string.Join("；", reset.Errors.Select(static e => e.Description)));
+        }
+
         return await GetAsync(account.Id, cancellationToken);
     }
 
@@ -536,55 +570,177 @@ public sealed partial class UserDirectory : IUserDirectory
     }
 
     /// <inheritdoc />
-    public async Task<bool> UnlockAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<bool> LockAsync(long id, DateTimeOffset? until = null, CancellationToken cancellationToken = default)
     {
-        if (!await _db.Users.AsNoTracking().AnyAsync(u => u.Id == id, cancellationToken))
-        {
-            return false;
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var effectiveUntil = UserLockout.NormalizeUntil(until, _time.GetUtcNow());
+        EnsureSupportedTransactionScope();
 
-        var account = await _users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
-        if (account is null)
+        return await _db.SaveBatchAsync(async ct =>
         {
-            return false;
-        }
+            var account = await LoadFreshAccountAsync(id, ct);
+            if (account is null)
+            {
+                return (false, false);
+            }
 
-        // 锁定有两处来源：连续输错密码（LockoutEnd + AccessFailedCount）与管理员禁用（只有 LockoutEnd），两处一起清
-        var cleared = await _users.SetLockoutEndDateAsync(account, null);
-        if (!cleared.Succeeded)
-        {
-            throw new UserException($"解锁用户 {id} 失败：{string.Join("；", cleared.Errors.Select(static e => e.Description))}");
-        }
+            var now = _time.GetUtcNow();
+            var currentEnd = account.LockoutEnd?.ToUniversalTime();
+            if (account.LockoutEnabled && currentEnd == effectiveUntil)
+            {
+                return (false, true);
+            }
 
-        var reset = await _users.ResetAccessFailedCountAsync(account);
-        if (!reset.Succeeded)
-        {
-            throw new UserException($"解锁用户 {id} 失败：{string.Join("；", reset.Errors.Select(static e => e.Description))}");
-        }
+            var previousLockoutEnd = UserLockout.ActiveEnd(account.LockoutEnd, now);
+            var endChanged = currentEnd != effectiveUntil;
+            account.LockoutEnabled = true;
+            account.LockoutEnd = effectiveUntil;
 
-        AuthContext?.Invalidate(id);
-        return true;
+            await PersistLockoutUpdateAsync(account, "锁定", ct);
+            AuthContext?.Invalidate(id);
+
+            var updated = await GetAsync(id, ct) ?? throw new UserNotFoundException(id);
+            await _db.AfterSaveAsync(async token =>
+            {
+                AuthContext?.Invalidate(id);
+                IdentityLog.UserLocked(_logger, id, updated.LockoutEnd ?? effectiveUntil);
+                if (endChanged)
+                {
+                    await _hooks.DoAsync(UserHooks.LockoutChanged, new UserLockoutChanged(updated, previousLockoutEnd, updated.LockoutEnd), token);
+                }
+            }, ct);
+
+            return (true, true);
+        }, cancellationToken);
     }
 
-    private User Map(UserRecord account, UserProfileRecord profile, IReadOnlyList<string> roles) => new()
+    /// <inheritdoc />
+    public async Task<bool> UnlockAsync(long id, CancellationToken cancellationToken = default)
     {
-        Id = account.Id,
-        UserName = account.UserName ?? "",
-        Email = account.Email ?? "",
-        DisplayName = profile.DisplayName,
-        Slug = profile.Slug,
-        Bio = profile.Bio,
-        Website = profile.Website,
-        AvatarMediaId = profile.AvatarMediaId,
-        Fields = DeserializeFields(profile.Fields),
-        Roles = roles,
-        IsLockedOut = account.LockoutEnd is { } end && end > _time.GetUtcNow(),
-        CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(profile.CreatedAt, DateTimeKind.Utc)),
-        UpdatedAt = new DateTimeOffset(DateTime.SpecifyKind(profile.UpdatedAt, DateTimeKind.Utc)),
-        LastLoginAt = profile.LastLoginAt is { } lastLoginAt ? new DateTimeOffset(DateTime.SpecifyKind(lastLoginAt, DateTimeKind.Utc)) : null,
-        LastLoginIp = profile.LastLoginIp,
-        Version = profile.Version,
-    };
+        cancellationToken.ThrowIfCancellationRequested();
+        EnsureSupportedTransactionScope();
+
+        return await _db.SaveBatchAsync(async ct =>
+        {
+            var account = await LoadFreshAccountAsync(id, ct);
+            if (account is null)
+            {
+                return (false, false);
+            }
+
+            var hadLockoutEnd = account.LockoutEnd is not null;
+            if (!hadLockoutEnd && account.AccessFailedCount == 0)
+            {
+                return (false, true);
+            }
+
+            var previousLockoutEnd = UserLockout.ActiveEnd(account.LockoutEnd, _time.GetUtcNow());
+
+            // 锁定有两处来源：连续输错密码（LockoutEnd + AccessFailedCount）与管理员禁用（只有 LockoutEnd），两处一起清；保留原有 LockoutEnabled 开关
+            account.LockoutEnd = null;
+            account.AccessFailedCount = 0;
+
+            await PersistLockoutUpdateAsync(account, "解锁", ct);
+            AuthContext?.Invalidate(id);
+
+            if (hadLockoutEnd)
+            {
+                var updated = await GetAsync(id, ct) ?? throw new UserNotFoundException(id);
+                await _db.AfterSaveAsync(async token =>
+                {
+                    AuthContext?.Invalidate(id);
+                    IdentityLog.UserUnlocked(_logger, id);
+                    await _hooks.DoAsync(UserHooks.LockoutChanged, new UserLockoutChanged(updated, previousLockoutEnd, null), token);
+                }, ct);
+            }
+            else
+            {
+                await _db.AfterSaveAsync(token =>
+                {
+                    AuthContext?.Invalidate(id);
+                    return Task.CompletedTask;
+                }, ct);
+            }
+
+            return (true, true);
+        }, cancellationToken);
+    }
+
+    private void EnsureSupportedTransactionScope()
+    {
+        if (_db.Database.CurrentTransaction is not null && !_db.IsInSaveBatch)
+        {
+            throw new InvalidOperationException("在外部手动开启的事务中修改账户锁定状态必须通过 NetPressDbContext.SaveBatchAsync 托管，以保证提交后正确驱逐认证缓存并触发钩子。");
+        }
+    }
+
+    private async Task<UserRecord?> LoadFreshAccountAsync(long id, CancellationToken cancellationToken)
+    {
+        var tracked = _db.Users.Local.FirstOrDefault(u => u.Id == id);
+        if (tracked is not null)
+        {
+            var entry = _db.Entry(tracked);
+            if (entry.State == EntityState.Unchanged)
+            {
+                await entry.ReloadAsync(cancellationToken);
+                return entry.State == EntityState.Detached ? null : tracked;
+            }
+
+            return tracked;
+        }
+
+        return await _db.Users.SingleOrDefaultAsync(u => u.Id == id, cancellationToken);
+    }
+
+    private async Task PersistLockoutUpdateAsync(UserRecord account, string action, CancellationToken cancellationToken)
+    {
+        var result = _users is NetPressUserManager managed
+            ? await managed.UpdateLockoutStoreAsync(account, cancellationToken)
+            : await _users.UpdateAsync(account);
+        if (result.Succeeded)
+        {
+            return;
+        }
+
+        var entry = _db.Entry(account);
+        if (entry.State != EntityState.Detached)
+        {
+            entry.State = EntityState.Detached;
+        }
+
+        var details = string.Join("；", result.Errors.Select(static e => e.Description));
+        if (result.Errors.Any(e => string.Equals(e.Code, _users.ErrorDescriber.ConcurrencyFailure().Code, StringComparison.Ordinal)))
+        {
+            throw new UserConflictException($"{action}用户 {account.Id} 时发生并发冲突：{details}");
+        }
+
+        throw new UserException($"{action}用户 {account.Id} 失败：{details}");
+    }
+
+    private User Map(UserRecord account, UserProfileRecord profile, IReadOnlyList<string> roles)
+    {
+        var activeLockoutEnd = UserLockout.ActiveEnd(account.LockoutEnd, _time.GetUtcNow());
+        return new()
+        {
+            Id = account.Id,
+            UserName = account.UserName ?? "",
+            Email = account.Email ?? "",
+            DisplayName = profile.DisplayName,
+            Slug = profile.Slug,
+            Bio = profile.Bio,
+            Website = profile.Website,
+            AvatarMediaId = profile.AvatarMediaId,
+            Fields = DeserializeFields(profile.Fields),
+            Roles = roles,
+            IsLockedOut = activeLockoutEnd.HasValue,
+            LockoutEnd = activeLockoutEnd,
+            CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(profile.CreatedAt, DateTimeKind.Utc)),
+            UpdatedAt = new DateTimeOffset(DateTime.SpecifyKind(profile.UpdatedAt, DateTimeKind.Utc)),
+            LastLoginAt = profile.LastLoginAt is { } lastLoginAt ? new DateTimeOffset(DateTime.SpecifyKind(lastLoginAt, DateTimeKind.Utc)) : null,
+            LastLoginIp = profile.LastLoginIp,
+            Version = profile.Version,
+        };
+    }
 
     private static string SerializeFields(IReadOnlyDictionary<string, JsonElement> fields) =>
         fields.Count == 0 ? "{}" : JsonSerializer.Serialize(new Dictionary<string, JsonElement>(fields), BlockTreeJsonContext.Default.DictionaryStringJsonElement);

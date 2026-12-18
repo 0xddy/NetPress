@@ -5342,3 +5342,60 @@ static NetPress.Caching.CacheStoreProbeResult.operator !=(NetPress.Caching.Cache
 static NetPress.Caching.CacheStoreProbeResult.operator ==(NetPress.Caching.CacheStoreProbeResult? left, NetPress.Caching.CacheStoreProbeResult? right) -> bool
 static NetPress.Diagnostics.SiteHealthContribution.operator !=(NetPress.Diagnostics.SiteHealthContribution? left, NetPress.Diagnostics.SiteHealthContribution? right) -> bool
 static NetPress.Diagnostics.SiteHealthContribution.operator ==(NetPress.Diagnostics.SiteHealthContribution? left, NetPress.Diagnostics.SiteHealthContribution? right) -> bool
+NetPress.Search.SearchHitArgs
+NetPress.Search.SearchHitArgs.<Clone>$() -> NetPress.Search.SearchHitArgs!
+NetPress.Search.SearchHitArgs.Content.get -> NetPress.Contents.Content!
+NetPress.Search.SearchHitArgs.Content.init -> void
+NetPress.Search.SearchHitArgs.Deconstruct(out NetPress.Contents.Content! Content, out string? Query, out bool IsSuggestion, out Microsoft.AspNetCore.Http.HttpContext? Http) -> void
+NetPress.Search.SearchHitArgs.Equals(NetPress.Search.SearchHitArgs? other) -> bool
+NetPress.Search.SearchHitArgs.Http.get -> Microsoft.AspNetCore.Http.HttpContext?
+NetPress.Search.SearchHitArgs.Http.init -> void
+NetPress.Search.SearchHitArgs.IsSuggestion.get -> bool
+NetPress.Search.SearchHitArgs.IsSuggestion.init -> void
+NetPress.Search.SearchHitArgs.Query.get -> string?
+NetPress.Search.SearchHitArgs.Query.init -> void
+NetPress.Search.SearchHitArgs.SearchHitArgs(NetPress.Contents.Content! Content, string? Query, bool IsSuggestion, Microsoft.AspNetCore.Http.HttpContext? Http) -> void
+NetPress.Search.SearchHitText
+NetPress.Search.SearchHitText.<Clone>$() -> NetPress.Search.SearchHitText!
+NetPress.Search.SearchHitText.Deconstruct(out string! Title, out string? Excerpt, out string? Snippet) -> void
+NetPress.Search.SearchHitText.Equals(NetPress.Search.SearchHitText? other) -> bool
+NetPress.Search.SearchHitText.Excerpt.get -> string?
+NetPress.Search.SearchHitText.Excerpt.init -> void
+NetPress.Search.SearchHitText.Excluded.get -> bool
+NetPress.Search.SearchHitText.Excluded.init -> void
+NetPress.Search.SearchHitText.SearchHitText(string! Title, string? Excerpt, string? Snippet = null) -> void
+NetPress.Search.SearchHitText.Snippet.get -> string?
+NetPress.Search.SearchHitText.Snippet.init -> void
+NetPress.Search.SearchHitText.Title.get -> string!
+NetPress.Search.SearchHitText.Title.init -> void
+override NetPress.Search.SearchHitArgs.Equals(object? obj) -> bool
+override NetPress.Search.SearchHitArgs.GetHashCode() -> int
+override NetPress.Search.SearchHitArgs.ToString() -> string!
+override NetPress.Search.SearchHitText.Equals(object? obj) -> bool
+override NetPress.Search.SearchHitText.GetHashCode() -> int
+override NetPress.Search.SearchHitText.ToString() -> string!
+static NetPress.Search.SearchHitArgs.operator !=(NetPress.Search.SearchHitArgs? left, NetPress.Search.SearchHitArgs? right) -> bool
+static NetPress.Search.SearchHitArgs.operator ==(NetPress.Search.SearchHitArgs? left, NetPress.Search.SearchHitArgs? right) -> bool
+static NetPress.Search.SearchHitText.operator !=(NetPress.Search.SearchHitText? left, NetPress.Search.SearchHitText? right) -> bool
+static NetPress.Search.SearchHitText.operator ==(NetPress.Search.SearchHitText? left, NetPress.Search.SearchHitText? right) -> bool
+static readonly NetPress.Search.SearchHooks.Hit -> NetPress.Hooks.AsyncFilterHook<NetPress.Search.SearchHitText!, NetPress.Search.SearchHitArgs!>!
+NetPress.Users.IUserDirectory.LockAsync(long id, System.DateTimeOffset? until = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Users.User.LockoutEnd.get -> System.DateTimeOffset?
+NetPress.Users.User.LockoutEnd.init -> void
+NetPress.Users.UserLockoutChanged
+NetPress.Users.UserLockoutChanged.<Clone>$() -> NetPress.Users.UserLockoutChanged!
+NetPress.Users.UserLockoutChanged.Deconstruct(out NetPress.Users.User! User, out System.DateTimeOffset? PreviousLockoutEnd, out System.DateTimeOffset? LockoutEnd) -> void
+NetPress.Users.UserLockoutChanged.Equals(NetPress.Users.UserLockoutChanged? other) -> bool
+NetPress.Users.UserLockoutChanged.LockoutEnd.get -> System.DateTimeOffset?
+NetPress.Users.UserLockoutChanged.LockoutEnd.init -> void
+NetPress.Users.UserLockoutChanged.PreviousLockoutEnd.get -> System.DateTimeOffset?
+NetPress.Users.UserLockoutChanged.PreviousLockoutEnd.init -> void
+NetPress.Users.UserLockoutChanged.User.get -> NetPress.Users.User!
+NetPress.Users.UserLockoutChanged.User.init -> void
+NetPress.Users.UserLockoutChanged.UserLockoutChanged(NetPress.Users.User! User, System.DateTimeOffset? PreviousLockoutEnd, System.DateTimeOffset? LockoutEnd) -> void
+override NetPress.Users.UserLockoutChanged.Equals(object? obj) -> bool
+override NetPress.Users.UserLockoutChanged.GetHashCode() -> int
+override NetPress.Users.UserLockoutChanged.ToString() -> string!
+static NetPress.Users.UserLockoutChanged.operator !=(NetPress.Users.UserLockoutChanged? left, NetPress.Users.UserLockoutChanged? right) -> bool
+static NetPress.Users.UserLockoutChanged.operator ==(NetPress.Users.UserLockoutChanged? left, NetPress.Users.UserLockoutChanged? right) -> bool
+static readonly NetPress.Users.UserHooks.LockoutChanged -> NetPress.Hooks.ActionHook<NetPress.Users.UserLockoutChanged!>!

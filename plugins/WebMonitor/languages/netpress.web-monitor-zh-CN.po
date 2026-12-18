@@ -400,6 +400,10 @@ msgid "Background task"
 msgstr "后台任务"
 
 #: plugins/WebMonitor/wwwroot/monitor.js
+msgid "No blocking or render attribution (likely compositor pause or background suspension)"
+msgstr "无阻塞或渲染归因（可能为合成器暂停或后台挂起）"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
 msgid "Diagnostics"
 msgstr "诊断上下文"
 

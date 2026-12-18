@@ -5,14 +5,20 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
+using Microsoft.Net.Http.Headers;
 using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Data;
+using NetPress.Hooks;
+using NetPress.Kernel.Search;
 using NetPress.Routing;
+using NetPress.Search;
 using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Themes;
@@ -24,7 +30,7 @@ namespace NetPress.Api.Endpoints;
 /// <c>/api/v1/settings/site</c>（站点设置）、<c>/api/v1/blocks</c>（区块定义、主题预设与服务端预览）、
 /// <c>/api/v1/embeds</c>（地址 → 嵌入）、<c>/api/v1/search</c>（跨公开类型搜索）。
 /// </summary>
-public static class SiteEndpoints
+public static partial class SiteEndpoints
 {
     /// <summary>映射。</summary>
     /// <param name="api">v1 分组。</param>
@@ -714,7 +720,7 @@ public static class SiteEndpoints
         });
     }
 
-    private static async Task<IResult> SearchAsync(HttpContext http, IContentTypeRegistry types, IContentStore contents, IPermalinkRouter router, ApiOptions options, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> SearchAsync(HttpContext http, IContentTypeRegistry types, IContentStore contents, IPermalinkRouter router, IHooks hooks, ApiOptions options, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (router.Match("/search").Kind != RouteKind.Search)
         {
@@ -740,63 +746,379 @@ public static class SiteEndpoints
             (suggestionType is null || t.Name == suggestionType)).Select(static t => t.Name).ToList();
         if (publicTypes.Count == 0)
         {
+            Paging.WriteHeaders(http, page, size, 0);
             return Results.Ok(new PageResponse<SearchHit>([], page, size, 0));
         }
 
-        if (suggestions && !string.IsNullOrWhiteSpace(q) &&
-            http.RequestServices.GetService(typeof(NetPress.Search.ISearchProvider)) is NetPress.Search.ISearchProvider { Capabilities.SupportsSuggestions: true } suggestProvider)
+        var hasDocumentHook = hooks.HasHandlers(SearchHooks.Document);
+        var hasHitHook = hooks.HasHandlers(SearchHooks.Hit);
+        var provider = http.RequestServices.GetService<ISearchProvider>();
+        var passwords = http.RequestServices.GetService<IContentPasswordGate>();
+        var logger = http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("NetPress.Api.Search");
+        var skipProviderForFallback = false;
+
+        if (suggestions && !string.IsNullOrWhiteSpace(q))
         {
-            try
+            if (provider is { Capabilities.SupportsSuggestions: true })
             {
-                var suggested = await suggestProvider.SuggestAsync(new NetPress.Search.SearchSuggestRequest(q, publicTypes, size), cancellationToken);
-                if (suggested.Count == 0)
+                IReadOnlyList<SearchSuggestion>? suggested = null;
+                var suggestFailed = false;
+                try
                 {
-                    // 引擎正常返回空建议即表示无匹配标题，不再回退主库避免穿透 SearchHooks.Document 排除规则。
-                    Paging.WriteHeaders(http, page, size, 0);
-                    return Results.Ok(new PageResponse<SearchHit>([], page, size, 0));
+                    suggested = await provider.SuggestAsync(new SearchSuggestRequest(q, publicTypes, size), cancellationToken);
                 }
-
-                var loaded = await contents.QueryAsync(new ContentQuery
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    Ids = [.. suggested.Select(static s => s.ContentId)],
-                    Types = publicTypes,
-                    Statuses = [ContentStatus.Published],
-                    Page = 1,
-                    PageSize = suggested.Count,
-                }, cancellationToken);
-                var byId = loaded.Items.ToDictionary(static c => c.Id);
-                var ordered = new List<SearchHit>(suggested.Count);
-                foreach (var s in suggested)
-                {
-                    if (byId.TryGetValue(s.ContentId, out var c))
+                    suggestFailed = true;
+                    if (hasDocumentHook)
                     {
-                        ordered.Add(new SearchHit(c.Id, c.Type, c.Title, c.Slug, null, router.PermalinkFor(c), c.PublishedAt));
+                        if (logger is not null)
+                            Log.SuggestFailClosed(logger, provider.Name, ex);
+                        return SearchUnavailable(http);
                     }
+
+                    if (logger is not null)
+                        Log.SuggestFallback(logger, provider.Name, ex);
                 }
 
-                Paging.WriteHeaders(http, page, size, ordered.Count);
-                return Results.Ok(new PageResponse<SearchHit>(ordered, page, size, ordered.Count));
+                if (!suggestFailed && suggested is not null)
+                {
+                    if (suggested.Count == 0)
+                    {
+                        if (hasDocumentHook && await IsLocalIndexUninitializedAsync(http, provider, cancellationToken))
+                        {
+                            if (logger is not null)
+                                Log.SearchFailClosed(logger, provider.Name, "suggest-index-uninitialized");
+                            return SearchUnavailable(http);
+                        }
+
+                        // 引擎正常返回空建议即表示无匹配标题，不再回退主库避免穿透 SearchHooks.Document 排除规则。
+                        ApplySearchHitCacheHeaders(http, hasHitHook, hasProtected: false);
+                        Paging.WriteHeaders(http, page, size, 0);
+                        return Results.Ok(new PageResponse<SearchHit>([], page, size, 0));
+                    }
+
+                    var loaded = await contents.QueryAsync(new ContentQuery
+                    {
+                        Ids = [.. suggested.Select(static s => s.ContentId)],
+                        Types = publicTypes,
+                        Statuses = [ContentStatus.Published],
+                        Page = 1,
+                        PageSize = suggested.Count,
+                        NoCache = !provider.Capabilities.SupportsTransactionalIndexing,
+                    }, cancellationToken);
+                    var byId = loaded.Items.ToDictionary(static c => c.Id);
+                    var ordered = new List<SearchHit>(suggested.Count);
+                    var hasProtected = false;
+                    foreach (var s in suggested)
+                    {
+                        if (byId.TryGetValue(s.ContentId, out var c))
+                        {
+                            hasProtected |= c.IsProtected;
+                            if (await BuildHitAsync(http, hooks, passwords, router, c, q, isSuggestion: true, snippet: null, hasHitHook, cancellationToken) is { } hit)
+                            {
+                                ordered.Add(hit);
+                            }
+                        }
+                    }
+
+                    var suggestTotal = SearchPagination.AdjustTotal(suggested.Count, page, size, suggested.Count, ordered.Count);
+                    ApplySearchHitCacheHeaders(http, hasHitHook, hasProtected);
+                    Paging.WriteHeaders(http, page, size, suggestTotal);
+                    return Results.Ok(new PageResponse<SearchHit>(ordered, page, size, suggestTotal));
+                }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            else if (hasDocumentHook)
             {
-                // 外部引擎异常或未初始化时透明回退下方标准内容查询。
-                _ = ex;
+                if (logger is not null)
+                    Log.SearchFailClosed(logger, provider?.Name ?? "none", "suggestions-unsupported");
+                return SearchUnavailable(http);
             }
         }
 
-        var result = await contents.QueryAsync(new ContentQuery
+        if (!suggestions && !string.IsNullOrWhiteSpace(q))
         {
-            Types = publicTypes,
-            Statuses = [ContentStatus.Published],
-            Search = string.IsNullOrWhiteSpace(q) ? null : q,
-            SearchBody = !suggestions && !string.IsNullOrWhiteSpace(q),
-            Order = !suggestions && !string.IsNullOrWhiteSpace(q) ? ContentOrder.SearchRelevance : ContentOrder.PublishedDescending,
-            Page = page,
-            PageSize = size,
-        }, cancellationToken);
-        Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
-        return Results.Ok(new PageResponse<SearchHit>([.. result.Items.Select(c => suggestions
-            ? new SearchHit(c.Id, c.Type, c.Title, c.Slug, null, router.PermalinkFor(c), c.PublishedAt)
-            : Mappers.ToHit(c, router))], result.Page, result.PageSize, result.Total));
+            var hasExpressionHook = hooks.HasHandlers(ContentQueryHooks.Expression);
+            if (provider is null)
+            {
+                if (hasDocumentHook)
+                {
+                    if (logger is not null)
+                        Log.SearchFailClosed(logger, "none", "provider-missing");
+                    return SearchUnavailable(http);
+                }
+            }
+            else if (!hasExpressionHook || hasDocumentHook)
+            {
+                var request = new SearchRequest
+                {
+                    Query = q,
+                    Types = publicTypes,
+                    Statuses = [ContentStatus.Published],
+                    ExcludeProtected = true,
+                    Order = SearchSortOrder.Relevance,
+                    Page = page,
+                    PageSize = size,
+                    IncludeSnippets = hasHitHook && provider.Capabilities.SupportsSnippets,
+                };
+                var modified = await hooks.ApplyAsync(SearchHooks.Querying, request, new SearchQueryArgs(provider.Name, http.RequestServices), cancellationToken);
+                if (modified is not null)
+                {
+                    var effectiveTypes = modified.Types.Count == 0
+                        ? publicTypes
+                        : [.. modified.Types.Where(t => publicTypes.Contains(t, StringComparer.Ordinal))];
+                    if (modified.Types.Count > 0 && effectiveTypes.Count == 0)
+                    {
+                        ApplySearchHitCacheHeaders(http, hasHitHook, hasProtected: false);
+                        Paging.WriteHeaders(http, page, size, 0);
+                        return Results.Ok(new PageResponse<SearchHit>([], page, size, 0));
+                    }
+
+                    // 安全不变量：SearchHooks.Querying 只能收紧检索范围，绝不能放宽宿主授权边界。
+                    request = modified with
+                    {
+                        Types = effectiveTypes,
+                        ExcludeProtected = true,
+                        Visibility = null,
+                        Statuses = [ContentStatus.Published],
+                    };
+                }
+
+                SearchResult? searchResult = null;
+                var fallbackToQuery = false;
+                try
+                {
+                    searchResult = await provider.SearchAsync(request, cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    if (hasDocumentHook)
+                    {
+                        if (logger is not null)
+                            Log.SearchFailClosedException(logger, provider.Name, ex);
+                        return SearchUnavailable(http);
+                    }
+
+                    if (logger is not null)
+                        Log.SearchFallback(logger, provider.Name, ex);
+                    skipProviderForFallback = true;
+                    fallbackToQuery = true;
+                }
+
+                if (!fallbackToQuery && searchResult is not null)
+                {
+                    if (searchResult.Total == 0 && await IsLocalIndexUninitializedAsync(http, provider, cancellationToken))
+                    {
+                        if (hasDocumentHook)
+                        {
+                            if (logger is not null)
+                                Log.SearchFailClosed(logger, provider.Name, "index-uninitialized");
+                            return SearchUnavailable(http);
+                        }
+
+                        skipProviderForFallback = true;
+                    }
+                    else if (searchResult.Hits.Count == 0)
+                    {
+                        ApplySearchHitCacheHeaders(http, hasHitHook, hasProtected: false);
+                        Paging.WriteHeaders(http, searchResult.Page, searchResult.PageSize, searchResult.Total);
+                        return Results.Ok(new PageResponse<SearchHit>([], searchResult.Page, searchResult.PageSize, searchResult.Total));
+                    }
+                    else
+                    {
+                        var hitIds = searchResult.Hits.Select(static h => h.ContentId).Distinct().ToArray();
+                        var loaded = await contents.QueryAsync(new ContentQuery
+                        {
+                            Ids = hitIds,
+                            Types = request.Types,
+                            Statuses = [ContentStatus.Published],
+                            ExcludeProtected = true,
+                            Page = 1,
+                            PageSize = hitIds.Length,
+                            NoCache = !provider.Capabilities.SupportsTransactionalIndexing,
+                        }, cancellationToken);
+                        var byId = loaded.Items.ToDictionary(static c => c.Id);
+                        var items = new List<SearchHit>(searchResult.Hits.Count);
+                        var hasProtected = false;
+                        foreach (var hit in searchResult.Hits)
+                        {
+                            if (byId.TryGetValue(hit.ContentId, out var c))
+                            {
+                                hasProtected |= c.IsProtected;
+                                if (await BuildHitAsync(http, hooks, passwords, router, c, q, isSuggestion: false, hit.Snippet, hasHitHook, cancellationToken) is { } mapped)
+                                {
+                                    items.Add(mapped);
+                                }
+                            }
+                        }
+
+                        var adjustedTotal = SearchPagination.AdjustTotal(searchResult.Total, searchResult.Page, searchResult.PageSize, searchResult.Hits.Count, items.Count);
+                        ApplySearchHitCacheHeaders(http, hasHitHook, hasProtected);
+                        Paging.WriteHeaders(http, searchResult.Page, searchResult.PageSize, adjustedTotal);
+                        return Results.Ok(new PageResponse<SearchHit>(items, searchResult.Page, searchResult.PageSize, adjustedTotal));
+                    }
+                }
+            }
+        }
+
+        var fallbackState = skipProviderForFallback ? http.RequestServices.GetService<SearchFallbackState>() : null;
+        fallbackState?.SkipProvider = true;
+
+        ContentPage result;
+        try
+        {
+            result = await contents.QueryAsync(new ContentQuery
+            {
+                Types = publicTypes,
+                Statuses = [ContentStatus.Published],
+                Search = string.IsNullOrWhiteSpace(q) ? null : q,
+                SearchBody = !suggestions && !string.IsNullOrWhiteSpace(q),
+                Order = !suggestions && !string.IsNullOrWhiteSpace(q) ? ContentOrder.SearchRelevance : ContentOrder.PublishedDescending,
+                Page = page,
+                PageSize = size,
+            }, cancellationToken);
+        }
+        finally
+        {
+            fallbackState?.SkipProvider = false;
+        }
+
+        var fallbackHits = new List<SearchHit>(result.Items.Count);
+        var fallbackHasProtected = false;
+        foreach (var c in result.Items)
+        {
+            fallbackHasProtected |= c.IsProtected;
+            if (await BuildHitAsync(http, hooks, passwords, router, c, q, suggestions, snippet: null, hasHitHook, cancellationToken) is { } mapped)
+            {
+                fallbackHits.Add(mapped);
+            }
+        }
+
+        var fallbackTotal = SearchPagination.AdjustTotal(result.Total, result.Page, result.PageSize, result.Items.Count, fallbackHits.Count);
+        ApplySearchHitCacheHeaders(http, hasHitHook, fallbackHasProtected);
+        Paging.WriteHeaders(http, result.Page, result.PageSize, fallbackTotal);
+        return Results.Ok(new PageResponse<SearchHit>(fallbackHits, result.Page, result.PageSize, fallbackTotal));
+    }
+
+    private static IResult SearchUnavailable(HttpContext http)
+    {
+        http.Response.Headers.CacheControl = "private, no-store";
+        return Problems.Problem(StatusCodes.Status503ServiceUnavailable, "Errors.Unavailable", "Errors.Unavailable");
+    }
+
+    private static async Task<bool> IsLocalIndexUninitializedAsync(HttpContext http, ISearchProvider provider, CancellationToken cancellationToken)
+    {
+        if (!SearchProviderGuards.IsLocalDatabaseProvider(provider))
+        {
+            return false;
+        }
+
+        var runtimeState = http.RequestServices.GetService<SearchIndexRuntimeState>();
+        var localState = runtimeState?.LocalState ?? LocalSearchIndexState.Unknown;
+        if (localState == LocalSearchIndexState.Ready)
+        {
+            return false;
+        }
+
+        if (localState is LocalSearchIndexState.Cleared or LocalSearchIndexState.Rebuilding)
+        {
+            return true;
+        }
+
+        var database = http.RequestServices.GetService<NetPressDbContext>();
+        if (database is null)
+        {
+            return false;
+        }
+
+        var hasIndexed = await database.SearchDocuments.AsNoTracking().AnyAsync(cancellationToken);
+        if (hasIndexed)
+        {
+            runtimeState?.MarkLocalIndexInitializedFromIncremental();
+            return false;
+        }
+
+        var hasIndexable = await database.Contents.AsNoTracking()
+            .AnyAsync(static c => c.Status == ContentStatus.Published || c.Status == ContentStatus.Private, cancellationToken);
+        if (!hasIndexable)
+        {
+            runtimeState?.MarkLocalIndexInitializedFromIncremental();
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void ApplySearchHitCacheHeaders(HttpContext http, bool hasHitHook, bool hasProtected)
+    {
+        var headers = http.Response.Headers;
+        if (hasHitHook || hasProtected)
+        {
+            var vary = headers.GetCommaSeparatedValues(HeaderNames.Vary);
+            if (!vary.Contains("*", StringComparer.Ordinal))
+            {
+                if (!vary.Contains(HeaderNames.Cookie, StringComparer.OrdinalIgnoreCase))
+                    headers.AppendCommaSeparatedValues(HeaderNames.Vary, HeaderNames.Cookie);
+                if (!vary.Contains(HeaderNames.Authorization, StringComparer.OrdinalIgnoreCase))
+                    headers.AppendCommaSeparatedValues(HeaderNames.Vary, HeaderNames.Authorization);
+            }
+        }
+
+        if (hasProtected || (hasHitHook && (RequestIdentity.IsAuthenticated(http.User) || http.Request.Headers.ContainsKey(HeaderNames.Authorization))))
+        {
+            if (!headers.GetCommaSeparatedValues(HeaderNames.CacheControl).Contains("no-store", StringComparer.OrdinalIgnoreCase))
+                headers.CacheControl = "private, no-store";
+        }
+    }
+
+    private static async Task<SearchHit?> BuildHitAsync(
+        HttpContext http,
+        IHooks hooks,
+        IContentPasswordGate? passwords,
+        IPermalinkRouter router,
+        Content content,
+        string? query,
+        bool isSuggestion,
+        string? snippet,
+        bool hasHitHook,
+        CancellationToken cancellationToken)
+    {
+        var initialExcerpt = isSuggestion || content.IsProtected ? null : content.Excerpt;
+        var initialSnippet = isSuggestion || content.IsProtected ? null : snippet;
+        var hitText = new SearchHitText(content.Title, initialExcerpt, initialSnippet);
+        if (hasHitHook)
+        {
+            var filtered = await hooks.ApplyAsync(SearchHooks.Hit, hitText, new SearchHitArgs(content, query, isSuggestion, http), cancellationToken);
+            if (filtered is null || filtered.Excluded)
+            {
+                return null;
+            }
+
+            var locked = content.IsProtected && (passwords is null || passwords.IsLocked(content));
+            hitText = new SearchHitText(
+                filtered.Title ?? content.Title,
+                isSuggestion || locked ? null : filtered.Excerpt,
+                isSuggestion || locked ? null : filtered.Snippet);
+        }
+
+        return Mappers.ToHit(content, hitText, router);
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(EventId = 1620, Level = LogLevel.Warning, Message = "公开搜索已启用 SearchHooks.Document，已按 fail-closed 返回 503（提供者={Provider}，原因={Reason}）。")]
+        public static partial void SearchFailClosed(ILogger logger, string provider, string reason);
+
+        [LoggerMessage(EventId = 1621, Level = LogLevel.Warning, Message = "公开搜索提供者「{Provider}」查询异常；因已注册 SearchHooks.Document，已按 fail-closed 返回 503。")]
+        public static partial void SearchFailClosedException(ILogger logger, string provider, Exception exception);
+
+        [LoggerMessage(EventId = 1622, Level = LogLevel.Warning, Message = "公开搜索提供者「{Provider}」查询异常，已回退内容查询路径。")]
+        public static partial void SearchFallback(ILogger logger, string provider, Exception exception);
+
+        [LoggerMessage(EventId = 1623, Level = LogLevel.Warning, Message = "搜索建议提供者「{Provider}」查询异常；因已注册 SearchHooks.Document，已按 fail-closed 返回 503。")]
+        public static partial void SuggestFailClosed(ILogger logger, string provider, Exception exception);
+
+        [LoggerMessage(EventId = 1624, Level = LogLevel.Warning, Message = "搜索建议提供者「{Provider}」查询异常，已回退内容查询路径。")]
+        public static partial void SuggestFallback(ILogger logger, string provider, Exception exception);
     }
 }

@@ -6,7 +6,6 @@
  * ```ts
  * import { defineBlockEditor, InspectorPanel, ToggleControl } from "@netpress/editor-sdk";
  * export default defineBlockEditor<{ showMap: boolean }>({
- *   edit: ({ preview }) => preview(),
  *   inspector: ({ attrs, setAttrs }) => (
  *     <InspectorPanel title="地图">
  *       <ToggleControl id="map" label="显示地图" value={attrs.showMap} onChange={(v) => setAttrs({ showMap: v })} />
@@ -84,8 +83,10 @@ export interface BlockEditProps<TAttrs extends BlockAttributes = BlockAttributes
 
 /** 一个区块的编辑模块。 */
 export interface BlockEditorDefinition<TAttrs extends BlockAttributes = BlockAttributes> {
-  /** 画布里这块长什么样（必填）。只想沿用服务端预览就 `({ preview }) => preview()`。 */
-  readonly edit: (props: BlockEditProps<TAttrs>) => ComponentChildren;
+  /** 画布里这块长什么样（可选）。省略时默认沿用服务端预览 `props.preview()`。 */
+  readonly edit?: ((props: BlockEditProps<TAttrs>) => ComponentChildren) | undefined;
+  /** 画布区域是否由编辑模块自行处理交互输入。省略 `edit` 时默认 `false`；提供 `edit` 时默认 `true`，仅作只读展示时可设为 `false` 以便点击整块选中。 */
+  readonly canvasInteractive?: boolean | undefined;
   /** 检查器里追加的面板（排在自动生成的属性控件后面）。 */
   readonly inspector?: ((props: BlockEditProps<TAttrs>) => ComponentChildren) | undefined;
   /** 区块工具栏中间那一段追加的按钮。 */
@@ -102,11 +103,31 @@ export function defineBlockEditor<TAttrs extends BlockAttributes = BlockAttribut
   return definition;
 }
 
-/** 动态 import 回来的东西是不是一个编辑模块（默认导出带 edit 函数）。 */
+/** 动态 import 回来的东西是不是一个编辑模块（默认导出须至少包含一个有效的插槽函数）。 */
 export function isBlockEditor(value: unknown): value is BlockEditorDefinition {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  const validSlot = (key: "edit" | "inspector" | "toolbar") =>
+    candidate[key] === undefined || typeof candidate[key] === "function";
+  if (!validSlot("edit") || !validSlot("inspector") || !validSlot("toolbar")) return false;
+  if (
+    candidate.canvasInteractive !== undefined &&
+    typeof candidate.canvasInteractive !== "boolean"
+  ) {
+    return false;
+  }
+  if (
+    candidate.autoInspector !== undefined &&
+    typeof candidate.autoInspector !== "boolean" &&
+    (typeof candidate.autoInspector !== "object" ||
+      candidate.autoInspector === null ||
+      Array.isArray(candidate.autoInspector))
+  ) {
+    return false;
+  }
   return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { edit?: unknown }).edit === "function"
+    typeof candidate.edit === "function" ||
+    typeof candidate.inspector === "function" ||
+    typeof candidate.toolbar === "function"
   );
 }

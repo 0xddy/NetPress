@@ -11,6 +11,7 @@ using NetPress.Jobs;
 using NetPress.Media;
 using NetPress.Menus;
 using NetPress.Routing;
+using NetPress.Search;
 using NetPress.Users;
 
 namespace NetPress.Api.Models;
@@ -207,6 +208,22 @@ public static class Mappers
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(router);
         return new SearchHit(content.Id, content.Type, content.Title, content.Slug, content.IsProtected ? null : content.Excerpt, router.PermalinkFor(content), content.PublishedAt);
+    }
+
+    /// <summary>搜索命中（经 <see cref="SearchHooks.Hit"/> 脱敏后的文本载荷）。</summary>
+    /// <param name="content">内容。</param>
+    /// <param name="text">展示文本载荷。</param>
+    /// <param name="router">固定链接。</param>
+    /// <returns>DTO。</returns>
+    public static SearchHit ToHit(Content content, SearchHitText text, IPermalinkRouter router)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(router);
+        return new SearchHit(content.Id, content.Type, text.Title, content.Slug, text.Excerpt, router.PermalinkFor(content), content.PublishedAt)
+        {
+            Snippet = text.Snippet,
+        };
     }
 
     /// <summary>菜单请求体 → 草稿。</summary>

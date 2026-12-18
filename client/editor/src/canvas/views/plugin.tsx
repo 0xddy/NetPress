@@ -81,7 +81,7 @@ export class PluginBlockView implements NodeView {
       this.inline.contentEditable = "false";
       this.dom.appendChild(this.inline);
     }
-    // 预览和崩溃提示可以选中整块；正常模块的界面自己处理输入。
+    // 预览、只读模块与崩溃提示可以选中整块；可交互模块的界面自己处理输入。
     this.body.addEventListener("mousedown", (event) => {
       if (event.button !== 0 || this.moduleOwnsInput()) return;
       const target = event.target;
@@ -146,7 +146,12 @@ export class PluginBlockView implements NodeView {
 
   private moduleOwnsInput(): boolean {
     const { plugins } = this.context;
-    return !!(plugins && this.module && !moduleFailed(plugins, String(this.node.attrs.id), this.module));
+    return !!(
+      plugins &&
+      this.module?.edit &&
+      this.module.canvasInteractive !== false &&
+      !moduleFailed(plugins, String(this.node.attrs.id), this.module)
+    );
   }
 
   destroy(): void {
@@ -186,7 +191,7 @@ export class PluginBlockView implements NodeView {
   private state(): PluginState {
     const plugins = this.context.plugins;
     if (!plugins) return "static";
-    if (this.module) return "module";
+    if (this.module?.edit) return "module";
     if (
       this.module === undefined &&
       this.definition.editor &&
@@ -267,7 +272,7 @@ export class PluginBlockView implements NodeView {
     });
     const module = this.module;
     render(
-      module
+      module?.edit
         ? h(
             "div",
             { class: "npe-plugin__edit" },

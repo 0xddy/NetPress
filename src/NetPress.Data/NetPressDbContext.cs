@@ -28,6 +28,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
 
     private List<Func<CancellationToken, Task>>? _afterBatch;
 
+    /// <summary>当前作用域是否正位于 <see cref="SaveBatchAsync{T}"/> 管理的批处理事务内。</summary>
+    public bool IsInSaveBatch => _afterBatch is not null;
+
     /// <summary>同一作用域内提交一组保存，并在最外层事务提交后刷新运行时和发出通知；嵌套调用复用外层事务。</summary>
     public async Task<T> SaveBatchAsync<T>(Func<CancellationToken, Task<(bool Commit, T Result)>> save, CancellationToken cancellationToken)
     {

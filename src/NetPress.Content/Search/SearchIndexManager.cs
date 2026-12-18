@@ -3,60 +3,10 @@ using Microsoft.Extensions.Logging;
 using NetPress.Caching;
 using NetPress.Data;
 using NetPress.Jobs;
+using NetPress.Kernel.Search;
 using NetPress.Search;
 
 namespace NetPress.Contents.Search;
-
-/// <summary>Shell 级全文索引运行态快照（记录最近一次全量重建与本地索引初始化状态，避免写设置表扰动公开页面缓存代数）。</summary>
-internal sealed class SearchIndexRuntimeState
-{
-    private readonly Lock _gate = new();
-    private DateTimeOffset? _lastRebuiltAt;
-    private int? _lastRebuildIndexed;
-    private long? _lastRebuildElapsedMs;
-    private bool _localIndexInitialized;
-
-    public bool IsLocalIndexInitialized
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _localIndexInitialized;
-            }
-        }
-    }
-
-    public void MarkLocalIndexInitialized()
-    {
-        lock (_gate)
-        {
-            _localIndexInitialized = true;
-        }
-    }
-
-    public void RecordRebuild(DateTimeOffset completedAt, int indexed, TimeSpan elapsed, bool isLocalDatabase)
-    {
-        lock (_gate)
-        {
-            _lastRebuiltAt = completedAt;
-            _lastRebuildIndexed = indexed;
-            _lastRebuildElapsedMs = (long)Math.Round(elapsed.TotalMilliseconds);
-            if (isLocalDatabase)
-            {
-                _localIndexInitialized = true;
-            }
-        }
-    }
-
-    public (DateTimeOffset? At, int? Indexed, long? ElapsedMs) Snapshot()
-    {
-        lock (_gate)
-        {
-            return (_lastRebuiltAt, _lastRebuildIndexed, _lastRebuildElapsedMs);
-        }
-    }
-}
 
 /// <summary><see cref="ISearchIndexManager"/> 的核心实现：负责单篇增量同步、批量重建、任务入队与健康快照。</summary>
 public sealed partial class SearchIndexManager(
@@ -234,8 +184,8 @@ public sealed partial class SearchIndexManager(
 
         var elapsed = timeProvider.GetElapsedTime(started);
         var elapsedMs = (long)Math.Round(elapsed.TotalMilliseconds);
-        var isLocal = provider is IHostSearchProvider || string.Equals(provider.Name, DatabaseSearchProvider.ProviderName, StringComparison.Ordinal);
-        RuntimeState?.RecordRebuild(timeProvider.GetUtcNow(), indexed, elapsed, isLocal);
+        var isLocal = SearchProviderGuards.IsLocalDatabaseProvider(provider);
+        RuntimeState?.RecordRebuild(timeProvider.GetUtcNow(), indexed, elapsed, isLocal, isFullRebuild);
         cache.RemoveByTag(CacheTags.Contents);
         Log.Rebuilt(logger, provider.Name, indexed, skipped, elapsedMs);
         return new SearchRebuildResult(provider.Name, indexed, skipped, elapsed);

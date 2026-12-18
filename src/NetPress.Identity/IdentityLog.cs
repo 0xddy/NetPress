@@ -22,4 +22,13 @@ internal static partial class IdentityLog
 
     [LoggerMessage(EventId = 414, Level = LogLevel.Warning, Message = "记录用户 {Id} 的最后登录信息失败")]
     public static partial void LastLoginRecordFailed(ILogger logger, long id, Exception exception);
+
+    [LoggerMessage(EventId = 415, Level = LogLevel.Information, Message = "用户 {Id} 已被锁定至 {LockoutEnd}")]
+    public static partial void UserLocked(ILogger logger, long id, DateTimeOffset lockoutEnd);
+
+    [LoggerMessage(EventId = 416, Level = LogLevel.Information, Message = "用户 {Id} 已解除锁定")]
+    public static partial void UserUnlocked(ILogger logger, long id);
+
+    [LoggerMessage(EventId = 417, Level = LogLevel.Warning, Message = "密码核验期间更新用户 {Id} 状态（{Operation}）失败：{Errors}")]
+    public static partial void PasswordCheckStateUpdateFailed(ILogger logger, long id, string operation, string errors);
 }

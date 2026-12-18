@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Data;
 using NetPress.Data.Entities;
+using NetPress.Kernel.Search;
 using NetPress.Search;
 
 namespace NetPress.Contents.Search;
@@ -38,9 +39,9 @@ public sealed class DatabaseSearchProvider(
 
     /// <inheritdoc />
     public Task IndexAsync(IReadOnlyList<SearchDocument> documents, CancellationToken cancellationToken = default) =>
-        IndexCoreAsync(documents, respectVersionGuard: true, cancellationToken);
+        IndexCoreAsync(documents, respectVersionGuard: true, markIncrementalReady: true, cancellationToken);
 
-    private async Task IndexCoreAsync(IReadOnlyList<SearchDocument> documents, bool respectVersionGuard, CancellationToken cancellationToken)
+    private async Task IndexCoreAsync(IReadOnlyList<SearchDocument> documents, bool respectVersionGuard, bool markIncrementalReady, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(documents);
         if (documents.Count == 0)
@@ -145,7 +146,10 @@ public sealed class DatabaseSearchProvider(
             }
 
             await db.SaveChangesAsync(cancellationToken);
-            RuntimeState?.MarkLocalIndexInitialized();
+            if (markIncrementalReady)
+            {
+                RuntimeState?.MarkLocalIndexInitializedFromIncremental();
+            }
         }
         finally
         {
@@ -159,6 +163,7 @@ public sealed class DatabaseSearchProvider(
     /// <inheritdoc />
     public async Task<ISearchStagingSession> BeginRebuildAsync(CancellationToken cancellationToken = default)
     {
+        RuntimeState?.BeginLocalRebuild();
         var initialMaxId = await db.SearchDocuments.AsNoTracking()
             .MaxAsync(static r => (long?)r.ContentId, cancellationToken) ?? 0L;
         return new DatabaseStagingSession(this, db, initialMaxId);
@@ -177,13 +182,14 @@ public sealed class DatabaseSearchProvider(
         await db.SearchDocuments
             .Where(r => distinct.Contains(r.ContentId))
             .ExecuteDeleteAsync(cancellationToken);
-        RuntimeState?.MarkLocalIndexInitialized();
+        RuntimeState?.MarkLocalIndexInitializedFromIncremental();
     }
 
     /// <inheritdoc />
     public async Task ClearAsync(CancellationToken cancellationToken = default)
     {
         await db.SearchDocuments.ExecuteDeleteAsync(cancellationToken);
+        RuntimeState?.MarkLocalIndexCleared();
     }
 
     /// <inheritdoc />
@@ -439,7 +445,7 @@ public sealed class DatabaseSearchProvider(
                 }
             }
 
-            await owner.IndexCoreAsync(documents, respectVersionGuard: true, cancellationToken);
+            await owner.IndexCoreAsync(documents, respectVersionGuard: true, markIncrementalReady: false, cancellationToken);
         }
 
         public async Task CommitAsync(CancellationToken cancellationToken = default)
@@ -473,7 +479,7 @@ public sealed class DatabaseSearchProvider(
                 }
             }
 
-            owner.RuntimeState?.MarkLocalIndexInitialized();
+            owner.RuntimeState?.MarkLocalRebuildCommitted();
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

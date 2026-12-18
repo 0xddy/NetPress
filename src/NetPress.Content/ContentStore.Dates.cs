@@ -21,7 +21,8 @@ public sealed partial class ContentStore
         IReadOnlyList<IReadOnlyList<long>> termIds, ContentDateUnit unit, string timeZone, CancellationToken cancellationToken)
     {
         var divisor = unit switch { ContentDateUnit.Year => 10000, ContentDateUnit.Month => 100, _ => 1 };
-        var rows = BuildRows(database, query, user, termIds, applyStatuses: true, ParseBodySearch(query), visitor);
+        var allowRawExcerptSearch = !query.SearchBody && !string.IsNullOrWhiteSpace(query.Search) && await CanSearchRawExcerptAsync(query, user, visitor, cancellationToken);
+        var rows = BuildRows(database, query, user, termIds, applyStatuses: true, ParseBodySearch(query), visitor, allowRawExcerptSearch);
         var dates = await database.Dialect.LocalDatesAsync(database, rows, timeZone, cancellationToken);
         var values = await DatabaseDialect.DateBuckets(dates, divisor)
             .GroupBy(static date => date).Select(static group => new { Key = group.Key, Count = group.Count() })

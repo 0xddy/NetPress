@@ -8,9 +8,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Options;
 using NetPress.Data;
-using NetPress.Data.Entities;
 using NetPress.Kernel.Shells;
 using NetPress.Rendering;
 using NetPress.Sites;
@@ -44,7 +45,9 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         HttpContext http,
         IOpenIddictApplicationManager applications,
         IOpenIddictAuthorizationManager authorizations,
-        UserManager<UserRecord> users,
+        NetPressDbContext db,
+        TimeProvider time,
+        IOptions<IdentityOptions> identityOptions,
         ICapabilityChecker checker,
         ICapabilityRegistry capabilities,
         ISiteInfo site,
@@ -115,7 +118,22 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
             return Error(Errors.AccessDenied, translator["OAuth.TheUserDeniedAuthorization"].Value);
         }
 
-        var account = await users.GetUserAsync(login.Principal!) ?? throw new InvalidOperationException("登录账户不存在"); // i18n: ignore — 服务状态诊断。
+        var stampClaimType = identityOptions.Value.ClaimsIdentity.SecurityStampClaimType;
+        var expectedStamp = login.Principal!.FindFirstValue(stampClaimType);
+        var account = login.Principal!.GetUserId() is { } loginUserId
+            ? await db.Users.AsNoTracking()
+                .Where(u => u.Id == loginUserId)
+                .Select(static u => new { u.Id, u.UserName, u.SecurityStamp, u.LockoutEnd })
+                .SingleOrDefaultAsync(cancellationToken)
+            : null;
+        if (account is null
+            || UserLockout.IsActive(account.LockoutEnd, time.GetUtcNow())
+            || expectedStamp is null
+            || !string.Equals(expectedStamp, account.SecurityStamp, StringComparison.Ordinal))
+        {
+            return Error(Errors.AccessDenied, translator["OAuth.TheAccountStatusHasChangedPleaseAuthorizeAgain"].Value);
+        }
+
         var subject = account.Id.ToString(CultureInfo.InvariantCulture);
         var identity = new ClaimsIdentity("OAuth", NetPressClaims.UserName, ClaimTypes.Role);
         identity.SetClaim(Claims.Subject, subject);

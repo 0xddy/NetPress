@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -6,32 +7,58 @@ using NetPress.Contents.Search;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Kernel.Hooks;
+using NetPress.Kernel.Search;
 using NetPress.Search;
 
 namespace NetPress.Contents;
 
 public sealed partial class ContentStore
 {
-    private async Task<ContentPage?> TryExecuteFullTextSearchAsync(
+    private readonly record struct FullTextSearchOutcome(ContentPage? Page, bool Cacheable);
+
+    private async Task<FullTextSearchOutcome> TryExecuteFullTextSearchAsync(
         NetPressDbContext database,
         ContentQuery query,
+        ClaimsPrincipal user,
         VisitorScope? visitor,
         IReadOnlyList<IReadOnlyList<long>> termIds,
         CancellationToken cancellationToken)
     {
-        var provider = SearchProvider;
-        if (provider is null || !query.SearchBody || string.IsNullOrWhiteSpace(query.Search))
+        if (!query.SearchBody || string.IsNullOrWhiteSpace(query.Search))
         {
-            return null;
-        }
-
-        if (!CanUseSearchProvider(query, visitor, provider))
-        {
-            return null;
+            return new(null, Cacheable: true);
         }
 
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
+        var failClosed = HasDocumentSearchSanitizer;
+        var provider = SearchProvider;
+        if (provider is null)
+        {
+            if (failClosed)
+            {
+                SearchFailClosedWarning(_logger, "none", "provider-missing");
+                return new(new ContentPage([], page, size, 0), Cacheable: false);
+            }
+
+            return new(null, Cacheable: true);
+        }
+
+        if (!failClosed && SearchFallbackState?.SkipProvider == true)
+        {
+            return new(null, Cacheable: true);
+        }
+
+        if (!CanUseSearchProvider(query, visitor, provider))
+        {
+            if (failClosed)
+            {
+                SearchFailClosedWarning(_logger, provider.Name, "query-ineligible");
+                return new(new ContentPage([], page, size, 0), Cacheable: false);
+            }
+
+            return new(null, Cacheable: true);
+        }
 
         var requiredTerms = new List<IReadOnlyList<long>>();
         var excludedTerms = new List<long>();
@@ -50,7 +77,7 @@ public sealed partial class ContentStore
             {
                 if (resolved.Count == 0)
                 {
-                    return new ContentPage([], page, size, 0);
+                    return new(new ContentPage([], page, size, 0), Cacheable: true);
                 }
 
                 requiredTerms.Add(resolved);
@@ -62,7 +89,7 @@ public sealed partial class ContentStore
         {
             if (!query.AuthorIds.Contains(singleAuthor))
             {
-                return new ContentPage([], page, size, 0);
+                return new(new ContentPage([], page, size, 0), Cacheable: true);
             }
 
             authorIds = [singleAuthor];
@@ -135,41 +162,76 @@ public sealed partial class ContentStore
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (failClosed)
+            {
+                SearchFailClosedExceptionWarning(_logger, provider.Name, ex);
+                return new(new ContentPage([], page, size, 0), Cacheable: false);
+            }
+
             SearchFallbackWarning(_logger, provider.Name, ex);
-            return null;
+            return new(null, Cacheable: true);
         }
 
         // 仅当内置索引尚未完成初始化（如老站点刚升级迁移后后台补建尚未完成）且索引表尚空时回退 SQL；
         // 已初始化的空索引（例如全部文章被 SearchHooks.Document 标为 Excluded）直接返回空页，绝不穿透排除规则。
-        if (result.Total == 0 && provider is IHostSearchProvider && SearchRuntimeState?.IsLocalIndexInitialized != true)
+        if (result.Total == 0 && SearchProviderGuards.IsLocalDatabaseProvider(provider))
         {
-            var hasIndexed = await database.SearchDocuments.AsNoTracking().AnyAsync(cancellationToken);
-            if (hasIndexed)
+            var uninitialized = false;
+            var localState = SearchRuntimeState?.LocalState ?? LocalSearchIndexState.Unknown;
+            if (localState is LocalSearchIndexState.Cleared or LocalSearchIndexState.Rebuilding)
             {
-                SearchRuntimeState?.MarkLocalIndexInitialized();
+                uninitialized = true;
             }
-            else
+            else if (localState == LocalSearchIndexState.Unknown)
             {
-                var hasIndexable = await database.Contents.AsNoTracking()
-                    .AnyAsync(static c => c.Status == ContentStatus.Published || c.Status == ContentStatus.Private, cancellationToken);
-                if (hasIndexable)
+                var hasIndexed = await database.SearchDocuments.AsNoTracking().AnyAsync(cancellationToken);
+                if (hasIndexed)
                 {
-                    return null;
+                    SearchRuntimeState?.MarkLocalIndexInitializedFromIncremental();
+                }
+                else
+                {
+                    var hasIndexable = await database.Contents.AsNoTracking()
+                        .AnyAsync(static c => c.Status == ContentStatus.Published || c.Status == ContentStatus.Private, cancellationToken);
+                    if (hasIndexable)
+                    {
+                        uninitialized = true;
+                    }
+                    else
+                    {
+                        SearchRuntimeState?.MarkLocalIndexInitializedFromIncremental();
+                    }
+                }
+            }
+
+            if (uninitialized)
+            {
+                if (failClosed)
+                {
+                    SearchFailClosedWarning(_logger, provider.Name, "index-uninitialized");
+                    return new(new ContentPage([], page, size, 0), Cacheable: false);
                 }
 
-                SearchRuntimeState?.MarkLocalIndexInitialized();
+                return new(null, Cacheable: true);
             }
         }
 
         if (result.Hits.Count == 0)
         {
-            return new ContentPage([], result.Page, result.PageSize, result.Total);
+            return new(new ContentPage([], result.Page, result.PageSize, result.Total), Cacheable: true);
         }
 
         var hitIds = result.Hits.Select(static h => h.ContentId).Distinct().ToArray();
-        var rowsById = await database.Contents.AsNoTracking()
-            .Where(c => hitIds.Contains(c.Id))
-            .ToDictionaryAsync(static c => c.Id, cancellationToken);
+        IQueryable<IContentRow> hitRows = database.Contents.AsNoTracking().Where(c => hitIds.Contains(c.Id));
+        if (_hooks.HasHandlers(ContentQueryHooks.Expression))
+        {
+            hitRows = _hooks.Apply(ContentQueryHooks.Expression, hitRows, new QueryExpressionArgs(query, user))
+                ?? throw new ContentException("Query.Expression 钩子返回了 null");
+        }
+
+        var rowsById = (await hitRows.ToListAsync(cancellationToken))
+            .Cast<ContentRecord>()
+            .ToDictionary(static c => c.Id);
 
         var finalExcludeProtected = effectiveExcludeProtected || request.ExcludeProtected;
         var orderedRecords = new List<ContentRecord>(result.Hits.Count);
@@ -182,15 +244,15 @@ public sealed partial class ContentStore
             }
         }
 
+        var adjustedTotal = SearchPagination.AdjustTotal(result.Total, result.Page, result.PageSize, result.Hits.Count, orderedRecords.Count);
         if (orderedRecords.Count == 0)
         {
-            return new ContentPage([], result.Page, result.PageSize, 0);
+            return new(new ContentPage([], result.Page, result.PageSize, adjustedTotal), Cacheable: true);
         }
 
         var loadedTerms = await LoadTermsAsync([.. orderedRecords.Select(static r => r.Id)], cancellationToken, database);
         var items = orderedRecords.Select(r => Map(r, loadedTerms.GetValueOrDefault(r.Id) ?? EmptyTerms)).ToArray();
-        var adjustedTotal = Math.Max(result.Total - (result.Hits.Count - orderedRecords.Count), items.Length);
-        return new ContentPage(items, result.Page, result.PageSize, adjustedTotal);
+        return new(new ContentPage(items, result.Page, result.PageSize, adjustedTotal), Cacheable: true);
     }
 
     private bool CanUseSearchProvider(ContentQuery query, VisitorScope? visitor, ISearchProvider provider)
@@ -244,7 +306,7 @@ public sealed partial class ContentStore
             return false;
         }
 
-        if (_hooks is HookDispatcher dispatcher && dispatcher.HasHandlers(ContentQueryHooks.Expression))
+        if (!HasDocumentSearchSanitizer && _hooks is HookDispatcher dispatcher && dispatcher.HasHandlers(ContentQueryHooks.Expression))
         {
             return false;
         }
@@ -295,6 +357,12 @@ public sealed partial class ContentStore
 
     [LoggerMessage(EventId = 1530, Level = LogLevel.Warning, Message = "全文搜索引擎「{Provider}」查询异常，已自动回退到数据库检索路径。")]
     private static partial void SearchFallbackWarning(ILogger logger, string provider, Exception exception);
+
+    [LoggerMessage(EventId = 1531, Level = LogLevel.Warning, Message = "站点已注册 SearchHooks.Document 脱敏处理器，已拦截对原始正文/摘要的 SQL 回退（提供者={Provider}，原因={Reason}）。")]
+    private static partial void SearchFailClosedWarning(ILogger logger, string provider, string reason);
+
+    [LoggerMessage(EventId = 1532, Level = LogLevel.Warning, Message = "全文搜索引擎「{Provider}」查询异常；因已注册 SearchHooks.Document 脱敏处理器，已按 fail-closed 拦截数据库回退。")]
+    private static partial void SearchFailClosedExceptionWarning(ILogger logger, string provider, Exception exception);
 
     private static readonly HashSet<string> SearchStopWords = new(
         "about,an,are,as,at,be,by,com,for,from,how,in,is,it,of,on,or,that,the,this,to,was,what,when,where,who,will,with,www".Split(','),

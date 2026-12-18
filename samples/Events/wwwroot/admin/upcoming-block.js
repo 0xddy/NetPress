@@ -72,6 +72,7 @@ function fieldId(props, name) {
 }
 
 export default defineBlockEditor({
+  canvasInteractive: false,
   /** 画布：一行小字标题 + 自己取的统计，下面是服务端预览。 */
   edit: (props) => {
     const count = useUpcomingCount(props);

@@ -16,8 +16,10 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
+using NetPress.Kernel.Search;
 using NetPress.Media;
 using NetPress.Routing;
+using NetPress.Search;
 using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Users;
@@ -60,8 +62,9 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     private readonly IObjectCache _cache;
     private readonly PublicReadCache? _publicReads;
     internal ReplicaQuery? Replica { get; set; }
-    internal NetPress.Search.ISearchProvider? SearchProvider { get; set; }
-    internal NetPress.Contents.Search.SearchIndexRuntimeState? SearchRuntimeState { get; set; }
+    internal ISearchProvider? SearchProvider { get; set; }
+    internal SearchIndexRuntimeState? SearchRuntimeState { get; set; }
+    internal SearchFallbackState? SearchFallbackState { get; set; }
     internal IServiceProvider? SearchServices { get; set; }
     private readonly ICurrentUser? _currentUser;
     private readonly ICapabilityChecker? _capabilities;
@@ -639,6 +642,13 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     public Task<ContentOutlinePage> QueryOutlineAsync(ContentQuery query, CancellationToken cancellationToken = default) =>
         CachedQueryAsync(query, "outline:", ExecuteOutlineAsync, PublicQueryJson.Default.ContentOutlinePage, cancellationToken);
 
+    private bool HasDocumentSearchSanitizer => _hooks.HasHandlers(SearchHooks.Document);
+
+    private sealed class UncacheableFullTextResultException(ContentPage page) : Exception
+    {
+        public ContentPage Page { get; } = page;
+    }
+
     private async Task<T> CachedQueryAsync<T>(ContentQuery query, string keyPrefix,
         Func<NetPressDbContext, ContentQuery, ClaimsPrincipal, VisitorScope?, IReadOnlyList<IReadOnlyList<long>>, CancellationToken, Task<T>> execute,
         JsonTypeInfo<T> serializer, CancellationToken cancellationToken) where T : class
@@ -647,8 +657,11 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         query = await ResolveWeekAsync(query, cancellationToken);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
         var visitor = await ReadVisitorScopeAsync(query, user, cancellationToken);
-        var asyncExternalSearch = query.SearchBody && !string.IsNullOrWhiteSpace(query.Search) && SearchProvider is { Capabilities.SupportsTransactionalIndexing: false };
-        var bypass = query.NoCache || query.DocumentFilters.Count > 0 || query.OrderByNumber is not null || visitor is not null || _db.RequiresPrimaryRead || asyncExternalSearch;
+        var dynamicFullTextSearch = query.SearchBody && !string.IsNullOrWhiteSpace(query.Search)
+            && (SearchProvider is { Capabilities.SupportsTransactionalIndexing: false } || _hooks.HasHandlers(SearchHooks.Querying));
+        var authenticatedSearchWithHooks = HasDocumentSearchSanitizer && !string.IsNullOrWhiteSpace(query.Search)
+            && (user.IsSystem() || user.Identities.Any(static identity => identity.IsAuthenticated));
+        var bypass = query.NoCache || query.DocumentFilters.Count > 0 || query.OrderByNumber is not null || visitor is not null || _db.RequiresPrimaryRead || dynamicFullTextSearch || authenticatedSearchWithHooks;
         var publicQuery = query.Statuses is [ContentStatus.Published] && query.Types.Count > 0
             && query.Types.All(type => _types.Find(type)?.IsPublic == true);
         var replica = publicQuery ? Replica : null;
@@ -678,10 +691,17 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             replica = null;
         if (bypass || shared is not null || replica is not null)
         {
-            var result = replica is null ? await ReadAsync(_db, cancellationToken) : await replica.ReadAsync(ReadAsync, cancellationToken);
-            if (shared is not null && (result is not ContentPage page || !page.Items.Any(static item => item.IsProtected)))
-                await shared.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(result, serializer), cancellationToken);
-            return result;
+            try
+            {
+                var result = replica is null ? await ReadAsync(_db, cancellationToken) : await replica.ReadAsync(ReadAsync, cancellationToken);
+                if (shared is not null && (result is not ContentPage page || !page.Items.Any(static item => item.IsProtected)))
+                    await shared.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(result, serializer), cancellationToken);
+                return result;
+            }
+            catch (UncacheableFullTextResultException ex)
+            {
+                return (T)(object)ex.Page;
+            }
         }
 
         var termIds = await ReadTermIdsAsync(_db, bypassCache: false, cancellationToken);
@@ -703,7 +723,14 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         tags.AddRange(query.AuthorIds.Distinct().Select(CacheTags.Author));
 
         tags.AddRange(termIds.SelectMany(static ids => ids).Distinct().Select(CacheTags.Term));
-        return await _cache.GetOrCreateAsync(key!, ct => new ValueTask<T>(execute(_db, query, user, null, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+        try
+        {
+            return await _cache.GetOrCreateAsync(key!, ct => new ValueTask<T>(execute(_db, query, user, null, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+        }
+        catch (UncacheableFullTextResultException ex)
+        {
+            return (T)(object)ex.Page;
+        }
 
         async Task<T> ReadAsync(NetPressDbContext database, CancellationToken ct) =>
             await execute(database, query, user, visitor, await ReadTermIdsAsync(database, bypassCache: true, ct), ct);
@@ -739,14 +766,70 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         var privateTypes = types.Where(type => owned?.Contains(Capabilities.Content(type.EffectiveCapabilityType, Capabilities.ReadPrivate)) == true)
             .Select(static type => type.Name).ToArray();
         return new VisitorScope(userId, [.. types.Select(static type => type.Name)], privateTypes,
-            query.SearchBody && !string.IsNullOrWhiteSpace(query.Search) ? _passwords?.RememberedPassword() : null);
+            query.SearchBody && !string.IsNullOrWhiteSpace(query.Search) && !HasDocumentSearchSanitizer ? _passwords?.RememberedPassword() : null);
+    }
+
+    private async ValueTask<bool> CanSearchRawExcerptAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, CancellationToken cancellationToken)
+    {
+        if (!HasDocumentSearchSanitizer)
+        {
+            return true;
+        }
+
+        if (query.VisitorVisibility || visitor is not null)
+        {
+            return false;
+        }
+
+        if (user.IsSystem())
+        {
+            return true;
+        }
+
+        if (_capabilities is null || !user.Identities.Any(static identity => identity.IsAuthenticated))
+        {
+            return false;
+        }
+
+        var typeNames = query.Types.Count > 0 ? query.Types : [.. _types.All.Select(static t => t.Name)];
+        if (typeNames.Count == 0)
+        {
+            return false;
+        }
+
+        var owned = await _capabilities.CapabilitiesAsync(user, cancellationToken);
+        var userId = user.GetUserId();
+        var ownAuthorOnly = userId is > 0 && query.AuthorId == userId && (query.AuthorIds.Count == 0 || query.AuthorIds.All(id => id == userId));
+        foreach (var typeName in typeNames)
+        {
+            var definition = _types.Find(typeName);
+            if (definition is null)
+            {
+                return false;
+            }
+
+            var capabilityType = definition.EffectiveCapabilityType;
+            if (owned.Contains(Capabilities.Content(capabilityType, Capabilities.EditOthers)))
+            {
+                continue;
+            }
+
+            if (ownAuthorOnly && owned.Contains(Capabilities.Content(capabilityType, Capabilities.Edit)))
+            {
+                continue;
+            }
+
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>按意图组合过滤条件（类型、状态、slug、ID、父级、作者、搜索、时间、字段、术语）→ 表达式钩子 → 占位翻译；分页与排序由调用方加。</summary>
-    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, VisitorScope? visitor = null) =>
-        BuildRows(_db, query, user, termIds, applyStatuses, ParseBodySearch(query), visitor);
+    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, VisitorScope? visitor = null, bool allowRawExcerptSearch = false) =>
+        BuildRows(_db, query, user, termIds, applyStatuses, ParseBodySearch(query), visitor, allowRawExcerptSearch);
 
-    private IQueryable<IContentRow> BuildRows(NetPressDbContext database, ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, SearchTerms? search, VisitorScope? visitor)
+    private IQueryable<IContentRow> BuildRows(NetPressDbContext database, ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, SearchTerms? search, VisitorScope? visitor, bool allowRawExcerptSearch = false)
     {
         // 单个类型 / 状态用等号而不是 IN：SQLite 上 EF 把集合参数翻译成 json_each 子查询，等号才能让 (type, status, published_at) 索引既过滤又排序
         IQueryable<IContentRow> rows = database.Contents.AsNoTracking();
@@ -850,13 +933,17 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
         if (search is not null)
         {
-            rows = ApplyBodySearch(database, rows, search, visitor);
+            rows = HasDocumentSearchSanitizer
+                ? rows.Where(static _ => false)
+                : ApplyBodySearch(database, rows, search, visitor);
         }
         else if (!query.SearchBody && !string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim().ToLowerInvariant()) + "%";
-            rows = rows.Where(c => EF.Functions.Like(ContentSearchFunctions.Fold(c.Title)!, pattern, DatabaseDialect.LikeEscape)
-                || (EF.Property<string?>(c, nameof(ContentRecord.Password)) == null && c.Excerpt != null && EF.Functions.Like(ContentSearchFunctions.Fold(c.Excerpt)!, pattern, DatabaseDialect.LikeEscape)));
+            rows = allowRawExcerptSearch
+                ? rows.Where(c => EF.Functions.Like(ContentSearchFunctions.Fold(c.Title)!, pattern, DatabaseDialect.LikeEscape)
+                    || (EF.Property<string?>(c, nameof(ContentRecord.Password)) == null && c.Excerpt != null && EF.Functions.Like(ContentSearchFunctions.Fold(c.Excerpt)!, pattern, DatabaseDialect.LikeEscape)))
+                : rows.Where(c => EF.Functions.Like(ContentSearchFunctions.Fold(c.Title)!, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (query.PublishedBefore is { } publishedBefore)
@@ -980,7 +1067,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             termIds.Add(await ResolveTermIdsAsync(filter, cancellationToken));
         }
 
-        var rows = BuildRows(query, user, termIds, applyStatuses: false);
+        var allowRawExcerptSearch = !query.SearchBody && !string.IsNullOrWhiteSpace(query.Search) && await CanSearchRawExcerptAsync(query, user, null, cancellationToken);
+        var rows = BuildRows(query, user, termIds, applyStatuses: false, allowRawExcerptSearch: allowRawExcerptSearch);
         var counts = await rows.GroupBy(static c => c.Status).Select(static g => new { Status = g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
         return counts.ToDictionary(static c => c.Status, static c => c.Count, StringComparer.Ordinal);
     }
@@ -988,8 +1076,13 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     /// <summary>真正执行查询：意图过滤 → 表达式钩子 → 占位翻译 → 计数、排序、分页。查询在 <see cref="IContentRow"/> 上组合，EF 仍按 <see cref="ContentRecord"/> 翻译与物化。</summary>
     private async Task<ContentPage> ExecuteQueryAsync(NetPressDbContext database, ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
-        if (await TryExecuteFullTextSearchAsync(database, query, visitor, termIds, cancellationToken) is { } fullTextPage)
+        var outcome = await TryExecuteFullTextSearchAsync(database, query, user, visitor, termIds, cancellationToken);
+        if (outcome.Page is { } fullTextPage)
+        {
+            if (!outcome.Cacheable)
+                throw new UncacheableFullTextResultException(fullTextPage);
             return fullTextPage;
+        }
         var window = await ReadQueryWindowAsync(database, query, user, visitor, termIds, cancellationToken);
         if (window.Rows is null)
             return new ContentPage([], window.Page, window.Size, window.Total);
@@ -1013,7 +1106,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
         var search = ParseBodySearch(query);
-        var rows = BuildRows(database, query, user, termIds, applyStatuses: true, search, visitor);
+        var allowRawExcerptSearch = !query.SearchBody && !string.IsNullOrWhiteSpace(query.Search) && await CanSearchRawExcerptAsync(query, user, visitor, cancellationToken);
+        var rows = BuildRows(database, query, user, termIds, applyStatuses: true, search, visitor, allowRawExcerptSearch);
 
         var rawTotal = await rows.CountAsync(cancellationToken);
         var offset = Math.Max(query.Offset, 0);
@@ -1037,7 +1131,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             // 只查已发布 / 定时的内容时发布时间一定有值，直接按它排，索引能用上；否则没发布的按创建时间
             var publishedOnly = visitor is null && query.Statuses.Count > 0 && query.Statuses.All(static s => s is ContentStatus.Published or ContentStatus.Scheduled);
             // 置顶排最前（首页）：先按 Sticky 排，再接原来的次序
-            if (query.Order == ContentOrder.SearchRelevance && search is not null)
+            if (query.Order == ContentOrder.SearchRelevance && search is not null && !HasDocumentSearchSanitizer)
             {
                 var rank = SearchRank(database, search, visitor);
                 var ranked = query.StickyFirst

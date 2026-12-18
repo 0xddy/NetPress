@@ -813,6 +813,70 @@ public sealed class TurboCacheScenarioTests
         Assert.Equal(StatusCodes.Status429TooManyRequests, limited.StatusCode);
         Assert.False(string.IsNullOrWhiteSpace(limited.Headers.RetryAfter.ToString()));
 
+        // 6b. ShellAuthSnapshotCache 开启时，显式锁定与解锁必须在零窗口内生效，且事务未提交/回滚不得污染缓存
+        var authClock = factory.Fixture.Clock;
+        var adminIdForLock = users.Admin.GetUserId()!.Value;
+        using (var lockCacheCounter = AuthSqlCounter.Begin())
+        {
+            Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: authHeaders, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(0, lockCacheCounter.Count);
+
+            await using (var lockScope = site.CreateScope())
+            {
+                Assert.True(await lockScope.ServiceProvider.GetRequiredService<IUserDirectory>().LockAsync(adminIdForLock, authClock.GetUtcNow().AddSeconds(30), Ct));
+            }
+
+            lockCacheCounter.Reset();
+            Assert.Equal(StatusCodes.Status401Unauthorized,
+                (await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: authHeaders, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(1, lockCacheCounter.Count);
+
+            // SaveBatchAsync 内解锁随后回滚：不得向 ShellAuthSnapshotCache 泄漏“已解锁”脏快照
+            await using (var rollbackUnlockScope = site.CreateScope())
+            {
+                var rollbackDb = rollbackUnlockScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+                var rollbackUsers = rollbackUnlockScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+                await rollbackDb.SaveBatchAsync(async ct =>
+                {
+                    Assert.True(await rollbackUsers.UnlockAsync(adminIdForLock, ct));
+                    return (false, true);
+                }, Ct);
+            }
+
+            Assert.Equal(StatusCodes.Status401Unauthorized,
+                (await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: authHeaders, cancellationToken: Ct)).StatusCode);
+
+            // 显式解锁提交后无需等待 30 秒缓存 TTL，立即恢复有效身份（用未发过注销响应的重新登录凭据）
+            var preLockLogin = await ApiClient.SendAsync(site, "POST", "/api/v1/account/login",
+                new { userName = "admin", password = TestUsers.Password }, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status401Unauthorized, preLockLogin.StatusCode);
+
+            await using (var unlockScope = site.CreateScope())
+            {
+                Assert.True(await unlockScope.ServiceProvider.GetRequiredService<IUserDirectory>().UnlockAsync(adminIdForLock, Ct));
+            }
+
+            Assert.Equal(StatusCodes.Status200OK,
+                (await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: authHeaders, cancellationToken: Ct)).StatusCode);
+
+            // 缓存命中短时锁定快照时，推进假时钟超过截止时间也无需额外写库即可自动恢复
+            await using (var shortLockScope = site.CreateScope())
+            {
+                Assert.True(await shortLockScope.ServiceProvider.GetRequiredService<IUserDirectory>().LockAsync(adminIdForLock, authClock.GetUtcNow().AddSeconds(5), Ct));
+            }
+            Assert.Equal(StatusCodes.Status401Unauthorized,
+                (await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: authHeaders, cancellationToken: Ct)).StatusCode);
+            authClock.Advance(TimeSpan.FromSeconds(6));
+            lockCacheCounter.Reset();
+            Assert.Equal(StatusCodes.Status200OK,
+                (await ApiClient.GetAsync(site, "/api/v1/admin/plugins", headers: authHeaders, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(0, lockCacheCounter.Count);
+            await using (var clearScope = site.CreateScope())
+            {
+                Assert.True(await clearScope.ServiceProvider.GetRequiredService<IUserDirectory>().UnlockAsync(adminIdForLock, Ct));
+            }
+        }
+
         // 7. 直接通过 UserManager 更换安全戳（同后台「注销其他会话」）与改密均可本节点零窗口撤权（401）
         await using (var stampScope = site.CreateScope())
         {

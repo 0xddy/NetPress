@@ -1,17 +1,21 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NetPress.Api;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
+using NetPress.Identity;
 using NetPress.Kernel.Plugins;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
@@ -179,7 +183,18 @@ public sealed class ContentApiTests
     public async Task 单独修改文章形式后旧版本读取新值并拒绝过期写入()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync(
+            [typeof(PostsPlugin), typeof(ApiPlugin)],
+            configure: null,
+            theme: null,
+            themesPath: null,
+            install: true,
+            cancellationToken: Ct,
+            hostServices: static services =>
+            {
+                services.RemoveAll<NetPressIdentityOptions>();
+                services.AddSingleton(new NetPressIdentityOptions { AllowInsecureOAuth = true });
+            });
         var users = await TestUsers.CreateAsync(site, Ct);
         var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/post", new { title = "引用", status = "published", format = "quote" }, users.Author, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
@@ -199,7 +214,18 @@ public sealed class ContentApiTests
     public async Task 内容资源的增删改查条件请求过滤与能力矩阵()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync(
+            [typeof(PostsPlugin), typeof(ApiPlugin)],
+            configure: null,
+            theme: null,
+            themesPath: null,
+            install: true,
+            cancellationToken: Ct,
+            hostServices: static services =>
+            {
+                services.RemoveAll<NetPressIdentityOptions>();
+                services.AddSingleton(new NetPressIdentityOptions { AllowInsecureOAuth = true });
+            });
         var users = await TestUsers.CreateAsync(site, Ct);
         var authorId = users.Author.GetUserId()!.Value;
 
@@ -443,7 +469,18 @@ public sealed class AuthApiTests
     public async Task cookie登录防伪令牌个人访问令牌与前台登录页()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync(
+            [typeof(PostsPlugin), typeof(ApiPlugin)],
+            configure: null,
+            theme: null,
+            themesPath: null,
+            install: true,
+            cancellationToken: Ct,
+            hostServices: static services =>
+            {
+                services.RemoveAll<NetPressIdentityOptions>();
+                services.AddSingleton(new NetPressIdentityOptions { AllowInsecureOAuth = true });
+            });
         var users = await TestUsers.CreateAsync(site, Ct);
 
         // —— 步骤：cookie 登录 ——
@@ -524,6 +561,10 @@ public sealed class AuthApiTests
         Assert.Equal(StatusCodes.Status201Created, scopedPost.StatusCode);
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/content/post/{ApiClient.Json(scopedPost).GetProperty("id").GetInt64()}", headers: scopedBearer, cancellationToken: Ct)).StatusCode);
         Assert.Equal(2, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/me/tokens", headers: bearer, cancellationToken: Ct)).GetArrayLength());
+
+        // —— 步骤：账号锁定与到期/解锁恢复对 Cookie、PAT 与 OAuth 的拦截 ——
+        await 验证账号锁定对Cookie_PAT_与OAuth的拦截Async(factory, site, users, auth, secret, bearer, Ct);
+
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/me/tokens/{tokenId}", headers: tokenHeaders, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: bearer, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: ApiClient.Headers(("Authorization", "Bearer np_00000000_" + new string('0', 32))), cancellationToken: Ct)).StatusCode);
@@ -611,6 +652,175 @@ public sealed class AuthApiTests
             Assert.Equal("198.51.100.77", probe.Last.Ip);
             Assert.Contains(warnLogger.Entries, static entry => entry.Level == Microsoft.Extensions.Logging.LogLevel.Warning && entry.EventId == 414);
         }
+    }
+
+    private static async Task 验证账号锁定对Cookie_PAT_与OAuth的拦截Async(
+        SiteFactory factory,
+        TestSite site,
+        TestUsers users,
+        string authCookie,
+        string patSecret,
+        IReadOnlyDictionary<string, string> patBearer,
+        CancellationToken cancellationToken)
+    {
+        var clock = factory.Fixture.Clock;
+        var authorId = users.Author.GetUserId()!.Value;
+        var cookieHeaders = ApiClient.Headers(("Cookie", authCookie));
+
+        // 准备一张尚未在锁定期间触发注销的独立 Cookie（验证未注销会话在到期后自然恢复）
+        var heldLogin = await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "author", password = TestUsers.Password }, cancellationToken: cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, heldLogin.StatusCode);
+        var heldCookieHeaders = ApiClient.Headers(("Cookie", ApiClient.Cookie(heldLogin, "np_auth")));
+
+        // 注册真实 OAuth 公共客户端并完成一次授权码 + PKCE 兑换，再预签一个尚未兑换的授权码
+        const string redirectUri = "http://127.0.0.1:8123/callback";
+        string clientId;
+        await using (var oauthSetupScope = site.CreateScope())
+        {
+            var oauthApps = oauthSetupScope.ServiceProvider.GetRequiredService<IOAuthApplicationService>();
+            var created = await oauthApps.CreateAsync(new OAuthApplicationDraft
+            {
+                Name = "风控测试客户端",
+                RedirectUris = [redirectUri],
+                Scopes = ["content:post:create"],
+            }, cancellationToken);
+            clientId = created.ClientId;
+        }
+
+        async Task<(string Code, string Verifier)> IssueAuthCodeAsync()
+        {
+            var verifier = "verifier-" + Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+            var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.UTF8.GetBytes(verifier)));
+            var authorizeQuery = $"/connect/authorize?response_type=code&client_id={Uri.EscapeDataString(clientId)}&redirect_uri={Uri.EscapeDataString(redirectUri)}&scope={Uri.EscapeDataString("content:post:create")}&code_challenge={Uri.EscapeDataString(challenge)}&code_challenge_method=S256";
+            var consentPage = await ApiClient.GetAsync(site, authorizeQuery, headers: cookieHeaders, cancellationToken: cancellationToken);
+            Assert.Equal(StatusCodes.Status200OK, consentPage.StatusCode);
+
+            var consentToken = System.Text.RegularExpressions.Regex.Match(consentPage.Body, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+            var consentCsrfCookie = ApiClient.Cookie(consentPage, "np_csrf");
+            var approveForm = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = consentToken,
+                ["response_type"] = "code",
+                ["client_id"] = clientId,
+                ["redirect_uri"] = redirectUri,
+                ["scope"] = "content:post:create",
+                ["code_challenge"] = challenge,
+                ["code_challenge_method"] = "S256",
+                ["decision"] = "allow",
+            };
+            var approved = await ApiClient.FormAsync(site, "/connect/authorize", approveForm, ApiClient.Headers(("Cookie", $"{authCookie}; {consentCsrfCookie}")), cancellationToken);
+            Assert.Equal(StatusCodes.Status302Found, approved.StatusCode);
+            var location = approved.Headers.Location.ToString();
+            var query = QueryHelpers.ParseQuery(new Uri(location).Query);
+            return (query["code"].ToString(), verifier);
+        }
+
+        async Task<TestResponse> ExchangeCodeAsync(string code, string verifier)
+        {
+            var body = $"grant_type=authorization_code&client_id={Uri.EscapeDataString(clientId)}&code={Uri.EscapeDataString(code)}&redirect_uri={Uri.EscapeDataString(redirectUri)}&code_verifier={Uri.EscapeDataString(verifier)}";
+            return await site.SendAsync(new TestRequest("/connect/token")
+            {
+                Method = "POST",
+                Body = body,
+                ContentType = "application/x-www-form-urlencoded",
+            }, cancellationToken);
+        }
+
+        var (firstCode, firstVerifier) = await IssueAuthCodeAsync();
+        var tokenResponse = await ExchangeCodeAsync(firstCode, firstVerifier);
+        Assert.Equal(StatusCodes.Status200OK, tokenResponse.StatusCode);
+        var oauthAccessToken = ApiClient.Json(tokenResponse).GetProperty("access_token").GetString()!;
+        var oauthBearer = ApiClient.Headers(("Authorization", "Bearer " + oauthAccessToken));
+        Assert.Equal("author", ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/me", headers: oauthBearer, cancellationToken: cancellationToken)).GetProperty("userName").GetString());
+
+        var (pendingCode, pendingVerifier) = await IssueAuthCodeAsync();
+
+        // 记录锁定前最后登录时间，确保锁定期间拒绝登录不会改写登录记录或触发 SignedIn
+        DateTimeOffset? lastLoginBeforeLock;
+        SignedInProbe probe;
+        await using (var preLockScope = site.CreateScope())
+        {
+            lastLoginBeforeLock = (await preLockScope.ServiceProvider.GetRequiredService<IUserDirectory>().GetAsync(authorId, cancellationToken))!.LastLoginAt;
+            probe = preLockScope.ServiceProvider.GetRequiredService<SignedInProbe>();
+            probe.Last = null;
+
+            Assert.True(await preLockScope.ServiceProvider.GetRequiredService<IUserDirectory>().LockAsync(authorId, clock.GetUtcNow().AddSeconds(30), cancellationToken));
+        }
+
+        // 1. Cookie：已有会话被拒并清除 Cookie；REST/表单登录拒绝；SignInAsync 直接签发入口也拒绝
+        var rejectedCookie = await ApiClient.GetAsync(site, "/api/v1/me", headers: cookieHeaders, cancellationToken: cancellationToken);
+        Assert.Equal(StatusCodes.Status401Unauthorized, rejectedCookie.StatusCode);
+        Assert.Contains("np_auth=;", string.Join("; ", rejectedCookie.Headers.SetCookie.ToArray()), StringComparison.Ordinal);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "author", password = TestUsers.Password }, cancellationToken: cancellationToken)).StatusCode);
+
+        var loginPage = await ApiClient.GetAsync(site, "/account/login", cancellationToken: cancellationToken);
+        var loginCsrf = System.Text.RegularExpressions.Regex.Match(loginPage.Body, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+        var loginCsrfCookie = ApiClient.Cookie(loginPage, "np_csrf");
+        var formDenied = await ApiClient.FormAsync(site, "/account/login", new Dictionary<string, string>
+        {
+            ["userName"] = "author",
+            ["password"] = TestUsers.Password,
+            ["__RequestVerificationToken"] = loginCsrf,
+        }, ApiClient.Headers(("Cookie", loginCsrfCookie)), cancellationToken);
+        Assert.Equal(StatusCodes.Status200OK, formDenied.StatusCode);
+        Assert.Contains("登录名或密码不对", formDenied.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("np_auth=", string.Join("; ", formDenied.Headers.SetCookie.ToArray()), StringComparison.Ordinal);
+
+        await using (var signInCheckScope = site.CreateScope())
+        {
+            var signInService = signInCheckScope.ServiceProvider.GetRequiredService<IUserSignInService>();
+            var lockedUser = (await signInCheckScope.ServiceProvider.GetRequiredService<IUserDirectory>().GetAsync(authorId, cancellationToken))!;
+            var http = new DefaultHttpContext { RequestServices = signInCheckScope.ServiceProvider };
+            await Assert.ThrowsAsync<UserException>(() => signInService.SignInAsync(http, lockedUser, persistent: false, SignInMethods.Cookie, cancellationToken));
+            Assert.Equal(lastLoginBeforeLock, (await signInCheckScope.ServiceProvider.GetRequiredService<IUserDirectory>().GetAsync(authorId, cancellationToken))!.LastLoginAt);
+        }
+        Assert.Null(probe.Last);
+
+        // 2. PAT：拒绝访问但不吊销历史记录，不刷新 LastUsedAt
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: patBearer, cancellationToken: cancellationToken)).StatusCode);
+        await using (var patCheckScope = site.CreateScope())
+        {
+            var tokens = patCheckScope.ServiceProvider.GetRequiredService<IAccessTokenService>();
+            var db = patCheckScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            Assert.Null(await tokens.AuthenticateAsync(patSecret, cancellationToken));
+            var patRows = await db.AccessTokens.AsNoTracking().Where(t => t.UserId == authorId).ToListAsync(cancellationToken);
+            Assert.All(patRows, static row => Assert.Null(row.RevokedAt));
+        }
+
+        // 3. OAuth：访问令牌 401，未兑换授权码兑换返回 invalid_grant，新授权请求无法获批
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: oauthBearer, cancellationToken: cancellationToken)).StatusCode);
+        var lockedExchange = await ExchangeCodeAsync(pendingCode, pendingVerifier);
+        Assert.Equal(StatusCodes.Status400BadRequest, lockedExchange.StatusCode);
+        Assert.Equal("invalid_grant", ApiClient.Json(lockedExchange).GetProperty("error").GetString());
+
+        var newChallenge = WebEncoders.Base64UrlEncode(SHA256.HashData("verifier-locked"u8));
+        var lockedAuthorize = await ApiClient.GetAsync(site, $"/connect/authorize?response_type=code&client_id={Uri.EscapeDataString(clientId)}&redirect_uri={Uri.EscapeDataString(redirectUri)}&scope={Uri.EscapeDataString("content:post:create")}&code_challenge={Uri.EscapeDataString(newChallenge)}&code_challenge_method=S256", headers: cookieHeaders, cancellationToken: cancellationToken);
+        Assert.Equal(StatusCodes.Status302Found, lockedAuthorize.StatusCode);
+        Assert.Contains("/account/login", lockedAuthorize.Headers.Location.ToString(), StringComparison.Ordinal);
+
+        // 4. 推进 FakeTimeProvider 超过 30 秒锁定窗口：未触发注销的票据/PAT/OAuth 令牌均在各自有效期内自动恢复
+        clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, "/api/v1/me", headers: heldCookieHeaders, cancellationToken: cancellationToken)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, "/api/v1/me", headers: patBearer, cancellationToken: cancellationToken)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, "/api/v1/me", headers: oauthBearer, cancellationToken: cancellationToken)).StatusCode);
+
+        // 5. 显式 UnlockAsync 立即恢复（无需等待超时）
+        await using (var unlockScope = site.CreateScope())
+        {
+            var directory = unlockScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            Assert.True(await directory.LockAsync(authorId, clock.GetUtcNow().AddMinutes(10), cancellationToken));
+        }
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: patBearer, cancellationToken: cancellationToken)).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: oauthBearer, cancellationToken: cancellationToken)).StatusCode);
+        await using (var unlockScope = site.CreateScope())
+        {
+            var directory = unlockScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            Assert.True(await directory.UnlockAsync(authorId, cancellationToken));
+        }
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, "/api/v1/me", headers: patBearer, cancellationToken: cancellationToken)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, "/api/v1/me", headers: oauthBearer, cancellationToken: cancellationToken)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "author", password = TestUsers.Password }, cancellationToken: cancellationToken)).StatusCode);
     }
 
     private sealed class ThrowingScopeFactory : IServiceScopeFactory
@@ -721,7 +931,18 @@ public sealed class ResourceApiTests
     public async Task 术语媒体菜单设置区块搜索管理端点与OpenAPI文档()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync(
+            [typeof(PostsPlugin), typeof(ApiPlugin)],
+            configure: null,
+            theme: null,
+            themesPath: null,
+            install: true,
+            cancellationToken: Ct,
+            hostServices: static services =>
+            {
+                services.RemoveAll<NetPressIdentityOptions>();
+                services.AddSingleton(new NetPressIdentityOptions { AllowInsecureOAuth = true });
+            });
         var users = await TestUsers.CreateAsync(site, Ct);
 
         // —— 步骤：术语 ——
@@ -1378,7 +1599,18 @@ public sealed class ThemePreviewApiTests
     public async Task 主题预览的开始与结束管理接口不走预览()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync(
+            [typeof(PostsPlugin), typeof(ApiPlugin)],
+            configure: null,
+            theme: null,
+            themesPath: null,
+            install: true,
+            cancellationToken: Ct,
+            hostServices: static services =>
+            {
+                services.RemoveAll<NetPressIdentityOptions>();
+                services.AddSingleton(new NetPressIdentityOptions { AllowInsecureOAuth = true });
+            });
         var users = await TestUsers.CreateAsync(site, Ct);
 
         // —— 步骤：开始预览 ——

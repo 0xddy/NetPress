@@ -46,6 +46,9 @@ public sealed record User
     /// <summary>是否被锁定（Identity 锁定或管理员禁用）。</summary>
     public bool IsLockedOut { get; init; }
 
+    /// <summary>当前生效的锁定截止时间（UTC）；未锁定或已过期为 <see langword="null"/>。</summary>
+    public DateTimeOffset? LockoutEnd { get; init; }
+
     /// <summary>创建时间。</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
@@ -76,7 +79,7 @@ public sealed record User
         other is not null
         && Id == other.Id && UserName == other.UserName && Email == other.Email && DisplayName == other.DisplayName && Slug == other.Slug
         && Bio == other.Bio && Website == other.Website && AvatarMediaId == other.AvatarMediaId && ContentFields.Equal(Fields, other.Fields) && Roles.SequenceEqual(other.Roles)
-        && IsLockedOut == other.IsLockedOut && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt
+        && IsLockedOut == other.IsLockedOut && LockoutEnd == other.LockoutEnd && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt
         && LastLoginAt == other.LastLoginAt && string.Equals(LastLoginIp, other.LastLoginIp, StringComparison.Ordinal)
         && Version == other.Version;
 
@@ -330,6 +333,12 @@ public sealed record UserSignedIn(long UserId, string UserName, string Method, s
 /// <param name="ByReset">是不是走「找回密码」的令牌改的。</param>
 public sealed record UserPasswordChanged(User User, bool ByReset);
 
+/// <summary>用户锁定状态变更后（<see cref="IUserDirectory.LockAsync"/> 或 <see cref="IUserDirectory.UnlockAsync"/>）。</summary>
+/// <param name="User">变更后的用户快照。</param>
+/// <param name="PreviousLockoutEnd">变更前仍有效的锁定截止时间（UTC）；原先未锁定或已过期为 <see langword="null"/>。</param>
+/// <param name="LockoutEnd">变更后当前生效的锁定截止时间（UTC，与 <see cref="NetPress.Users.User.LockoutEnd"/> 一致）；已解锁为 <see langword="null"/>。</param>
+public sealed record UserLockoutChanged(User User, DateTimeOffset? PreviousLockoutEnd, DateTimeOffset? LockoutEnd);
+
 /// <summary>用户钩子。</summary>
 public static class UserHooks
 {
@@ -350,6 +359,9 @@ public static class UserHooks
 
     /// <summary>密码改过之后（自己改、管理员重置、找回密码都算）。相当于 WordPress 的 <c>after_password_reset</c>。</summary>
     public static readonly ActionHook<UserPasswordChanged> PasswordChanged = new("user.password-changed");
+
+    /// <summary>锁定状态变更后（<see cref="IUserDirectory.LockAsync"/> 或 <see cref="IUserDirectory.UnlockAsync"/>）。</summary>
+    public static readonly ActionHook<UserLockoutChanged> LockoutChanged = new("user.lockout-changed");
 
     /// <summary>给后台用户列表声明插件计算列（在用户分页查询前调用）。相当于 WordPress 的 <c>manage_users_columns</c>。</summary>
     public static readonly AsyncFilterHook<IReadOnlyList<UserAdminColumnSet>, UserAdminListContext> AdminColumns = new("user.admin-columns");
@@ -481,6 +493,20 @@ public interface IUserDirectory
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>是否存在并已删除。</returns>
     Task<bool> DeleteAsync(long id, long? reassignTo = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 锁定用户至指定 UTC 时间，立即使其登录、Cookie 会话、OAuth 与个人访问令牌全部失效；到期后自动恢复。
+    /// <paramref name="until"/> 为 <see langword="null"/> 表示永久锁定（内部使用跨库安全的远期 UTC 哨兵时间）；
+    /// 非空时转换为 UTC，带亚秒时按整秒向上对齐，超过安全上界时钳制至该上界；与当前有效锁定状态完全一致时幂等成功且不重复触发钩子。
+    /// </summary>
+    /// <param name="id">用户 ID。</param>
+    /// <param name="until">锁定截止时间（必须晚于当前时间）；<see langword="null"/> 表示永久锁定。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>用户存在并已锁定为 <see langword="true"/>；用户不存在为 <see langword="false"/>。</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="until"/> 不晚于当前时间，或无法产生有效未来锁定时抛出。</exception>
+    /// <exception cref="UserConflictException">并发修改冲突时抛出。</exception>
+    /// <exception cref="UserException">底层账户持久化失败时抛出。</exception>
+    Task<bool> LockAsync(long id, DateTimeOffset? until = null, CancellationToken cancellationToken = default);
 
     /// <summary>解锁：清掉锁定时间与登录失败计数（<see cref="User.IsLockedOut"/> 变回 <see langword="false"/>）。已经没锁定的也算成功。</summary>
     /// <param name="id">用户 ID。</param>

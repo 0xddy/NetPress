@@ -30,7 +30,7 @@ internal sealed class OAuthIdentityValidator(NetPressDbContext db, TimeProvider 
             }
 
             var snapshot = await authContext.GetAsync(id, context.CancellationToken);
-            if (!snapshot.Exists || snapshot.LockoutEnd > time.GetUtcNow()
+            if (!snapshot.Exists || UserLockout.IsActive(snapshot.LockoutEnd, time.GetUtcNow())
                 || principal.GetClaim(OAuthIdentity.StampClaim) is not { } stamp || stamp != snapshot.SecurityStamp)
             {
                 context.Reject(Errors.InvalidToken, "账户状态已变化，请重新授权");
@@ -69,7 +69,7 @@ internal static class OAuthIdentity
         }
 
         var account = await db.Users.AsNoTracking().SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
-        return account is not null && !(account.LockoutEnd > time.GetUtcNow())
+        return account is not null && !UserLockout.IsActive(account.LockoutEnd, time.GetUtcNow())
             && principal.GetClaim(StampClaim) is { } stamp && stamp == account.SecurityStamp
             ? account
             : null;

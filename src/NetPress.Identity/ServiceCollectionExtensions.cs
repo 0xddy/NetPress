@@ -80,6 +80,7 @@ public static class ServiceCollectionExtensions
                 })
                 .AddRoles<RoleRecord>()
                 .AddEntityFrameworkStores<NetPressDbContext>()
+                .AddUserManager<NetPressUserManager>()
                 .AddDefaultTokenProviders();   // 找回密码的令牌（数据保护签名，默认一天有效）
             shell.AddScoped<IUserStore<UserRecord>, AuthInvalidatingUserStore>();
 
@@ -160,7 +161,12 @@ public static class ServiceCollectionExtensions
             });
             shell.AddScoped<IAccessTokenService, AccessTokenService>();
 
-            shell.AddScoped<ICurrentUser, CurrentUser>();
+            shell.AddScoped<ICurrentUser>(static sp => new CurrentUser(
+                sp.GetRequiredService<IHttpContextAccessor>(),
+                sp.GetRequiredService<IUserDirectory>())
+            {
+                AuthContext = sp.GetRequiredService<RequestAuthContext>(),
+            });
             shell.AddScoped<ICapabilityChecker>(static sp => new CapabilityChecker(
                 sp.GetRequiredService<NetPressDbContext>(),
                 sp.GetRequiredService<ICapabilityRegistry>(),

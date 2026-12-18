@@ -39,7 +39,8 @@ public sealed partial class ContentStore
             return new ContentAncestorPath([], complete);
         var ids = chain.ToArray();
         // 强制路径成员约束放在查询钩子之后，钩子替换查询不能混入不在路径上的文章。
-        var values = await BuildRows(database, query, user, termIds, applyStatuses: true, ParseBodySearch(query), visitor).Where(value => ids.Contains(value.Id))
+        var allowRawExcerptSearch = !query.SearchBody && !string.IsNullOrWhiteSpace(query.Search) && await CanSearchRawExcerptAsync(query, user, visitor, cancellationToken);
+        var values = await BuildRows(database, query, user, termIds, applyStatuses: true, ParseBodySearch(query), visitor, allowRawExcerptSearch).Where(value => ids.Contains(value.Id))
             .Select(value => new ContentOutline(value.Id, value.ParentId, value.Type, value.Slug, value.Title)).ToListAsync(cancellationToken);
         var allowed = values.DistinctBy(static value => value.Id).ToDictionary(static value => value.Id);
         complete &= chain.All(id => allowed.TryGetValue(id, out var value) && byId[id].ParentId == value.ParentId);

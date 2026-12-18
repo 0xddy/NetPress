@@ -1,15 +1,62 @@
+using System.Globalization;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using NetPress.Data;
+using NetPress.Data.Entities;
 using NetPress.Hooks;
+using NetPress.Identity;
 using NetPress.Modules.Posts;
+using NetPress.Testing;
 using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
+
+/// <summary>记录锁定状态变更钩子的完整载荷。</summary>
+public sealed class LockoutChangeLog
+{
+    private readonly List<UserLockoutChanged> _events = [];
+    private readonly Lock _lock = new();
+
+    public IReadOnlyList<UserLockoutChanged> Events
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _events];
+            }
+        }
+    }
+
+    public void Add(UserLockoutChanged entry)
+    {
+        lock (_lock)
+        {
+            _events.Add(entry);
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_lock)
+        {
+            _events.Clear();
+        }
+    }
+}
 
 /// <summary>活动类型（投稿者也能发布）、产品类型（共用文章的能力组）、一个插件能力（启用时授予编辑）、授权钩子、用户钩子记录。</summary>
 public sealed class EventsCapabilityPlugin : Plugin
 {
     public const string ExportCapability = "events:export";
+
+    public override void ConfigureServices(IServiceCollection services, PluginContext context)
+    {
+        services.AddSingleton<LockoutChangeLog>();
+    }
 
     public override void Configure(IShellBuilder shell)
     {
@@ -19,6 +66,11 @@ public sealed class EventsCapabilityPlugin : Plugin
         shell.Hooks.On(UserHooks.Saved, static (e, ctx) => Record(ctx, $"user-saved:{e.User.UserName}:{(e.IsNew ? "new" : "update")}"), id: "user-saved");
         shell.Hooks.On(UserHooks.RolesChanged, static (e, ctx) => Record(ctx, $"roles:{e.User.UserName}:{string.Join("+", e.User.Roles)}"), id: "roles");
         shell.Hooks.On(UserHooks.Deleted, static (e, ctx) => Record(ctx, $"user-deleted:{e.User.UserName}:{e.ReassignedTo}"), id: "user-deleted");
+        shell.Hooks.On(UserHooks.LockoutChanged, static (e, ctx) =>
+        {
+            ctx.Services.GetRequiredService<LockoutChangeLog>().Add(e);
+            return Record(ctx, $"lockout:{e.User.UserName}:{e.PreviousLockoutEnd?.ToString("O", CultureInfo.InvariantCulture) ?? "-"}->{e.LockoutEnd?.ToString("O", CultureInfo.InvariantCulture) ?? "-"}");
+        }, id: "lockout-changed");
         shell.Hooks.Filter(AuthHooks.UserCapabilities, static (capabilities, principal) =>
         {
             if (principal.Identity?.Name == "lucky")
@@ -438,6 +490,292 @@ public sealed class IdentityTests
         Assert.True(current.Principal.IsSystem());
         Assert.Null(current.Id);
         Assert.Null(await current.GetUserAsync(Ct));
+
+        // —— 步骤：账号锁定、到期恢复、自动失败锁定、历史账号兼容、事务与并发 ——
+        await 验证用户锁定完整生命周期Async(factory, site, Ct);
+    }
+
+    private static async Task 验证用户锁定完整生命周期Async(SiteFactory factory, TestSite site, CancellationToken cancellationToken)
+    {
+        var clock = factory.Fixture.Clock;
+        var lockoutLog = site.Shell.Services.GetRequiredService<LockoutChangeLog>();
+        lockoutLog.Clear();
+        factory.Recorder.Clear();
+
+        User target;
+        await using (var seedScope = site.CreateScope())
+        {
+            var seedUsers = seedScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var saved = await seedUsers.SaveAsync(new UserDraft
+            {
+                UserName = "LockProbe",
+                Email = "lockprobe@example.com",
+                DisplayName = "锁定探针",
+                Roles = [CoreRoles.Subscriber],
+            }, "new-secret-9", cancellationToken);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            target = saved.User!;
+        }
+
+        Assert.False(target.IsLockedOut);
+        Assert.Null(target.LockoutEnd);
+        lockoutLog.Clear();
+        factory.Recorder.Clear();
+
+        await using (var scope = site.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+
+            // A. 边界校验（参数校验优先于用户存在性）
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => users.LockAsync(9999, clock.GetUtcNow(), cancellationToken));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => users.LockAsync(target.Id, clock.GetUtcNow(), cancellationToken));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => users.LockAsync(target.Id, clock.GetUtcNow().AddTicks(-1), cancellationToken));
+            Assert.False(await users.LockAsync(9999, clock.GetUtcNow().AddMinutes(5), cancellationToken));
+            Assert.False(await users.UnlockAsync(9999, cancellationToken));
+            using var cancelled = new CancellationTokenSource();
+            await cancelled.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => users.LockAsync(target.Id, null, cancelled.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => users.UnlockAsync(target.Id, cancelled.Token));
+            Assert.Empty(lockoutLog.Events);
+
+            // B. 限时锁定（含非零偏移与亚秒向上整秒对齐）
+            var stampBefore = await db.Users.AsNoTracking().Where(u => u.Id == target.Id).Select(static u => u.SecurityStamp).SingleAsync(cancellationToken);
+            var rawUntil = clock.GetUtcNow().AddMinutes(10).AddMilliseconds(250).ToOffset(TimeSpan.FromHours(8));
+            var expectedUntil = clock.GetUtcNow().AddMinutes(10).AddSeconds(1);
+            Assert.True(await users.LockAsync(target.Id, rawUntil, cancellationToken));
+
+            var locked = (await users.GetAsync(target.Id, cancellationToken))!;
+            Assert.True(locked.IsLockedOut);
+            Assert.Equal(expectedUntil, locked.LockoutEnd);
+            Assert.Equal(TimeSpan.Zero, locked.LockoutEnd!.Value.Offset);
+            Assert.Equal(target.Version, locked.Version);
+            Assert.Equal(target.UpdatedAt, locked.UpdatedAt);
+            Assert.Equal(locked, await users.FindByNameAsync("lockprobe", cancellationToken));
+            Assert.Equal(locked, await users.FindByEmailAsync("lockprobe@example.com", cancellationToken));
+            Assert.Equal(locked, (await users.ForIdsAsync([target.Id], cancellationToken))[target.Id]);
+            Assert.Equal(locked, Assert.Single((await users.QueryAsync(new UserQuery { Ids = [target.Id] }, cancellationToken)).Items));
+
+            var dbAccount = await db.Users.AsNoTracking().SingleAsync(u => u.Id == target.Id, cancellationToken);
+            Assert.True(dbAccount.LockoutEnabled);
+            Assert.Equal(expectedUntil, dbAccount.LockoutEnd);
+            Assert.Equal(stampBefore, dbAccount.SecurityStamp);
+            Assert.Equal(0, dbAccount.AccessFailedCount);
+
+            // 锁定期间密码核验走用户名与邮箱均返回 null 且不累计失败次数
+            Assert.Null(await users.CheckPasswordAsync("LockProbe", "new-secret-9", cancellationToken));
+            Assert.Null(await users.CheckPasswordAsync("lockprobe@example.com", "new-secret-9", cancellationToken));
+            Assert.Equal(0, await db.Users.AsNoTracking().Where(u => u.Id == target.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+
+            var firstEvt = Assert.Single(lockoutLog.Events);
+            Assert.Null(firstEvt.PreviousLockoutEnd);
+            Assert.Equal(expectedUntil, firstEvt.LockoutEnd);
+            Assert.Equal(locked, firstEvt.User);
+
+            // C. 幂等、延长与缩短锁定及 User.Equals
+            var concurrencyBefore = dbAccount.ConcurrencyStamp;
+            Assert.True(await users.LockAsync(target.Id, expectedUntil.AddMilliseconds(-200), cancellationToken));
+            Assert.Single(lockoutLog.Events);
+            Assert.Equal(concurrencyBefore, await db.Users.AsNoTracking().Where(u => u.Id == target.Id).Select(static u => u.ConcurrencyStamp).SingleAsync(cancellationToken));
+
+            var shortenedUntil = clock.GetUtcNow().AddMinutes(5);
+            Assert.True(await users.LockAsync(target.Id, shortenedUntil, cancellationToken));
+            var lockedShort = (await users.GetAsync(target.Id, cancellationToken))!;
+            Assert.NotEqual(locked, lockedShort);
+            Assert.Equal(2, lockoutLog.Events.Count);
+            Assert.Equal(expectedUntil, lockoutLog.Events[1].PreviousLockoutEnd);
+            Assert.Equal(shortenedUntil, lockoutLog.Events[1].LockoutEnd);
+
+            Assert.True(await users.LockAsync(target.Id, expectedUntil, cancellationToken));
+            Assert.Equal(3, lockoutLog.Events.Count);
+            Assert.Equal(shortenedUntil, lockoutLog.Events[2].PreviousLockoutEnd);
+            Assert.Equal(expectedUntil, lockoutLog.Events[2].LockoutEnd);
+
+            // D. FakeTimeProvider 精准到期自动恢复 + 过期残留解锁清理
+            clock.Advance(expectedUntil - clock.GetUtcNow() - TimeSpan.FromTicks(1));
+            Assert.True((await users.GetAsync(target.Id, cancellationToken))!.IsLockedOut);
+            Assert.Null(await users.CheckPasswordAsync("LockProbe", "new-secret-9", cancellationToken));
+
+            clock.Advance(TimeSpan.FromTicks(1));
+            var expiredUser = (await users.GetAsync(target.Id, cancellationToken))!;
+            Assert.False(expiredUser.IsLockedOut);
+            Assert.Null(expiredUser.LockoutEnd);
+            Assert.NotNull(await users.CheckPasswordAsync("LockProbe", "new-secret-9", cancellationToken));
+            Assert.Equal(3, lockoutLog.Events.Count);
+
+            // 数据库仍残留过期时间戳时，显式 UnlockAsync 必须清空列并同步通知插件
+            Assert.NotNull(await db.Users.AsNoTracking().Where(u => u.Id == target.Id).Select(static u => u.LockoutEnd).SingleAsync(cancellationToken));
+            Assert.True(await users.UnlockAsync(target.Id, cancellationToken));
+            Assert.Null(await db.Users.AsNoTracking().Where(u => u.Id == target.Id).Select(static u => u.LockoutEnd).SingleAsync(cancellationToken));
+            Assert.Equal(4, lockoutLog.Events.Count);
+            Assert.Null(lockoutLog.Events[3].PreviousLockoutEnd);
+            Assert.Null(lockoutLog.Events[3].LockoutEnd);
+            Assert.False(lockoutLog.Events[3].User.IsLockedOut);
+
+            // 已彻底解锁的账号再次解锁保持幂等，不重复触发钩子
+            Assert.True(await users.UnlockAsync(target.Id, cancellationToken));
+            Assert.Equal(4, lockoutLog.Events.Count);
+
+            // E. 连续 10 次密码错误触发自动锁定（遵循 FakeTimeProvider，不触发人工锁定管理钩子）
+            for (var attempt = 1; attempt <= 9; attempt++)
+            {
+                Assert.Null(await users.CheckPasswordAsync("LockProbe", "wrong-attempt", cancellationToken));
+                Assert.False((await users.GetAsync(target.Id, cancellationToken))!.IsLockedOut);
+            }
+
+            var autoLockExpected = clock.GetUtcNow().AddMinutes(15);
+            Assert.Null(await users.CheckPasswordAsync("LockProbe", "wrong-attempt", cancellationToken));
+            var autoLocked = (await users.GetAsync(target.Id, cancellationToken))!;
+            Assert.True(autoLocked.IsLockedOut);
+            Assert.Equal(autoLockExpected, autoLocked.LockoutEnd);
+            Assert.Equal(0, await db.Users.AsNoTracking().Where(u => u.Id == target.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+            Assert.Equal(4, lockoutLog.Events.Count);
+
+            clock.Advance(autoLockExpected - clock.GetUtcNow() - TimeSpan.FromTicks(1));
+            Assert.Null(await users.CheckPasswordAsync("LockProbe", "new-secret-9", cancellationToken));
+            clock.Advance(TimeSpan.FromTicks(1));
+            Assert.NotNull(await users.CheckPasswordAsync("LockProbe", "new-secret-9", cancellationToken));
+            Assert.True(await users.UnlockAsync(target.Id, cancellationToken));
+            Assert.Equal(5, lockoutLog.Events.Count);
+        }
+
+        // F. 历史 LockoutEnabled == false 账号行为矩阵
+        await using (var legacyScope = site.CreateScope())
+        {
+            var users = legacyScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var db = legacyScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+
+            // F1: 未锁定但有失败计数 -> UnlockAsync 不因 LockoutEnabled=false 报错
+            await db.Users.Where(u => u.Id == target.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(static u => u.LockoutEnabled, false).SetProperty(static u => u.AccessFailedCount, 3).SetProperty(static u => u.LockoutEnd, (DateTimeOffset?)null), cancellationToken);
+            Assert.True(await users.UnlockAsync(target.Id, cancellationToken));
+            Assert.Equal(0, await db.Users.AsNoTracking().Where(u => u.Id == target.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+            Assert.Equal(5, lockoutLog.Events.Count);
+
+            // F2: LockoutEnabled=false 且数据库已有未来 LockoutEnd -> 登录仍被拒绝，UnlockAsync 也能清理
+            await db.Users.Where(u => u.Id == target.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(static u => u.LockoutEnabled, false).SetProperty(static u => u.AccessFailedCount, 2).SetProperty(static u => u.LockoutEnd, clock.GetUtcNow().AddMinutes(5)), cancellationToken);
+            Assert.Null(await users.CheckPasswordAsync("LockProbe", "new-secret-9", cancellationToken));
+            Assert.True(await users.UnlockAsync(target.Id, cancellationToken));
+            Assert.Equal(6, lockoutLog.Events.Count);
+
+            // F3: LockoutEnabled=false 时不会因连续错误密码自动锁定；随后显式 LockAsync 会开启 LockoutEnabled=true 并生效
+            await db.Users.Where(u => u.Id == target.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(static u => u.LockoutEnabled, false).SetProperty(static u => u.AccessFailedCount, 0).SetProperty(static u => u.LockoutEnd, (DateTimeOffset?)null), cancellationToken);
+            for (var attempt = 1; attempt <= 11; attempt++)
+            {
+                Assert.Null(await users.CheckPasswordAsync("LockProbe", "wrong-attempt", cancellationToken));
+            }
+            Assert.False((await users.GetAsync(target.Id, cancellationToken))!.IsLockedOut);
+            Assert.True(await users.LockAsync(target.Id, clock.GetUtcNow().AddMinutes(5), cancellationToken));
+            var enabledRow = await db.Users.AsNoTracking().SingleAsync(u => u.Id == target.Id, cancellationToken);
+            Assert.True(enabledRow.LockoutEnabled);
+            Assert.NotNull(enabledRow.LockoutEnd);
+            Assert.Equal(7, lockoutLog.Events.Count);
+            Assert.True(await users.UnlockAsync(target.Id, cancellationToken));
+            Assert.Equal(8, lockoutLog.Events.Count);
+        }
+
+        // G. SaveBatchAsync 提交/回滚、未托管事务拒绝与并发冲突异常映射
+        await using (var txScope = site.CreateScope())
+        {
+            var users = txScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var db = txScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+
+            // G1: SaveBatchAsync 回滚 -> 数据库与钩子均无变化
+            await db.SaveBatchAsync(async ct =>
+            {
+                Assert.True(await users.LockAsync(target.Id, clock.GetUtcNow().AddMinutes(10), ct));
+                Assert.Equal(8, lockoutLog.Events.Count);
+                return (false, true);
+            }, cancellationToken);
+            Assert.Equal(8, lockoutLog.Events.Count);
+            Assert.False((await users.GetAsync(target.Id, cancellationToken))!.IsLockedOut);
+
+            // G2: SaveBatchAsync 提交 -> 提交前无事件，提交后恰好 1 次
+            await db.SaveBatchAsync(async ct =>
+            {
+                Assert.True(await users.LockAsync(target.Id, clock.GetUtcNow().AddMinutes(10), ct));
+                Assert.Equal(8, lockoutLog.Events.Count);
+                return (true, true);
+            }, cancellationToken);
+            Assert.Equal(9, lockoutLog.Events.Count);
+            Assert.True((await users.GetAsync(target.Id, cancellationToken))!.IsLockedOut);
+            Assert.True(await users.UnlockAsync(target.Id, cancellationToken));
+            Assert.Equal(10, lockoutLog.Events.Count);
+
+            // G3: 裸外部 BeginTransactionAsync 明确拒绝
+            await using (var rawTx = await db.Database.BeginTransactionAsync(cancellationToken))
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => users.LockAsync(target.Id, null, cancellationToken));
+                await rawTx.RollbackAsync(cancellationToken);
+            }
+
+            // G4: Store 并发冲突与一般错误映射
+            var roles = txScope.ServiceProvider.GetRequiredService<IRoleDirectory>();
+            var slugs = txScope.ServiceProvider.GetRequiredService<ISlugGenerator>();
+            var hooks = txScope.ServiceProvider.GetRequiredService<IHooks>();
+            var conflictDirectory = new UserDirectory(
+                db,
+                new StubLockoutResultUserManager(new StubLockoutResultStore(new IdentityErrorDescriber().ConcurrencyFailure()), txScope.ServiceProvider),
+                roles,
+                slugs,
+                hooks,
+                clock,
+                NullLogger<UserDirectory>.Instance);
+            await Assert.ThrowsAsync<UserConflictException>(() => conflictDirectory.LockAsync(target.Id, null, cancellationToken));
+
+            var errorDirectory = new UserDirectory(
+                db,
+                new StubLockoutResultUserManager(new StubLockoutResultStore(new IdentityError { Code = "LockError", Description = "simulated store error" }), txScope.ServiceProvider),
+                roles,
+                slugs,
+                hooks,
+                clock,
+                NullLogger<UserDirectory>.Instance);
+            await Assert.ThrowsAsync<UserException>(() => errorDirectory.LockAsync(target.Id, null, cancellationToken));
+            Assert.Equal(10, lockoutLog.Events.Count);
+            Assert.False((await users.GetAsync(target.Id, cancellationToken))!.IsLockedOut);
+        }
+
+        lockoutLog.Clear();
+        factory.Recorder.Clear();
+    }
+
+    private sealed class StubLockoutResultStore(IdentityError error) : IUserStore<UserRecord>, IUserLockoutStore<UserRecord>
+    {
+        public Task<string> GetUserIdAsync(UserRecord user, CancellationToken cancellationToken) => Task.FromResult(user.Id.ToString(CultureInfo.InvariantCulture));
+        public Task<string?> GetUserNameAsync(UserRecord user, CancellationToken cancellationToken) => Task.FromResult(user.UserName);
+        public Task SetUserNameAsync(UserRecord user, string? userName, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<string?> GetNormalizedUserNameAsync(UserRecord user, CancellationToken cancellationToken) => Task.FromResult(user.NormalizedUserName);
+        public Task SetNormalizedUserNameAsync(UserRecord user, string? normalizedName, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<IdentityResult> CreateAsync(UserRecord user, CancellationToken cancellationToken) => Task.FromResult(IdentityResult.Success);
+        public Task<IdentityResult> UpdateAsync(UserRecord user, CancellationToken cancellationToken) => Task.FromResult(IdentityResult.Failed(error));
+        public Task<IdentityResult> DeleteAsync(UserRecord user, CancellationToken cancellationToken) => Task.FromResult(IdentityResult.Success);
+        public Task<UserRecord?> FindByIdAsync(string userId, CancellationToken cancellationToken) => Task.FromResult<UserRecord?>(null);
+        public Task<UserRecord?> FindByNameAsync(string normalizedUserName, CancellationToken cancellationToken) => Task.FromResult<UserRecord?>(null);
+        public Task<DateTimeOffset?> GetLockoutEndDateAsync(UserRecord user, CancellationToken cancellationToken) => Task.FromResult(user.LockoutEnd);
+        public Task SetLockoutEndDateAsync(UserRecord user, DateTimeOffset? lockoutEnd, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<int> GetAccessFailedCountAsync(UserRecord user, CancellationToken cancellationToken) => Task.FromResult(user.AccessFailedCount);
+        public Task<int> IncrementAccessFailedCountAsync(UserRecord user, CancellationToken cancellationToken) => Task.FromResult(user.AccessFailedCount);
+        public Task ResetAccessFailedCountAsync(UserRecord user, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<bool> GetLockoutEnabledAsync(UserRecord user, CancellationToken cancellationToken) => Task.FromResult(user.LockoutEnabled);
+        public Task SetLockoutEnabledAsync(UserRecord user, bool enabled, CancellationToken cancellationToken) => Task.CompletedTask;
+        public void Dispose() { }
+    }
+
+    private sealed class StubLockoutResultUserManager(IUserStore<UserRecord> store, IServiceProvider services)
+        : UserManager<UserRecord>(
+            store,
+            Microsoft.Extensions.Options.Options.Create(new IdentityOptions()),
+            new PasswordHasher<UserRecord>(),
+            [],
+            [],
+            new UpperInvariantLookupNormalizer(),
+            new IdentityErrorDescriber(),
+            services,
+            NullLogger<UserManager<UserRecord>>.Instance)
+    {
     }
 }
 

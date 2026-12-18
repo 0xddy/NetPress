@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin.Services;
@@ -21,7 +22,7 @@ namespace NetPress.Contents.Tests;
 /// 1) 内置三库原生倒排引擎 + 多语种中英分词/符号/否定短语 + SearchHooks 扩展与排除 + 密码与私有权限隔离 + 术语/作者变更同步 + 零空窗重建与版本守卫 + 后台/健康状态接口；
 /// 2) 官方 Meilisearch 适配器插件替换 ISearchProvider + 站点隔离默认 UID + 路径大小写敏感凭据校验 + 异步队列乱序防丢 + 过期索引权限复核 + 202 任务终态轮询与失败感知 + swap-indexes 零停机重建 + 404/故障降级 + 切回内置自动补建。
 /// </summary>
-public sealed class SearchEngineScenarioTests
+public sealed partial class SearchEngineScenarioTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -599,6 +600,537 @@ public sealed class SearchEngineScenarioTests
             Assert.Equal("database", provider.Name);
             var localHit = await provider.SearchAsync(new SearchRequest { Query = "自动降级保护", Types = ["post"] }, Ct);
             Assert.Equal(postId, Assert.Single(localHit.Hits).ContentId);
+        }
+    }
+
+    [Fact]
+    public async Task 搜索防绕过与命中脱敏全链路()
+    {
+        var faultControl = new SearchFaultControl();
+
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync(
+            [typeof(PostsPlugin), typeof(SearchPlugin), typeof(SearchSanitizeGuardPlugin)],
+            configure: null,
+            theme: null,
+            themesPath: null,
+            install: true,
+            cancellationToken: Ct,
+            hostServices: services => services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(
+                (shell, _) => shell.AddScoped<ISearchProvider>(sp => new FaultableSearchProvider(sp.GetRequiredService<IHostSearchProvider>(), faultControl)))));
+
+        var users = await TestUsers.CreateAsync(site, Ct);
+
+        long paidPostId;
+        long vipInlinePostId;
+        long nativeProtectedPostId;
+        long docExcludedPostId;
+        long hitExcludedPostId;
+        long exprHiddenPostId;
+        long pageEx3Id;
+        long adminDraftId;
+        long authorDraftId;
+
+        using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var baseTime = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+
+            paidPostId = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "公开标题付费课",
+                Slug = "paid-post",
+                Status = ContentStatus.Published,
+                Excerpt = "付费摘要 SECRET_PAY_999",
+                Body = BlockTree.FromText("[t_pay]SECRET_PAY_999[/t_pay]"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Content!.Id;
+
+            vipInlinePostId = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "社区教程含局部锁",
+                Slug = "vip-inline",
+                Status = ContentStatus.Published,
+                Excerpt = "公开前言 [t_vip]VIP_SECRET_888[/t_vip] 结尾",
+                Body = BlockTree.FromText("公开正文 [t_vip]VIP_SECRET_888[/t_vip]"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Content!.Id;
+
+            nativeProtectedPostId = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "原生加密文章",
+                Slug = "native-protected",
+                Status = ContentStatus.Published,
+                Password = "vault-pw",
+                Excerpt = "原生密文摘要",
+                Body = BlockTree.FromText("原生密文正文"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Content!.Id;
+
+            docExcludedPostId = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "排除文章文档级",
+                Slug = "doc-excluded",
+                Status = ContentStatus.Published,
+                Excerpt = "排除密文 DOC_EXCLUDED_777",
+                Body = BlockTree.FromText("排除正文 DOC_EXCLUDED_777"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Content!.Id;
+
+            hitExcludedPostId = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "命中阶段隐藏文章",
+                Slug = "hit-excluded",
+                Status = ContentStatus.Published,
+                Body = BlockTree.FromText("命中隐藏正文"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Content!.Id;
+
+            exprHiddenPostId = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "表达式隐藏文章",
+                Slug = "expr-hidden",
+                Status = ContentStatus.Published,
+                Body = BlockTree.FromText("包含关键词：表达式过滤测试"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Content!.Id;
+
+            // 先存较早的 page-ex-3（排在第二页），再存较新的 page-ex-2、page-ex-1（排在第一页并被 SearchHooks.Hit 匿名剔除）
+            pageEx3Id = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "分页验证标记",
+                Slug = "page-ex-3",
+                Status = ContentStatus.Published,
+                PublishedAt = baseTime.AddMinutes(-3),
+                Body = BlockTree.FromText("第三条保留命中"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Content!.Id;
+
+            _ = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "分页验证标记",
+                Slug = "page-ex-2",
+                Status = ContentStatus.Published,
+                PublishedAt = baseTime.AddMinutes(-2),
+                Body = BlockTree.FromText("第二条匿名隐藏"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Content!.Id;
+
+            _ = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "分页验证标记",
+                Slug = "page-ex-1",
+                Status = ContentStatus.Published,
+                PublishedAt = baseTime.AddMinutes(-1),
+                Body = BlockTree.FromText("第一条匿名隐藏"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Content!.Id;
+
+            adminDraftId = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "草稿文章",
+                Slug = "admin-draft",
+                Status = ContentStatus.Draft,
+                Excerpt = "草稿密文 DRAFT_SECRET_555",
+                Body = BlockTree.FromText("草稿正文 DRAFT_SECRET_555"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Content!.Id;
+
+            authorDraftId = (await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "作者草稿文章",
+                Slug = "author-draft",
+                Status = ContentStatus.Draft,
+                Excerpt = "作者自有草稿 AUTHOR_DRAFT_333",
+                Body = BlockTree.FromText("作者草稿正文"),
+                AuthorId = users.Author.GetUserId(),
+            }, Ct)).Content!.Id;
+        }
+
+        // 1. 全文付费文章：密文不可搜出；公开标题命中时匿名摘要/片段被脱敏为 null，Author 看到放行摘要，SSR 搜索页也不泄露密文
+        var paidSecretSearch = await ApiClient.GetAsync(site, "/api/v1/search?q=SECRET_PAY_999", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, paidSecretSearch.StatusCode);
+        Assert.Equal(0, ApiClient.Json(paidSecretSearch).GetProperty("total").GetInt32());
+
+        var paidTitleAnon = await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("公开标题付费课"), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, paidTitleAnon.StatusCode);
+        Assert.DoesNotContain("SECRET_PAY_999", paidTitleAnon.Body, StringComparison.Ordinal);
+        var paidTitleAnonJson = ApiClient.Json(paidTitleAnon);
+        Assert.Equal(1, paidTitleAnonJson.GetProperty("total").GetInt32());
+        var paidHitAnon = paidTitleAnonJson.GetProperty("items")[0];
+        Assert.Equal(paidPostId, paidHitAnon.GetProperty("id").GetInt64());
+        Assert.True(!paidHitAnon.TryGetProperty("excerpt", out var anonExcerpt) || anonExcerpt.ValueKind == JsonValueKind.Null);
+        Assert.True(!paidHitAnon.TryGetProperty("snippet", out var anonSnippet) || anonSnippet.ValueKind == JsonValueKind.Null);
+        Assert.Contains("Cookie", paidTitleAnon.Headers.Vary.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Authorization", paidTitleAnon.Headers.Vary.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        var paidTitleAuthor = await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("公开标题付费课"), users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, paidTitleAuthor.StatusCode);
+        Assert.Equal("VIP可见摘要", ApiClient.Json(paidTitleAuthor).GetProperty("items")[0].GetProperty("excerpt").GetString());
+        Assert.Contains("private", paidTitleAuthor.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no-store", paidTitleAuthor.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post?search=SECRET_PAY_999", cancellationToken: Ct)).GetProperty("total").GetInt32());
+        Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post?search=SECRET_PAY_999", users.Subscriber, cancellationToken: Ct)).GetProperty("total").GetInt32());
+
+        var paidSsrAnon = await ApiClient.GetAsync(site, "/search?q=" + Uri.EscapeDataString("公开标题付费课"), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, paidSsrAnon.StatusCode);
+        Assert.Contains("公开标题付费课", paidSsrAnon.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET_PAY_999", paidSsrAnon.Body, StringComparison.Ordinal);
+
+        // 验证 A02：SearchHooks.Document 与 ContentQueryHooks.Expression 共存时，API 与 SSR 均遵循表达式过滤，不出现 SSR 空页裂解
+        var exprApi = await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("表达式过滤测试"), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, exprApi.StatusCode);
+        Assert.Equal(0, ApiClient.Json(exprApi).GetProperty("total").GetInt32());
+
+        var exprSsr = await ApiClient.GetAsync(site, "/search?q=" + Uri.EscapeDataString("表达式过滤测试"), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, exprSsr.StatusCode);
+        Assert.DoesNotContain("表达式隐藏文章", exprSsr.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("expr-hidden", exprSsr.Body, StringComparison.Ordinal);
+
+        // 2. 局部锁短代码：门禁内密文不可检索，公开标题命中时 excerpt/snippet 与 SSR 均不含密文及短代码标签
+        var vipSecretSearch = await ApiClient.GetAsync(site, "/api/v1/search?q=VIP_SECRET_888", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, vipSecretSearch.StatusCode);
+        Assert.Equal(0, ApiClient.Json(vipSecretSearch).GetProperty("total").GetInt32());
+
+        var vipTitleSearch = await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("社区教程含局部锁"), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, vipTitleSearch.StatusCode);
+        Assert.DoesNotContain("VIP_SECRET_888", vipTitleSearch.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("[t_vip]", vipTitleSearch.Body, StringComparison.Ordinal);
+        var vipHit = ApiClient.Json(vipTitleSearch).GetProperty("items")[0];
+        Assert.Equal(vipInlinePostId, vipHit.GetProperty("id").GetInt64());
+        Assert.Contains("公开前言", vipHit.GetProperty("excerpt").GetString() ?? "", StringComparison.Ordinal);
+
+        var vipSsr = await ApiClient.GetAsync(site, "/search?q=" + Uri.EscapeDataString("社区教程含局部锁"), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, vipSsr.StatusCode);
+        Assert.Contains("公开前言", vipSsr.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("VIP_SECRET_888", vipSsr.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("[t_vip]", vipSsr.Body, StringComparison.Ordinal);
+
+        // 3a. 原生密码保护文章与 Querying 越权不变量：即使 Hit 恶意回填、Querying 企图放宽 ExcludeProtected/Draft，未解锁请求也不得突破边界
+        var nativeSuggest = await ApiClient.GetAsync(site, "/api/v1/search?suggestions=true&q=" + Uri.EscapeDataString("原生加密文章"), users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, nativeSuggest.StatusCode);
+        Assert.DoesNotContain("非法恢复摘要", nativeSuggest.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("原生密文摘要", nativeSuggest.Body, StringComparison.Ordinal);
+        var nativeSuggestHit = ApiClient.Json(nativeSuggest).GetProperty("items")[0];
+        Assert.Equal(nativeProtectedPostId, nativeSuggestHit.GetProperty("id").GetInt64());
+
+        var nativeSearchInvariant = await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("原生加密文章"), users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, nativeSearchInvariant.StatusCode);
+        Assert.Equal(0, ApiClient.Json(nativeSearchInvariant).GetProperty("total").GetInt32());
+
+        var nativeSsr = await ApiClient.GetAsync(site, "/search?q=" + Uri.EscapeDataString("原生加密文章"), users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, nativeSsr.StatusCode);
+        Assert.Contains("原生加密文章", nativeSsr.Body, StringComparison.Ordinal);
+        Assert.Contains(ContentPassword.ProtectedExcerpt, nativeSsr.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("非法恢复摘要", nativeSsr.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("原生密文摘要", nativeSsr.Body, StringComparison.Ordinal);
+
+        // 3b. SearchHooks.Hit 按权限隐藏条目（匿名隐藏、登录作者可见）+ 文档级排除不穿透搜索或建议
+        var docExcludedApi = await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("排除文章文档级"), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, docExcludedApi.StatusCode);
+        Assert.Equal(0, ApiClient.Json(docExcludedApi).GetProperty("total").GetInt32());
+
+        var hitExcludedApi = await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("命中阶段隐藏文章"), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, hitExcludedApi.StatusCode);
+        Assert.Equal(0, ApiClient.Json(hitExcludedApi).GetProperty("total").GetInt32());
+        Assert.Equal(0, ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/search?suggestions=true&q=" + Uri.EscapeDataString("命中阶段隐藏文章"), cancellationToken: Ct)).GetProperty("total").GetInt32());
+
+        var hitAllowedAuthor = await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("命中阶段隐藏文章"), users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, hitAllowedAuthor.StatusCode);
+        Assert.Equal(hitExcludedPostId, ApiClient.Json(hitAllowedAuthor).GetProperty("items")[0].GetProperty("id").GetInt64());
+
+        var docExcludedSuggest = await ApiClient.GetAsync(site, "/api/v1/search?suggestions=true&q=" + Uri.EscapeDataString("排除文章文档级"), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, docExcludedSuggest.StatusCode);
+        var docExcludedSuggestJson = ApiClient.Json(docExcludedSuggest);
+        Assert.Equal(0, docExcludedSuggestJson.GetProperty("total").GetInt32());
+        Assert.Empty(docExcludedSuggestJson.GetProperty("items").EnumerateArray());
+
+        // 3b-pagination (A01): 跨页被 SearchHooks.Hit 过滤时，第一页维持总页数上界，第二页可正确翻到保留命中
+        var page1Filtered = await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("分页验证标记") + "&page=1&pageSize=2", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, page1Filtered.StatusCode);
+        var page1Json = ApiClient.Json(page1Filtered);
+        Assert.Empty(page1Json.GetProperty("items").EnumerateArray());
+        Assert.Equal(3, page1Json.GetProperty("total").GetInt32());
+        Assert.Equal("3", page1Filtered.Headers["X-Total-Count"].ToString());
+        Assert.Equal("2", page1Filtered.Headers["X-Total-Pages"].ToString());
+
+        var page2Filtered = await ApiClient.GetAsync(site, "/api/v1/search?q=" + Uri.EscapeDataString("分页验证标记") + "&page=2&pageSize=2", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, page2Filtered.StatusCode);
+        var page2Json = ApiClient.Json(page2Filtered);
+        var page2Item = Assert.Single(page2Json.GetProperty("items").EnumerateArray());
+        Assert.Equal(pageEx3Id, page2Item.GetProperty("id").GetInt64());
+        Assert.Equal(3, page2Json.GetProperty("total").GetInt32());
+        Assert.Equal("3", page2Filtered.Headers["X-Total-Count"].ToString());
+        Assert.Equal("2", page2Filtered.Headers["X-Total-Pages"].ToString());
+
+        // 3c (T01a). 模拟搜索引擎抛异常：使用同一公开关键词验证 API(503)/SSR/QueryAsync 均 fail-closed 且不缓存故障空页，恢复后同词立即命中
+        var sameKeyword = Uri.EscapeDataString("公开标题付费课");
+        faultControl.ForceThrow = true;
+        foreach (var path in new[]
+        {
+            $"/api/v1/search?q={sameKeyword}",
+            "/api/v1/search?q=SECRET_PAY_999",
+            "/api/v1/search?q=DOC_EXCLUDED_777",
+            $"/api/v1/search?suggestions=true&q={sameKeyword}",
+            "/api/v1/search?suggestions=true&q=" + Uri.EscapeDataString("排除文章文档级"),
+            "/api/v1/search?suggestions=true&q=SECRET_PAY_999",
+        })
+        {
+            var unavailable = await ApiClient.GetAsync(site, path, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status503ServiceUnavailable, unavailable.StatusCode);
+            Assert.Contains("private", unavailable.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("no-store", unavailable.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("SECRET_PAY_999", unavailable.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("公开标题付费课", unavailable.Body, StringComparison.Ordinal);
+        }
+
+        var outageSsr = await ApiClient.GetAsync(site, $"/search?q={sameKeyword}", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, outageSsr.StatusCode);
+        Assert.DoesNotContain("paid-post", outageSsr.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("<article class=\"card", outageSsr.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET_PAY_999", outageSsr.Body, StringComparison.Ordinal);
+
+        using (var outageScope = site.CreateScope())
+        {
+            var contents = outageScope.ServiceProvider.GetRequiredService<IContentStore>();
+            var emptyDuringOutage = await contents.QueryAsync(new ContentQuery
+            {
+                Types = ["post"],
+                Statuses = [ContentStatus.Published],
+                Search = "公开标题付费课",
+                SearchBody = true,
+            }, Ct);
+            Assert.Equal(0, emptyDuringOutage.Total);
+        }
+
+        faultControl.ForceThrow = false;
+        var callsBeforeRecovery = faultControl.SearchCalls;
+        using (var recoveryScope = site.CreateScope())
+        {
+            var contents = recoveryScope.ServiceProvider.GetRequiredService<IContentStore>();
+            var hitAfterOutage = await contents.QueryAsync(new ContentQuery
+            {
+                Types = ["post"],
+                Statuses = [ContentStatus.Published],
+                Search = "公开标题付费课",
+                SearchBody = true,
+            }, Ct);
+            Assert.Equal(paidPostId, Assert.Single(hitAfterOutage.Items).Id);
+            Assert.True(faultControl.SearchCalls > callsBeforeRecovery);
+        }
+
+        var recoveredApi = await ApiClient.GetAsync(site, $"/api/v1/search?q={sameKeyword}", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, recoveredApi.StatusCode);
+        Assert.Equal(paidPostId, ApiClient.Json(recoveredApi).GetProperty("items")[0].GetProperty("id").GetInt64());
+
+        var recoveredSsr = await ApiClient.GetAsync(site, $"/search?q={sameKeyword}", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, recoveredSsr.StatusCode);
+        Assert.Contains("公开标题付费课", recoveredSsr.Body, StringComparison.Ordinal);
+
+        // 3d (T01b + A03). 本地索引清空后：单篇增量保存不得把 Cleared 误判为 Ready；重复未就绪查询不写 IObjectCache；全量重建后立即恢复
+        using (var scope = site.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ISearchProvider>().ClearAsync(Ct);
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            Assert.False((await contents.SaveAsync(new ContentDraft("post")
+            {
+                Title = "索引清空期间增量文章",
+                Slug = "cleared-incremental",
+                Status = ContentStatus.Published,
+                Body = BlockTree.FromText("清空期间新增内容"),
+                AuthorId = users.Admin.GetUserId(),
+            }, Ct)).Vetoed);
+        }
+
+        // 清空后即便发生单篇增量写入，公开搜索与建议仍保持 fail-closed 503
+        var uninitAfterIncremental = await ApiClient.GetAsync(site, $"/api/v1/search?q={sameKeyword}", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, uninitAfterIncremental.StatusCode);
+        Assert.Contains("private", uninitAfterIncremental.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no-store", uninitAfterIncremental.Headers.CacheControl.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        var uninitSuggest = await ApiClient.GetAsync(site, "/api/v1/search?suggestions=true&q=" + Uri.EscapeDataString("排除文章文档级"), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, uninitSuggest.StatusCode);
+
+        var callsBeforeUninitQueries = faultControl.SearchCalls;
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var probeScope = site.CreateScope();
+            var contents = probeScope.ServiceProvider.GetRequiredService<IContentStore>();
+            var emptyPublic = await contents.QueryAsync(new ContentQuery
+            {
+                Types = ["post"],
+                Statuses = [ContentStatus.Published],
+                Search = "公开标题付费课",
+                SearchBody = true,
+            }, Ct);
+            Assert.Equal(0, emptyPublic.Total);
+        }
+
+        // 两次均真实命中 SearchProvider 而未从 IObjectCache 复用空结果
+        Assert.Equal(callsBeforeUninitQueries + 2, faultControl.SearchCalls);
+
+        using (var scope = site.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ISearchIndexManager>().RebuildAsync(cancellationToken: Ct);
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var rebuiltPublic = await contents.QueryAsync(new ContentQuery
+            {
+                Types = ["post"],
+                Statuses = [ContentStatus.Published],
+                Search = "公开标题付费课",
+                SearchBody = true,
+            }, Ct);
+            Assert.Equal(paidPostId, Assert.Single(rebuiltPublic.Items).Id);
+        }
+
+        var rebuiltApi = await ApiClient.GetAsync(site, $"/api/v1/search?q={sameKeyword}", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, rebuiltApi.StatusCode);
+        Assert.Equal(paidPostId, ApiClient.Json(rebuiltApi).GetProperty("items")[0].GetProperty("id").GetInt64());
+
+        // 4. 后台列表页、管理接口与作者自身草稿搜索不受脱敏边界误伤，低权限作者不得搜索管理员私密摘要
+        var adminDraftSearch = await ApiClient.GetAsync(site, "/api/v1/content/post?status=draft&search=DRAFT_SECRET_555", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, adminDraftSearch.StatusCode);
+        Assert.Equal(adminDraftId, ApiClient.Json(adminDraftSearch).GetProperty("items")[0].GetProperty("id").GetInt64());
+
+        var adminPostsPage = await ApiClient.GetAsync(site, "/admin/posts?q=DRAFT_SECRET_555", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, adminPostsPage.StatusCode);
+        Assert.Contains("草稿文章", adminPostsPage.Body, StringComparison.Ordinal);
+
+        var adminPublishedSearch = await ApiClient.GetAsync(site, "/api/v1/content/post?status=published&search=SECRET_PAY_999", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, adminPublishedSearch.StatusCode);
+        Assert.Equal(paidPostId, ApiClient.Json(adminPublishedSearch).GetProperty("items")[0].GetProperty("id").GetInt64());
+
+        var authorPublishedLeakCheck = await ApiClient.GetAsync(site, "/api/v1/content/post?status=published&search=SECRET_PAY_999", users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, authorPublishedLeakCheck.StatusCode);
+        Assert.Equal(0, ApiClient.Json(authorPublishedLeakCheck).GetProperty("total").GetInt32());
+
+        var authorOwnDraftSearch = await ApiClient.GetAsync(site, "/api/v1/content/post?status=draft&search=AUTHOR_DRAFT_333", users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, authorOwnDraftSearch.StatusCode);
+        Assert.Equal(authorDraftId, ApiClient.Json(authorOwnDraftSearch).GetProperty("items")[0].GetProperty("id").GetInt64());
+        Assert.NotEqual(0, exprHiddenPostId);
+    }
+
+    private sealed class SearchFaultControl
+    {
+        public bool ForceThrow { get; set; }
+        public int SearchCalls { get; set; }
+        public int SuggestCalls { get; set; }
+    }
+
+    private sealed class FaultableSearchProvider(IHostSearchProvider inner, SearchFaultControl control) : ISearchProvider, ISearchStagingProvider
+    {
+        public string Name => inner.Name;
+        public SearchCapabilities Capabilities => inner.Capabilities;
+        public Task IndexAsync(IReadOnlyList<SearchDocument> documents, CancellationToken cancellationToken = default) => inner.IndexAsync(documents, cancellationToken);
+        public Task DeleteAsync(IReadOnlyList<long> contentIds, CancellationToken cancellationToken = default) => inner.DeleteAsync(contentIds, cancellationToken);
+        public Task ClearAsync(CancellationToken cancellationToken = default) => inner.ClearAsync(cancellationToken);
+        public Task<SearchProviderHealth> CheckHealthAsync(CancellationToken cancellationToken = default) => inner.CheckHealthAsync(cancellationToken);
+        public Task<ISearchStagingSession> BeginRebuildAsync(CancellationToken cancellationToken = default) => ((ISearchStagingProvider)inner).BeginRebuildAsync(cancellationToken);
+
+        public Task<SearchResult> SearchAsync(SearchRequest request, CancellationToken cancellationToken = default)
+        {
+            control.SearchCalls++;
+            if (control.ForceThrow)
+                throw new InvalidOperationException("Simulated search provider outage.");
+            return inner.SearchAsync(request, cancellationToken);
+        }
+
+        public Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestRequest request, CancellationToken cancellationToken = default)
+        {
+            control.SuggestCalls++;
+            if (control.ForceThrow)
+                throw new InvalidOperationException("Simulated search suggest outage.");
+            return inner.SuggestAsync(request, cancellationToken);
+        }
+    }
+
+    private sealed partial class SearchSanitizeGuardPlugin : Plugin
+    {
+        [GeneratedRegex(@"\[t_vip\].*?\[/t_vip\]", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+        private static partial Regex VipShortcode();
+
+        public override void Configure(IShellBuilder shell)
+        {
+            shell.Hooks.Filter(ContentQueryHooks.Expression, static (rows, _) =>
+                rows.Where(static c => c.Slug != "expr-hidden"), id: "guard-expression");
+
+            shell.Hooks.FilterAsync(SearchHooks.Querying, static (req, _, _) =>
+            {
+                if (string.Equals(req.Query, "原生加密文章", StringComparison.Ordinal))
+                {
+                    return ValueTask.FromResult(req with
+                    {
+                        ExcludeProtected = false,
+                        Statuses = [ContentStatus.Published, ContentStatus.Draft],
+                    });
+                }
+
+                return ValueTask.FromResult(req);
+            }, id: "guard-querying-probe");
+
+            shell.Hooks.FilterAsync(SearchHooks.Document, static (doc, args, _) =>
+            {
+                if (string.Equals(args.Content.Slug, "doc-excluded", StringComparison.Ordinal))
+                {
+                    return ValueTask.FromResult(doc with { Excluded = true });
+                }
+
+                if (string.Equals(args.Content.Slug, "paid-post", StringComparison.Ordinal))
+                {
+                    return ValueTask.FromResult(doc with { Excerpt = null, Body = "" });
+                }
+
+                if (string.Equals(args.Content.Slug, "vip-inline", StringComparison.Ordinal))
+                {
+                    return ValueTask.FromResult(doc with
+                    {
+                        Excerpt = doc.Excerpt is null ? null : VipShortcode().Replace(doc.Excerpt, "").Trim(),
+                        Body = VipShortcode().Replace(doc.Body, "").Trim(),
+                    });
+                }
+
+                return ValueTask.FromResult(doc);
+            }, id: "guard-document");
+
+            shell.Hooks.FilterAsync(SearchHooks.Hit, static (hit, args, _) =>
+            {
+                if ((string.Equals(args.Content.Slug, "hit-excluded", StringComparison.Ordinal)
+                        || args.Content.Slug is "page-ex-1" or "page-ex-2")
+                    && args.Http?.User.Identity?.IsAuthenticated != true)
+                {
+                    return ValueTask.FromResult(hit with { Excluded = true });
+                }
+
+                if (string.Equals(args.Content.Slug, "paid-post", StringComparison.Ordinal))
+                {
+                    var isVip = args.Http?.User.Identity?.IsAuthenticated == true
+                        && string.Equals(args.Http.User.Identity.Name, "author", StringComparison.Ordinal);
+                    return ValueTask.FromResult(isVip
+                        ? hit with { Excerpt = "VIP可见摘要", Snippet = null }
+                        : hit with { Excerpt = null, Snippet = null });
+                }
+
+                if (string.Equals(args.Content.Slug, "vip-inline", StringComparison.Ordinal))
+                {
+                    return ValueTask.FromResult(hit with
+                    {
+                        Excerpt = hit.Excerpt is null ? null : VipShortcode().Replace(hit.Excerpt, "").Trim(),
+                        Snippet = hit.Snippet is null ? null : VipShortcode().Replace(hit.Snippet, "").Trim(),
+                    });
+                }
+
+                if (string.Equals(args.Content.Slug, "native-protected", StringComparison.Ordinal))
+                {
+                    return ValueTask.FromResult(hit with
+                    {
+                        Excerpt = "非法恢复摘要",
+                        Snippet = "非法恢复片段",
+                    });
+                }
+
+                return ValueTask.FromResult(hit);
+            }, id: "guard-hit");
         }
     }
 

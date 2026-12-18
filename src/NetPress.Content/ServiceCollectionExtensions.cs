@@ -6,6 +6,7 @@ using NetPress.Contents.Fields;
 using NetPress.Contents.Search;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
+using NetPress.Kernel.Search;
 using NetPress.Kernel.Shells;
 using NetPress.Menus;
 using NetPress.Search;
@@ -32,6 +33,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<ISlugGenerator, DefaultSlugGenerator>();
             shell.AddSingleton<FieldValidator>();
             shell.AddSingleton<SearchIndexRuntimeState>();
+            shell.AddScoped<SearchFallbackState>();
             shell.AddSingleton<ISearchTokenizer, MultilingualSearchTokenizer>();
             shell.AddScoped<ISearchDocumentBuilder, SearchDocumentBuilder>();
             shell.AddScoped<IHostSearchProvider>(static sp =>
@@ -56,6 +58,7 @@ public static class ServiceCollectionExtensions
                 store.Replica = sp.GetService<ReplicaQuery>();
                 store.SearchProvider = sp.GetService<ISearchProvider>();
                 store.SearchRuntimeState = sp.GetService<SearchIndexRuntimeState>();
+                store.SearchFallbackState = sp.GetService<SearchFallbackState>();
                 store.SearchServices = sp;
                 return store;
             });

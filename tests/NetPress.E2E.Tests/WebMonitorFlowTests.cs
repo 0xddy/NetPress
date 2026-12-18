@@ -402,7 +402,25 @@ public sealed class WebMonitorFlowTests(HostFixture host) : E2EFlow(host)
                   const mixed = read();
                   t = begin();
                   frame(t + 19, 100);
-                  return { quiet, lateEvent, earlyEvent, notifications, linked: linked.length, mixed, boundary: read() };
+                  const boundary = read();
+
+                  // 零阻塞、无脚本/渲染归因的空长帧（如 466 ms）应降级为静默 hint，不弹红灯；但重叠慢交互仍升级为 warn。
+                  t = begin();
+                  emitTiming("long-animation-frame", [{
+                    startTime: t + 19, duration: 466, blockingDuration: 0, scripts: []
+                  }]);
+                  const emptyUnblocked = { issue: read(), hidden: toast.hidden };
+                  events(t);
+                  const emptyLateEvent = read();
+
+                  // 真正阻塞的空脚本长帧（blockingDuration > 0）仍应标为 error。
+                  t = begin();
+                  emitTiming("long-animation-frame", [{
+                    startTime: t + 19, duration: 250, blockingDuration: 180, scripts: []
+                  }]);
+                  const blockedEmpty = read();
+
+                  return { quiet, lateEvent, earlyEvent, notifications, linked: linked.length, mixed, boundary, emptyUnblocked, emptyLateEvent, blockedEmpty };
                 }
                 """);
             var quiet = result.GetProperty("quiet");
@@ -410,11 +428,16 @@ public sealed class WebMonitorFlowTests(HostFixture host) : E2EFlow(host)
             Assert.True(quiet.GetProperty("hidden").GetBoolean());
             Assert.Contains("[HINT]", quiet.GetProperty("markdown").GetString(), StringComparison.Ordinal);
             Assert.Equal(4, quiet.GetProperty("issue").GetProperty("context").GetProperty("breakdown").GetProperty("forcedLayoutMs").GetInt32());
-            foreach (var key in new[] { "lateEvent", "earlyEvent", "boundary" })
+            foreach (var key in new[] { "lateEvent", "earlyEvent", "boundary", "emptyLateEvent" })
             {
                 Assert.Equal("warn", result.GetProperty(key).GetProperty("severity").GetString());
                 Assert.Equal(1, result.GetProperty(key).GetProperty("count").GetInt32());
             }
+
+            var emptyUnblocked = result.GetProperty("emptyUnblocked");
+            Assert.Equal("hint", emptyUnblocked.GetProperty("issue").GetProperty("severity").GetString());
+            Assert.True(emptyUnblocked.GetProperty("hidden").GetBoolean());
+            Assert.Equal("error", result.GetProperty("blockedEmpty").GetProperty("severity").GetString());
 
             Assert.Equal(1, result.GetProperty("notifications").GetInt32());
             Assert.Equal(3, result.GetProperty("linked").GetInt32());

@@ -400,6 +400,10 @@ msgid "Background task"
 msgstr "Background task"
 
 #: plugins/WebMonitor/wwwroot/monitor.js
+msgid "No blocking or render attribution (likely compositor pause or background suspension)"
+msgstr "No blocking or render attribution (likely compositor pause or background suspension)"
+
+#: plugins/WebMonitor/wwwroot/monitor.js
 msgid "Diagnostics"
 msgstr "Diagnostics"
 

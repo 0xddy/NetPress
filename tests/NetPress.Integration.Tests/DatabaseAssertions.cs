@@ -668,6 +668,117 @@ internal static class DatabaseAssertions
             Assert.Equal([uTop.Id, uTie2.Id, uTie1.Id], loginDescIds[..3]);
             Assert.Equal([uTie1.Id, uTie2.Id, uTop.Id], loginAscIds[..3]);
             Assert.Equal(publicBefore, await publicRevision.ReadAsync(cancellationToken));
+
+            // DB21-DB30：三库 lockout_end 精度检查、永久锁定上界、非零偏移与亚秒向上整秒对齐及历史未启用锁定账号兼容
+            if (provider.Name == "mysql")
+            {
+                var mysqlPrecisionConn = db.Database.GetDbConnection();
+                var closePrecisionConn = mysqlPrecisionConn.State != System.Data.ConnectionState.Open;
+                if (closePrecisionConn)
+                {
+                    await mysqlPrecisionConn.OpenAsync(cancellationToken);
+                }
+
+                try
+                {
+                    await using var precisionCmd = mysqlPrecisionConn.CreateCommand();
+                    precisionCmd.CommandText = """
+                        SELECT DATETIME_PRECISION FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'lockout_end'
+                        """;
+                    Assert.Equal(0L, Convert.ToInt64(await precisionCmd.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture));
+                }
+                finally
+                {
+                    if (closePrecisionConn)
+                    {
+                        await mysqlPrecisionConn.CloseAsync();
+                    }
+                }
+            }
+
+            var lockTime = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+            var lockFloor = new DateTimeOffset(lockTime.UtcTicks - (lockTime.UtcTicks % TimeSpan.TicksPerSecond), TimeSpan.Zero);
+            var permanent = new DateTimeOffset(9999, 12, 31, 23, 59, 59, TimeSpan.Zero);
+            (string Code, DateTimeOffset? Input, DateTimeOffset Expected)[] lockVectors =
+            [
+                ("DB21", null, permanent),
+                ("DB22", DateTimeOffset.MaxValue, permanent),
+                ("DB23", lockFloor.AddTicks(1), lockFloor.AddSeconds(1)),
+                ("DB24", lockFloor.AddMilliseconds(200), lockFloor.AddSeconds(1)),
+                ("DB25", lockFloor.AddTicks(TimeSpan.TicksPerSecond - 1), lockFloor.AddSeconds(1)),
+                ("DB26", lockFloor.AddSeconds(1), lockFloor.AddSeconds(1)),
+                ("DB27", lockFloor.AddMinutes(10).AddTicks(1_234_567), lockFloor.AddMinutes(10).AddSeconds(1)),
+                ("DB28", lockFloor.AddMinutes(10).AddMilliseconds(123).ToOffset(TimeSpan.FromHours(8)), lockFloor.AddMinutes(10).AddSeconds(1)),
+                ("DB29", new DateTimeOffset(9999, 12, 31, 23, 59, 58, TimeSpan.Zero).AddTicks(9_999_999), permanent),
+                ("DB30", new DateTimeOffset(9999, 12, 31, 23, 59, 59, 500, TimeSpan.Zero), permanent),
+            ];
+
+            var stampBeforeLock = await db.Users.AsNoTracking().Where(u => u.Id == uTop.Id).Select(static u => u.SecurityStamp).SingleAsync(cancellationToken);
+            var versionBeforeLock = uTop.Version;
+            foreach (var vector in lockVectors)
+            {
+                await using (var lockScope = site.CreateScope())
+                {
+                    var scopedUsers = lockScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+                    Assert.True(await scopedUsers.LockAsync(uTop.Id, vector.Input, cancellationToken), vector.Code);
+                }
+
+                await using (var verifyScope = site.CreateScope())
+                {
+                    var verifyDb = verifyScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+                    var verifyUsers = verifyScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+                    var row = await verifyDb.Users.AsNoTracking().SingleAsync(u => u.Id == uTop.Id, cancellationToken);
+                    Assert.NotNull(row.LockoutEnd);
+                    Assert.Equal(vector.Expected, row.LockoutEnd);
+                    Assert.Equal(TimeSpan.Zero, row.LockoutEnd!.Value.Offset);
+                    Assert.Equal(0L, row.LockoutEnd.Value.Ticks % TimeSpan.TicksPerSecond);
+                    Assert.Equal(stampBeforeLock, row.SecurityStamp);
+
+                    var snapshot = (await verifyUsers.GetAsync(uTop.Id, cancellationToken))!;
+                    Assert.True(snapshot.IsLockedOut, vector.Code);
+                    Assert.Equal(vector.Expected, snapshot.LockoutEnd);
+                    Assert.Equal(versionBeforeLock, snapshot.Version);
+                }
+
+                await using (var unlockScope = site.CreateScope())
+                {
+                    var scopedUsers = unlockScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+                    Assert.True(await scopedUsers.UnlockAsync(uTop.Id, cancellationToken), vector.Code);
+                }
+
+                await using (var verifyUnlockScope = site.CreateScope())
+                {
+                    var verifyDb = verifyUnlockScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+                    var verifyUsers = verifyUnlockScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+                    var row = await verifyDb.Users.AsNoTracking().SingleAsync(u => u.Id == uTop.Id, cancellationToken);
+                    Assert.Null(row.LockoutEnd);
+                    Assert.Equal(0, row.AccessFailedCount);
+                    var snapshot = (await verifyUsers.GetAsync(uTop.Id, cancellationToken))!;
+                    Assert.False(snapshot.IsLockedOut, vector.Code);
+                    Assert.Null(snapshot.LockoutEnd);
+                }
+            }
+
+            // 历史 LockoutEnabled == false 账号在三库下可安全解锁并被 LockAsync 开启锁定；多次锁定解锁后仍可正常保存资料
+            await db.Users.Where(u => u.Id == uZero.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(static u => u.LockoutEnabled, false).SetProperty(static u => u.AccessFailedCount, 2), cancellationToken);
+            await using (var legacyScope = site.CreateScope())
+            {
+                var scopedUsers = legacyScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+                Assert.True(await scopedUsers.UnlockAsync(uZero.Id, cancellationToken));
+                Assert.True(await scopedUsers.LockAsync(uZero.Id, lockFloor.AddMinutes(5), cancellationToken));
+                Assert.True(await scopedUsers.UnlockAsync(uZero.Id, cancellationToken));
+            }
+
+            await using (var profileSaveScope = site.CreateScope())
+            {
+                var scopedUsers = profileSaveScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+                var currentTop = (await scopedUsers.GetAsync(uTop.Id, cancellationToken))!;
+                var savedTop = await scopedUsers.SaveAsync(currentTop.ToDraft() with { Bio = "lock-cycle-ok" }, null, cancellationToken);
+                Assert.False(savedTop.Vetoed);
+                Assert.Equal("lock-cycle-ok", savedTop.User!.Bio);
+            }
         }
         finally
         {

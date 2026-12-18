@@ -167,6 +167,9 @@ public sealed class CurrentUser : ICurrentUser
     private readonly IUserDirectory _users;
     private User? _user;
     private bool _loaded;
+    private int _loadedVersion;
+
+    internal RequestAuthContext? AuthContext { get; set; }
 
     /// <summary>创建。</summary>
     /// <param name="accessor">HTTP 上下文访问器。</param>
@@ -191,10 +194,12 @@ public sealed class CurrentUser : ICurrentUser
     /// <inheritdoc />
     public async ValueTask<User?> GetUserAsync(CancellationToken cancellationToken = default)
     {
-        if (!_loaded)
+        var currentVersion = AuthContext?.Version ?? 0;
+        if (!_loaded || _loadedVersion != currentVersion)
         {
             _user = Id is { } id ? await _users.GetAsync(id, cancellationToken) : null;
             _loaded = true;
+            _loadedVersion = AuthContext?.Version ?? currentVersion;
         }
 
         return _user;

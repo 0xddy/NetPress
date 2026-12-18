@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Net.Http.Headers;
 using NetPress.Blocks;
 using NetPress.Caching;
@@ -12,8 +13,10 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Kernel.Http;
+using NetPress.Kernel.Search;
 using NetPress.Media;
 using NetPress.Rendering;
+using NetPress.Search;
 using NetPress.Settings;
 using NetPress.Users;
 
@@ -265,9 +268,13 @@ public sealed class FrontController : IPublicRequestDispatcher
             query = _hooks.Apply(QueryHooks.Building, query, new QueryBuildArgs(route, IsMain: true));
             if (query.VisitorVisibility)
                 SetVisitorCacheHeaders(http);
+            if (route.Kind == RouteKind.Search && (_hooks.HasHandlers(SearchHooks.Document) || _hooks.HasHandlers(SearchHooks.Hit)))
+                http.Features.Get<IPageCacheFeature>()?.Exclude();
             if (query.NoCache)
                 http.Features.Get<IPageCacheFeature>()?.Exclude();
             contents = await ReadMainAsync(route, query, cancellationToken);
+            if (route.Kind == RouteKind.Search && contents.Items.Count > 0 && _hooks.HasHandlers(SearchHooks.Hit))
+                contents = await ApplySearchHitHooksAsync(http, route.Search, contents, cancellationToken);
             if (contents.Items.Count == 0 && matched.Kind == RouteKind.Singular && route.Kind == RouteKind.Singular &&
                 !route.StaticFrontPage && query.Statuses is [ContentStatus.Published])
             {
@@ -430,12 +437,42 @@ public sealed class FrontController : IPublicRequestDispatcher
                 headers.AppendCommaSeparatedValues(HeaderNames.Vary, HeaderNames.Authorization);
         }
 
-        if (passwordProtected || http.User.Identities.Any(static identity => identity.IsAuthenticated))
+        if (passwordProtected || http.User.Identities.Any(static identity => identity.IsAuthenticated) || http.Request.Headers.ContainsKey(HeaderNames.Authorization))
         {
             if (!headers.GetCommaSeparatedValues(HeaderNames.CacheControl).Contains("no-store", StringComparer.OrdinalIgnoreCase))
                 headers.CacheControl = "private, no-store";
             http.Features.Get<IPageCacheFeature>()?.Exclude();
         }
+    }
+
+    private async Task<ContentPage> ApplySearchHitHooksAsync(HttpContext http, string? searchQuery, ContentPage page, CancellationToken cancellationToken)
+    {
+        SetVisitorCacheHeaders(http);
+        var passwords = http.RequestServices.GetService<IContentPasswordGate>();
+        var items = new List<Content>(page.Items.Count);
+        foreach (var item in page.Items)
+        {
+            var initial = new SearchHitText(item.Title, item.IsProtected ? null : item.Excerpt);
+            var filtered = await _hooks.ApplyAsync(SearchHooks.Hit, initial, new SearchHitArgs(item, searchQuery, IsSuggestion: false, http), cancellationToken);
+            if (filtered is null || filtered.Excluded)
+            {
+                continue;
+            }
+
+            var locked = item.IsProtected && (passwords is null || passwords.IsLocked(item));
+            var excerpt = locked ? null : filtered.Excerpt;
+            var clearBody = string.IsNullOrWhiteSpace(excerpt)
+                && (_hooks.HasHandlers(SearchHooks.Document) || !ReferenceEquals(filtered, initial) || !string.IsNullOrWhiteSpace(item.Excerpt));
+            items.Add(item with
+            {
+                Title = filtered.Title ?? item.Title,
+                Excerpt = excerpt,
+                Body = clearBody ? BlockTree.Empty : item.Body,
+            });
+        }
+
+        var adjustedTotal = SearchPagination.AdjustTotal(page.Total, page.Page, page.PageSize, page.Items.Count, items.Count);
+        return page with { Items = items, Total = adjustedTotal };
     }
 
     /// <summary>附件路由沿用父内容的可见性，公开媒体文件仍由媒体服务提供。</summary>

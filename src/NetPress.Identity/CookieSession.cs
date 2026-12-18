@@ -2,8 +2,10 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Users;
 
@@ -15,10 +17,23 @@ internal static class CookieSession
     public static async Task SigningInAsync(CookieSigningInContext context)
     {
         var services = context.HttpContext.RequestServices;
-        var users = services.GetRequiredService<UserManager<UserRecord>>();
-        var account = await users.GetUserAsync(context.Principal!) ?? throw new InvalidOperationException("登录账户不存在");
+        var userId = context.Principal!.GetUserId();
+        var db = services.GetRequiredService<NetPressDbContext>();
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+        var account = (userId is { } id
+            ? await db.Users.AsNoTracking()
+                .Where(u => u.Id == id)
+                .Select(static u => new { u.LockoutEnd, u.SecurityStamp })
+                .SingleOrDefaultAsync(context.HttpContext.RequestAborted)
+            : null) ?? throw new InvalidOperationException("登录账户不存在");
+
+        if (UserLockout.IsActive(account.LockoutEnd, now))
+        {
+            throw new UserException($"用户 {userId} 已被锁定，无法签发登录会话");
+        }
+
         var claimType = services.GetRequiredService<IOptions<IdentityOptions>>().Value.ClaimsIdentity.SecurityStampClaimType;
-        ((ClaimsIdentity)context.Principal!.Identity!).AddClaim(new Claim(claimType, await users.GetSecurityStampAsync(account)));
+        ((ClaimsIdentity)context.Principal!.Identity!).AddClaim(new Claim(claimType, account.SecurityStamp ?? ""));
     }
 
     public static async Task ValidatePrincipalAsync(CookieValidatePrincipalContext context)
@@ -35,7 +50,7 @@ internal static class CookieSession
             if (context.Principal!.GetUserId() is { } userId)
             {
                 var snapshot = await authContext.GetAsync(userId, context.HttpContext.RequestAborted);
-                valid = snapshot.Exists && !(snapshot.LockoutEnd > now)
+                valid = snapshot.Exists && !UserLockout.IsActive(snapshot.LockoutEnd, now)
                     && stamp is not null && string.Equals(stamp, snapshot.SecurityStamp, StringComparison.Ordinal);
             }
             else
@@ -47,7 +62,7 @@ internal static class CookieSession
         {
             var users = services.GetRequiredService<UserManager<UserRecord>>();
             var account = await users.GetUserAsync(context.Principal!);
-            valid = account is not null && !(account.LockoutEnd > now)
+            valid = account is not null && !UserLockout.IsActive(account.LockoutEnd, now)
                 && stamp is not null && string.Equals(stamp, account.SecurityStamp, StringComparison.Ordinal);
         }
 

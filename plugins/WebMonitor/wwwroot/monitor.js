@@ -68,7 +68,7 @@
   const INPUT_RETENTION_MS = 10000;
   const MAX_RECENT_LOAFS = 8;
   const MAX_RECENT_SLOW_EVENTS = 5;
-  // 帧耗时与交互响应时间分开判定。只有浏览器明确报告零阻塞且不足 100 ms 的帧才允许降级。
+  // 帧耗时与交互响应时间分开判定。零阻塞短帧（< 100 ms）及完全无阻塞、无脚本/渲染归因的空长帧按 hint 静默记录。
   const LOAF_HINT_LIMIT_MS = 100;
   const MAX_STACK_FRAMES = 8;
   const EXTENSION_PROTOCOL_RE = /^(chrome-extension|moz-extension|safari-web-extension|safari-extension):$/i;
@@ -1563,9 +1563,19 @@
     if (entry.duration < (nearInput ? 50 : 120)) return;
 
     const topScript = scripts[0];
+    const shortUnblocked = entry.duration < LOAF_HINT_LIMIT_MS && entry.blockingDuration === 0;
+    const emptyUnblocked = entry.blockingDuration === 0
+      && scripts.length === 0
+      && breakdown.scriptMs === 0
+      && breakdown.forcedLayoutMs === 0
+      && breakdown.styleLayoutMs === 0
+      && !(breakdown.renderMs > 0);
+    const quietUnblocked = shortUnblocked || emptyUnblocked;
     const topScriptKey = allSelf
       ? "self:monitor.js"
-      : (topScript ? `${topScript.url || topScript.invoker || "unknown"}#${topScript.fn}` : "unknown");
+      : (topScript
+        ? `${topScript.url || topScript.invoker || "unknown"}#${topScript.fn}`
+        : (emptyUnblocked ? "empty-frame" : "unknown"));
     const triggerLabel = allSelf
       ? tr("监控自检开销", "Web Monitor self-overhead")
       : topScript?.isExtension
@@ -1575,13 +1585,16 @@
           : nearInput
             ? tr("交互附近", "Near user input")
             : tr("后台任务", "Background task");
-    const shortUnblocked = entry.duration < LOAF_HINT_LIMIT_MS && entry.blockingDuration === 0;
+    const emptyHintDetail = emptyUnblocked
+      ? tr("无阻塞或渲染归因（可能为合成器暂停或后台挂起）", "No blocking or render attribution (likely compositor pause or background suspension)")
+      : "";
+    const detail = emptyHintDetail ? `${triggerLabel} · ${emptyHintDetail}` : triggerLabel;
     const sample = {
       ruleId: "interaction.long-task",
       category: "interaction",
-      severity: entry.duration >= 200 ? "error" : shortUnblocked ? "hint" : "warn",
+      severity: quietUnblocked ? "hint" : entry.duration >= 200 ? "error" : "warn",
       message: tr("检测到长动画帧（{0} ms）", "Long animation frame ({0} ms)").replace("{0}", breakdown.totalMs),
-      detail: triggerLabel,
+      detail,
       route,
       dedupeKey: `interaction.long-task|${route}|${nearInput ? "input" : "bg"}|${topScriptKey}`,
       durationMs: breakdown.totalMs,
@@ -1589,9 +1602,9 @@
         kind: "loaf", nearInput, breakdown, scripts, breadcrumbs: snapshotBreadcrumbs(entry.startTime),
       }),
     };
-    const correlated = shortUnblocked && loaf.overlapsSlowEvent;
-    const issue = reportTiming(batch, correlated ? withSlowInteraction(sample) : sample, nearInput && !allSelf && !shortUnblocked);
-    if (issue && shortUnblocked && !loaf.overlapsSlowEvent) loaf.hint = { issue, sample };
+    const correlated = quietUnblocked && loaf.overlapsSlowEvent;
+    const issue = reportTiming(batch, correlated ? withSlowInteraction(sample) : sample, nearInput && !allSelf && !quietUnblocked);
+    if (issue && quietUnblocked && !loaf.overlapsSlowEvent) loaf.hint = { issue, sample };
   }
 
   // 旧浏览器只提供单个长任务，不能套用 LoAF 的零阻塞降级规则。

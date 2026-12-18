@@ -163,12 +163,12 @@ internal sealed class RequestAuthContext(NetPressDbContext db, ShellAuthSnapshot
     /// <summary>读取指定用户在本次请求内的鉴权事实；同请求重复访问直接复用。</summary>
     public async ValueTask<RequestAuthSnapshot> GetAsync(long userId, CancellationToken cancellationToken = default)
     {
-        if (_snapshots.TryGetValue(userId, out var cached))
+        var inTransaction = db.Database.CurrentTransaction is not null;
+        if (!inTransaction && _snapshots.TryGetValue(userId, out var cached))
         {
             return cached;
         }
 
-        var inTransaction = db.Database.CurrentTransaction is not null;
         if (!inTransaction && shellCache is { Enabled: true } && shellCache.TryGet(userId, out var shared))
         {
             _snapshots[userId] = shared;
@@ -232,13 +232,10 @@ internal sealed class RequestAuthContext(NetPressDbContext db, ShellAuthSnapshot
                 [.. claimSet]);
         }
 
-        if (_version == requestVersionAtRead)
+        if (!inTransaction && db.Database.CurrentTransaction is null && _version == requestVersionAtRead)
         {
             _snapshots[userId] = snapshot;
-            if (!inTransaction && db.Database.CurrentTransaction is null)
-            {
-                shellCache?.Set(userId, versionAtRead, snapshot);
-            }
+            shellCache?.Set(userId, versionAtRead, snapshot);
         }
 
         return snapshot;

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
@@ -166,6 +167,33 @@ public sealed record SearchDocumentArgs(Content Content, IReadOnlyList<Term> Ter
 /// <param name="Services">当前请求作用域服务提供者。</param>
 public sealed record SearchQueryArgs(string ProviderName, IServiceProvider Services);
 
+/// <summary>对外公开展示的单条搜索命中文本载荷。</summary>
+/// <param name="Title">展示标题。</param>
+/// <param name="Excerpt">
+/// 展示摘要（为 <see langword="null"/> 时 REST 接口不输出摘要；
+/// 在注册了 <see cref="SearchHooks.Document"/> 的 SSR 搜索页清空摘要时，宿主同时抑制从原始正文自动截取兜底摘要）。
+/// </param>
+/// <param name="Snippet">可选的命中高亮或纯文本摘要片段（来源搜索引擎；插件可在 <see cref="SearchHooks.Hit"/> 中脱敏或置 <see langword="null"/>，输出侧按纯文本处理）。</param>
+public sealed record SearchHitText(string Title, string? Excerpt, string? Snippet = null)
+{
+    /// <summary>
+    /// 为 <see langword="true"/> 时在本次响应中隐藏该命中条目。
+    /// 全局稳定排除应优先在 <see cref="SearchHooks.Document"/> 完成；此处用于按请求权限做兜底剔除，当后续分页仍有候选时分页总数维持上界避免误截断。
+    /// </summary>
+    public bool Excluded { get; init; }
+}
+
+/// <summary><see cref="SearchHooks.Hit"/> 钩子上下文参数。</summary>
+/// <param name="Content">命中的内容实体。</param>
+/// <param name="Query">调用方传入的原始搜索关键词。</param>
+/// <param name="IsSuggestion">是否为搜索建议模式（<c>suggestions=true</c>）。</param>
+/// <param name="Http">当前 HTTP 请求上下文（可能为 <see langword="null"/>，仅限本次请求同步检查权限与认证状态，禁止跨请求缓存引用）。</param>
+public sealed record SearchHitArgs(
+    Content Content,
+    string? Query,
+    bool IsSuggestion,
+    HttpContext? Http);
+
 /// <summary>全文搜索生命周期钩子：允许插件扩展索引文档字段、排除指定内容或调整查询参数。</summary>
 public static class SearchHooks
 {
@@ -174,4 +202,7 @@ public static class SearchHooks
 
     /// <summary>执行全文检索前触发：插件可改写查询条件、过滤类型或开启摘要片段。</summary>
     public static readonly AsyncFilterHook<SearchRequest, SearchQueryArgs> Querying = new("search.querying");
+
+    /// <summary>公开搜索命中映射输出前触发（覆盖 <c>/api/v1/search</c> 检索与建议路径以及 SSR <c>/search</c> 主查询，多处理器按注册顺序串联）：插件可脱敏摘要或片段，或标记 <see cref="SearchHitText.Excluded"/> 隐藏条目。</summary>
+    public static readonly AsyncFilterHook<SearchHitText, SearchHitArgs> Hit = new("search.hit");
 }
