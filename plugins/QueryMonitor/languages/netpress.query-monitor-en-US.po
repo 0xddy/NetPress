@@ -330,3 +330,7 @@ msgstr "Resize diagnostics"
 #: plugins/QueryMonitor/wwwroot/panel.js
 msgid "Drag or use arrow keys to resize"
 msgstr "Drag or use arrow keys to resize"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Drag to move, click to open diagnostics"
+msgstr "Drag to move, click to open diagnostics"

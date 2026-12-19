@@ -472,18 +472,33 @@ const frontLayoutText = {
   drag: tr("Drag to a screen edge to dock", "拖到屏幕边缘停靠"),
   resize: tr("Resize diagnostics", "调整诊断面板大小"),
   resizeHint: tr("Drag or use arrow keys to resize", "拖动或使用方向键调整大小"),
+  triggerHint: tr("Drag to move, click to open diagnostics", "拖动可移动位置，点击展开诊断"),
 };
 const frontLayoutKey = "netpress.query-monitor.layout";
 const frontDocks = ["bottom", "left", "right"];
+const triggerDragThreshold = 6;
+const triggerDefaultMargin = 12;
+
+function clampUnit(value) {
+  return Math.min(1, Math.max(0, value));
+}
+
+function readTriggerLayout(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { rx, ry } = value;
+  if (!Number.isFinite(rx) || !Number.isFinite(ry)) return null;
+  return { rx: clampUnit(rx), ry: clampUnit(ry) };
+}
 
 function loadFrontLayout() {
-  const layout = { dock: "bottom", height: null, width: null };
+  const layout = { dock: "bottom", height: null, width: null, trigger: null };
   try {
     const saved = JSON.parse(localStorage.getItem(frontLayoutKey));
     if (frontDocks.includes(saved?.dock)) layout.dock = saved.dock;
     for (const size of ["height", "width"]) {
       if (Number.isFinite(saved?.[size]) && saved[size] > 0) layout[size] = saved[size];
     }
+    layout.trigger = readTriggerLayout(saved?.trigger);
   } catch {
     // 存储被禁用或偏好无效时仍可使用抽屉。
   }
@@ -541,7 +556,95 @@ function attachFront(marker, index) {
   if (hasSummary) {
     triggerLabel.push(node("span", { class: "qm-trigger-summary" }, `${text.queries} ${number.format(Number(count))} · ${ms(Number(duration))}`));
   }
-  const trigger = button(triggerLabel, toggle, { "aria-expanded": "false", "aria-controls": panelId });
+  const suppressedPointers = new Map();
+
+  function clearSuppressedPointer(id) {
+    const entry = suppressedPointers.get(id);
+    if (!entry) return;
+    suppressedPointers.delete(id);
+    entry.cleanup?.abort();
+    if (entry.timer) clearTimeout(entry.timer);
+  }
+
+  function clearAllSuppressedPointers() {
+    for (const id of [...suppressedPointers.keys()]) clearSuppressedPointer(id);
+  }
+
+  function armSuppressedClick(state, waitForPointerUp = false) {
+    clearSuppressedPointer(state.id);
+    const entry = { id: state.id, pointerType: state.pointerType, cleanup: null, timer: 0 };
+    suppressedPointers.set(state.id, entry);
+    const startPostUpExpiry = () => {
+      if (suppressedPointers.get(state.id) !== entry) return;
+      entry.cleanup?.abort();
+      entry.cleanup = null;
+      if (entry.timer) clearTimeout(entry.timer);
+      entry.timer = setTimeout(() => {
+        if (suppressedPointers.get(state.id) === entry) clearSuppressedPointer(state.id);
+      }, 400);
+    };
+    if (waitForPointerUp) {
+      // 拖动因失捕、失焦或多指取消中断时，持续按原指针保留登记，直到原指针抬起/取消或鼠标主键释放后再启动 400ms 清理（不设会误过期的短固定超时）。
+      const cleanup = new AbortController();
+      entry.cleanup = cleanup;
+      const onFinish = finishEvent => {
+        if (!root.isConnected) {
+          clearAllSuppressedPointers();
+          return;
+        }
+        if (finishEvent.pointerId !== entry.id) return;
+        startPostUpExpiry();
+      };
+      const onMoveCheck = moveEvent => {
+        if (!root.isConnected) {
+          clearAllSuppressedPointers();
+          return;
+        }
+        if (moveEvent.pointerId !== entry.id) return;
+        if (entry.pointerType !== "touch" && (moveEvent.buttons & 1) === 0) startPostUpExpiry();
+      };
+      window.addEventListener("pointerup", onFinish, { signal: cleanup.signal, capture: true });
+      window.addEventListener("pointercancel", onFinish, { signal: cleanup.signal, capture: true });
+      window.addEventListener("pointermove", onMoveCheck, { signal: cleanup.signal, capture: true });
+    } else {
+      startPostUpExpiry();
+    }
+  }
+
+  function onTriggerClick(event) {
+    if (suppressedPointers.size > 0) {
+      const hasPointerId = "pointerId" in event && event.pointerId !== -1;
+      const hasPointerType = "pointerType" in event && event.pointerType !== "";
+      const isNonPointerActivation = event.detail === 0 && !hasPointerId && !hasPointerType;
+      if (!isNonPointerActivation) {
+        let matchedId = null;
+        if (hasPointerId) {
+          const entry = suppressedPointers.get(event.pointerId);
+          if (entry && (!hasPointerType || !entry.pointerType || entry.pointerType === event.pointerType)) {
+            matchedId = entry.id;
+          }
+        } else {
+          for (const entry of suppressedPointers.values()) {
+            if (!entry.cleanup && (!hasPointerType || !entry.pointerType || entry.pointerType === event.pointerType)) {
+              matchedId = entry.id;
+            }
+          }
+        }
+        if (matchedId !== null) {
+          clearSuppressedPointer(matchedId);
+          event.preventDefault();
+          return;
+        }
+      }
+    }
+    toggle();
+  }
+
+  const trigger = button(triggerLabel, onTriggerClick, {
+    "aria-expanded": "false",
+    "aria-controls": panelId,
+    title: frontLayoutText.triggerHint,
+  });
   const close = button(text.close, hide);
   const adminLink = marker.hasAttribute("data-qm-admin")
     ? node("a", { class: "qm-admin-link", href: `${adminUrl}?request=${encodeURIComponent(id)}` }, text.viewInAdmin) : null;
@@ -565,9 +668,12 @@ function attachFront(marker, index) {
   let dockStart;
   let resizeStart;
 
-  function rememberLayout() {
+  function rememberLayout(key) {
     try {
-      localStorage.setItem(frontLayoutKey, JSON.stringify(layout));
+      const merged = loadFrontLayout();
+      if (key) merged[key] = layout[key];
+      else Object.assign(merged, layout);
+      localStorage.setItem(frontLayoutKey, JSON.stringify(merged));
     } catch {
       // 当前页面仍保留偏好。
     }
@@ -600,7 +706,7 @@ function attachFront(marker, index) {
   function dockAt(dock) {
     layout.dock = dock;
     applyLayout();
-    rememberLayout();
+    rememberLayout("dock");
   }
 
   function resizeTo(size) {
@@ -635,15 +741,20 @@ function attachFront(marker, index) {
       : activeDock === "right" ? resizeStart.x - event.clientX : event.clientX - resizeStart.x;
     resizeTo(resizeStart.size + difference);
   }, commit => {
-    if (commit && resizeStart.dock === activeDock) rememberLayout();
-    else {
+    if (commit && resizeStart.dock === activeDock) {
+      if (resizeStart.preferred === null && layout[resizeStart.axis] === resizeStart.size) {
+        layout[resizeStart.axis] = null;
+      } else if (layout[resizeStart.axis] !== resizeStart.preferred) {
+        rememberLayout(resizeStart.axis);
+      }
+    } else {
       layout[resizeStart.axis] = resizeStart.preferred;
       applyLayout();
     }
   });
 
   resizer.addEventListener("keydown", event => {
-    const { min, max, size } = bounds();
+    const { axis, min, max, size } = bounds();
     const increase = activeDock === "bottom" ? "ArrowUp" : activeDock === "left" ? "ArrowRight" : "ArrowLeft";
     const decrease = activeDock === "bottom" ? "ArrowDown" : activeDock === "left" ? "ArrowLeft" : "ArrowRight";
     const step = event.shiftKey ? 96 : 24;
@@ -651,7 +762,278 @@ function attachFront(marker, index) {
     if (!Object.hasOwn(target, event.key)) return;
     event.preventDefault();
     resizeTo(target[event.key]);
-    rememberLayout();
+    rememberLayout(axis);
+  });
+
+  let triggerListeners = null;
+  let triggerDrag = null;
+
+  function readMargin(value) {
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) ? Math.max(triggerDefaultMargin, parsed) : triggerDefaultMargin;
+  }
+
+  function triggerBounds() {
+    if (!panel.hidden || trigger.getAttribute("aria-expanded") === "true") return null;
+    let rect = trigger.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const style = getComputedStyle(root, "::before");
+    const marginTop = readMargin(style.paddingTop);
+    const marginRight = readMargin(style.paddingRight);
+    const marginBottom = readMargin(style.paddingBottom);
+    const marginLeft = readMargin(style.paddingLeft);
+    const rootRect = root.getBoundingClientRect();
+    const layoutWidth = rootRect.width > 0 ? rootRect.width : (document.documentElement.clientWidth || window.innerWidth);
+    const layoutHeight = rootRect.height > 0 ? rootRect.height : (document.documentElement.clientHeight || window.innerHeight);
+    const vv = window.visualViewport;
+    const hasVisual = vv && vv.width > 0 && vv.height > 0;
+    const vvLeft = hasVisual ? vv.offsetLeft - rootRect.left : 0;
+    const vvTop = hasVisual ? vv.offsetTop - rootRect.top : 0;
+    const viewLeft = hasVisual ? Math.max(0, vvLeft) : 0;
+    const viewTop = hasVisual ? Math.max(0, vvTop) : 0;
+    const viewRight = hasVisual ? Math.min(layoutWidth, vvLeft + vv.width) : layoutWidth;
+    const viewBottom = hasVisual ? Math.min(layoutHeight, vvTop + vv.height) : layoutHeight;
+    const visibleWidth = Math.max(0, viewRight - viewLeft);
+    const narrowVisual = hasVisual && visibleWidth < layoutWidth - 1;
+    const availableWidth = Math.max(0, Math.floor(visibleWidth - marginLeft - marginRight));
+    const nextMax = narrowVisual && availableWidth > 0 ? `${availableWidth}px` : "";
+    const wantCompact = narrowVisual && visibleWidth <= 640;
+    let layoutChanged = false;
+    if (trigger.style.getPropertyValue("--qm-trigger-max-inline") !== nextMax) {
+      if (nextMax) trigger.style.setProperty("--qm-trigger-max-inline", nextMax);
+      else trigger.style.removeProperty("--qm-trigger-max-inline");
+      layoutChanged = true;
+    }
+    if (wantCompact) {
+      if (trigger.dataset.qmCompact !== "true") {
+        trigger.dataset.qmCompact = "true";
+        layoutChanged = true;
+      }
+    } else if (trigger.dataset.qmCompact) {
+      delete trigger.dataset.qmCompact;
+      layoutChanged = true;
+    }
+    if (layoutChanged) {
+      rect = trigger.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+    }
+    const btnWidth = Math.ceil(rect.width);
+    const btnHeight = Math.ceil(rect.height);
+    const minX = Math.ceil(viewLeft + marginLeft);
+    const maxX = Math.max(minX, Math.floor(viewRight - btnWidth - marginRight));
+    const minY = Math.ceil(viewTop + marginTop);
+    const maxY = Math.max(minY, Math.floor(viewBottom - btnHeight - marginBottom));
+    return { minX, maxX, minY, maxY };
+  }
+
+  function clampTriggerCoords(rawX, rawY, limits) {
+    return {
+      x: Math.min(limits.maxX, Math.max(limits.minX, Math.round(rawX))),
+      y: Math.min(limits.maxY, Math.max(limits.minY, Math.round(rawY))),
+    };
+  }
+
+  function setTriggerCoords(x, y) {
+    trigger.dataset.qmPositioned = "true";
+    trigger.style.setProperty("--qm-trigger-x", `${x}px`);
+    trigger.style.setProperty("--qm-trigger-y", `${y}px`);
+  }
+
+  function clearTriggerCoords() {
+    trigger.style.removeProperty("--qm-trigger-max-inline");
+    delete trigger.dataset.qmCompact;
+    if (!trigger.dataset.qmPositioned) return;
+    delete trigger.dataset.qmPositioned;
+    trigger.style.removeProperty("--qm-trigger-x");
+    trigger.style.removeProperty("--qm-trigger-y");
+  }
+
+  function applyTriggerPosition() {
+    if (!layout.trigger) {
+      clearTriggerCoords();
+      return;
+    }
+    const limits = triggerBounds();
+    if (!limits) return;
+    const rawX = limits.minX + (limits.maxX - limits.minX) * layout.trigger.rx;
+    const rawY = limits.minY + (limits.maxY - limits.minY) * layout.trigger.ry;
+    const { x, y } = clampTriggerCoords(rawX, rawY, limits);
+    setTriggerCoords(x, y);
+  }
+
+  function teardownTriggerListeners() {
+    triggerListeners?.abort();
+    triggerListeners = null;
+  }
+
+  function disposeTrigger() {
+    cancelTriggerDrag(false);
+    clearAllSuppressedPointers();
+    teardownTriggerListeners();
+  }
+
+  function syncTriggerPosition() {
+    if (!root.isConnected) {
+      disposeTrigger();
+      return;
+    }
+    if (triggerDrag?.dragging) return;
+    applyTriggerPosition();
+  }
+
+  function ensureTriggerListeners() {
+    if (triggerListeners || !layout.trigger) return;
+    triggerListeners = new AbortController();
+    const { signal } = triggerListeners;
+    window.addEventListener("resize", syncTriggerPosition, { signal });
+    compact.addEventListener("change", syncTriggerPosition, { signal });
+    window.visualViewport?.addEventListener("resize", syncTriggerPosition, { signal });
+    window.visualViewport?.addEventListener("scroll", syncTriggerPosition, { signal });
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(syncTriggerPosition);
+      observer.observe(trigger);
+      observer.observe(root);
+      signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+    }
+  }
+
+  function stopTriggerDrag(commit, event, suppressInterrupted = false) {
+    if (!triggerDrag) return;
+    const state = triggerDrag;
+    triggerDrag = null;
+    state.listeners.abort();
+    delete trigger.dataset.qmDragging;
+    if (state.captured && trigger.hasPointerCapture?.(state.id)) {
+      try {
+        trigger.releasePointerCapture(state.id);
+      } catch {
+        // 指针可能已由浏览器释放。
+      }
+    }
+    let dragged = state.dragging;
+    if (!dragged && commit && event) {
+      dragged = Math.hypot(event.clientX - state.startX, event.clientY - state.startY) >= triggerDragThreshold;
+    }
+    if (!dragged) return;
+    if (commit && event) {
+      const limits = triggerBounds();
+      if (limits) {
+        const { x, y } = clampTriggerCoords(
+          state.originX + (event.clientX - state.startX),
+          state.originY + (event.clientY - state.startY),
+          limits,
+        );
+        setTriggerCoords(x, y);
+        const rx = limits.maxX > limits.minX ? clampUnit((x - limits.minX) / (limits.maxX - limits.minX)) : (layout.trigger?.rx ?? 1);
+        const ry = limits.maxY > limits.minY ? clampUnit((y - limits.minY) / (limits.maxY - limits.minY)) : (layout.trigger?.ry ?? 1);
+        layout.trigger = { rx: Number(rx.toFixed(6)), ry: Number(ry.toFixed(6)) };
+        ensureTriggerListeners();
+        rememberLayout("trigger");
+      } else {
+        applyTriggerPosition();
+      }
+      armSuppressedClick(state, false);
+    } else {
+      applyTriggerPosition();
+      if (suppressInterrupted || (event && event.type !== "pointercancel")) armSuppressedClick(state, true);
+    }
+  }
+
+  function cancelTriggerDrag(suppress = true) {
+    stopTriggerDrag(false, null, suppress);
+  }
+
+  trigger.addEventListener("pointerdown", event => {
+    if (triggerDrag || !panel.hidden || !event.isPrimary || event.button !== 0) return;
+    clearSuppressedPointer(event.pointerId);
+    for (const [id, entry] of [...suppressedPointers]) {
+      if (!entry.cleanup) clearSuppressedPointer(id);
+    }
+    const rect = trigger.getBoundingClientRect();
+    const rootRect = root.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const listeners = new AbortController();
+    triggerDrag = {
+      id: event.pointerId,
+      pointerType: event.pointerType,
+      trackButtons: event.pointerType !== "touch" && (event.isTrusted || (event.buttons & 1) !== 0),
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: rect.left - rootRect.left,
+      originY: rect.top - rootRect.top,
+      dragging: false,
+      captured: false,
+      listeners,
+    };
+    const { signal } = listeners;
+    const onMove = moveEvent => {
+      if (!root.isConnected) {
+        disposeTrigger();
+        return;
+      }
+      if (!triggerDrag || moveEvent.pointerId !== triggerDrag.id) return;
+      if (triggerDrag.trackButtons && (moveEvent.buttons & 1) === 0) {
+        stopTriggerDrag(false);
+        return;
+      }
+      const dx = moveEvent.clientX - triggerDrag.startX;
+      const dy = moveEvent.clientY - triggerDrag.startY;
+      if (!triggerDrag.dragging) {
+        if (Math.hypot(dx, dy) < triggerDragThreshold) return;
+        triggerDrag.dragging = true;
+        trigger.dataset.qmDragging = "true";
+        try {
+          trigger.setPointerCapture(triggerDrag.id);
+          triggerDrag.captured = true;
+        } catch {
+          // 合成指针事件或旧浏览器可能不支持捕获，仍依赖 window 监听继续拖动。
+        }
+      }
+      if (moveEvent.cancelable) moveEvent.preventDefault();
+      const limits = triggerBounds();
+      if (!limits) return;
+      const { x, y } = clampTriggerCoords(triggerDrag.originX + dx, triggerDrag.originY + dy, limits);
+      setTriggerCoords(x, y);
+    };
+    const onUp = upEvent => {
+      if (triggerDrag && upEvent.pointerId === triggerDrag.id) stopTriggerDrag(true, upEvent);
+    };
+    const onCancel = cancelEvent => {
+      if (!triggerDrag || cancelEvent.pointerId !== triggerDrag.id) return;
+      if (cancelEvent.type === "lostpointercapture" && cancelEvent.target !== trigger) return;
+      stopTriggerDrag(false, cancelEvent);
+    };
+    const onBlur = blurEvent => stopTriggerDrag(false, blurEvent);
+    window.addEventListener("pointermove", onMove, { signal, capture: true });
+    window.addEventListener("pointerup", onUp, { signal, capture: true });
+    window.addEventListener("pointercancel", onCancel, { signal, capture: true });
+    window.addEventListener("blur", onBlur, { signal });
+    trigger.addEventListener("lostpointercapture", onCancel, { signal });
+    if (event.pointerType === "touch") {
+      const onSecondTouchPointer = downEvent => {
+        if (triggerDrag && downEvent.pointerType === "touch" && downEvent.pointerId !== triggerDrag.id) {
+          stopTriggerDrag(false, downEvent);
+        }
+      };
+      const onMultiTouchStart = touchEvent => {
+        if (triggerDrag && touchEvent.touches.length > 1) stopTriggerDrag(false, touchEvent);
+      };
+      const onTouchMove = touchEvent => {
+        if (!root.isConnected) {
+          disposeTrigger();
+          return;
+        }
+        if (!triggerDrag || triggerDrag.pointerType !== "touch") return;
+        if (touchEvent.touches.length > 1) {
+          stopTriggerDrag(false, touchEvent);
+          return;
+        }
+        if (triggerDrag.dragging && touchEvent.cancelable) touchEvent.preventDefault();
+      };
+      window.addEventListener("pointerdown", onSecondTouchPointer, { signal, capture: true });
+      window.addEventListener("touchstart", onMultiTouchStart, { signal, capture: true, passive: true });
+      trigger.addEventListener("touchmove", onTouchMove, { signal, passive: false });
+    }
   });
 
   root.addEventListener("keydown", event => {
@@ -661,14 +1043,20 @@ function attachFront(marker, index) {
     }
   });
   marker.append(root);
+  if (layout.trigger) {
+    applyTriggerPosition();
+    ensureTriggerListeners();
+  }
 
   function hide() {
     cancelDock();
     cancelResize();
+    cancelTriggerDrag();
     delete root.dataset.qmDockTarget;
     window.removeEventListener("resize", applyLayout);
     panel.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
+    applyTriggerPosition();
     loader.clear();
     trigger.focus();
   }
@@ -678,6 +1066,7 @@ function attachFront(marker, index) {
       hide();
       return;
     }
+    cancelTriggerDrag();
     panel.hidden = false;
     applyLayout();
     window.addEventListener("resize", applyLayout);

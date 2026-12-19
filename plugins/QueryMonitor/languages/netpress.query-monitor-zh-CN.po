@@ -330,3 +330,7 @@ msgstr "调整诊断面板大小"
 #: plugins/QueryMonitor/wwwroot/panel.js
 msgid "Drag or use arrow keys to resize"
 msgstr "拖动或使用方向键调整大小"
+
+#: plugins/QueryMonitor/wwwroot/panel.js
+msgid "Drag to move, click to open diagnostics"
+msgstr "拖动可移动位置，点击展开诊断"
