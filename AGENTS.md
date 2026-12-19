@@ -14,12 +14,13 @@
 
 **核心原则：尽量保持宿主机环境不变。** 构建、测试、数据库和参考站优先复用已有 Docker 容器与配置，不为单次任务在宿主机全局安装 SDK / 数据库或修改系统配置（已有轻量宿主工具可直接使用）。
 
-| 资源 | 复用方式与默认位置 | 必须遵守的约束 |
+| 资源 | 复用方式与定位思路 | 必须遵守的约束 |
 | --- | --- | --- |
-| 开发容器与预览站 | `netpress-tt5-dev-1` 与 5518 站点；`bash eng/dev/reuse.sh start / sync / site / stack` | 开工先 `docker ps -a` 核对已有容器。隔离验证在同容器用临时数据目录和另起端口，验完停止；预览结束后保留 5518 运行。 |
-| 共享数据库实例 | MySQL `netpress-mysql-84`（`mysql-84:3306`）、PostgreSQL `netpress-postgres-compat`（`postgres-compat:5432`） | 用 `bash eng/dev/reuse.sh db-exec` 传入 `NETPRESS_TEST_MYSQL` / `NETPRESS_TEST_POSTGRES`；测试夹具建唯一命名测试库并只清理本次创建的库。数据库热数据放 Docker 本地命名卷并持续复用。**禁止**通过 Testcontainers 或 Compose 自动新建同类容器；仅在实例未初始化或验收明确要求独立实例时才新建。 |
+| 开发容器与预览站 | 优先复用已有开发容器与常驻本地预览站；仓库存在本地复用脚本（如 `eng/dev/reuse.sh`）时经脚本 `start / sync / site / stack` 管理，否则由 `docker ps -a` 识别当前容器、工作目录与端口 | 不在规则中写死本机容器名、工作目录或端口；开工先核对已有运行实例。隔离验证在同容器使用临时数据目录和独立空闲端口，验完停止；预览结束后保留既有常驻预览站运行。 |
+| 共享数据库实例 | 复用已有 MySQL / PostgreSQL 容器实例，优先经复用脚本（如 `eng/dev/reuse.sh db-exec`）或动态读取已有容器连接信息注入 `NETPRESS_TEST_MYSQL` / `NETPRESS_TEST_POSTGRES` | 先通过 `docker ps -a` 与现有网络配置发现共享库实例，不写死本机容器名、主机或端口；测试夹具建唯一命名测试库并只清理本次创建的库，热数据留在 Docker 命名卷持续复用。**禁止**通过 Testcontainers 或 Compose 自动新建同类容器；仅在实例未初始化或验收明确要求独立实例时才新建。 |
 | SQLite 临时站点 | 容器内本地临时目录（如 `/tmp`） | 测试完成后及时清理。 |
-| 构建产物、缓存与报告 | 优先落外置存储 / 工作区 `artifacts/`、`tmp/`；Mac 上需符号链接的构建副本与缓存复用 `reuse.sh` 挂载的 APFS 目录（以实际挂载路径为准，不写死） | 正式编译产物、导出日志与测试报告保存至外置工作目录；按工具能力配置 `ArtifactsPath` 与结果目录。不擅自迁移 Docker 全局存储或清理共享镜像/缓存。 |
+| 构建产物、缓存与报告 | 优先落外置存储或工作区 `artifacts/`、`tmp/`；需符号链接的构建副本与缓存优先复用支持符号链接的本地挂载目录（按实际挂载位置动态识别，不写死路径） | 正式编译产物、导出日志与测试报告保存至外置或工作区产物目录；按工具能力配置 `ArtifactsPath` 与结果目录。不擅自迁移 Docker 全局存储或清理共享镜像/缓存。 |
+| 本地外部复核 CLI（如 GPT Codex CLI） | 按「环境变量（如 `CODEX_BIN`）→ `PATH`（`command -v`）→ 本机未入库缓存（如 `eng/dev/local-tools.env`）」顺序解析并用 `test -x` 直接校验；仅在未命中或失效时，按当前平台常见应用/包管理器安装目录定向探测。非交互复核使用只读沙盒与临时会话；若 shell 未设置代理变量而宿主机开启了系统代理，按当前操作系统机制动态读取并临时注入代理变量 | **禁止每次全盘 `find`**，也不在入库规则中写死本机绝对路径或代理端口。若已缓存路径失效，先明确提示用户原路径已失效并重新定向定位，找到有效新路径后自动回写更新本机缓存文件。仅在用户明确要求外部复核/调用时使用。 |
 
 - **资源与并发保护**：资源紧张时先用 `docker stats --no-stream` 核对占用，串行运行构建与测试（`--max-parallel-test-modules 1`）；优先停本会话重型进程，核对其他会话占用后再清理已确认闲置的副本。
 - **删除容器时同步清理专用卷**：删除开发/测试容器前先记录其挂载卷，删容器后显式删除仅属于该容器的专用卷（含命名卷，`docker rm -v` 不会删除命名卷），并确认容器与卷均已移除。共享卷、共享站点、共享数据库与明确保留的数据不随单个容器删除。
@@ -100,7 +101,7 @@
 
 - **开发期（迭代中）**：仅运行受影响范围的编译、类型/风格检查与定向场景测试，不在每次小改动后重复全量门禁。
 - **完整交付门禁（冻结源码及打包输入后，对同一版本执行）**：
-  1. **前端**（涉及 `client/` 时，容器内 `/lab/work`）：
+  1. **前端**（涉及 `client/` 时，在开发容器工作目录内）：
      `CI=true pnpm --dir client install --frozen-lockfile`（按需）→ `pnpm --dir client lint` → `pnpm --dir client build` → `pnpm --dir client typecheck`。
   2. **格式与编译**：`dotnet format --verify-no-changes --no-restore` 与 `dotnet build -c Release --no-restore`（零警告零错误）。
   3. **后端测试**：通过 `bash eng/dev/reuse.sh db-exec dotnet test -c Release --no-build --max-parallel-test-modules 1` 覆盖三库集成与全部常规套件；重大交付/基座批次同时验证 Debug 配置，涉及前后台交互主流程时开启 `NETPRESS_E2E=1` 验证 Chromium 流程。
