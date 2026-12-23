@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Plugins.WordPressLogin</RootNamespace>
+    <Description>WordPress 登录兼容插件：按前缀校验 WordPress 历史密码密文（$P$ 与 $wp$2y$），首次登录成功后由基座自动原地升级为标准 Identity V3 哈希。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" PrivateAssets="all" />
+    <Content Include="languages/**" Exclude="languages/**/._*" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="languages/" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetPress.Content.Tests" />
+  </ItemGroup>
+</Project>

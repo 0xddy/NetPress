@@ -15,6 +15,7 @@
     <ProjectReference Include="../../plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj" />
     <ProjectReference Include="../../plugins/SeoTools/NetPress.Plugins.SeoTools.csproj" />
     <ProjectReference Include="../../plugins/TurboCache/NetPress.Plugins.TurboCache.csproj" />
+    <ProjectReference Include="../../plugins/WordPressLogin/NetPress.Plugins.WordPressLogin.csproj" />
     <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../../src/NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../../src/NetPress.Data/NetPress.Data.csproj" />

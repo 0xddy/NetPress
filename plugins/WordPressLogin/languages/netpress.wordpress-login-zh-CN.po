@@ -1,0 +1,11 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: WordPress Login\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: plugins/WordPressLogin/plugin.json
+msgid "兼容 WordPress 历史密码密文（$P$ 与 $wp$2y$），首次登录成功后由基座自动原地升级为标准 Identity V3 哈希，迁移完成后可随时停用卸载。"
+msgstr "兼容 WordPress 历史密码密文（$P$ 与 $wp$2y$），首次登录成功后由基座自动原地升级为标准 Identity V3 哈希，迁移完成后可随时停用卸载。"

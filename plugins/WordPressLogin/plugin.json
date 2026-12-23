@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.wordpress-login",
+  "name": "WordPress Login",
+  "version": "0.0.0",
+  "description": "兼容 WordPress 历史密码密文（$P$ 与 $wp$2y$），首次登录成功后由基座自动原地升级为标准 Identity V3 哈希，迁移完成后可随时停用卸载。",
+  "authors": ["NetPress"],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=1.0.0-preview.0.823.7" },
+  "assembly": "NetPress.Plugins.WordPressLogin.dll",
+  "category": "tools"
+}

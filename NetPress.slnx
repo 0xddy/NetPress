@@ -79,6 +79,7 @@
     <Project Path="plugins/TurboCache/NetPress.Plugins.TurboCache.csproj" />
     <Project Path="plugins/RedisCache/NetPress.Plugins.RedisCache.csproj" />
     <Project Path="plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj" />
+    <Project Path="plugins/WordPressLogin/NetPress.Plugins.WordPressLogin.csproj" />
     <Project Path="plugins/Redirection/Contracts/NetPress.Plugins.Redirection.Contracts.csproj" />
   </Folder>
   <Folder Name="/tests/">

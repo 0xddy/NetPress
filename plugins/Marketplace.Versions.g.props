@@ -41,7 +41,7 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'QueryMonitor/NetPress.Plugins.QueryMonitor.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.63</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.64</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>
@@ -81,7 +81,15 @@
   <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'WebMonitor/NetPress.Plugins.WebMonitor.csproj'">
     <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
     <NetPressPluginChannel>marketplace</NetPressPluginChannel>
-    <NetPressMarketplaceVersion>1.0.0-preview.0.822.65</NetPressMarketplaceVersion>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.822.66</NetPressMarketplaceVersion>
+    <IsPackable>true</IsPackable>
+    <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_NetPressPluginRelProject)' == 'WordPressLogin/NetPress.Plugins.WordPressLogin.csproj'">
+    <NetPressMarketplaceRegistered>true</NetPressMarketplaceRegistered>
+    <NetPressPluginChannel>marketplace</NetPressPluginChannel>
+    <NetPressMarketplaceVersion>1.0.0-preview.0.1</NetPressMarketplaceVersion>
     <IsPackable>true</IsPackable>
     <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">$(NetPressMarketplaceVersion)</MinVerVersionOverride>
   </PropertyGroup>

@@ -16,6 +16,7 @@
     <ProjectReference Include="../../plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj" />
     <ProjectReference Include="../../plugins/SeoTools/NetPress.Plugins.SeoTools.csproj" />
     <ProjectReference Include="../../plugins/TurboCache/NetPress.Plugins.TurboCache.csproj" />
+    <ProjectReference Include="../../plugins/WordPressLogin/NetPress.Plugins.WordPressLogin.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
   </ItemGroup>
