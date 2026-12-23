@@ -143,7 +143,7 @@
    新旧两页的同一项变形过去——点「页面」时它的子菜单从合着长到展开、下面的项跟着往下滑，原来展开的那项同时合上。
    只给真正的左侧菜单（规范页里的示例菜单 id 会重名）；过渡由 npui.js 在点菜单链接时发起。 */
 @media (prefers-reduced-motion: no-preference) {
-  .np-body > .np-menu .np-menu__top { view-transition-name: var(--np-vt, none); }
+  html.is-menu-transitioning .np-body > .np-menu .np-menu__top { view-transition-name: var(--np-vt, none); }
 }
 
 /* 子菜单：当前项的竖向展开（流内），其余项的悬浮弹出（绝对定位在右侧） */
@@ -159,6 +159,9 @@
   box-shadow: var(--npa-shadow-menu);
 }
 /* 有脚本时由 hoverIntent 控制（is-open）；没有脚本时纯悬停；键盘聚焦到项里时也弹出 */
+:root:not(.np-js) .np-menu__top:not(.is-current):hover,
+.np-menu__top:not(.is-current):focus-within,
+.np-menu__top:not(.is-current).is-open { z-index: var(--npa-z-flyout); }
 :root:not(.np-js) .np-menu__top:not(.is-current):hover > .np-menu__sub,
 .np-menu__top:not(.is-current):focus-within > .np-menu__sub,
 .np-menu__top:not(.is-current).is-open > .np-menu__sub { top: -1px; }
@@ -244,6 +247,9 @@
   border-left-width: 5px;
   box-shadow: var(--npa-shadow-menu);
 }
+:root:not(.np-js) .np-app.is-folded .np-menu__top:hover,
+.np-app.is-folded .np-menu__top:focus-within,
+.np-app.is-folded .np-menu__top.is-open { z-index: var(--npa-z-flyout); }
 :root:not(.np-js) .np-app.is-folded .np-menu__top:hover > .np-menu__sub,
 .np-app.is-folded .np-menu__top:focus-within > .np-menu__sub,
 .np-app.is-folded .np-menu__top.is-open > .np-menu__sub { top: 0; }

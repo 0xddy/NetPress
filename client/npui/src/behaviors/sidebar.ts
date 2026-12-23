@@ -37,6 +37,8 @@ interface Intent {
 }
 
 const intents = new WeakMap<HTMLElement, Intent>();
+const tracked = new Set<HTMLElement>();
+let activeTransitions = 0;
 
 /** 视图过渡等新页面最多多久（毫秒）；到了就放行，新页面晚到时直接换上（浏览器自己 4 秒后也会放弃过渡）。 */
 const TRANSITION_WAIT = 3000;
@@ -70,6 +72,7 @@ export function init(): void {
 
   restoreFolded();
   syncSticky();
+  reconcileIntents();
 }
 
 // ───────── 收起菜单 ─────────
@@ -145,9 +148,69 @@ function syncSticky(): void {
 
 // ───────── 悬停弹出（hoverIntent） ─────────
 
+function isFlyout(top: HTMLElement): boolean {
+  const sub = top.querySelector<HTMLElement>(":scope > .np-menu__sub");
+  return sub !== null && getComputedStyle(sub).position === "absolute";
+}
+
+function deleteIntent(top: HTMLElement): void {
+  const state = intents.get(top);
+  if (state !== undefined) {
+    window.clearTimeout(state.timer);
+    intents.delete(top);
+  }
+
+  tracked.delete(top);
+}
+
+function reconcileIntents(): void {
+  for (const top of [...tracked]) {
+    const state = intents.get(top);
+    if (
+      state === undefined ||
+      !top.isConnected ||
+      !isFlyout(top) ||
+      (state.over && !top.classList.contains("is-open"))
+    ) {
+      deleteIntent(top);
+    }
+  }
+}
+
+function startIntent(top: HTMLElement, x: number, y: number): void {
+  let state = intents.get(top);
+  if (state === undefined) {
+    state = {
+      sx: x,
+      sy: y,
+      x,
+      y,
+      timer: 0,
+      over: false,
+    };
+    intents.set(top, state);
+    tracked.add(top);
+  }
+
+  window.clearTimeout(state.timer);
+  state.x = x;
+  state.y = y;
+  if (state.over) {
+    if (!top.classList.contains("is-open")) {
+      openSub(top);
+    }
+
+    return;
+  }
+
+  state.sx = x;
+  state.sy = y;
+  state.timer = window.setTimeout(() => compare(top), INTERVAL);
+}
+
 function topOf(target: EventTarget | null): HTMLElement | null {
   const top = closestFrom(target, ".np-menu__top.has-sub");
-  return top !== null && !isResponsive(top) ? top : null;
+  return top !== null && !isResponsive(top) && isFlyout(top) ? top : null;
 }
 
 /** 手机版（菜单是抽屉）不弹出。 */
@@ -165,41 +228,42 @@ function onPointerOver(event: PointerEvent): void {
     return;
   }
 
-  let state = intents.get(top);
-  if (state === undefined) {
-    state = {
-      sx: event.clientX,
-      sy: event.clientY,
-      x: event.clientX,
-      y: event.clientY,
-      timer: 0,
-      over: false,
-    };
-    intents.set(top, state);
-  }
-
-  window.clearTimeout(state.timer);
-  state.x = event.clientX;
-  state.y = event.clientY;
-  if (state.over) {
-    return;
-  }
-
-  state.sx = event.clientX;
-  state.sy = event.clientY;
-  state.timer = window.setTimeout(() => compare(top), INTERVAL);
+  startIntent(top, event.clientX, event.clientY);
 }
 
 function onPointerMove(event: PointerEvent): void {
+  if (event.pointerType === "touch") {
+    return;
+  }
+
   const top = topOf(event.target);
-  const state = top === null ? undefined : intents.get(top);
-  if (state !== undefined) {
-    state.x = event.clientX;
-    state.y = event.clientY;
+  if (top === null) {
+    return;
+  }
+
+  const state = intents.get(top);
+  if (state === undefined) {
+    if (!top.classList.contains("is-open")) {
+      startIntent(top, event.clientX, event.clientY);
+    }
+
+    return;
+  }
+
+  state.x = event.clientX;
+  state.y = event.clientY;
+  if (state.over && !top.classList.contains("is-open")) {
+    openSub(top);
   }
 }
 
 function compare(top: HTMLElement): void {
+  if (!top.isConnected || !isFlyout(top)) {
+    deleteIntent(top);
+    top.classList.remove("is-open");
+    return;
+  }
+
   const state = intents.get(top);
   if (state === undefined) {
     return;
@@ -217,7 +281,7 @@ function compare(top: HTMLElement): void {
 }
 
 function onPointerOut(event: PointerEvent): void {
-  const top = topOf(event.target);
+  const top = closestFrom(event.target, ".np-menu__top.has-sub");
   if (top === null || top.contains(event.relatedTarget as Node | null)) {
     return;
   }
@@ -229,12 +293,11 @@ function onPointerOut(event: PointerEvent): void {
 
   window.clearTimeout(state.timer);
   if (!state.over) {
-    intents.delete(top);
+    deleteIntent(top);
     return;
   }
 
   state.timer = window.setTimeout(() => {
-    intents.delete(top);
     closeSub(top);
   }, TIMEOUT);
 }
@@ -246,12 +309,23 @@ function openSub(top: HTMLElement): void {
     return;
   }
 
+  const others = new Set<HTMLElement>();
   for (const other of top.parentElement?.querySelectorAll<HTMLElement>(
     ":scope > .np-menu__top.is-open",
   ) ?? []) {
     if (other !== top) {
-      closeSub(other);
+      others.add(other);
     }
+  }
+
+  for (const other of tracked) {
+    if (other !== top && other.parentElement === top.parentElement) {
+      others.add(other);
+    }
+  }
+
+  for (const other of others) {
+    closeSub(other);
   }
 
   top.classList.add("is-open");
@@ -264,12 +338,7 @@ function openSub(top: HTMLElement): void {
 }
 
 function closeSub(top: HTMLElement): void {
-  const state = intents.get(top);
-  if (state !== undefined) {
-    window.clearTimeout(state.timer);
-    intents.delete(top);
-  }
-
+  deleteIntent(top);
   top.classList.remove("is-open");
   const sub = top.querySelector<HTMLElement>(":scope > .np-menu__sub");
   if (sub !== null) {
@@ -374,24 +443,46 @@ function onClickCapture(event: MouseEvent): void {
   // Blazor 自己的点击处理看到 defaultPrevented 就不管了
   event.preventDefault();
   const blazor = window.Blazor;
-  const transition = document.startViewTransition(
-    () =>
-      new Promise<void>((resolve) => {
-        let timer = 0;
-        const done = (): void => {
-          window.clearTimeout(timer);
-          blazor?.removeEventListener?.("enhancedload", done);
-          resolve();
-        };
+  const root = document.documentElement;
+  let cleaned = false;
+  const cleanup = (): void => {
+    if (cleaned) {
+      return;
+    }
 
-        timer = window.setTimeout(done, TRANSITION_WAIT);
-        blazor?.addEventListener?.("enhancedload", done);
-        blazor?.navigateTo?.(href);
-      }),
-  );
-  // 被跳过（重名、超时、又点了别的）不算错
-  transition.ready.catch(() => undefined);
-  transition.finished.catch(() => undefined);
+    cleaned = true;
+    activeTransitions = Math.max(0, activeTransitions - 1);
+    if (activeTransitions === 0) {
+      root.classList.remove("is-menu-transitioning");
+    }
+  };
+
+  activeTransitions += 1;
+  root.classList.add("is-menu-transitioning");
+  try {
+    const transition = document.startViewTransition(
+      () =>
+        new Promise<void>((resolve) => {
+          let timer = 0;
+          const done = (): void => {
+            window.clearTimeout(timer);
+            blazor?.removeEventListener?.("enhancedload", done);
+            root.classList.add("is-menu-transitioning");
+            resolve();
+          };
+
+          timer = window.setTimeout(done, TRANSITION_WAIT);
+          blazor?.addEventListener?.("enhancedload", done);
+          blazor?.navigateTo?.(href);
+        }),
+    );
+    // 被跳过（重名、超时、又点了别的）不算错
+    transition.ready.catch(() => undefined);
+    transition.finished.then(cleanup, cleanup);
+  } catch {
+    cleanup();
+    blazor?.navigateTo?.(href);
+  }
 }
 
 // ───────── 事件 ─────────

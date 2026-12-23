@@ -15,6 +15,7 @@
     border-left-width: 5px;
     box-shadow: var(--npa-shadow-menu);
   }
+  :root:not(.np-js) .np-menu__top:hover, .np-menu__top:focus-within, .np-menu__top.is-open { z-index: var(--npa-z-flyout); }
   :root:not(.np-js) .np-menu__top:hover > .np-menu__sub, .np-menu__top:focus-within > .np-menu__sub, .np-menu__top.is-open > .np-menu__sub { top: 0; }
   .np-menu__sub-head { display: block; margin: 0 0 4px -5px; padding: 8px 4px 8px 16px; color: var(--npa-chrome-text); font-size: var(--npa-fs-lg); line-height: 18px; }
   .np-menu__top.is-current > .np-menu__sub .np-menu__sub-head { background: var(--npa-chrome-current); }
