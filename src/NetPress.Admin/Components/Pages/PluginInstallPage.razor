@@ -492,12 +492,13 @@
             if (_query.Length > 0 || _category.Length > 0)
             {
                 _searched = true;
-                if (hasBrowseable)
-                {
-                    await TryLoadCategoriesAsync(cancellationToken);
-                }
-
-                _results.AddRange(await Install.SearchAsync(_query, _source, _category, cancellationToken));
+                var categoriesTask = hasBrowseable
+                    ? TryLoadCategoriesAsync(cancellationToken)
+                    : Task.FromResult<IReadOnlyList<MarketplaceCategoryInfo>>([]);
+                var searchTask = Install.SearchAsync(_query, _source, _category, cancellationToken);
+                await Task.WhenAll(categoriesTask, searchTask);
+                _categories.AddRange(await categoriesTask);
+                _results.AddRange(await searchTask);
             }
             else if (isGet && wanted.Length == 0 && hasBrowseable)
             {
@@ -506,8 +507,11 @@
                 browseCts.CancelAfter(DefaultBrowseBudget);
                 try
                 {
-                    await TryLoadCategoriesAsync(browseCts.Token);
-                    _results.AddRange(await Install.SearchAsync("", _source, null, browseCts.Token));
+                    var categoriesTask = TryLoadCategoriesAsync(browseCts.Token);
+                    var searchTask = Install.SearchAsync("", _source, null, browseCts.Token);
+                    await Task.WhenAll(categoriesTask, searchTask);
+                    _categories.AddRange(await categoriesTask);
+                    _results.AddRange(await searchTask);
                     if (_results.Count == 0 && _categories.Count == 0)
                     {
                         _browseUnavailable = true;
@@ -540,15 +544,16 @@
         }
     }
 
-    private async Task TryLoadCategoriesAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<MarketplaceCategoryInfo>> TryLoadCategoriesAsync(CancellationToken cancellationToken)
     {
         try
         {
-            _categories.AddRange(await Install.GetCategoriesAsync(_source, cancellationToken));
+            return await Install.GetCategoriesAsync(_source, cancellationToken);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // 分类加载失败不影响主列表
+            return [];
         }
     }
 

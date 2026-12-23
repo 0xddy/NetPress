@@ -336,6 +336,30 @@ public sealed class MarketplaceFeedTests
             Assert.Single(degraded);
             state.ReturnServerError = false;
 
+            // —— 步骤 2b：默认零 TTL 时每次直接按 ETag 条件刷新（304 复用，变更立即可见） ——
+            Assert.Equal(TimeSpan.Zero, new PluginOptions().SourceIndexCacheDuration);
+            var pluginOptions = site.HostServices.GetRequiredService<IOptions<PluginOptions>>().Value;
+            pluginOptions.SourceIndexCacheDuration = TimeSpan.Zero;
+
+            Assert.Equal(3, state.IndexHits);
+            Assert.Equal(1, state.NotModifiedHits);
+            _ = await installer.SearchAsync("seo", 10, null, null, Ct);
+            Assert.Equal(4, state.IndexHits);
+            Assert.Equal(2, state.NotModifiedHits);
+
+            const string updatedSeoDescription = "站点地图与结构化数据（已更新）";
+            state.IndexETag = "\"gen-1b\"";
+            state.IndexJson = BuildIndexJson().Replace("站点地图与结构化数据", updatedSeoDescription, StringComparison.Ordinal);
+            var refreshed = await installer.SearchAsync("seo", 10, null, null, Ct);
+            Assert.Equal(5, state.IndexHits);
+            Assert.Equal(2, state.NotModifiedHits);
+            Assert.Equal(updatedSeoDescription, Assert.Single(refreshed).Description);
+
+            state.IndexETag = "\"gen-1\"";
+            state.IndexJson = BuildIndexJson();
+            _ = await installer.SearchAsync("seo", 10, null, null, Ct);
+            pluginOptions.SourceIndexCacheDuration = TimeSpan.FromMinutes(10);
+
             // —— 步骤 3：安装 1.0.0（且漏洞审计跳过市场源不误报 NuGet 协议错误）、启用并检查更新 ——
             var install10 = await installer.InstallAsync(FeaturedId, "1.0.0", new PluginInstallOptions { Source = PluginOptions.OfficialMarketplaceSourceName }, Ct);
             Assert.True(install10.Succeeded, string.Join("；", install10.Findings.Select(static f => $"{f.Code}:{f.Message}")));
@@ -366,7 +390,6 @@ public sealed class MarketplaceFeedTests
             Assert.Equal("not-newer", rejectDowngrade.Code);
 
             // —— 步骤 4：源彻底不可用且无宽限缓存时，CheckAsync 保留先前的 Available 而不是清空 ——
-            var pluginOptions = site.HostServices.GetRequiredService<IOptions<PluginOptions>>().Value;
             pluginOptions.SourceIndexStaleGracePeriod = TimeSpan.Zero;
             fixture.Clock.Advance(TimeSpan.FromMinutes(15));
             state.ReturnServerError = true;

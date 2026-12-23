@@ -48,8 +48,8 @@ public sealed class PluginOptions
     /// <summary>可选：官方市场包体下载的 HTTPS 镜像基址（仅搬运字节，仍强制比对官方索引的 SHA-256）。</summary>
     public string? OfficialMarketplaceDownloadMirrorBaseUrl { get; set; }
 
-    /// <summary>市场静态索引的缓存时长，默认 15 分钟；≤0 每次条件刷新。</summary>
-    public TimeSpan SourceIndexCacheDuration { get; set; } = TimeSpan.FromMinutes(15);
+    /// <summary>市场静态索引的缓存时长，默认不缓存（<see cref="TimeSpan.Zero"/>，每次按 ETag 条件刷新）；设为正值时在 TTL 内直接复用内存缓存。</summary>
+    public TimeSpan SourceIndexCacheDuration { get; set; } = TimeSpan.Zero;
 
     /// <summary>市场源临时不可用时允许降级复用的旧索引最长宽限期，默认 24 小时；≤0 不使用过期缓存。</summary>
     public TimeSpan SourceIndexStaleGracePeriod { get; set; } = TimeSpan.FromHours(24);

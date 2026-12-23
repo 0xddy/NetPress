@@ -5328,7 +5328,7 @@ msgid "Common.Language"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:339
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:729
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:734
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:497
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:124
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:743
@@ -7553,7 +7553,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:540
 #: client/npui/src/behaviors/quicktags.ts:81
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:456
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:730
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:735
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:498
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:188
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:238
@@ -18170,7 +18170,7 @@ msgstr ""
 msgid "PluginInstallPage.ActivateAfterInstall"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:726
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:731
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:494
 msgid "PluginInstallPage.AuditFindings"
 msgstr ""
@@ -18189,7 +18189,7 @@ msgstr ""
 msgid "PluginInstallPage.BundledVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:732
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:737
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:500
 msgid "PluginInstallPage.CanBeForced"
 msgstr ""
@@ -18297,7 +18297,7 @@ msgstr ""
 msgid "PluginInstallPage.LeaveEmptyToInstallTheLatestStableVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:731
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:736
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:499
 msgid "PluginInstallPage.Message"
 msgstr ""
@@ -18357,7 +18357,7 @@ msgid "PluginInstallPage.PluginSource"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:99
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:536
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:540
 msgid "PluginInstallPage.PluginSources"
 msgstr ""
 
@@ -18398,11 +18398,11 @@ msgstr ""
 msgid "PluginInstallPage.Signature"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:630
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:635
 msgid "PluginInstallPage.TheAuditFoundErrors"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:630
+#: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:635
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:400
 msgid "PluginInstallPage.ThePackageWasNotInstalled"
 msgstr ""
