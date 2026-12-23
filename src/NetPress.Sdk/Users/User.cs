@@ -527,3 +527,12 @@ public interface IUserSignInService
     /// <returns>完成。</returns>
     Task SignInAsync(HttpContext http, User user, bool persistent = false, string method = SignInMethods.Cookie, CancellationToken cancellationToken = default);
 }
+
+/// <summary>外部历史密码格式校验注册表（按非 Base64 前缀唯一路由，核验通过后由核心原地升级为标准哈希）。</summary>
+public interface IPasswordHashVerifierRegistry : IRegistry
+{
+    /// <summary>登记一种历史密码格式的核验器。前缀须非空无空白、首字符不能为 Base64 字符（A-Z、a-z、0-9、+、/、=），且不得与已登记前缀重复或互为前缀。</summary>
+    /// <param name="prefix">格式前缀，如 <c>$P$</c>、<c>$wp$2y$</c>。</param>
+    /// <param name="verify">核验委托：入参为 <c>(storedHash, password)</c>，返回是否匹配。</param>
+    void Add(string prefix, Func<string, string, bool> verify);
+}

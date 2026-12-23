@@ -33,6 +33,7 @@ public sealed partial class UserDirectory : IUserDirectory
     private readonly IHooks _hooks;
     private readonly TimeProvider _time;
     private readonly ILogger<UserDirectory> _logger;
+    private readonly PasswordHashVerifierRegistry? _passwordVerifiers;
 
     internal RequestAuthContext? AuthContext { get; set; }
 
@@ -44,7 +45,8 @@ public sealed partial class UserDirectory : IUserDirectory
     /// <param name="hooks">钩子。</param>
     /// <param name="timeProvider">时钟。</param>
     /// <param name="logger">日志。</param>
-    public UserDirectory(NetPressDbContext db, UserManager<UserRecord> users, IRoleDirectory roles, ISlugGenerator slugs, IHooks hooks, TimeProvider timeProvider, ILogger<UserDirectory> logger)
+    /// <param name="passwordVerifiers">外部历史密码校验注册表（可选）。</param>
+    public UserDirectory(NetPressDbContext db, UserManager<UserRecord> users, IRoleDirectory roles, ISlugGenerator slugs, IHooks hooks, TimeProvider timeProvider, ILogger<UserDirectory> logger, IPasswordHashVerifierRegistry? passwordVerifiers = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(users);
@@ -60,6 +62,7 @@ public sealed partial class UserDirectory : IUserDirectory
         _hooks = hooks;
         _time = timeProvider;
         _logger = logger;
+        _passwordVerifiers = PasswordHashVerifierRegistry.Unwrap(passwordVerifiers);
     }
 
     /// <inheritdoc />
@@ -490,20 +493,20 @@ public sealed partial class UserDirectory : IUserDirectory
             return null;
         }
 
-        var verified = string.IsNullOrEmpty(account.PasswordHash)
-            ? (_users.PasswordHasher.VerifyHashedPassword(account, DummyPasswordHash, password) == PasswordVerificationResult.Success ? PasswordVerificationResult.Failed : PasswordVerificationResult.Failed)
-            : _users.PasswordHasher.VerifyHashedPassword(account, account.PasswordHash, password);
+        var verified = VerifyPassword(account, password);
         if (verified == PasswordVerificationResult.Failed)
         {
             var failed = await _users.AccessFailedAsync(account);
             if (!failed.Succeeded)
             {
                 IdentityLog.PasswordCheckStateUpdateFailed(_logger, account.Id, "AccessFailed", string.Join("；", failed.Errors.Select(static e => e.Description)));
+                DetachIfTracked(account);
             }
 
             return null;
         }
 
+        var resetAccessFailed = true;
         if (verified == PasswordVerificationResult.SuccessRehashNeeded)
         {
             account.PasswordHash = _users.PasswordHasher.HashPassword(account, password);
@@ -511,16 +514,56 @@ public sealed partial class UserDirectory : IUserDirectory
             if (!rehashed.Succeeded)
             {
                 IdentityLog.PasswordCheckStateUpdateFailed(_logger, account.Id, "RehashPassword", string.Join("；", rehashed.Errors.Select(static e => e.Description)));
+                DetachIfTracked(account);
+                resetAccessFailed = false;
             }
         }
 
-        var reset = await _users.ResetAccessFailedCountAsync(account);
-        if (!reset.Succeeded)
+        if (resetAccessFailed)
         {
-            IdentityLog.PasswordCheckStateUpdateFailed(_logger, account.Id, "ResetAccessFailedCount", string.Join("；", reset.Errors.Select(static e => e.Description)));
+            var reset = await _users.ResetAccessFailedCountAsync(account);
+            if (!reset.Succeeded)
+            {
+                IdentityLog.PasswordCheckStateUpdateFailed(_logger, account.Id, "ResetAccessFailedCount", string.Join("；", reset.Errors.Select(static e => e.Description)));
+                DetachIfTracked(account);
+            }
         }
 
         return await GetAsync(account.Id, cancellationToken);
+    }
+
+    private PasswordVerificationResult VerifyPassword(UserRecord account, string password)
+    {
+        if (string.IsNullOrEmpty(account.PasswordHash))
+        {
+            _ = _users.PasswordHasher.VerifyHashedPassword(account, DummyPasswordHash, password);
+            return PasswordVerificationResult.Failed;
+        }
+
+        if (_passwordVerifiers is not null && _passwordVerifiers.TryFind(account.PasswordHash, out var prefix, out var verify))
+        {
+            try
+            {
+                return verify(account.PasswordHash, password)
+                    ? PasswordVerificationResult.SuccessRehashNeeded
+                    : PasswordVerificationResult.Failed;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                IdentityLog.ExternalPasswordVerifierFailed(_logger, account.Id, prefix, ex.GetType().Name);
+                return PasswordVerificationResult.Failed;
+            }
+        }
+
+        try
+        {
+            return _users.PasswordHasher.VerifyHashedPassword(account, account.PasswordHash, password);
+        }
+        catch (FormatException)
+        {
+            _ = _users.PasswordHasher.VerifyHashedPassword(account, DummyPasswordHash, password);
+            return PasswordVerificationResult.Failed;
+        }
     }
 
     /// <inheritdoc />
@@ -702,11 +745,7 @@ public sealed partial class UserDirectory : IUserDirectory
             return;
         }
 
-        var entry = _db.Entry(account);
-        if (entry.State != EntityState.Detached)
-        {
-            entry.State = EntityState.Detached;
-        }
+        DetachIfTracked(account);
 
         var details = string.Join("；", result.Errors.Select(static e => e.Description));
         if (result.Errors.Any(e => string.Equals(e.Code, _users.ErrorDescriber.ConcurrencyFailure().Code, StringComparison.Ordinal)))
@@ -715,6 +754,15 @@ public sealed partial class UserDirectory : IUserDirectory
         }
 
         throw new UserException($"{action}用户 {account.Id} 失败：{details}");
+    }
+
+    private void DetachIfTracked(UserRecord account)
+    {
+        var entry = _db.Entry(account);
+        if (entry.State != EntityState.Detached)
+        {
+            entry.State = EntityState.Detached;
+        }
     }
 
     private User Map(UserRecord account, UserProfileRecord profile, IReadOnlyList<string> roles)

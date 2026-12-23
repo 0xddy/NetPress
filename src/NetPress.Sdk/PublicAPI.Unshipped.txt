@@ -5399,3 +5399,5 @@ override NetPress.Users.UserLockoutChanged.ToString() -> string!
 static NetPress.Users.UserLockoutChanged.operator !=(NetPress.Users.UserLockoutChanged? left, NetPress.Users.UserLockoutChanged? right) -> bool
 static NetPress.Users.UserLockoutChanged.operator ==(NetPress.Users.UserLockoutChanged? left, NetPress.Users.UserLockoutChanged? right) -> bool
 static readonly NetPress.Users.UserHooks.LockoutChanged -> NetPress.Hooks.ActionHook<NetPress.Users.UserLockoutChanged!>!
+NetPress.Users.IPasswordHashVerifierRegistry
+NetPress.Users.IPasswordHashVerifierRegistry.Add(string! prefix, System.Func<string!, string!, bool>! verify) -> void

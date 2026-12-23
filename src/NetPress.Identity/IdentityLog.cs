@@ -31,4 +31,7 @@ internal static partial class IdentityLog
 
     [LoggerMessage(EventId = 417, Level = LogLevel.Warning, Message = "密码核验期间更新用户 {Id} 状态（{Operation}）失败：{Errors}")]
     public static partial void PasswordCheckStateUpdateFailed(ILogger logger, long id, string operation, string errors);
+
+    [LoggerMessage(EventId = 418, Level = LogLevel.Warning, Message = "外部密码校验器（前缀 {Prefix}）核验用户 {Id} 时发生异常（{ExceptionType}），已按校验失败处理")]
+    public static partial void ExternalPasswordVerifierFailed(ILogger logger, long id, string prefix, string exceptionType);
 }

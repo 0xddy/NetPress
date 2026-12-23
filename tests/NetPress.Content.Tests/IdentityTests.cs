@@ -1,8 +1,12 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Data;
 using NetPress.Data.Entities;
@@ -48,14 +52,229 @@ public sealed class LockoutChangeLog
     }
 }
 
+/// <summary>记录密码变更钩子载荷，避免污染公共 <see cref="Recorder"/>。</summary>
+public sealed class PasswordChangeLog
+{
+    private readonly List<UserPasswordChanged> _events = [];
+    private readonly Lock _lock = new();
+
+    public IReadOnlyList<UserPasswordChanged> Events
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _events];
+            }
+        }
+    }
+
+    public void Add(UserPasswordChanged entry)
+    {
+        lock (_lock)
+        {
+            _events.Add(entry);
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_lock)
+        {
+            _events.Clear();
+        }
+    }
+}
+
+/// <summary>外部历史密码核验器探针与测试哈希工具。</summary>
+public sealed class ExternalPasswordVerifierProbe
+{
+    private const string PhpassAlphabet = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+    private int _phpassCalls;
+    private int _wpBcryptCalls;
+    private int _boomCalls;
+    private int _otherCalls;
+    private int _raceCalls;
+
+    public int PhpassCalls => Volatile.Read(ref _phpassCalls);
+
+    public int WpBcryptCalls => Volatile.Read(ref _wpBcryptCalls);
+
+    public int BoomCalls => Volatile.Read(ref _boomCalls);
+
+    public int OtherCalls => Volatile.Read(ref _otherCalls);
+
+    public int RaceCalls => Volatile.Read(ref _raceCalls);
+
+    public int TotalCalls => PhpassCalls + WpBcryptCalls + BoomCalls + OtherCalls + RaceCalls;
+
+    public Func<string, string, bool>? BoomHandler { get; set; }
+
+    public Func<string, string, bool>? RaceHandler { get; set; }
+
+    public void ResetCounts()
+    {
+        Volatile.Write(ref _phpassCalls, 0);
+        Volatile.Write(ref _wpBcryptCalls, 0);
+        Volatile.Write(ref _boomCalls, 0);
+        Volatile.Write(ref _otherCalls, 0);
+        Volatile.Write(ref _raceCalls, 0);
+    }
+
+    public bool VerifyPhpass(string storedHash, string password)
+    {
+        Interlocked.Increment(ref _phpassCalls);
+        return CheckPhpass(storedHash, password);
+    }
+
+    public bool VerifyWpBcrypt(string storedHash, string password)
+    {
+        Interlocked.Increment(ref _wpBcryptCalls);
+        return CheckWpBcrypt(storedHash, password);
+    }
+
+    public bool VerifyBoom(string storedHash, string password)
+    {
+        Interlocked.Increment(ref _boomCalls);
+        return BoomHandler is not null && BoomHandler(storedHash, password);
+    }
+
+    public bool VerifyOther(string storedHash, string password)
+    {
+        Interlocked.Increment(ref _otherCalls);
+        return false;
+    }
+
+    public bool VerifyRace(string storedHash, string password)
+    {
+        Interlocked.Increment(ref _raceCalls);
+        return RaceHandler is not null && RaceHandler(storedHash, password);
+    }
+
+    public static string HashPhpass(string password, string salt8 = "Salt1234", int countLog2 = 13)
+    {
+        var saltBytes = Encoding.ASCII.GetBytes(salt8);
+        var passwordBytes = Encoding.UTF8.GetBytes(password);
+        var hash = ComputePhpassDigest(saltBytes, passwordBytes, 1 << countLog2);
+        return "$P$" + PhpassAlphabet[countLog2] + salt8 + EncodePhpass64(hash);
+    }
+
+    public static bool CheckPhpass(string storedHash, string password)
+    {
+        if (storedHash.Length != 34 || !storedHash.StartsWith("$P$", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var countLog2 = PhpassAlphabet.IndexOf(storedHash[3], StringComparison.Ordinal);
+        if (countLog2 is < 7 or > 30)
+        {
+            return false;
+        }
+
+        var saltBytes = Encoding.ASCII.GetBytes(storedHash.Substring(4, 8));
+        var passwordBytes = Encoding.UTF8.GetBytes(password);
+        var computed = storedHash[..12] + EncodePhpass64(ComputePhpassDigest(saltBytes, passwordBytes, 1 << countLog2));
+        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(storedHash), Encoding.ASCII.GetBytes(computed));
+    }
+
+    public static string HashWpBcrypt(string password, int cost, string salt22 = "ABCDEFGHIJKLMNOPQRSTUV")
+    {
+        var prefix = $"$wp$2y${cost:D2}${salt22}";
+        var digest = ComputeWpBcryptDigest(cost, salt22, password);
+        return prefix + digest;
+    }
+
+    public static bool CheckWpBcrypt(string storedHash, string password)
+    {
+        if (storedHash.Length != 63 || !storedHash.StartsWith("$wp$2y$", StringComparison.Ordinal) || storedHash[9] != '$')
+        {
+            return false;
+        }
+
+        if (!int.TryParse(storedHash.AsSpan(7, 2), NumberStyles.None, CultureInfo.InvariantCulture, out var cost) || cost is < 4 or > 31)
+        {
+            return false;
+        }
+
+        var salt22 = storedHash.Substring(10, 22);
+        var expected = $"$wp$2y${cost:D2}${salt22}" + ComputeWpBcryptDigest(cost, salt22, password);
+        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(storedHash), Encoding.ASCII.GetBytes(expected));
+    }
+
+    private static string ComputeWpBcryptDigest(int cost, string salt22, string password)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"$wp$2y${cost:D2}${salt22}\0{password}"));
+        return Convert.ToHexStringLower(bytes)[..31];
+    }
+
+    private static byte[] ComputePhpassDigest(byte[] salt, byte[] password, int count)
+    {
+        var initial = new byte[salt.Length + password.Length];
+        salt.CopyTo(initial, 0);
+        password.CopyTo(initial, salt.Length);
+#pragma warning disable CA5351 // 测试夹具复现 WordPress 历史 phpass MD5 格式
+        var hash = MD5.HashData(initial);
+        var buffer = new byte[hash.Length + password.Length];
+        for (var i = 0; i < count; i++)
+        {
+            hash.CopyTo(buffer, 0);
+            password.CopyTo(buffer, hash.Length);
+            hash = MD5.HashData(buffer);
+        }
+#pragma warning restore CA5351
+        return hash;
+    }
+
+    private static string EncodePhpass64(byte[] input)
+    {
+        var output = new StringBuilder(22);
+        var i = 0;
+        while (i < input.Length)
+        {
+            int value = input[i++];
+            output.Append(PhpassAlphabet[value & 0x3f]);
+            if (i < input.Length)
+            {
+                value |= input[i] << 8;
+            }
+
+            output.Append(PhpassAlphabet[(value >> 6) & 0x3f]);
+            if (i++ >= input.Length)
+            {
+                break;
+            }
+
+            if (i < input.Length)
+            {
+                value |= input[i] << 16;
+            }
+
+            output.Append(PhpassAlphabet[(value >> 12) & 0x3f]);
+            if (i++ >= input.Length)
+            {
+                break;
+            }
+
+            output.Append(PhpassAlphabet[(value >> 18) & 0x3f]);
+        }
+
+        return output.ToString();
+    }
+}
+
 /// <summary>活动类型（投稿者也能发布）、产品类型（共用文章的能力组）、一个插件能力（启用时授予编辑）、授权钩子、用户钩子记录。</summary>
 public sealed class EventsCapabilityPlugin : Plugin
 {
     public const string ExportCapability = "events:export";
+    private readonly ExternalPasswordVerifierProbe _passwordProbe = new();
 
     public override void ConfigureServices(IServiceCollection services, PluginContext context)
     {
         services.AddSingleton<LockoutChangeLog>();
+        services.AddSingleton<PasswordChangeLog>();
+        services.AddSingleton(_passwordProbe);
     }
 
     public override void Configure(IShellBuilder shell)
@@ -63,6 +282,12 @@ public sealed class EventsCapabilityPlugin : Plugin
         shell.ContentTypes.Add("event", t => t.Label("活动").Public("/events/{slug}").Capabilities(authors: [CoreRoles.Author, CoreRoles.Contributor], contributors: []));
         shell.ContentTypes.Add("product", t => t.Label("产品").Public("/products/{slug}").Capabilities(shareWith: "post"));
         shell.Capabilities.Add(ExportCapability, "导出活动日历", CoreRoles.Editor);
+        var verifiers = shell.Registry<IPasswordHashVerifierRegistry>();
+        verifiers.Add("$P$", _passwordProbe.VerifyPhpass);
+        verifiers.Add("$wp$2y$", _passwordProbe.VerifyWpBcrypt);
+        verifiers.Add("$boom$", _passwordProbe.VerifyBoom);
+        verifiers.Add("$other$", _passwordProbe.VerifyOther);
+        verifiers.Add("$race$", _passwordProbe.VerifyRace);
         shell.Hooks.On(UserHooks.Saved, static (e, ctx) => Record(ctx, $"user-saved:{e.User.UserName}:{(e.IsNew ? "new" : "update")}"), id: "user-saved");
         shell.Hooks.On(UserHooks.RolesChanged, static (e, ctx) => Record(ctx, $"roles:{e.User.UserName}:{string.Join("+", e.User.Roles)}"), id: "roles");
         shell.Hooks.On(UserHooks.Deleted, static (e, ctx) => Record(ctx, $"user-deleted:{e.User.UserName}:{e.ReassignedTo}"), id: "user-deleted");
@@ -71,6 +296,11 @@ public sealed class EventsCapabilityPlugin : Plugin
             ctx.Services.GetRequiredService<LockoutChangeLog>().Add(e);
             return Record(ctx, $"lockout:{e.User.UserName}:{e.PreviousLockoutEnd?.ToString("O", CultureInfo.InvariantCulture) ?? "-"}->{e.LockoutEnd?.ToString("O", CultureInfo.InvariantCulture) ?? "-"}");
         }, id: "lockout-changed");
+        shell.Hooks.On(UserHooks.PasswordChanged, static (e, ctx) =>
+        {
+            ctx.Services.GetRequiredService<PasswordChangeLog>().Add(e);
+            return ValueTask.CompletedTask;
+        }, id: "password-changed");
         shell.Hooks.Filter(AuthHooks.UserCapabilities, static (capabilities, principal) =>
         {
             if (principal.Identity?.Name == "lucky")
@@ -493,6 +723,9 @@ public sealed class IdentityTests
 
         // —— 步骤：账号锁定、到期恢复、自动失败锁定、历史账号兼容、事务与并发 ——
         await 验证用户锁定完整生命周期Async(factory, site, Ct);
+
+        // —— 步骤：外部历史密码校验注册表与原地升级 ——
+        await 验证外部历史密码校验与原地升级Async(factory, site, Ct);
     }
 
     private static async Task 验证用户锁定完整生命周期Async(SiteFactory factory, TestSite site, CancellationToken cancellationToken)
@@ -740,6 +973,439 @@ public sealed class IdentityTests
 
         lockoutLog.Clear();
         factory.Recorder.Clear();
+    }
+
+    private static async Task 验证外部历史密码校验与原地升级Async(SiteFactory factory, TestSite site, CancellationToken cancellationToken)
+    {
+        var clock = factory.Fixture.Clock;
+        var probe = site.Shell.Services.GetRequiredService<ExternalPasswordVerifierProbe>();
+        var passwordChanges = site.Shell.Services.GetRequiredService<PasswordChangeLog>();
+        probe.ResetCounts();
+        probe.BoomHandler = null;
+        probe.RaceHandler = null;
+        passwordChanges.Clear();
+
+        // 1. 前缀校验、冲突拒绝、大小写区分、冻结禁写与主题不可访问
+        var standalone = new PasswordHashVerifierRegistry();
+        Assert.Throws<ArgumentNullException>(() => standalone.Add(null!, static (_, _) => false));
+        Assert.Throws<ArgumentNullException>(() => standalone.Add("$P$", null!));
+        foreach (var badPrefix in new[] { "", "   ", " $P$", "$P$ ", "$P\t$", "A$", "z$", "0$", "+$", "/$", "=$" })
+        {
+            Assert.Throws<ArgumentException>(() => standalone.Add(badPrefix, static (_, _) => false));
+        }
+
+        Func<string, string, bool> upperHandler = static (_, _) => true;
+        Func<string, string, bool> lowerHandler = static (_, _) => false;
+        standalone.Add("$P$", upperHandler);
+        standalone.Add("$wp$2y$", static (_, _) => true);
+        Assert.Throws<InvalidOperationException>(() => standalone.Add("$P$", static (_, _) => false));
+        Assert.Throws<InvalidOperationException>(() => standalone.Add("$wp", static (_, _) => false));
+        Assert.Throws<InvalidOperationException>(() => standalone.Add("$wp$2y$10$", static (_, _) => false));
+
+        var reverseConflict = new PasswordHashVerifierRegistry();
+        reverseConflict.Add("$wp", static (_, _) => false);
+        Assert.Throws<InvalidOperationException>(() => reverseConflict.Add("$wp$2y$", static (_, _) => false));
+
+        standalone.Add("$p$", lowerHandler);
+        Assert.Same(upperHandler, standalone.Find("$P$abc"));
+        Assert.Same(lowerHandler, standalone.Find("$p$abc"));
+        Assert.Null(standalone.Find("AQAAAAIAAYag"));
+
+        Assert.False(standalone.IsFrozen);
+        standalone.Freeze();
+        Assert.True(standalone.IsFrozen);
+        Assert.Throws<InvalidOperationException>(() => standalone.Add("$new$", static (_, _) => false));
+
+        var shellRegistry = site.Shell.Services.GetRequiredService<IPasswordHashVerifierRegistry>();
+        Assert.Throws<InvalidOperationException>(() => shellRegistry.Add("$late$", static (_, _) => false));
+        Assert.Null(typeof(NetPress.Themes.IThemeBuilder).GetMethod("Registry"));
+
+        // 准备隔离账户
+        async Task<User> SeedUserAsync(string userName, string password)
+        {
+            await using var seedScope = site.CreateScope();
+            var seedUsers = seedScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var saved = await seedUsers.SaveAsync(new UserDraft
+            {
+                UserName = userName,
+                Email = $"{userName}@example.com",
+                DisplayName = userName,
+                Roles = [CoreRoles.Subscriber],
+            }, password, cancellationToken);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            return saved.User!;
+        }
+
+        var v3User = await SeedUserAsync("legacy-v3", "standard-v3-pass");
+        var v2User = await SeedUserAsync("legacy-v2", "standard-v2-pass");
+        var nullHashUser = await SeedUserAsync("legacy-null", "placeholder-pass");
+        var emptyHashUser = await SeedUserAsync("legacy-empty", "placeholder-pass");
+        var noPluginPhpassUser = await SeedUserAsync("legacy-noplugin-p", "placeholder-pass");
+        var noPluginWpUser = await SeedUserAsync("legacy-noplugin-wp", "placeholder-pass");
+        var unknownPrefixUser = await SeedUserAsync("legacy-unknown", "placeholder-pass");
+        var boomUser = await SeedUserAsync("legacy-boom", "placeholder-pass");
+        var wpPShortUser = await SeedUserAsync("legacy-p-short", "placeholder-pass");
+        var wpPCjkUser = await SeedUserAsync("legacy-p-cjk", "placeholder-pass");
+        var wpBcrypt10User = await SeedUserAsync("legacy-wp10", "placeholder-pass");
+        var wpBcrypt12User = await SeedUserAsync("legacy-wp12", "placeholder-pass");
+        var lockoutUser = await SeedUserAsync("legacy-lock", "placeholder-pass");
+        var raceUser = await SeedUserAsync("legacy-race", "placeholder-pass");
+
+        var v2Hasher = new PasswordHasher<UserRecord>(Microsoft.Extensions.Options.Options.Create(new PasswordHasherOptions
+        {
+            CompatibilityMode = PasswordHasherCompatibilityMode.IdentityV2,
+        }));
+        var v2Hash = v2Hasher.HashPassword(new UserRecord(), "standard-v2-pass");
+        var phpassShortHash = ExternalPasswordVerifierProbe.HashPhpass("12345", "AbCdEf12");
+        var phpassCjkHash = ExternalPasswordVerifierProbe.HashPhpass("密码测试", "ZyXwVu98");
+        var wp10Hash = ExternalPasswordVerifierProbe.HashWpBcrypt(" 1234 ", 10, "SaltForCost10AbCdEfGhI");
+        var wp12Hash = ExternalPasswordVerifierProbe.HashWpBcrypt("测试密码12", 12, "SaltForCost12JkLmNoPqR");
+        var lockoutPhpassHash = ExternalPasswordVerifierProbe.HashPhpass("lock-ok", "LockSalt");
+        var raceHash = "$race$concurrent-hash";
+        var boomHash = "$boom$secret-hash-body";
+
+        await using (var setupScope = site.CreateScope())
+        {
+            var db = setupScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            Task<int> SetHashAsync(long id, string? hash, int failed = 0) =>
+                db.Users.Where(u => u.Id == id)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(static u => u.PasswordHash, hash)
+                        .SetProperty(static u => u.AccessFailedCount, failed), cancellationToken);
+
+            await SetHashAsync(v2User.Id, v2Hash);
+            await SetHashAsync(nullHashUser.Id, null);
+            await SetHashAsync(emptyHashUser.Id, "");
+            await SetHashAsync(noPluginPhpassUser.Id, phpassShortHash);
+            await SetHashAsync(noPluginWpUser.Id, wp10Hash);
+            await SetHashAsync(unknownPrefixUser.Id, "$H$9invalid");
+            await SetHashAsync(boomUser.Id, boomHash);
+            await SetHashAsync(wpPShortUser.Id, phpassShortHash);
+            await SetHashAsync(wpPCjkUser.Id, phpassCjkHash);
+            await SetHashAsync(wpBcrypt10User.Id, wp10Hash);
+            await SetHashAsync(wpBcrypt12User.Id, wp12Hash);
+            await SetHashAsync(lockoutUser.Id, lockoutPhpassHash);
+            await SetHashAsync(raceUser.Id, raceHash, failed: 2);
+        }
+
+        // 2. 标准 Identity V2/V3 与空哈希隔离（不进入外部校验器）
+        await using (var scope = site.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            probe.ResetCounts();
+
+            Assert.NotNull(await users.CheckPasswordAsync(v3User.UserName, "standard-v3-pass", cancellationToken));
+            Assert.Null(await users.CheckPasswordAsync(v3User.UserName, "wrong-v3-pass", cancellationToken));
+            Assert.Null(await users.CheckPasswordAsync(v2User.UserName, "wrong-v2-pass", cancellationToken));
+            var v2RowHash = await db.Users.AsNoTracking().Where(u => u.Id == v2User.Id).Select(static u => u.PasswordHash).SingleAsync(cancellationToken);
+            Assert.Equal(v2Hash, v2RowHash);
+            Assert.Equal(0x00, Convert.FromBase64String(v2RowHash!)[0]);
+            Assert.NotNull(await users.CheckPasswordAsync(v2User.UserName, "standard-v2-pass", cancellationToken));
+            var v2UpgradedHash = await db.Users.AsNoTracking().Where(u => u.Id == v2User.Id).Select(static u => u.PasswordHash).SingleAsync(cancellationToken);
+            Assert.Equal(0x01, Convert.FromBase64String(v2UpgradedHash!)[0]);
+            Assert.Null(await users.CheckPasswordAsync(nullHashUser.UserName, "anything", cancellationToken));
+            Assert.Null(await users.CheckPasswordAsync(emptyHashUser.UserName, "anything", cancellationToken));
+            Assert.Equal(0, probe.TotalCalls);
+            Assert.Equal(1, await db.Users.AsNoTracking().Where(u => u.Id == nullHashUser.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+            Assert.Equal(1, await db.Users.AsNoTracking().Where(u => u.Id == emptyHashUser.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+        }
+
+        // 3. 插件卸载/未注册时非 Base64 密文防 500：精确捕 FormatException、补跑 DummyPasswordHash、累计失败计数
+        await using (var noPluginScope = site.CreateScope())
+        {
+            var db = noPluginScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var roles = noPluginScope.ServiceProvider.GetRequiredService<IRoleDirectory>();
+            var slugs = noPluginScope.ServiceProvider.GetRequiredService<ISlugGenerator>();
+            var hooks = noPluginScope.ServiceProvider.GetRequiredService<IHooks>();
+            var store = noPluginScope.ServiceProvider.GetRequiredService<IUserStore<UserRecord>>();
+            var spyHasher = new SpyPasswordHasher();
+            var manager = new SpyPasswordUserManager(store, spyHasher, noPluginScope.ServiceProvider);
+
+            var nullRegistryDirectory = new UserDirectory(db, manager, roles, slugs, hooks, clock, NullLogger<UserDirectory>.Instance, passwordVerifiers: null);
+            Assert.Null(await nullRegistryDirectory.CheckPasswordAsync(noPluginPhpassUser.UserName, "12345", cancellationToken));
+            Assert.Equal(2, spyHasher.Calls.Count);
+            Assert.Equal(phpassShortHash, spyHasher.Calls[0]);
+            Assert.NotEqual(phpassShortHash, spyHasher.Calls[1]);
+            Assert.Equal(0x01, Convert.FromBase64String(spyHasher.Calls[1])[0]);
+            Assert.Equal(1, await db.Users.AsNoTracking().Where(u => u.Id == noPluginPhpassUser.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+
+            var emptyFrozen = new PasswordHashVerifierRegistry();
+            emptyFrozen.Freeze();
+            spyHasher.Calls.Clear();
+            var emptyRegistryDirectory = new UserDirectory(db, manager, roles, slugs, hooks, clock, NullLogger<UserDirectory>.Instance, emptyFrozen);
+            Assert.Null(await emptyRegistryDirectory.CheckPasswordAsync(noPluginWpUser.UserName, " 1234 ", cancellationToken));
+            Assert.Equal(2, spyHasher.Calls.Count);
+            Assert.Equal(wp10Hash, spyHasher.Calls[0]);
+            Assert.NotEqual(wp10Hash, spyHasher.Calls[1]);
+            Assert.Equal(0x01, Convert.FromBase64String(spyHasher.Calls[1])[0]);
+            Assert.Equal(1, await db.Users.AsNoTracking().Where(u => u.Id == noPluginWpUser.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+
+            // 经 DI 的 IUserDirectory 面对未注册非 Base64 前缀同样不抛 FormatException
+            var diUsers = noPluginScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            Assert.Null(await diUsers.CheckPasswordAsync(unknownPrefixUser.UserName, "x", cancellationToken));
+            Assert.Equal(1, await db.Users.AsNoTracking().Where(u => u.Id == unknownPrefixUser.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+        }
+
+        // 4. 校验器异常 Fail-Closed 与脱敏告警日志；OperationCanceledException 透传且不记失败
+        await using (var boomScope = site.CreateScope())
+        {
+            var db = boomScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var manager = boomScope.ServiceProvider.GetRequiredService<UserManager<UserRecord>>();
+            var roles = boomScope.ServiceProvider.GetRequiredService<IRoleDirectory>();
+            var slugs = boomScope.ServiceProvider.GetRequiredService<ISlugGenerator>();
+            var hooks = boomScope.ServiceProvider.GetRequiredService<IHooks>();
+            var logger = new CapturingLogger<UserDirectory>();
+            var dir = new UserDirectory(db, manager, roles, slugs, hooks, clock, logger, shellRegistry);
+
+            probe.ResetCounts();
+            const string boomPassword = "BoomPassword1!";
+            probe.BoomHandler = static (hash, pwd) => throw new InvalidOperationException($"leak {hash} {pwd}");
+            Assert.Null(await dir.CheckPasswordAsync(boomUser.UserName, boomPassword, cancellationToken));
+            Assert.Equal(1, probe.BoomCalls);
+            Assert.Equal(0, probe.OtherCalls);
+            Assert.Equal(1, probe.TotalCalls);
+            Assert.Equal(1, await db.Users.AsNoTracking().Where(u => u.Id == boomUser.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+
+            var warning = Assert.Single(logger.Entries, static e => e.EventId.Id == 418 && e.Level == LogLevel.Warning);
+            Assert.Null(warning.Exception);
+            Assert.Contains(boomUser.Id.ToString(CultureInfo.InvariantCulture), warning.Message, StringComparison.Ordinal);
+            Assert.Contains("$boom$", warning.Message, StringComparison.Ordinal);
+            Assert.Contains(nameof(InvalidOperationException), warning.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("secret-hash-body", warning.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(boomPassword, warning.Message, StringComparison.Ordinal);
+
+            logger.Entries.Clear();
+            probe.BoomHandler = static (_, _) => throw new OperationCanceledException("cancelled");
+            await Assert.ThrowsAsync<OperationCanceledException>(() => dir.CheckPasswordAsync(boomUser.UserName, boomPassword, cancellationToken));
+            Assert.Equal(1, await db.Users.AsNoTracking().Where(u => u.Id == boomUser.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+            Assert.Empty(logger.Entries);
+            probe.BoomHandler = null;
+        }
+
+        // 5-7. WP 6.9.12 ($P$、$wp$2y$ cost 10/12、中文与 < 8 位短密码、保留首尾空格) 原地升级为 V3、二次直走核心、无额外副作用
+        var upgradeCases = new (User User, string Password)[]
+        {
+            (wpPShortUser, "12345"),
+            (wpPCjkUser, "密码测试"),
+            (wpBcrypt10User, " 1234 "),
+            (wpBcrypt12User, "测试密码12"),
+        };
+        var stampsBefore = new Dictionary<long, string?>();
+        await using (var upgradeScope = site.CreateScope())
+        {
+            var users = upgradeScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var db = upgradeScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var coreHasher = new PasswordHasher<UserRecord>();
+
+            foreach (var (user, _) in upgradeCases)
+            {
+                stampsBefore[user.Id] = await db.Users.AsNoTracking().Where(u => u.Id == user.Id).Select(static u => u.SecurityStamp).SingleAsync(cancellationToken);
+            }
+
+            passwordChanges.Clear();
+            probe.ResetCounts();
+            foreach (var (user, plain) in upgradeCases)
+            {
+                var checkedUser = await users.CheckPasswordAsync(user.UserName, plain, cancellationToken);
+                Assert.NotNull(checkedUser);
+                var row = await db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id, cancellationToken);
+                Assert.NotNull(row.PasswordHash);
+                var decoded = Convert.FromBase64String(row.PasswordHash);
+                Assert.Equal(0x01, decoded[0]);
+                Assert.Equal(2u, BinaryPrimitives.ReadUInt32BigEndian(decoded.AsSpan(1, 4)));
+                Assert.Equal(PasswordVerificationResult.Success, coreHasher.VerifyHashedPassword(new UserRecord(), row.PasswordHash, plain));
+                Assert.Equal(stampsBefore[user.Id], row.SecurityStamp);
+            }
+
+            Assert.Equal(2, probe.PhpassCalls);
+            Assert.Equal(2, probe.WpBcryptCalls);
+            Assert.Empty(passwordChanges.Events);
+
+            // 二次登录直走核心 V3，不触发外部校验器，且保持不 Trim 语义
+            probe.ResetCounts();
+            foreach (var (user, plain) in upgradeCases)
+            {
+                Assert.NotNull(await users.CheckPasswordAsync(user.UserName, plain, cancellationToken));
+                Assert.NotNull(await users.CheckPasswordAsync(user.Email, plain, cancellationToken));
+                Assert.Null(await users.CheckPasswordAsync(user.UserName, plain + "!", cancellationToken));
+            }
+
+            Assert.Null(await users.CheckPasswordAsync(wpBcrypt10User.UserName, "1234", cancellationToken));
+            Assert.Equal(0, probe.TotalCalls);
+
+            // 对照：主动改密会触发 PasswordChanged 钩子
+            Assert.False((await users.SetPasswordAsync(wpPShortUser.Id, "changed-pass-9", cancellationToken)).Vetoed);
+            Assert.Single(passwordChanges.Events);
+        }
+
+        // 8. 失败计数、锁定、不存在用户、升级后清零、以及并发升级失败分离实体并跳过 ResetAccessFailedCountAsync
+        await using (var lockScope = site.CreateScope())
+        {
+            var users = lockScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var db = lockScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+
+            probe.ResetCounts();
+            Assert.Null(await users.CheckPasswordAsync("no-such-legacy-user", "lock-ok", cancellationToken));
+            Assert.Equal(0, probe.TotalCalls);
+
+            for (var attempt = 1; attempt <= 9; attempt++)
+            {
+                Assert.Null(await users.CheckPasswordAsync(lockoutUser.UserName, "wrong-legacy", cancellationToken));
+                Assert.Equal(attempt, await db.Users.AsNoTracking().Where(u => u.Id == lockoutUser.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+            }
+
+            Assert.Null(await users.CheckPasswordAsync(lockoutUser.UserName, "wrong-legacy", cancellationToken));
+            Assert.True((await users.GetAsync(lockoutUser.Id, cancellationToken))!.IsLockedOut);
+
+            probe.ResetCounts();
+            Assert.Null(await users.CheckPasswordAsync(lockoutUser.UserName, "lock-ok", cancellationToken));
+            Assert.Equal(0, probe.TotalCalls);
+
+            clock.Advance(TimeSpan.FromMinutes(15));
+            await db.Users.Where(u => u.Id == lockoutUser.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(static u => u.AccessFailedCount, 3), cancellationToken);
+            Assert.NotNull(await users.CheckPasswordAsync(lockoutUser.UserName, "lock-ok", cancellationToken));
+            Assert.Equal(0, await db.Users.AsNoTracking().Where(u => u.Id == lockoutUser.Id).Select(static u => u.AccessFailedCount).SingleAsync(cancellationToken));
+            Assert.NotEqual(lockoutPhpassHash, await db.Users.AsNoTracking().Where(u => u.Id == lockoutUser.Id).Select(static u => u.PasswordHash).SingleAsync(cancellationToken));
+        }
+
+        // 真实 EF Core 并发冲突：外部更新 ConcurrencyStamp 导致 RehashPassword 失败，分离脏实体并跳过 ResetAccessFailedCountAsync；同作用域复试可正常升级
+        await using (var raceScope = site.CreateScope())
+        {
+            var db = raceScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var manager = raceScope.ServiceProvider.GetRequiredService<UserManager<UserRecord>>();
+            var roles = raceScope.ServiceProvider.GetRequiredService<IRoleDirectory>();
+            var slugs = raceScope.ServiceProvider.GetRequiredService<ISlugGenerator>();
+            var hooks = raceScope.ServiceProvider.GetRequiredService<IHooks>();
+            var logger = new CapturingLogger<UserDirectory>();
+            var dir = new UserDirectory(db, manager, roles, slugs, hooks, clock, logger, shellRegistry);
+
+            probe.RaceHandler = (_, _) =>
+            {
+                using var otherScope = site.CreateScope();
+                var otherDb = otherScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+                _ = otherDb.Users.Where(u => u.Id == raceUser.Id)
+                    .ExecuteUpdate(s => s.SetProperty(static u => u.ConcurrencyStamp, Guid.NewGuid().ToString()));
+                return true;
+            };
+
+            Assert.NotNull(await dir.CheckPasswordAsync(raceUser.UserName, "race-pass", cancellationToken));
+            Assert.DoesNotContain(db.ChangeTracker.Entries<UserRecord>(), e => e.Entity.Id == raceUser.Id);
+            var afterConflict = await db.Users.AsNoTracking().SingleAsync(u => u.Id == raceUser.Id, cancellationToken);
+            Assert.Equal(2, afterConflict.AccessFailedCount);
+            Assert.Equal(raceHash, afterConflict.PasswordHash);
+            Assert.Contains(logger.Entries, static e => e.EventId.Id == 417 && e.Message.Contains("RehashPassword", StringComparison.Ordinal));
+            Assert.DoesNotContain(logger.Entries, static e => e.EventId.Id == 417 && e.Message.Contains("ResetAccessFailedCount", StringComparison.Ordinal));
+
+            probe.RaceHandler = static (_, _) => true;
+            Assert.NotNull(await dir.CheckPasswordAsync(raceUser.UserName, "race-pass", cancellationToken));
+            var afterRetry = await db.Users.AsNoTracking().SingleAsync(u => u.Id == raceUser.Id, cancellationToken);
+            Assert.Equal(0, afterRetry.AccessFailedCount);
+            Assert.NotEqual(raceHash, afterRetry.PasswordHash);
+            probe.RaceHandler = null;
+        }
+
+        // Spy UserManager 验证 UpdateAsync 返回 ConcurrencyFailure 时实体已分离且未调用 ResetAccessFailedCountAsync
+        await using (var spyScope = site.CreateScope())
+        {
+            var db = spyScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var store = spyScope.ServiceProvider.GetRequiredService<IUserStore<UserRecord>>();
+            var roles = spyScope.ServiceProvider.GetRequiredService<IRoleDirectory>();
+            var slugs = spyScope.ServiceProvider.GetRequiredService<ISlugGenerator>();
+            var hooks = spyScope.ServiceProvider.GetRequiredService<IHooks>();
+            var spyManager = new SpyRehashFailUserManager(store, spyScope.ServiceProvider);
+            var spyRegistry = new PasswordHashVerifierRegistry();
+            spyRegistry.Add("$spy$", static (_, _) => true);
+            spyRegistry.Freeze();
+
+            await db.Users.Where(u => u.Id == raceUser.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(static u => u.PasswordHash, "$spy$hash").SetProperty(static u => u.AccessFailedCount, 4), cancellationToken);
+
+            var dir = new UserDirectory(db, spyManager, roles, slugs, hooks, clock, NullLogger<UserDirectory>.Instance, spyRegistry);
+            Assert.NotNull(await dir.CheckPasswordAsync(raceUser.UserName, "any", cancellationToken));
+            Assert.Equal(1, spyManager.UpdateCalls);
+            Assert.Equal(0, spyManager.ResetAccessFailedCalls);
+            Assert.NotNull(spyManager.LastUpdatedAccount);
+            Assert.Equal(EntityState.Detached, db.Entry(spyManager.LastUpdatedAccount!).State);
+        }
+
+        probe.ResetCounts();
+        passwordChanges.Clear();
+    }
+
+    private sealed class CapturingLogger<T> : ILogger<T>
+    {
+        public List<(EventId EventId, LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add((eventId, logLevel, formatter(state, exception), exception));
+    }
+
+    private sealed class SpyPasswordHasher : IPasswordHasher<UserRecord>
+    {
+        private readonly PasswordHasher<UserRecord> _inner = new();
+
+        public List<string> Calls { get; } = [];
+
+        public string HashPassword(UserRecord user, string password) => _inner.HashPassword(user, password);
+
+        public PasswordVerificationResult VerifyHashedPassword(UserRecord user, string hashedPassword, string providedPassword)
+        {
+            Calls.Add(hashedPassword);
+            return _inner.VerifyHashedPassword(user, hashedPassword, providedPassword);
+        }
+    }
+
+    private sealed class SpyPasswordUserManager(IUserStore<UserRecord> store, IPasswordHasher<UserRecord> hasher, IServiceProvider services)
+        : UserManager<UserRecord>(
+            store,
+            Microsoft.Extensions.Options.Options.Create(new IdentityOptions()),
+            hasher,
+            [],
+            [],
+            new UpperInvariantLookupNormalizer(),
+            new IdentityErrorDescriber(),
+            services,
+            NullLogger<UserManager<UserRecord>>.Instance)
+    {
+    }
+
+    private sealed class SpyRehashFailUserManager(IUserStore<UserRecord> store, IServiceProvider services)
+        : UserManager<UserRecord>(
+            store,
+            Microsoft.Extensions.Options.Options.Create(new IdentityOptions()),
+            new PasswordHasher<UserRecord>(),
+            [],
+            [],
+            new UpperInvariantLookupNormalizer(),
+            new IdentityErrorDescriber(),
+            services,
+            NullLogger<UserManager<UserRecord>>.Instance)
+    {
+        public int UpdateCalls { get; private set; }
+
+        public int ResetAccessFailedCalls { get; private set; }
+
+        public UserRecord? LastUpdatedAccount { get; private set; }
+
+        public override Task<IdentityResult> UpdateAsync(UserRecord user)
+        {
+            UpdateCalls++;
+            LastUpdatedAccount = user;
+            return Task.FromResult(IdentityResult.Failed(ErrorDescriber.ConcurrencyFailure()));
+        }
+
+        public override Task<IdentityResult> ResetAccessFailedCountAsync(UserRecord user)
+        {
+            ResetAccessFailedCalls++;
+            return base.ResetAccessFailedCountAsync(user);
+        }
     }
 
     private sealed class StubLockoutResultStore(IdentityError error) : IUserStore<UserRecord>, IUserLockoutStore<UserRecord>

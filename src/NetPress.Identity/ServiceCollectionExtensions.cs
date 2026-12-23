@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -175,11 +176,17 @@ public static class ServiceCollectionExtensions
                 AuthContext = sp.GetRequiredService<RequestAuthContext>(),
             });
             shell.AddScoped<IContentAuthorizer, ContentAuthorizer>();
-            shell.AddScoped<IUserDirectory>(static sp =>
+            shell.AddScoped<IUserDirectory>(static sp => new UserDirectory(
+                sp.GetRequiredService<NetPressDbContext>(),
+                sp.GetRequiredService<UserManager<UserRecord>>(),
+                sp.GetRequiredService<IRoleDirectory>(),
+                sp.GetRequiredService<ISlugGenerator>(),
+                sp.GetRequiredService<IHooks>(),
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<ILogger<UserDirectory>>(),
+                sp.GetService<IPasswordHashVerifierRegistry>())
             {
-                var directory = ActivatorUtilities.CreateInstance<UserDirectory>(sp);
-                directory.AuthContext = sp.GetRequiredService<RequestAuthContext>();
-                return directory;
+                AuthContext = sp.GetRequiredService<RequestAuthContext>(),
             });
             shell.AddScoped<IRoleDirectory>(static sp =>
             {
@@ -198,11 +205,14 @@ public static class ServiceCollectionExtensions
 
     private static bool IsAdmin(HttpRequest request) => request.Path.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>能力注册表：核心能力先登记，冻结时按内容类型与分类法生成各自的能力。</summary>
+    /// <summary>身份核心注册表：能力注册表与外部历史密码校验注册表。</summary>
     private sealed class IdentityRegistryContributor : IShellRegistryContributor
     {
-        public void AddRegistries(RegistrySet registries, ShellBuildContext context) =>
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
             registries.Add(typeof(ICapabilityRegistry), new CapabilityRegistry(registries.Get<IContentTypeRegistry>(), registries.Get<ITaxonomyRegistry>()), RegistrySet.CorePluginId);
+            registries.Add(typeof(IPasswordHashVerifierRegistry), new PasswordHashVerifierRegistry(), RegistrySet.CorePluginId);
+        }
     }
 
     /// <summary>认证中间件排在最前：之后的每个中间件都能看到 <c>HttpContext.User</c>。</summary>
