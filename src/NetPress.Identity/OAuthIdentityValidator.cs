@@ -37,9 +37,7 @@ internal sealed class OAuthIdentityValidator(NetPressDbContext db, TimeProvider 
                 return;
             }
 
-            principal.SetClaim(NetPressClaims.UserId, id.ToString(CultureInfo.InvariantCulture));
-            principal.SetClaim(NetPressClaims.UserName, snapshot.UserName);
-            principal.SetClaim(NetPressClaims.TokenScopes, string.Join(' ', principal.GetScopes()));
+            ApplyIdentityClaims(principal, id, snapshot.UserName);
             return;
         }
 
@@ -50,9 +48,39 @@ internal sealed class OAuthIdentityValidator(NetPressDbContext db, TimeProvider 
             return;
         }
 
-        principal.SetClaim(NetPressClaims.UserId, account.Id.ToString(CultureInfo.InvariantCulture));
-        principal.SetClaim(NetPressClaims.UserName, account.UserName);
-        principal.SetClaim(NetPressClaims.TokenScopes, string.Join(' ', principal.GetScopes()));
+        ApplyIdentityClaims(principal, account.Id, account.UserName);
+    }
+
+    private static void ApplyIdentityClaims(
+        ClaimsPrincipal principal,
+        long userId,
+        string? userName)
+    {
+        if (principal.Identity is ClaimsIdentity identity)
+        {
+            foreach (var stale in identity.Claims
+                .Where(c => c.Type == identity.RoleClaimType
+                    || c.Type == ClaimTypes.Role
+                    || c.Type == RoleClaimsTransformation.LoadedMarker)
+                .ToList())
+            {
+                identity.RemoveClaim(stale);
+            }
+        }
+
+        principal.SetClaim(NetPressClaims.UserId, userId.ToString(CultureInfo.InvariantCulture));
+        principal.SetClaim(NetPressClaims.UserName, userName);
+        if (!principal.HasClaim(static c => c.Type == NetPressClaims.OAuthClientId))
+        {
+            var clientId = principal.GetPresenters().FirstOrDefault()
+                ?? principal.GetClaim(Claims.ClientId)
+                ?? "oauth";
+            principal.SetClaim(NetPressClaims.OAuthClientId, clientId);
+        }
+
+        // 仅保留业务能力范围（剥离 offline_access 等协议范围）；为空时显式清除声明，由 CapabilityChecker 闭式清零。
+        var capabilityScopes = OAuthScopes.FilterCapabilityScopes(principal.GetScopes());
+        principal.SetClaim(NetPressClaims.TokenScopes, capabilityScopes.Length == 0 ? null : string.Join(' ', capabilityScopes));
     }
 }
 

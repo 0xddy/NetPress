@@ -28,6 +28,13 @@
         <NpTextarea Id="np-application-redirects" Name="redirectUris" Label="@T["ApplicationsPage.RedirectURI"].Value" Value="@_submittedRedirects" Rows="4" Required
                     Help="@T["ApplicationsPage.OneURIPerLineUseHTTPSLoopbackURIsMayUse"].Value" />
         <fieldset class="np-field pg-roles__caps">
+          <legend>@T["ApplicationsPage.OfflineRefresh"].Value</legend>
+          <div class="pg-menus__list pg-applications__scopes">
+            <NpCheckbox Id="np-application-offline-access" Name="offlineAccess" SubmitValue="true" Value="@_submittedOfflineAccess"
+                        Text="@T["ApplicationsPage.AllowOfflineRefresh"].Value" Help="offline_access" />
+          </div>
+        </fieldset>
+        <fieldset class="np-field pg-roles__caps">
           <legend>@T["ApplicationsPage.AllowedCapabilities"].Value</legend>
           <div class="pg-menus__list pg-applications__scopes">
             @foreach (var capability in _model.Capabilities)
@@ -76,7 +83,11 @@
                   }
                 </td>
                 <td data-np-col="scopes" data-np-column-label="@T["ApplicationsPage.AllowedCapabilities"].Value">
-                  @foreach (var scope in application.Scopes)
+                  @if (application.Scopes.Contains("offline_access", StringComparer.Ordinal))
+                  {
+                    <div><span class="np-badge">@T["ApplicationsPage.OfflineRefreshBadge"].Value</span> <code>offline_access</code></div>
+                  }
+                  @foreach (var scope in application.Scopes.Where(static s => !string.Equals(s, "offline_access", StringComparison.Ordinal)))
                   {
                     <div><code>@scope</code></div>
                   }
@@ -112,7 +123,11 @@
               </td>
               <td data-np-col="client" data-np-column-label="@T["ApplicationsPage.ClientID"].Value"><code>@grant.ClientId</code></td>
               <td data-np-col="scopes" data-np-column-label="@T["ApplicationsPage.GrantedCapabilities"].Value">
-                @foreach (var scope in grant.Scopes)
+                @if (grant.Scopes.Contains("offline_access", StringComparer.Ordinal))
+                {
+                  <div><span class="np-badge">@T["ApplicationsPage.OfflineRefreshBadge"].Value</span> <code>offline_access</code></div>
+                }
+                @foreach (var scope in grant.Scopes.Where(static s => !string.Equals(s, "offline_access", StringComparison.Ordinal)))
                 {
                   <div><code>@scope</code></div>
                 }
@@ -132,6 +147,7 @@
     private string? _createError;
     private string _submittedName = "";
     private string _submittedRedirects = "";
+    private bool _submittedOfflineAccess;
     private HashSet<string> _submittedScopes = new(StringComparer.Ordinal);
 
     protected override async Task OnInitializedAsync() =>
@@ -155,6 +171,7 @@
             _createError = error.Message;
             _submittedName = form["name"].ToString();
             _submittedRedirects = form["redirectUris"].ToString();
+            _submittedOfflineAccess = form["offlineAccess"].Any(static value => string.Equals(value, "true", StringComparison.OrdinalIgnoreCase));
             _submittedScopes = form["scopes"].OfType<string>().ToHashSet(StringComparer.Ordinal);
             return;
         }

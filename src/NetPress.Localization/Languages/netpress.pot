@@ -31,8 +31,11 @@ msgstr ""
 
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:320
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:88
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:157
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:294
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:158
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:268
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:290
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:305
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:326
 #: src/NetPress.Theming/core/templates/account-denied.liquid:3
 msgid "Ability.NoPermission"
 msgstr ""
@@ -46,8 +49,8 @@ msgid "Ability.OperationFailed"
 msgstr ""
 
 #: src/NetPress.Api/Abilities/AbilityService.cs:35
-#: src/NetPress.Identity/OAuthApplicationService.cs:150
-#: src/NetPress.Identity/OAuthEndpoints.cs:69
+#: src/NetPress.Identity/OAuthApplicationService.cs:350
+#: src/NetPress.Identity/OAuthEndpoints.cs:75
 msgid "Ability.PleaseLogIn"
 msgstr ""
 
@@ -487,7 +490,7 @@ msgid "AccountPage.RepeatNewPassword"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:229
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:109
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:120
 #: src/NetPress.Admin/Components/Shared/TokenRow.razor:26
 #: src/NetPress.Admin/Components/Shared/TokenRow.razor:27
 msgid "AccountPage.Revoke"
@@ -619,7 +622,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:85
 #: src/NetPress.Api/Endpoints/AccountPages.cs:50
 #: src/NetPress.Api/Endpoints/AccountPages.cs:173
-#: src/NetPress.Identity/OAuthEndpoints.cs:112
+#: src/NetPress.Identity/OAuthEndpoints.cs:171
 msgid "AccountPages.TheFormHasExpiredPleaseTryAgain"
 msgstr ""
 
@@ -629,13 +632,13 @@ msgid "AccountPages.ThePasswordsYouEnteredDoNotMatch"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/AccountPages.cs:137
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:331
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:350
 msgid "AccountPages.TheUsernameOrPasswordIsWrongOrTheAccountIs"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Register.razor:80
 #: src/NetPress.Api/Endpoints/AccountPages.cs:59
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:325
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:344
 msgid "AccountPages.TooManyRequestsPleaseTryAgainInAMoment"
 msgstr ""
 
@@ -971,7 +974,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:61
 #: src/NetPress.Admin/Endpoints/RoleActionEndpoints.cs:60
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:73
-#: src/NetPress.Admin/Services/ApplicationAdminService.cs:129
+#: src/NetPress.Admin/Services/ApplicationAdminService.cs:135
 msgid "AdminAction.TheFormHasExpiredPleaseTryAgain"
 msgstr ""
 
@@ -1357,7 +1360,7 @@ msgstr ""
 msgid "App.EditorFooter"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ApplicationAdminService.cs:89
+#: src/NetPress.Admin/Services/ApplicationAdminService.cs:95
 msgid "ApplicationAdmin.ApplicationAdded"
 msgstr ""
 
@@ -1377,64 +1380,77 @@ msgstr ""
 msgid "ApplicationAdmin.TheGrantDoesNotExistOrDoesNotBelongTo"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ApplicationAdminService.cs:122
+#: src/NetPress.Admin/Services/ApplicationAdminService.cs:128
 msgid "ApplicationAdmin.YouDoNotHavePermissionToManageApplications"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:19
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:41
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:48
 msgid "ApplicationsPage.AddApplication"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:31
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:78
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:172
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:34
+msgid "ApplicationsPage.AllowOfflineRefresh"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:38
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:85
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:189
 msgid "ApplicationsPage.AllowedCapabilities"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:49
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:50
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:51
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:56
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:57
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:58
 msgid "ApplicationsPage.ApplicationList"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:120
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:183
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:135
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:200
 msgid "ApplicationsPage.AuthorizedAt"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:71
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:113
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:170
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:181
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:78
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:124
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:187
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:198
 msgid "ApplicationsPage.ClientID"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:67
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:74
 msgid "ApplicationsPage.ConfirmDelete"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:109
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:120
 msgid "ApplicationsPage.ConfirmRevoke"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:114
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:182
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:125
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:199
 msgid "ApplicationsPage.GrantedCapabilities"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:91
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:92
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:93
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:102
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:103
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:104
 msgid "ApplicationsPage.MyAuthorizations"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:56
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:63
 msgid "ApplicationsPage.NoApplicationsYet"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:98
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:109
 msgid "ApplicationsPage.NoAuthorizationsYet"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:31
+msgid "ApplicationsPage.OfflineRefresh"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:88
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:128
+msgid "ApplicationsPage.OfflineRefreshBadge"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:29
@@ -1442,8 +1458,8 @@ msgid "ApplicationsPage.OneURIPerLineUseHTTPSLoopbackURIsMayUse"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:28
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:72
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:171
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:79
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:188
 msgid "ApplicationsPage.RedirectURI"
 msgstr ""
 
@@ -1900,8 +1916,8 @@ msgstr ""
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:649
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:223
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:27
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:169
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:180
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:186
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:197
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:143
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:158
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:240
@@ -5150,7 +5166,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:507
 #: client/npui/src/behaviors/plugins.ts:477
 #: client/npui/src/behaviors/themes.ts:516
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:67
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:74
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:95
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:110
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:99
@@ -16378,32 +16394,69 @@ msgstr ""
 msgid "NumberControl.MustBeNoGreaterThan"
 msgstr ""
 
+#: src/NetPress.Identity/OAuthEndpoints.cs:236
+#: src/NetPress.Identity/OAuthServices.cs:324
+msgid "OAuth.AuthorizationHasReachedMaximumLifetimePleaseAuthorizeAgain"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:268
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:290
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:326
+msgid "OAuth.DirectSignInRequiredForAccountCredentials"
+msgstr ""
+
+#: src/NetPress.Identity/OAuthEndpoints.cs:141
+msgid "OAuth.KeepAccessOffline"
+msgstr ""
+
+#: src/NetPress.Identity/OAuthEndpoints.cs:87
+msgid "OAuth.OfflineAccessIsNotAllowedForThisApplication"
+msgstr ""
+
+#: src/NetPress.Identity/OAuthEndpoints.cs:137
+msgid "OAuth.ReadYourBasicAccountProfile"
+msgstr ""
+
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:54
 msgid "OAuth.ScopesMustBeArray"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:134
-#: src/NetPress.Identity/OAuthEndpoints.cs:159
+#: src/NetPress.Identity/OAuthEndpoints.cs:108
+#: src/NetPress.Identity/OAuthEndpoints.cs:183
+#: src/NetPress.Identity/OAuthEndpoints.cs:217
+#: src/NetPress.Identity/OAuthEndpoints.cs:230
+#: src/NetPress.Identity/OAuthServices.cs:315
+#: src/NetPress.Identity/OAuthServices.cs:332
 msgid "OAuth.TheAccountStatusHasChangedPleaseAuthorizeAgain"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:118
+#: src/NetPress.Identity/OAuthServices.cs:256
+#: src/NetPress.Identity/OAuthServices.cs:294
+msgid "OAuth.TheRefreshTokenIsNoLongerValid"
+msgstr ""
+
+#: src/NetPress.Identity/OAuthEndpoints.cs:177
 msgid "OAuth.TheUserDeniedAuthorization"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:62
+#: src/NetPress.Identity/OAuthEndpoints.cs:68
 msgid "OAuth.ThisEndpointSupportsTheConsentAndNonePromptValues"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:82
+#: src/NetPress.Identity/OAuthEndpoints.cs:128
 msgid "OAuth.UserConsentIsRequiredForApplicationAccess"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:77
+#: src/NetPress.Identity/OAuthEndpoints.cs:93
 msgid "OAuth.YouDoNotHavePermissionToGrantTheRequestedCapabilities"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthApplicationService.cs:68
+#: src/NetPress.Identity/OAuthApplicationService.cs:77
+msgid "OAuthApplication.CannotMixWebAndNativeRedirectURIs"
+msgstr ""
+
+#: src/NetPress.Identity/OAuthApplicationService.cs:101
+#: src/NetPress.Identity/OAuthApplicationService.cs:112
 msgid "OAuthApplication.CapabilityDoesNotExist"
 msgstr ""
 
@@ -16412,7 +16465,7 @@ msgid "OAuthApplication.DeleteAnOAuthApplicationAndItsTokensAndAuthorizations"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:49
-#: src/NetPress.Identity/OAuthApplicationService.cs:42
+#: src/NetPress.Identity/OAuthApplicationService.cs:48
 msgid "OAuthApplication.EnterARedirectURI"
 msgstr ""
 
@@ -16420,8 +16473,15 @@ msgstr ""
 msgid "OAuthApplication.EnterAnApplicationName"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthApplicationService.cs:37
+#: src/NetPress.Identity/OAuthApplicationService.cs:43
 msgid "OAuthApplication.EnterAnApplicationNameOfNoMoreThanCharacters"
+msgstr ""
+
+#: src/NetPress.Identity/OAuthApplicationService.cs:199
+#: src/NetPress.Identity/OAuthApplicationService.cs:237
+#: src/NetPress.Identity/OAuthApplicationService.cs:275
+#: src/NetPress.Identity/OAuthApplicationService.cs:315
+msgid "OAuthApplication.GrantRevocationConflictPleaseRetry"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:26
@@ -16440,7 +16500,8 @@ msgstr ""
 msgid "OAuthApplication.OAuthAuthorizationNotFound"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthApplicationService.cs:58
+#: src/NetPress.Identity/OAuthApplicationService.cs:59
+#: src/NetPress.Identity/OAuthApplicationService.cs:134
 msgid "OAuthApplication.RedirectURIsMustUseHTTPSLoopbackAddressesMayUseHTTP"
 msgstr ""
 
@@ -16452,11 +16513,11 @@ msgstr ""
 msgid "OAuthApplication.RevokeAnOAuthGrantForTheCurrentUser"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthApplicationService.cs:157
+#: src/NetPress.Identity/OAuthApplicationService.cs:357
 msgid "OAuthApplication.UseASignedInSessionToManageApplicationGrants"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthApplicationService.cs:143
+#: src/NetPress.Identity/OAuthApplicationService.cs:343
 msgid "OAuthApplication.YouDoNotHavePermissionToManageApplications"
 msgstr ""
 
@@ -23231,7 +23292,7 @@ msgstr ""
 msgid "Sidebar.EditorSettings"
 msgstr ""
 
-#: client/npui/src/behaviors/sidebar.ts:100
+#: client/npui/src/behaviors/sidebar.ts:103
 #: src/NetPress.UI/NpText.cs:50
 msgid "Sidebar.ExpandMenu"
 msgstr ""
@@ -28380,51 +28441,51 @@ msgstr ""
 msgid "UnknownBlock.Unavailable"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:294
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:305
 msgid "User.ARequestAuthenticatedWithAPersonalAccessTokenCannotCreate"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:320
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:339
 msgid "User.AUsernameAndPasswordAreRequired"
 msgstr ""
 
 #: src/NetPress.Admin/Services/AccountService.cs:365
 #: src/NetPress.Admin/Services/UserEditService.cs:286
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:157
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:158
 msgid "User.EmailChangeRequiresDirectLogin"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:331
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:350
 msgid "User.LoginFailed"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:162
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:268
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:163
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:274
 msgid "User.TheCurrentPasswordIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:299
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:310
 msgid "User.TheTokenMustHaveAName"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:313
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:329
 msgid "User.TokenDoesNotExistOrHasBeenRevoked"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:138
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:213
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:139
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:214
 msgid "User.UsePOSTApiV1MePasswordToChangeYourOwn"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:93
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:127
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:203
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:207
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:218
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:204
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:208
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:219
 msgid "User.UserDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/UserEndpoints.cs:199
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs:200
 msgid "User.YouCannotDeleteYourself"
 msgstr ""
 

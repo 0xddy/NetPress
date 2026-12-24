@@ -14,6 +14,9 @@ public interface IPluginScopedRegistry : IRegistry
 /// <summary>往每个 Shell 里加核心注册表（内容类型、分类法……各子系统各一个，注册在宿主容器里）。在插件 <see cref="Plugin.Configure"/> 之前调用。</summary>
 public interface IShellRegistryContributor
 {
+    /// <summary>调用顺序，数值越小越先执行；缺省为 0（同序按宿主服务注册顺序保持稳定）。</summary>
+    int Order => 0;
+
     /// <summary>加注册表。</summary>
     /// <param name="registries">本 Shell 的注册表集合。</param>
     /// <param name="context">构建信息。</param>

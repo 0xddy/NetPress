@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -15,6 +14,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
+using NetPress.Jobs;
 using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
@@ -56,6 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddSingleton<OAuthEphemeralKeys>();
         services.AddSingleton<IShellRegistryContributor, IdentityRegistryContributor>();
+        services.AddSingleton<IShellRegistryContributor, IdentityJobRegistryContributor>();
         services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
         {
             var settings = host.GetRequiredService<NetPressIdentityOptions>();
@@ -63,9 +64,8 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<IHttpContextAccessor>());
             shell.AddSingleton(settings);
             shell.TryAddSingleton(I18n.Source);
-            // 仅 Web 宿主预备运行期密钥，命令行和离线 Shell 不承担密钥生成开销。
-            var keys = host.GetService<IWebHostEnvironment>() is null ? null : host.GetRequiredService<OAuthEphemeralKeys>();
-            OAuthServices.Add(shell, settings, keys);
+            // 轻量对称加密与 ECDSA P-256 占位密钥按宿主单例跨 Shell 复用，避免重复生成。
+            OAuthServices.Add(shell, settings, host.GetRequiredService<OAuthEphemeralKeys>());
 
             shell.AddIdentityCore<UserRecord>(identity =>
                 {
@@ -212,6 +212,20 @@ public static class ServiceCollectionExtensions
         {
             registries.Add(typeof(ICapabilityRegistry), new CapabilityRegistry(registries.Get<IContentTypeRegistry>(), registries.Get<ITaxonomyRegistry>()), RegistrySet.CorePluginId);
             registries.Add(typeof(IPasswordHashVerifierRegistry), new PasswordHashVerifierRegistry(), RegistrySet.CorePluginId);
+        }
+    }
+
+    /// <summary>后置登记身份维护任务：不要求 <c>AddNetPressJobs</c> 先于 <c>AddNetPressIdentity</c> 调用。</summary>
+    private sealed class IdentityJobRegistryContributor : IShellRegistryContributor
+    {
+        public int Order => 100;
+
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
+            if (registries.TryGet<IJobRegistry>(out var jobs))
+            {
+                jobs.AddRecurring<PruneOAuthJob>(PruneOAuthJob.JobType, PruneOAuthJob.Schedule);
+            }
         }
     }
 

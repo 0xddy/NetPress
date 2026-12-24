@@ -581,10 +581,35 @@ public sealed partial class UserDirectory : IUserDirectory
         }
 
         var before = (await GetAsync(id, cancellationToken))!;
+        var subject = id.ToString(CultureInfo.InvariantCulture);
         await using (var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null)
         {
             await _db.Contents.Where(c => c.AuthorId == id).ExecuteUpdateAsync(s => s.SetProperty(static c => c.AuthorId, reassignTo), cancellationToken);
             await _db.ContentRevisions.Where(r => r.AuthorId == id).ExecuteUpdateAsync(s => s.SetProperty(static r => r.AuthorId, reassignTo), cancellationToken);
+            // 先删 oauth_tokens 再删 oauth_authorizations，满足三库外键约束并与删除用户在同事务内原子提交。
+            await _db.Set<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreToken<long>>()
+                .Where(token => token.Subject == subject)
+                .ExecuteDeleteAsync(cancellationToken);
+            var authorizationIds = await _db.Set<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization<long>>()
+                .AsNoTracking()
+                .Where(authorization => authorization.Subject == subject)
+                .Select(static authorization => authorization.Id)
+                .ToListAsync(cancellationToken);
+            if (authorizationIds.Count > 0)
+            {
+                // 直接按外键列分批删除，兼顾 SQLite/PG/MySQL（避免导航属性连接在 MySQL 8.x 触发 Error 1093）。
+                foreach (var chunk in authorizationIds.Chunk(500))
+                {
+                    var authorizationKeys = chunk.Select(static id => (long?)id).ToList();
+                    await _db.Set<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreToken<long>>()
+                        .Where(token => authorizationKeys.Contains(EF.Property<long?>(token, "AuthorizationId")))
+                        .ExecuteDeleteAsync(cancellationToken);
+                    await _db.Set<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization<long>>()
+                        .Where(authorization => chunk.Contains(authorization.Id))
+                        .ExecuteDeleteAsync(cancellationToken);
+                }
+            }
+
             var result = await _users.DeleteAsync(account);
             if (!result.Succeeded)
             {

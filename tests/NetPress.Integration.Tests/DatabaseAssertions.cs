@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.EntityFrameworkCore;
@@ -49,6 +50,9 @@ using NetPress.Testing;
 using NetPress.Theming;
 using NetPress.Users;
 using NuGet.Versioning;
+using OpenIddict.Abstractions;
+using OpenIddict.EntityFrameworkCore.Models;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace NetPress.Integration.Tests;
 
@@ -419,6 +423,409 @@ internal static class DatabaseAssertions
         await 邮件插件三库迁移日志与零缓存失效(site, publicRevision, cancellationToken);
         await 动态可回收插件迁移与跨库唯一键及只读拒迁(provider, connectionString, cancellationToken);
         await 用户关系筛选排序与角色统计(site, provider, connectionString, publicRevision, cancellationToken);
+        await OAuth清理任务与删用户原子一致性(site, cancellationToken);
+    }
+
+    private static async Task OAuth清理任务与删用户原子一致性(TestSite site, CancellationToken cancellationToken)
+    {
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        long activeUserId;
+        long deletedUserId;
+        string appId;
+        string activeAuthId;
+        string recentRedeemedTokenId;
+        string recentValidTokenId;
+        string oldExpiredTokenId;
+        string oldRevokedAuthId;
+        string oldRevokedTokenId;
+        string orphanAuthId;
+        string orphanTokenId;
+        long pruneJobId;
+
+        await using (var setup = site.CreateScope())
+        {
+            var users = setup.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var activeSaved = await users.SaveAsync(new UserDraft
+            {
+                UserName = $"oauth_keep_{tag}",
+                Email = $"oauth_keep_{tag}@example.test",
+                Roles = [CoreRoles.Author],
+            }, "SecretPass123!", cancellationToken);
+            Assert.False(activeSaved.Vetoed, string.Join("；", activeSaved.Messages));
+            activeUserId = activeSaved.User!.Id;
+
+            var deletedSaved = await users.SaveAsync(new UserDraft
+            {
+                UserName = $"oauth_del_{tag}",
+                Email = $"oauth_del_{tag}@example.test",
+                Roles = [CoreRoles.Author],
+            }, "SecretPass123!", cancellationToken);
+            Assert.False(deletedSaved.Vetoed, string.Join("；", deletedSaved.Messages));
+            deletedUserId = deletedSaved.User!.Id;
+
+            var apps = setup.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
+            var authorizations = setup.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
+            var tokens = setup.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>();
+            var clock = setup.ServiceProvider.GetRequiredService<TimeProvider>();
+
+            var createdApp = await apps.CreateAsync(new OpenIddictApplicationDescriptor
+            {
+                ClientId = $"prune-app-{tag}",
+                ClientType = ClientTypes.Public,
+                ApplicationType = ApplicationTypes.Web,
+                ConsentType = ConsentTypes.Explicit,
+                DisplayName = "OAuth 三库清理测试应用",
+                RedirectUris = { new Uri("https://prune.example/callback") },
+                Permissions =
+                {
+                    Permissions.Endpoints.Authorization,
+                    Permissions.Endpoints.Token,
+                    Permissions.Endpoints.Revocation,
+                    Permissions.GrantTypes.AuthorizationCode,
+                    Permissions.GrantTypes.RefreshToken,
+                    Permissions.ResponseTypes.Code,
+                },
+            }, cancellationToken);
+            appId = (await apps.GetIdAsync(createdApp, cancellationToken))!;
+
+            // 构造时间戳：官方 PruneAsync 对过期时间比较系统 UTC 时间，对创建阈值比较 TimeProvider - 30d。
+            var fakeNow = clock.GetUtcNow();
+            var realUtcNow = TimeProvider.System.GetUtcNow();
+            var oldCreated = fakeNow.AddDays(-45);
+            if (oldCreated > realUtcNow.AddDays(-45))
+            {
+                oldCreated = realUtcNow.AddDays(-45);
+            }
+
+            var pastExpiration = oldCreated.AddHours(1);
+            var activeSubject = activeUserId.ToString(CultureInfo.InvariantCulture);
+
+            // 1. 活跃用户的有效 Permanent 授权 + 重放窗口内的已兑换令牌与有效令牌（均不得被清理）
+            var activeAuth = await authorizations.CreateAsync(new OpenIddictAuthorizationDescriptor
+            {
+                ApplicationId = appId,
+                CreationDate = fakeNow.AddDays(-5),
+                Status = Statuses.Valid,
+                Subject = activeSubject,
+                Type = AuthorizationTypes.Permanent,
+                Scopes = { Scopes.OfflineAccess },
+            }, cancellationToken);
+            activeAuthId = (await authorizations.GetIdAsync(activeAuth, cancellationToken))!;
+
+            var recentRedeemed = await tokens.CreateAsync(new OpenIddictTokenDescriptor
+            {
+                ApplicationId = appId,
+                AuthorizationId = activeAuthId,
+                CreationDate = fakeNow.AddDays(-2),
+                ExpirationDate = realUtcNow.AddDays(25),
+                RedemptionDate = fakeNow.AddDays(-1),
+                ReferenceId = $"recent-redeemed-{tag}",
+                Status = Statuses.Redeemed,
+                Subject = activeSubject,
+                Type = TokenTypeHints.RefreshToken,
+            }, cancellationToken);
+            recentRedeemedTokenId = (await tokens.GetIdAsync(recentRedeemed, cancellationToken))!;
+
+            var recentValid = await tokens.CreateAsync(new OpenIddictTokenDescriptor
+            {
+                ApplicationId = appId,
+                AuthorizationId = activeAuthId,
+                CreationDate = fakeNow.AddDays(-1),
+                ExpirationDate = realUtcNow.AddDays(29),
+                ReferenceId = $"recent-valid-{tag}",
+                Status = Statuses.Valid,
+                Subject = activeSubject,
+                Type = TokenTypeHints.RefreshToken,
+            }, cancellationToken);
+            recentValidTokenId = (await tokens.GetIdAsync(recentValid, cancellationToken))!;
+
+            // 2. 超出保留期的已过期令牌与废弃授权（应由官方 PruneAsync 清理）
+            var oldExpired = await tokens.CreateAsync(new OpenIddictTokenDescriptor
+            {
+                ApplicationId = appId,
+                AuthorizationId = activeAuthId,
+                CreationDate = oldCreated,
+                ExpirationDate = pastExpiration,
+                ReferenceId = $"old-expired-{tag}",
+                Status = Statuses.Valid,
+                Subject = activeSubject,
+                Type = TokenTypeHints.AccessToken,
+            }, cancellationToken);
+            oldExpiredTokenId = (await tokens.GetIdAsync(oldExpired, cancellationToken))!;
+
+            var oldRevokedAuth = await authorizations.CreateAsync(new OpenIddictAuthorizationDescriptor
+            {
+                ApplicationId = appId,
+                CreationDate = oldCreated,
+                Status = Statuses.Revoked,
+                Subject = activeSubject,
+                Type = AuthorizationTypes.Permanent,
+            }, cancellationToken);
+            oldRevokedAuthId = (await authorizations.GetIdAsync(oldRevokedAuth, cancellationToken))!;
+
+            var oldRevokedToken = await tokens.CreateAsync(new OpenIddictTokenDescriptor
+            {
+                ApplicationId = appId,
+                AuthorizationId = oldRevokedAuthId,
+                CreationDate = oldCreated,
+                ExpirationDate = pastExpiration,
+                ReferenceId = $"old-revoked-{tag}",
+                Status = Statuses.Revoked,
+                Subject = activeSubject,
+                Type = TokenTypeHints.RefreshToken,
+            }, cancellationToken);
+            oldRevokedTokenId = (await tokens.GetIdAsync(oldRevokedToken, cancellationToken))!;
+
+            // 3. 历史删用户残留孤儿授权与令牌（前后两批孤儿用于验证持久化轮转游标跨周期全表覆盖）
+            const string orphanSubjectBefore = "999999990";
+            var orphanAuthBefore = await authorizations.CreateAsync(new OpenIddictAuthorizationDescriptor
+            {
+                ApplicationId = appId,
+                CreationDate = fakeNow.AddDays(-1),
+                Status = Statuses.Valid,
+                Subject = orphanSubjectBefore,
+                Type = AuthorizationTypes.Permanent,
+            }, cancellationToken);
+            var orphanAuthBeforeId = (await authorizations.GetIdAsync(orphanAuthBefore, cancellationToken))!;
+            var orphanTokenBefore = await tokens.CreateAsync(new OpenIddictTokenDescriptor
+            {
+                ApplicationId = appId,
+                AuthorizationId = orphanAuthBeforeId,
+                CreationDate = fakeNow.AddDays(-1),
+                ExpirationDate = realUtcNow.AddDays(29),
+                ReferenceId = $"orphan-token-before-{tag}",
+                Status = Statuses.Valid,
+                Subject = orphanSubjectBefore,
+                Type = TokenTypeHints.RefreshToken,
+            }, cancellationToken);
+            var orphanTokenBeforeId = (await tokens.GetIdAsync(orphanTokenBefore, cancellationToken))!;
+
+            // 将游标预置到 orphanAuthBeforeId 处（模拟大表上一轮停在中间位置），再在游标之后插入一条新孤儿记录
+            var settingStore = setup.ServiceProvider.GetRequiredService<NetPress.Settings.ISettingStore>();
+            var midCursor = JsonDocument.Parse(
+                $"{{\"authorization_id\":{orphanAuthBeforeId},\"token_id\":{orphanTokenBeforeId}}}").RootElement.Clone();
+            await settingStore.SaveAsync("identity.oauth.prune_cursor", midCursor, owner: "netpress.identity", cancellationToken);
+
+            const string orphanSubject = "999999991";
+            var orphanAuth = await authorizations.CreateAsync(new OpenIddictAuthorizationDescriptor
+            {
+                ApplicationId = appId,
+                CreationDate = fakeNow.AddDays(-1),
+                Status = Statuses.Valid,
+                Subject = orphanSubject,
+                Type = AuthorizationTypes.Permanent,
+            }, cancellationToken);
+            orphanAuthId = (await authorizations.GetIdAsync(orphanAuth, cancellationToken))!;
+
+            var orphanToken = await tokens.CreateAsync(new OpenIddictTokenDescriptor
+            {
+                ApplicationId = appId,
+                AuthorizationId = orphanAuthId,
+                CreationDate = fakeNow.AddDays(-1),
+                ExpirationDate = realUtcNow.AddDays(29),
+                ReferenceId = $"orphan-token-{tag}",
+                Status = Statuses.Valid,
+                Subject = orphanSubject,
+                Type = TokenTypeHints.RefreshToken,
+            }, cancellationToken);
+            orphanTokenId = (await tokens.GetIdAsync(orphanToken, cancellationToken))!;
+
+            // 4. 待删除用户的活跃授权与令牌（用于验证 UserDirectory.DeleteAsync 事务内原子清理与失败回滚）
+            var deletedSubject = deletedUserId.ToString(CultureInfo.InvariantCulture);
+            var delAuth = await authorizations.CreateAsync(new OpenIddictAuthorizationDescriptor
+            {
+                ApplicationId = appId,
+                CreationDate = fakeNow,
+                Status = Statuses.Valid,
+                Subject = deletedSubject,
+                Type = AuthorizationTypes.Permanent,
+                Scopes = { Scopes.OfflineAccess },
+            }, cancellationToken);
+            var delAuthId = (await authorizations.GetIdAsync(delAuth, cancellationToken))!;
+
+            await tokens.CreateAsync(new OpenIddictTokenDescriptor
+            {
+                ApplicationId = appId,
+                AuthorizationId = delAuthId,
+                CreationDate = fakeNow,
+                ExpirationDate = realUtcNow.AddDays(29),
+                ReferenceId = $"del-user-token-{tag}",
+                Status = Statuses.Valid,
+                Subject = deletedSubject,
+                Type = TokenTypeHints.RefreshToken,
+            }, cancellationToken);
+
+            // 5. 供并发级联撤销验证的第二条活跃授权与多枚令牌
+            var raceAuth = await authorizations.CreateAsync(new OpenIddictAuthorizationDescriptor
+            {
+                ApplicationId = appId,
+                CreationDate = fakeNow,
+                Status = Statuses.Valid,
+                Subject = activeSubject,
+                Type = AuthorizationTypes.Permanent,
+                Scopes = { Scopes.OfflineAccess },
+            }, cancellationToken);
+            var raceAuthId = (await authorizations.GetIdAsync(raceAuth, cancellationToken))!;
+            var raceTokenIds = new List<string>(3);
+            for (var i = 0; i < 3; i++)
+            {
+                var rt = await tokens.CreateAsync(new OpenIddictTokenDescriptor
+                {
+                    ApplicationId = appId,
+                    AuthorizationId = raceAuthId,
+                    CreationDate = fakeNow,
+                    ExpirationDate = realUtcNow.AddDays(29),
+                    ReferenceId = $"race-revoke-token-{i}-{tag}",
+                    Status = Statuses.Valid,
+                    Subject = activeSubject,
+                    Type = i == 0 ? TokenTypeHints.RefreshToken : TokenTypeHints.AccessToken,
+                }, cancellationToken);
+                raceTokenIds.Add((await tokens.GetIdAsync(rt, cancellationToken))!);
+            }
+
+            // 第一轮入队并执行 oauth.prune：从游标继续扫完后半段并清除 orphanAuth，随后游标归零
+            var queue = setup.ServiceProvider.GetRequiredService<IJobQueue>();
+            var enqueued = await queue.EnqueueAsync("oauth.prune", cancellationToken: cancellationToken);
+            pruneJobId = enqueued.Id;
+
+            // 将辅助 ID 暂存以便外层校验
+            setup.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            _ = (orphanAuthBeforeId, orphanTokenBeforeId, raceAuthId, raceTokenIds);
+        }
+
+        var runner = site.Shell.Services.GetRequiredService<IJobRunner>();
+        Assert.True(await runner.RunPendingAsync(10, cancellationToken) >= 1);
+
+        // 第一轮完成后验证：后半段孤儿已清除，游标已归零，前半段孤儿尚在；再执行第二轮从表头清除前半段孤儿
+        long secondPruneJobId;
+        await using (var midVerify = site.CreateScope())
+        {
+            var queue = midVerify.ServiceProvider.GetRequiredService<IJobQueue>();
+            var finishedJob = await queue.GetAsync(pruneJobId, cancellationToken);
+            Assert.NotNull(finishedJob);
+            Assert.True(finishedJob.Status == JobStatus.Succeeded, $"oauth.prune 第一轮执行失败（status={finishedJob.Status}）：{finishedJob.LastError}");
+            var authorizations = midVerify.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
+            var tokens = midVerify.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>();
+            var settingStore = midVerify.ServiceProvider.GetRequiredService<NetPress.Settings.ISettingStore>();
+
+            Assert.Null(await tokens.FindByIdAsync(orphanTokenId, cancellationToken));
+            Assert.Null(await authorizations.FindByIdAsync(orphanAuthId, cancellationToken));
+            var cursorAfterRun1 = await settingStore.GetAsync("identity.oauth.prune_cursor", cancellationToken);
+            Assert.NotNull(cursorAfterRun1);
+            Assert.Equal(0, cursorAfterRun1.Value.GetProperty("authorization_id").GetInt64());
+            Assert.Equal(0, cursorAfterRun1.Value.GetProperty("token_id").GetInt64());
+
+            var db = midVerify.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            Assert.True(await db.Set<OpenIddictEntityFrameworkCoreAuthorization<long>>().AnyAsync(a => a.Subject == "999999990", cancellationToken));
+
+            secondPruneJobId = (await queue.EnqueueAsync("oauth.prune", cancellationToken: cancellationToken)).Id;
+        }
+
+        Assert.True(await runner.RunPendingAsync(10, cancellationToken) >= 1);
+
+        string raceGrantId;
+        await using (var verify = site.CreateScope())
+        {
+            var queue = verify.ServiceProvider.GetRequiredService<IJobQueue>();
+            var finishedJob2 = await queue.GetAsync(secondPruneJobId, cancellationToken);
+            Assert.NotNull(finishedJob2);
+            Assert.True(finishedJob2.Status == JobStatus.Succeeded, $"oauth.prune 第二轮执行失败（status={finishedJob2.Status}）：{finishedJob2.LastError}");
+            var authorizations = verify.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
+            var tokens = verify.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>();
+            var users = verify.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var db = verify.ServiceProvider.GetRequiredService<NetPressDbContext>();
+
+            // 两轮轮转后：过期令牌、废弃旧授权与前后两批历史孤儿全部清除；活跃永久授权及 30 天重放窗口内令牌全部保留
+            Assert.NotNull(await authorizations.FindByIdAsync(activeAuthId, cancellationToken));
+            Assert.NotNull(await tokens.FindByIdAsync(recentRedeemedTokenId, cancellationToken));
+            Assert.NotNull(await tokens.FindByIdAsync(recentValidTokenId, cancellationToken));
+            Assert.Null(await tokens.FindByIdAsync(oldExpiredTokenId, cancellationToken));
+            Assert.Null(await tokens.FindByIdAsync(oldRevokedTokenId, cancellationToken));
+            Assert.Null(await authorizations.FindByIdAsync(oldRevokedAuthId, cancellationToken));
+            Assert.Equal(0, await db.Set<OpenIddictEntityFrameworkCoreAuthorization<long>>().CountAsync(a => a.Subject == "999999990", cancellationToken));
+            Assert.Equal(0, await db.Set<OpenIddictEntityFrameworkCoreToken<long>>().CountAsync(t => t.Subject == "999999990", cancellationToken));
+
+            // 删用户事务回滚验证：目标转交用户不存在或外层事务回滚时，用户、授权与令牌均完整保留
+            var deletedSubject = deletedUserId.ToString(CultureInfo.InvariantCulture);
+            await Assert.ThrowsAsync<UserNotFoundException>(() => users.DeleteAsync(deletedUserId, reassignTo: 999_999_999, cancellationToken));
+            Assert.NotNull(await users.GetAsync(deletedUserId, cancellationToken));
+            Assert.True(await db.Set<OpenIddictEntityFrameworkCoreToken<long>>().AnyAsync(t => t.Subject == deletedSubject, cancellationToken));
+            Assert.True(await db.Set<OpenIddictEntityFrameworkCoreAuthorization<long>>().AnyAsync(a => a.Subject == deletedSubject, cancellationToken));
+
+            await using (var rollbackTx = await db.Database.BeginTransactionAsync(cancellationToken))
+            {
+                Assert.True(await users.DeleteAsync(deletedUserId, activeUserId, cancellationToken));
+                await rollbackTx.RollbackAsync(cancellationToken);
+            }
+        }
+
+        // 外层事务回滚后独立作用域核对：用户与 OAuth 记录全部回滚恢复
+        await using (var afterRollback = site.CreateScope())
+        {
+            var users = afterRollback.ServiceProvider.GetRequiredService<IUserDirectory>();
+            var db = afterRollback.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var deletedSubject = deletedUserId.ToString(CultureInfo.InvariantCulture);
+            Assert.NotNull(await users.GetAsync(deletedUserId, cancellationToken));
+            Assert.True(await db.Set<OpenIddictEntityFrameworkCoreToken<long>>().AnyAsync(t => t.Subject == deletedSubject, cancellationToken));
+            Assert.True(await db.Set<OpenIddictEntityFrameworkCoreAuthorization<long>>().AnyAsync(a => a.Subject == deletedSubject, cancellationToken));
+
+            // 正式删除用户：事务内原子清理其全部 oauth_tokens 与 oauth_authorizations，不影响其他用户
+            Assert.True(await users.DeleteAsync(deletedUserId, activeUserId, cancellationToken));
+            Assert.Equal(0, await db.Set<OpenIddictEntityFrameworkCoreToken<long>>().CountAsync(t => t.Subject == deletedSubject, cancellationToken));
+            Assert.Equal(0, await db.Set<OpenIddictEntityFrameworkCoreAuthorization<long>>().CountAsync(a => a.Subject == deletedSubject, cancellationToken));
+
+            var activeAuthKey = long.Parse(activeAuthId, CultureInfo.InvariantCulture);
+            var activeSubject = activeUserId.ToString(CultureInfo.InvariantCulture);
+            raceGrantId = (await db.Set<OpenIddictEntityFrameworkCoreAuthorization<long>>().AsNoTracking()
+                .Where(a => a.Subject == activeSubject && a.Id != activeAuthKey && a.Status == Statuses.Valid)
+                .Select(static a => a.Id)
+                .SingleAsync(cancellationToken)).ToString(CultureInfo.InvariantCulture);
+        }
+
+        // 通过真实 SDK IOAuthApplicationService.RevokeGrantAsync 执行事务级联撤销（覆盖三库含 MySQL DisableBulkOperations + 幂等重复撤销 + 并发重试）
+        async Task<bool> InvokeSdkRevokeGrantAsync(string grantId)
+        {
+            await using var revokeScope = site.CreateScope();
+            var httpAccessor = revokeScope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+            httpAccessor.HttpContext = new DefaultHttpContext
+            {
+                User = NetPressClaims.ForUser(activeUserId, $"oauth_keep_{tag}"),
+                RequestServices = revokeScope.ServiceProvider,
+            };
+            var service = revokeScope.ServiceProvider.GetRequiredService<IOAuthApplicationService>();
+            return await service.RevokeGrantAsync(grantId, cancellationToken);
+        }
+
+        Assert.True(await InvokeSdkRevokeGrantAsync(activeAuthId));
+        Assert.False(await InvokeSdkRevokeGrantAsync(activeAuthId));
+
+        // 并发双撤销竞争（含 MySQL DisableBulkOperations 逐条保存）：不得抛出未处理 500 / AggregateException，最终全部撤销
+        var concurrentRevokeOutcomes = await Task.WhenAll(
+            InvokeSdkRevokeGrantAsync(raceGrantId),
+            InvokeSdkRevokeGrantAsync(raceGrantId));
+        Assert.True(concurrentRevokeOutcomes.Count(static x => x) is 1 or 2);
+
+        // 在独立作用域内重查最终持久化状态
+        await using (var verifyRevoked = site.CreateScope())
+        {
+            var tokens = verifyRevoked.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>();
+            var authorizations = verifyRevoked.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
+            var db = verifyRevoked.ServiceProvider.GetRequiredService<NetPressDbContext>();
+
+            var revokedAuth = await authorizations.FindByIdAsync(activeAuthId, cancellationToken);
+            Assert.NotNull(revokedAuth);
+            Assert.True(await authorizations.HasStatusAsync(revokedAuth!, Statuses.Revoked, cancellationToken));
+            var revokedToken = await tokens.FindByIdAsync(recentValidTokenId, cancellationToken);
+            Assert.NotNull(revokedToken);
+            Assert.True(await tokens.HasStatusAsync(revokedToken!, Statuses.Revoked, cancellationToken));
+
+            var raceGrantKey = long.Parse(raceGrantId, CultureInfo.InvariantCulture);
+            var raceAuthAfter = await authorizations.FindByIdAsync(raceGrantId, cancellationToken);
+            Assert.NotNull(raceAuthAfter);
+            Assert.True(await authorizations.HasStatusAsync(raceAuthAfter!, Statuses.Revoked, cancellationToken));
+            Assert.Equal(0, await db.Set<OpenIddictEntityFrameworkCoreToken<long>>()
+                .CountAsync(t => EF.Property<long?>(t, "AuthorizationId") == raceGrantKey && t.Status == Statuses.Valid, cancellationToken));
+        }
     }
 
     private static async Task 用户关系筛选排序与角色统计(

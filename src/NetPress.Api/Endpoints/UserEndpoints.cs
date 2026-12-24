@@ -128,7 +128,8 @@ public static class UserEndpoints
         }
 
         var self = http.User.GetUserId() == id;
-        if (!self && !await checker.HasAsync(http.User, Capabilities.UsersEdit, cancellationToken))
+        // OAuth 委托身份默认仅获告知读取基础账号资料，修改本人资料也须显式获批 users:edit 能力。
+        if ((!self || IsOAuthDelegated(http.User)) && !await checker.HasAsync(http.User, Capabilities.UsersEdit, cancellationToken))
         {
             return CapabilityEndpointExtensions.Forbidden([Capabilities.UsersEdit]);
         }
@@ -255,11 +256,16 @@ public static class UserEndpoints
         return await UpdateAsync(http, id, body, users, checker, router, translator, cancellationToken);
     }
 
-    private static async Task<IResult> ChangePasswordAsync(PasswordChangeRequest body, ICurrentUser current, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ChangePasswordAsync(HttpContext http, PasswordChangeRequest body, ICurrentUser current, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (current.Id is not { } id)
         {
             return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        if (IsOAuthDelegated(http.User))
+        {
+            return Problems.Problem(StatusCodes.Status403Forbidden, "Ability.NoPermission", "OAuth.DirectSignInRequiredForAccountCredentials");
         }
 
         var user = await current.GetUserAsync(cancellationToken);
@@ -272,11 +278,16 @@ public static class UserEndpoints
         return result.Vetoed ? Problems.Rejected(result.Messages) : Results.NoContent();
     }
 
-    private static async Task<IResult> ListTokensAsync(ICurrentUser current, IAccessTokenService tokens, CancellationToken cancellationToken)
+    private static async Task<IResult> ListTokensAsync(HttpContext http, ICurrentUser current, IAccessTokenService tokens, CancellationToken cancellationToken)
     {
         if (current.Id is not { } id)
         {
             return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        if (IsOAuthDelegated(http.User))
+        {
+            return Problems.Problem(StatusCodes.Status403Forbidden, "Ability.NoPermission", "OAuth.DirectSignInRequiredForAccountCredentials");
         }
 
         return Results.Ok((await tokens.ListAsync(id, cancellationToken)).Select(Mappers.ToResponse).ToArray());
@@ -303,15 +314,23 @@ public static class UserEndpoints
         return Results.Created($"/api/v1/me/tokens/{created.Token.Id.ToString(CultureInfo.InvariantCulture)}", new TokenCreatedResponse(Mappers.ToResponse(created.Token), created.Secret));
     }
 
-    private static async Task<IResult> RevokeTokenAsync(long id, ICurrentUser current, IAccessTokenService tokens, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> RevokeTokenAsync(HttpContext http, long id, ICurrentUser current, IAccessTokenService tokens, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (current.Id is not { } userId)
         {
             return CapabilityEndpointExtensions.Unauthenticated();
         }
 
+        if (IsOAuthDelegated(http.User))
+        {
+            return Problems.Problem(StatusCodes.Status403Forbidden, "Ability.NoPermission", "OAuth.DirectSignInRequiredForAccountCredentials");
+        }
+
         return await tokens.RevokeAsync(id, userId, cancellationToken) ? Results.NoContent() : Problems.NotFound("User.TokenDoesNotExistOrHasBeenRevoked", id);
     }
+
+    private static bool IsOAuthDelegated(System.Security.Claims.ClaimsPrincipal principal) =>
+        principal.HasClaim(static claim => claim.Type == NetPressClaims.OAuthClientId);
 
     private static async Task<IResult> LoginAsync(HttpContext http, LoginRequest body, IUserDirectory users, AccountThrottle throttle, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {

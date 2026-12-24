@@ -1511,13 +1511,18 @@ msgstr "You do not have permission to manage applications."
 
 #. 添加应用
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:18
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:36
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:42
 msgid "ApplicationsPage.AddApplication"
 msgstr "Add application"
 
+#. 允许离线刷新令牌
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:30
+msgid "ApplicationsPage.AllowOfflineRefresh"
+msgstr "Allow offline refresh tokens"
+
 #. 允许能力
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:26
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:135
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:34
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:154
 msgid "ApplicationsPage.AllowedCapabilities"
 msgstr "Allowed capabilities"
 
@@ -1562,14 +1567,25 @@ msgid "ApplicationsPage.NoApplicationsYet"
 msgstr "No applications yet."
 
 #. 尚无授权。
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:91
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:105
 msgid "ApplicationsPage.NoAuthorizationsYet"
 msgstr "No authorizations yet."
 
-#. 每行一个地址。使用 HTTPS，环回地址可使用 HTTP。
-#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:24
+#. 离线刷新
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:28
+msgid "ApplicationsPage.OfflineRefresh"
+msgstr "Offline refresh"
+
+#. 离线刷新
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:81
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:124
+msgid "ApplicationsPage.OfflineRefreshBadge"
+msgstr "Offline refresh"
+
+#. 每行一个地址。支持 HTTPS、回环地址（http://127.0.0.1 或 http://[::1]）或单斜杠反向域名私有协议（如 com.example.app:/callback），不支持通配符。
+#: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:26
 msgid "ApplicationsPage.OneURIPerLineUseHTTPSLoopbackURIsMayUse"
-msgstr "One URI per line. Use HTTPS. Loopback URIs may use HTTP."
+msgstr "One URI per line. Use HTTPS, loopback HTTP (http://127.0.0.1 or http://[::1]), or a single-slash reverse-domain private scheme (such as com.example.app:/callback). Wildcards are not allowed."
 
 #. 回调地址
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:23
@@ -11979,6 +11995,26 @@ msgstr "Must be at least {0}"
 msgid "NumberControl.MustBeNoGreaterThan"
 msgstr "Must be no greater than {0}"
 
+#. 授权已达到最长有效期，请重新授权
+#: src/NetPress.Identity/OAuthEndpoints.cs:234
+msgid "OAuth.AuthorizationHasReachedMaximumLifetimePleaseAuthorizeAgain"
+msgstr "The authorization has reached its maximum lifetime. Please authorize again"
+
+#. 保持离线访问（允许应用在后台刷新访问令牌）
+#: src/NetPress.Identity/OAuthEndpoints.cs:141
+msgid "OAuth.KeepAccessOffline"
+msgstr "Maintain offline access (allow the application to refresh access tokens)"
+
+#. 该应用未被允许申请离线刷新权限
+#: src/NetPress.Identity/OAuthEndpoints.cs:88
+msgid "OAuth.OfflineAccessIsNotAllowedForThisApplication"
+msgstr "This application is not allowed to request offline access"
+
+#. 读取你的基础账号资料（用户名、显示名与邮箱）
+#: src/NetPress.Identity/OAuthEndpoints.cs:137
+msgid "OAuth.ReadYourBasicAccountProfile"
+msgstr "Read your basic account profile (username, display name, and email)"
+
 #. 能力范围必须为数组
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:55
 msgid "OAuth.ScopesMustBeArray"
@@ -12031,9 +12067,14 @@ msgid "OAuthApplication.EnterAnApplicationName"
 msgstr "Enter an application name"
 
 #. 请输入不超过 200 个字符的应用名称
-#: src/NetPress.Identity/OAuthApplicationService.cs:37
+#: src/NetPress.Identity/OAuthApplicationService.cs:39
 msgid "OAuthApplication.EnterAnApplicationNameOfNoMoreThanCharacters"
 msgstr "Enter an application name of no more than 200 characters"
+
+#. 撤销授权时发生并发冲突，请稍后重试
+#: src/NetPress.Identity/OAuthApplicationService.cs:225
+msgid "OAuthApplication.GrantRevocationConflictPleaseRetry"
+msgstr "A concurrency conflict occurred while revoking the authorization. Please try again"
 
 #. 列出已登记的 OAuth 应用
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:26
@@ -12055,10 +12096,10 @@ msgstr "OAuth application not found"
 msgid "OAuthApplication.OAuthAuthorizationNotFound"
 msgstr "OAuth authorization not found"
 
-#. 回调地址须使用 HTTPS，环回地址可使用 HTTP，且不能包含片段或用户信息
-#: src/NetPress.Identity/OAuthApplicationService.cs:58
+#. 回调地址须使用 HTTPS、回环地址（http://127.0.0.1 或 http://[::1]）或单斜杠反向域名私有协议（如 com.example.app:/callback），且不能包含通配符、片段或用户信息
+#: src/NetPress.Identity/OAuthApplicationService.cs:54
 msgid "OAuthApplication.RedirectURIsMustUseHTTPSLoopbackAddressesMayUseHTTP"
-msgstr "Redirect URIs must use HTTPS. Loopback addresses may use HTTP. Fragments and user information are not allowed"
+msgstr "Redirect URIs must use HTTPS, loopback HTTP (http://127.0.0.1 or http://[::1]), or a single-slash reverse-domain private scheme (such as com.example.app:/callback), and must not contain wildcards, fragments, or user information"
 
 #. 登记 OAuth 公共客户端
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:27
@@ -29657,3 +29698,15 @@ msgstr "Last login"
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor
 msgid "UserList.LastLoginIp"
 msgstr "Last login IP"
+
+#: src/NetPress.Identity/OAuthApplicationService.cs
+msgid "OAuthApplication.CannotMixWebAndNativeRedirectURIs"
+msgstr "An application cannot mix HTTPS web redirect URIs with native redirect URIs."
+
+#: src/NetPress.Identity/OAuthServices.cs
+msgid "OAuth.TheRefreshTokenIsNoLongerValid"
+msgstr "The refresh token is no longer valid or has already been used. Please authorize again."
+
+#: src/NetPress.Api/Endpoints/UserEndpoints.cs
+msgid "OAuth.DirectSignInRequiredForAccountCredentials"
+msgstr "Use a direct signed-in session to manage account credentials and personal access tokens."

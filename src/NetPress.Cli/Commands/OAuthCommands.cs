@@ -19,8 +19,8 @@ internal static class OAuthCommands
     private static Command CreateCommand(CommandContext context)
     {
         var name = new Option<string>("--name") { Description = "应用名称", Required = true };
-        var redirectUris = new Option<string[]>("--redirect-uri") { Description = "回调地址，可重复", Required = true, Arity = ArgumentArity.OneOrMore };
-        var scopes = new Option<string[]>("--scope") { Description = "允许申请的能力，可重复", Arity = ArgumentArity.OneOrMore };
+        var redirectUris = new Option<string[]>("--redirect-uri") { Description = "回调地址（HTTPS、回环 HTTP 或 RFC 8252 反向域名私有协议），可重复", Required = true, Arity = ArgumentArity.OneOrMore };
+        var scopes = new Option<string[]>("--scope") { Description = "允许申请的能力或协议范围（如 offline_access），可重复", Arity = ArgumentArity.OneOrMore };
         var command = new Command("create", "登记 OAuth 公共客户端并打印客户端标识");
         command.Options.Add(name);
         command.Options.Add(redirectUris);
@@ -73,9 +73,15 @@ internal static class OAuthCommands
             await runtime.Output.WriteLineAsync($"OAuth 应用 {applications.Count} 个");
             foreach (var application in applications)
             {
+                var capabilityScopes = application.Scopes.Where(static scope => !string.Equals(scope, "offline_access", StringComparison.Ordinal)).ToArray();
+                var allowOffline = application.Scopes.Contains("offline_access", StringComparer.Ordinal);
                 await runtime.Output.WriteLineAsync($"  {application.ClientId}「{application.Name}」");
                 await runtime.Output.WriteLineAsync($"    回调地址 {string.Join("、", application.RedirectUris)}");
-                await runtime.Output.WriteLineAsync($"    允许能力 {(application.Scopes.Count == 0 ? "（无）" : string.Join("、", application.Scopes))}");
+                await runtime.Output.WriteLineAsync($"    允许能力 {(capabilityScopes.Length == 0 ? "（无）" : string.Join("、", capabilityScopes))}");
+                if (allowOffline)
+                {
+                    await runtime.Output.WriteLineAsync("    离线刷新 允许（offline_access）");
+                }
             }
 
             return CliApp.Ok;

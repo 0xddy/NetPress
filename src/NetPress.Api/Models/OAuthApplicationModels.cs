@@ -10,10 +10,10 @@ public sealed class OAuthApplicationCreateRequest
     /// <summary>应用显示名称。</summary>
     public string? Name { get; set; }
 
-    /// <summary>允许的完整回调地址，至少提供一项。</summary>
+    /// <summary>允许的回调地址（HTTPS、回环 HTTP 或 RFC 8252 单斜杠反向域名私有 Scheme），至少提供一项。</summary>
     public string[]? RedirectUris { get; set; }
 
-    /// <summary>允许申请的能力范围，省略时为空数组。</summary>
+    /// <summary>允许申请的业务能力与协议范围（如 <c>offline_access</c>），省略时为空数组。</summary>
     public string[]? Scopes { get; set; } = [];
 }
 

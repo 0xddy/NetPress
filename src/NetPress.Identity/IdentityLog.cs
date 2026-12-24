@@ -34,4 +34,7 @@ internal static partial class IdentityLog
 
     [LoggerMessage(EventId = 418, Level = LogLevel.Warning, Message = "外部密码校验器（前缀 {Prefix}）核验用户 {Id} 时发生异常（{ExceptionType}），已按校验失败处理")]
     public static partial void ExternalPasswordVerifierFailed(ILogger logger, long id, string prefix, string exceptionType);
+
+    [LoggerMessage(EventId = 419, Level = LogLevel.Information, Message = "已清理 {Tokens} 条 OAuth 过期或孤儿令牌与 {Authorizations} 条 OAuth 废弃或孤儿授权")]
+    public static partial void OAuthPruned(ILogger logger, long tokens, long authorizations);
 }

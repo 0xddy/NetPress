@@ -198,8 +198,8 @@ public sealed class CliTests : IDisposable
         Assert.Contains("已吊销令牌 #1", (await RunAsync("token", "revoke", "1")).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("token", "revoke", "1")).ExitCode);
 
-        // 每次调用各建一个 runtime，验证应用持久化及重复参数经 SDK 服务生效。
-        var oauth = await RunAsync("oauth", "create", "--name", "编辑器", "--redirect-uri", "https://editor.example/callback", "--redirect-uri", "http://127.0.0.1:8123/callback", "--scope", "content:post:create", "--scope", "content:post:edit");
+        // 每次调用各建一个 runtime，验证应用持久化及重复参数经 SDK 服务生效（同一应用保持同类 Web 回调，禁止与 Native 回环混登）。
+        var oauth = await RunAsync("oauth", "create", "--name", "编辑器", "--redirect-uri", "https://editor.example/callback", "--redirect-uri", "https://editor.example/mobile-callback", "--scope", "content:post:create", "--scope", "content:post:edit");
         Assert.Equal(0, oauth.ExitCode);
         Assert.Empty(oauth.Error);
         var oauthLines = oauth.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
@@ -221,7 +221,7 @@ public sealed class CliTests : IDisposable
         Assert.Contains("OAuth 应用 2 个", oauthList.Output, StringComparison.Ordinal);
         Assert.Contains($"  {clientId}「编辑器」", oauthList.Output, StringComparison.Ordinal);
         Assert.Contains("https://editor.example/callback", oauthList.Output, StringComparison.Ordinal);
-        Assert.Contains("http://127.0.0.1:8123/callback", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("https://editor.example/mobile-callback", oauthList.Output, StringComparison.Ordinal);
         Assert.Contains("允许能力 content:post:create、content:post:edit", oauthList.Output, StringComparison.Ordinal);
         Assert.Contains($"  {noScopesId}「无能力应用」", oauthList.Output, StringComparison.Ordinal);
         Assert.Contains("回调地址 https://viewer.example/callback", oauthList.Output, StringComparison.Ordinal);
@@ -235,10 +235,54 @@ public sealed class CliTests : IDisposable
         Assert.Equal(1, badRedirect.ExitCode);
         Assert.Empty(badRedirect.Output);
         Assert.Contains("回调地址须使用 HTTPS", badRedirect.Error, StringComparison.Ordinal);
+
+        var mixedRedirect = await RunAsync("oauth", "create", "--name", "混登回调", "--redirect-uri", "https://editor.example/callback", "--redirect-uri", "http://127.0.0.1:8123/callback");
+        Assert.Equal(1, mixedRedirect.ExitCode);
+        Assert.Empty(mixedRedirect.Output);
+        Assert.Contains("不能同时登记", mixedRedirect.Error, StringComparison.Ordinal);
+
+        // RFC 8252 严格回调校验：拒绝双斜杠私有协议、危险协议、通配符、用户信息、片段与非 IP 回环 HTTP。
+        foreach (var invalidUri in new[]
+        {
+            "com.example.app://callback",
+            "javascript:alert(1)",
+            "data:text/html,hi",
+            "file:///etc/passwd",
+            "https://*.example.com/callback",
+            "https://user:pass@example.com/callback",
+            "https://example.com/callback#frag",
+            "http://localhost:8123/callback",
+        })
+        {
+            var rejected = await RunAsync("oauth", "create", "--name", "非法回调", "--redirect-uri", invalidUri);
+            Assert.Equal(1, rejected.ExitCode);
+            Assert.Empty(rejected.Output);
+            Assert.Contains("回调地址须使用 HTTPS", rejected.Error, StringComparison.Ordinal);
+        }
+
         var afterInvalidOAuth = await RunAsync("oauth", "list");
         Assert.Equal(0, afterInvalidOAuth.ExitCode);
         Assert.Empty(afterInvalidOAuth.Error);
         Assert.Equal(oauthList.Output, afterInvalidOAuth.Output);
+
+        // 支持离线刷新（含零能力应用）与 RFC 8252 单斜杠反向域名私有协议及 IPv6 回环回调。
+        var nativeOffline = await RunAsync(
+            "oauth", "create",
+            "--name", "原生离线应用",
+            "--redirect-uri", "com.example.app:/callback",
+            "--redirect-uri", "http://[::1]/callback",
+            "--scope", "offline_access");
+        Assert.Equal(0, nativeOffline.ExitCode);
+        Assert.Empty(nativeOffline.Error);
+        var nativeOfflineId = nativeOffline.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)[1];
+        Assert.Matches("^[0-9a-f]{32}$", nativeOfflineId);
+        var listWithOffline = await RunAsync("oauth", "list");
+        Assert.Equal(0, listWithOffline.ExitCode);
+        Assert.Contains("OAuth 应用 3 个", listWithOffline.Output, StringComparison.Ordinal);
+        Assert.Contains($"  {nativeOfflineId}「原生离线应用」", listWithOffline.Output, StringComparison.Ordinal);
+        Assert.Contains("com.example.app:/callback、http://[::1]/callback", listWithOffline.Output, StringComparison.Ordinal);
+        Assert.Contains("离线刷新 允许（offline_access）", listWithOffline.Output, StringComparison.Ordinal);
+        Assert.Equal(0, (await RunAsync("oauth", "delete", nativeOfflineId)).ExitCode);
 
         var deletedOAuth = await RunAsync("oauth", "delete", clientId);
         Assert.Equal(0, deletedOAuth.ExitCode);

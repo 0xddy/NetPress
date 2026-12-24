@@ -120,7 +120,7 @@ public sealed class ShellBuilder : IShellContextBuilder
         _loader = loader;
         _options = options;
         _contributors = [.. contributors];
-        _registryContributors = [.. registryContributors];
+        _registryContributors = [.. registryContributors.OrderBy(static c => c.Order)];
         _pipelineContributors = [.. pipelineContributors.OrderBy(static c => c.Order)];
         _themeContributors = [.. themeContributors];
         _loggerFactory = loggerFactory;

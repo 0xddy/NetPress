@@ -270,7 +270,7 @@ public sealed class AccessTokenAuthenticationHandler : AuthenticationHandler<Aut
 /// <summary>每个请求把用户当前的角色从库里读出来加成角色声明（不信 cookie 里的）：模板与钩子里的 <c>IsInRole</c> 立刻反映角色变更。</summary>
 public sealed class RoleClaimsTransformation : IClaimsTransformation
 {
-    private const string LoadedMarker = "np:roles-loaded";
+    internal const string LoadedMarker = "np:roles-loaded";
 
     private readonly NetPressDbContext _db;
 

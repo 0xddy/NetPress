@@ -113,9 +113,28 @@ public sealed class CapabilityChecker : ICapabilityChecker
         var filtered = _hooks.Apply(AuthHooks.UserCapabilities, (ISet<string>)set, principal);
         var result = new HashSet<string>(filtered, StringComparer.Ordinal);
         // 令牌范围是调用方授权的上限，插件动态授予的能力也受此限制。
+        // OAuth 委托身份遵循闭式不变量（Fail-Closed）：缺省或仅含协议范围时业务能力严格为空，绝不回退为全量用户能力。
+        var isOAuth = principal.HasClaim(static c => c.Type == NetPressClaims.OAuthClientId);
         if (principal.FindFirst(NetPressClaims.TokenScopes)?.Value is { } scopes)
         {
-            result.IntersectWith(scopes.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            var allowed = scopes.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (isOAuth)
+            {
+                allowed = OAuthScopes.FilterCapabilityScopes(allowed);
+            }
+
+            if (allowed.Length == 0)
+            {
+                result.Clear();
+            }
+            else
+            {
+                result.IntersectWith(allowed);
+            }
+        }
+        else if (isOAuth)
+        {
+            result.Clear();
         }
 
         _cache[principal] = result;

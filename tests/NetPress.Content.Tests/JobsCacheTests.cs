@@ -221,8 +221,13 @@ public sealed class JobQueueTests
 
         // —— 步骤：任务登记、入队、执行、重试与死信 ——
         var start = clock.GetUtcNow();
-        Assert.Equal([CoreJobs.PublishScheduled, CoreJobs.CleanupTrash, CoreJobs.Prune, CoreJobs.ReindexFields, CoreJobs.ReindexTermFields, SearchJobs.Index, SearchJobs.Delete, SearchJobs.Rebuild, Media.MediaJobs.Regenerate, MailJobs.Send, "acme.ping", "acme.tick"], registry.All.Select(static d => d.Type));
+        Assert.Equal([CoreJobs.PublishScheduled, CoreJobs.CleanupTrash, CoreJobs.Prune, CoreJobs.ReindexFields, CoreJobs.ReindexTermFields, SearchJobs.Index, SearchJobs.Delete, SearchJobs.Rebuild, Media.MediaJobs.Regenerate, MailJobs.Send, "oauth.prune", "acme.ping", "acme.tick"], registry.All.Select(static d => d.Type));
         Assert.Equal(RegistrySet.CorePluginId, registry.Find(CoreJobs.PublishScheduled)!.PluginId);
+        var oauthPrune = registry.Find("oauth.prune");
+        Assert.NotNull(oauthPrune);
+        Assert.Equal(RegistrySet.CorePluginId, oauthPrune.PluginId);
+        Assert.True(oauthPrune.IsRecurring);
+        Assert.Equal("20 3 * * *", oauthPrune.Cron);
         Assert.NotEqual(RegistrySet.CorePluginId, registry.Find("acme.ping")!.PluginId);
         Assert.True(registry.Find("acme.tick")!.IsRecurring);
         Assert.Throws<InvalidOperationException>(() => registry.AddRecurring<TickJob>("acme.late", "* * * * *"));

@@ -461,6 +461,29 @@ public sealed partial class UsersTests
             Assert.Equal(StatusCodes.Status200OK, destroyMix.StatusCode);
             Assert.DoesNotContain(destroyMix.Headers.SetCookie, static c => c!.StartsWith("np_auth=", StringComparison.Ordinal));
 
+            // —— 步骤：应用管理页将 offline_access 与后台能力分区展示与提交 ——
+            var appsPage = await site.GetAsync(Services.ApplicationAdminService.PagePath, site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status200OK, appsPage.StatusCode);
+            Assert.Contains("name=\"offlineAccess\"", appsPage.Body, StringComparison.Ordinal);
+            Assert.Contains("com.example.app:/callback", appsPage.Body, StringComparison.Ordinal);
+            var appsCsrf = TokenPattern().Match(appsPage.Body).Groups[1].Value;
+            var appsCsrfCookie = appsPage.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+            var createApp = await site.Site.SendAsync(new TestRequest(Services.ApplicationAdminService.ActionPath)
+            {
+                Method = "POST",
+                User = site.Admin,
+                ContentType = "application/x-www-form-urlencoded",
+                Body = $"action=create&name={Uri.EscapeDataString("后台离线客户端")}&redirectUris={Uri.EscapeDataString("com.example.app:/callback")}&offlineAccess=true&scopes=content%3Apost%3Acreate&__RequestVerificationToken={Uri.EscapeDataString(appsCsrf)}",
+                Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = appsCsrfCookie },
+            }, Ct);
+            Assert.Equal(StatusCodes.Status302Found, createApp.StatusCode);
+            var appsAfter = await site.GetAsync(Services.ApplicationAdminService.PagePath, site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status200OK, appsAfter.StatusCode);
+            Assert.Contains("后台离线客户端", appsAfter.Body, StringComparison.Ordinal);
+            Assert.Contains("np-badge", appsAfter.Body, StringComparison.Ordinal);
+            Assert.Contains("<code>offline_access</code>", appsAfter.Body, StringComparison.Ordinal);
+            Assert.Contains("<code>content:post:create</code>", appsAfter.Body, StringComparison.Ordinal);
+
             // —— 步骤：用户列表扩展列、屏幕选项、分组筛选、数值排序、行操作与编辑页顶栏联动 ——
             var coreDb = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
             await coreDb.Database.ExecuteSqlRawAsync(

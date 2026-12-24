@@ -26,7 +26,11 @@ public static class NetPressClaims
     /// <summary>OAuth 委托身份的客户端标识。</summary>
     public const string OAuthClientId = "np:oauth-client-id";
 
-    /// <summary>访问令牌限定的能力范围（空格分隔）；没有这个声明表示不限。</summary>
+    /// <summary>
+    /// 访问令牌限定的业务能力范围（空格分隔）。
+    /// 对个人访问令牌（带 <see cref="TokenId"/>），缺少该声明表示不限并继承用户当前角色全部能力；
+    /// 对 OAuth 委托身份（带 <see cref="OAuthClientId"/>），缺少或为空表示闭式零业务能力，须始终经 <see cref="ICapabilityChecker"/> 判定。
+    /// </summary>
     public const string TokenScopes = "np:token-scopes";
 
     /// <summary>系统身份：拥有全部已注册的能力。</summary>

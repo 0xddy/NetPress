@@ -80,11 +80,17 @@ public sealed class ApplicationAdminService(
     /// <summary>登记公共客户端。调用方先验证当前用户的管理权限。</summary>
     internal async Task<string> CreateAsync(IFormCollection form, CancellationToken cancellationToken)
     {
+        var scopes = form["scopes"].OfType<string>().ToList();
+        if (form["offlineAccess"].Any(static value => string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)))
+        {
+            scopes.Add("offline_access");
+        }
+
         await applications.CreateAsync(new OAuthApplicationDraft
         {
             Name = form["name"].ToString().Trim(),
             RedirectUris = form["redirectUris"].ToString().Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
-            Scopes = [.. form["scopes"].OfType<string>().Distinct(StringComparer.Ordinal)],
+            Scopes = [.. scopes.Distinct(StringComparer.Ordinal)],
         }, cancellationToken);
         return translator["ApplicationAdmin.ApplicationAdded"].Value;
     }

@@ -263,6 +263,8 @@ internal sealed class CliRuntime : IAsyncDisposable
             {
                 identity.KeysDirectory = Path.Combine(dataDirectory, "keys");
                 identity.AllowInsecureOAuth = configuration.GetValue<bool>("Identity:AllowInsecureOAuth");
+                identity.AuthCacheSeconds = configuration.GetValue<int>("Identity:AuthCacheSeconds");
+                identity.BindOAuthLifetimes(configuration);
             })
             // 命令行进程不跑工作者：job run 手动跑一轮，但复用宿主相同的 Jobs 配置（租约、重试与保留期）
             .AddNetPressJobs(jobs =>
