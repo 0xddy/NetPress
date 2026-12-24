@@ -5517,7 +5517,7 @@ msgstr "This operation can only modify drafts"
 #. 凭文章 ID 和当前版本号修改草稿的标题、纯文本正文或摘要。
 #: src/NetPress.Api/Abilities/CoreAbilities.cs:77
 msgid "CoreAbilities.UpdateADraftSTitlePlainTextBodyOrExcerpt"
-msgstr "Update a draft’s title, plain-text body, or excerpt using its post ID and current version number."
+msgstr "Update a draft’s title, plain-text body, or excerpt using its post ID and current version number. Omitting text preserves the existing rich block body; supplying text replaces the entire body with plain-text paragraphs while keeping a recoverable revision."
 
 #. 修改文章草稿
 #: src/NetPress.Api/Abilities/CoreAbilities.cs:76
@@ -29710,3 +29710,155 @@ msgstr "The refresh token is no longer valid or has already been used. Please au
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs
 msgid "OAuth.DirectSignInRequiredForAccountCredentials"
 msgstr "Use a direct signed-in session to manage account credentials and personal access tokens."
+
+#: src/NetPress.Api/Abilities/AbilityService.cs
+msgid "Ability.ResourceNotFound"
+msgstr "Resource not found"
+
+#: src/NetPress.Api/Abilities/AbilityService.cs
+msgid "Ability.PromptNotFound"
+msgstr "Prompt not found"
+
+#: src/NetPress.Api/Abilities/AbilityService.cs
+msgid "Ability.MissingRequiredPromptArgument"
+msgstr "Missing required prompt argument: {0}"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.GetCurrentUser"
+msgstr "Get current user"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReadCurrentAuthenticatedUserProfileRolesAndEffectiveCapabilities"
+msgstr "Read the authenticated user's basic profile, roles, and effective capabilities."
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ListContentTypes"
+msgstr "List content types and taxonomies"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ListRegisteredContentTypesAndTaxonomiesOnThisSite"
+msgstr "List registered content types, visibility, and attached taxonomies on this site."
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ListContent"
+msgstr "List content"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.QueryContentItemsVisibleOrEditableByTheCurrentUser"
+msgstr "Query content summaries visible or editable by the current user with filtering and pagination."
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReadContent"
+msgstr "Read content"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReadAContentItemByTypeAndIdSubjectToAuthorization"
+msgstr "Read a content item by type and ID, returning its body and version subject to authorization."
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ListTaxonomyTerms"
+msgstr "List taxonomy terms"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ListTermsInARegisteredTaxonomyWithOptionalSearchAndPagination"
+msgstr "List terms in a registered taxonomy with optional search, hideEmpty, and pagination."
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.SiteInfoResourceTitle"
+msgstr "Site information"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ContentTypesResourceTitle"
+msgstr "Site content types and taxonomies"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ContentItemResourceTitle"
+msgstr "Site content item"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.TaxonomyTermsResourceTitle"
+msgstr "Taxonomy terms"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewPostDraftPromptTitle"
+msgstr "Review post draft"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewPostDraftPromptDescription"
+msgstr "Load an editable post draft and generate a structured editorial review prompt."
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.PostIdArgumentTitle"
+msgstr "Post ID"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.PostIdArgumentDescription"
+msgstr "Integer ID of the post draft to review."
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewFocusArgumentTitle"
+msgstr "Review focus"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewFocusArgumentDescription"
+msgstr "Optional review focus such as structure, clarity, accuracy, or SEO."
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ContentStatusIsNotRegistered"
+msgstr "Content status {0} is not registered"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.TermFilterRequiresSlugOrId"
+msgstr "Filtering by taxonomy requires termSlug or termId"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.TermFilterRequiresTaxonomy"
+msgstr "Specifying termSlug or termId requires taxonomy"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.InvalidPostIdArgument"
+msgstr "Argument id must be a positive integer"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.DefaultReviewFocus"
+msgstr "structure, clarity, accuracy, and title/excerpt alignment"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewPostDraftPromptBody"
+msgstr "Please review the following post draft (title: {0}, status: {1}, version: {2}). Focus: {3}.\n\nDraft JSON:\n{4}"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewPostDraftPromptResultDescription"
+msgstr "Structured review prompt for post draft \"{0}\""
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.MissingResourceUri"
+msgstr "Missing resource URI"
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.MissingPromptArguments"
+msgstr "Missing prompt arguments"
+
+#: src/NetPress.Identity/OAuthEndpoints.cs
+msgid "OAuth.TheRequestedResourceIsNotAuthorized"
+msgstr "The requested resource is not covered by the original authorization"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewPostDraftOnlySupportsDrafts"
+msgstr "The draft review prompt only supports posts in draft status"
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.ServerInstructionsDefault"
+msgstr "NetPress MCP server. Discover available tools, read-only resources, resource templates, and prompts dynamically for the authenticated user."
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.ServerInstructionsForSite"
+msgstr "NetPress MCP server for \"{0}\". Discover available tools, read-only resources, resource templates, and prompts dynamically for the authenticated user."
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.InvalidPaginationCursor"
+msgstr "Invalid pagination cursor"
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.PromptArgumentsMustBeStrings"
+msgstr "Prompt argument values must be strings"

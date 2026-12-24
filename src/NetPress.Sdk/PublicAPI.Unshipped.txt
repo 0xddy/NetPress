@@ -5401,3 +5401,268 @@ static NetPress.Users.UserLockoutChanged.operator ==(NetPress.Users.UserLockoutC
 static readonly NetPress.Users.UserHooks.LockoutChanged -> NetPress.Hooks.ActionHook<NetPress.Users.UserLockoutChanged!>!
 NetPress.Users.IPasswordHashVerifierRegistry
 NetPress.Users.IPasswordHashVerifierRegistry.Add(string! prefix, System.Func<string!, string!, bool>! verify) -> void
+NetPress.Abilities.AbilityDefinition.Category.get -> string!
+NetPress.Abilities.AbilityDefinition.Category.init -> void
+NetPress.Abilities.AbilityDefinition.Destructive.get -> bool?
+NetPress.Abilities.AbilityDefinition.Destructive.init -> void
+NetPress.Abilities.AbilityDefinition.ExposeToMcp.get -> bool
+NetPress.Abilities.AbilityDefinition.ExposeToMcp.init -> void
+NetPress.Abilities.AbilityDefinition.OpenWorld.get -> bool
+NetPress.Abilities.AbilityDefinition.OpenWorld.init -> void
+NetPress.Abilities.AbilityExecutedArgs
+NetPress.Abilities.AbilityExecutedArgs.<Clone>$() -> NetPress.Abilities.AbilityExecutedArgs!
+NetPress.Abilities.AbilityExecutedArgs.AbilityExecutedArgs(NetPress.Abilities.AbilityInvocationKind Kind, string! Target, string! PluginId, System.Security.Claims.ClaimsPrincipal! User, bool Succeeded, string? ErrorCode, System.TimeSpan Elapsed) -> void
+NetPress.Abilities.AbilityExecutedArgs.Deconstruct(out NetPress.Abilities.AbilityInvocationKind Kind, out string! Target, out string! PluginId, out System.Security.Claims.ClaimsPrincipal! User, out bool Succeeded, out string? ErrorCode, out System.TimeSpan Elapsed) -> void
+NetPress.Abilities.AbilityExecutedArgs.Elapsed.get -> System.TimeSpan
+NetPress.Abilities.AbilityExecutedArgs.Elapsed.init -> void
+NetPress.Abilities.AbilityExecutedArgs.Equals(NetPress.Abilities.AbilityExecutedArgs? other) -> bool
+NetPress.Abilities.AbilityExecutedArgs.ErrorCode.get -> string?
+NetPress.Abilities.AbilityExecutedArgs.ErrorCode.init -> void
+NetPress.Abilities.AbilityExecutedArgs.Kind.get -> NetPress.Abilities.AbilityInvocationKind
+NetPress.Abilities.AbilityExecutedArgs.Kind.init -> void
+NetPress.Abilities.AbilityExecutedArgs.PluginId.get -> string!
+NetPress.Abilities.AbilityExecutedArgs.PluginId.init -> void
+NetPress.Abilities.AbilityExecutedArgs.Succeeded.get -> bool
+NetPress.Abilities.AbilityExecutedArgs.Succeeded.init -> void
+NetPress.Abilities.AbilityExecutedArgs.Target.get -> string!
+NetPress.Abilities.AbilityExecutedArgs.Target.init -> void
+NetPress.Abilities.AbilityExecutedArgs.User.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Abilities.AbilityExecutedArgs.User.init -> void
+NetPress.Abilities.AbilityExecutingArgs
+NetPress.Abilities.AbilityExecutingArgs.AbilityExecutingArgs(NetPress.Abilities.AbilityInvocationKind Kind, string! Target, string! PluginId, System.Security.Claims.ClaimsPrincipal! User) -> void
+NetPress.Abilities.AbilityExecutingArgs.Deconstruct(out NetPress.Abilities.AbilityInvocationKind Kind, out string! Target, out string! PluginId, out System.Security.Claims.ClaimsPrincipal! User) -> void
+NetPress.Abilities.AbilityExecutingArgs.Equals(NetPress.Abilities.AbilityExecutingArgs? other) -> bool
+NetPress.Abilities.AbilityExecutingArgs.Kind.get -> NetPress.Abilities.AbilityInvocationKind
+NetPress.Abilities.AbilityExecutingArgs.Kind.init -> void
+NetPress.Abilities.AbilityExecutingArgs.PluginId.get -> string!
+NetPress.Abilities.AbilityExecutingArgs.PluginId.init -> void
+NetPress.Abilities.AbilityExecutingArgs.Target.get -> string!
+NetPress.Abilities.AbilityExecutingArgs.Target.init -> void
+NetPress.Abilities.AbilityExecutingArgs.User.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Abilities.AbilityExecutingArgs.User.init -> void
+NetPress.Abilities.AbilityHooks
+NetPress.Abilities.AbilityInvocationKind
+NetPress.Abilities.AbilityInvocationKind.Prompt = 2 -> NetPress.Abilities.AbilityInvocationKind
+NetPress.Abilities.AbilityInvocationKind.Resource = 1 -> NetPress.Abilities.AbilityInvocationKind
+NetPress.Abilities.AbilityInvocationKind.Tool = 0 -> NetPress.Abilities.AbilityInvocationKind
+NetPress.Abilities.AbilityPromptArgument
+NetPress.Abilities.AbilityPromptArgument.<Clone>$() -> NetPress.Abilities.AbilityPromptArgument!
+NetPress.Abilities.AbilityPromptArgument.AbilityPromptArgument() -> void
+NetPress.Abilities.AbilityPromptArgument.Description.get -> string!
+NetPress.Abilities.AbilityPromptArgument.Description.init -> void
+NetPress.Abilities.AbilityPromptArgument.Equals(NetPress.Abilities.AbilityPromptArgument? other) -> bool
+NetPress.Abilities.AbilityPromptArgument.Name.get -> string!
+NetPress.Abilities.AbilityPromptArgument.Name.init -> void
+NetPress.Abilities.AbilityPromptArgument.Required.get -> bool
+NetPress.Abilities.AbilityPromptArgument.Required.init -> void
+NetPress.Abilities.AbilityPromptArgument.Title.get -> string?
+NetPress.Abilities.AbilityPromptArgument.Title.init -> void
+NetPress.Abilities.AbilityPromptContext
+NetPress.Abilities.AbilityPromptContext.<Clone>$() -> NetPress.Abilities.AbilityPromptContext!
+NetPress.Abilities.AbilityPromptContext.AbilityPromptContext(System.Security.Claims.ClaimsPrincipal! User, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Arguments, System.IServiceProvider! Services, System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Abilities.AbilityPromptContext.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Abilities.AbilityPromptContext.Arguments.init -> void
+NetPress.Abilities.AbilityPromptContext.CancellationToken.get -> System.Threading.CancellationToken
+NetPress.Abilities.AbilityPromptContext.CancellationToken.init -> void
+NetPress.Abilities.AbilityPromptContext.Deconstruct(out System.Security.Claims.ClaimsPrincipal! User, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Arguments, out System.IServiceProvider! Services, out System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Abilities.AbilityPromptContext.Equals(NetPress.Abilities.AbilityPromptContext? other) -> bool
+NetPress.Abilities.AbilityPromptContext.Services.get -> System.IServiceProvider!
+NetPress.Abilities.AbilityPromptContext.Services.init -> void
+NetPress.Abilities.AbilityPromptContext.User.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Abilities.AbilityPromptContext.User.init -> void
+NetPress.Abilities.AbilityPromptDefinition
+NetPress.Abilities.AbilityPromptDefinition.<Clone>$() -> NetPress.Abilities.AbilityPromptDefinition!
+NetPress.Abilities.AbilityPromptDefinition.AbilityPromptDefinition() -> void
+NetPress.Abilities.AbilityPromptDefinition.Arguments.get -> System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityPromptArgument!>!
+NetPress.Abilities.AbilityPromptDefinition.Arguments.init -> void
+NetPress.Abilities.AbilityPromptDefinition.Category.get -> string!
+NetPress.Abilities.AbilityPromptDefinition.Category.init -> void
+NetPress.Abilities.AbilityPromptDefinition.Description.get -> string!
+NetPress.Abilities.AbilityPromptDefinition.Description.init -> void
+NetPress.Abilities.AbilityPromptDefinition.Equals(NetPress.Abilities.AbilityPromptDefinition? other) -> bool
+NetPress.Abilities.AbilityPromptDefinition.ExposeToMcp.get -> bool
+NetPress.Abilities.AbilityPromptDefinition.ExposeToMcp.init -> void
+NetPress.Abilities.AbilityPromptDefinition.Name.get -> string!
+NetPress.Abilities.AbilityPromptDefinition.Name.init -> void
+NetPress.Abilities.AbilityPromptDefinition.PluginId.get -> string!
+NetPress.Abilities.AbilityPromptDefinition.PluginId.init -> void
+NetPress.Abilities.AbilityPromptDefinition.Render.get -> System.Func<NetPress.Abilities.AbilityPromptContext!, System.Threading.Tasks.ValueTask<NetPress.Abilities.AbilityPromptResult!>>!
+NetPress.Abilities.AbilityPromptDefinition.Render.init -> void
+NetPress.Abilities.AbilityPromptDefinition.RequiredCapabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Abilities.AbilityPromptDefinition.RequiredCapabilities.init -> void
+NetPress.Abilities.AbilityPromptDefinition.Title.get -> string!
+NetPress.Abilities.AbilityPromptDefinition.Title.init -> void
+NetPress.Abilities.AbilityPromptMessage
+NetPress.Abilities.AbilityPromptMessage.<Clone>$() -> NetPress.Abilities.AbilityPromptMessage!
+NetPress.Abilities.AbilityPromptMessage.AbilityPromptMessage(NetPress.Abilities.AbilityPromptRole Role, string! Text) -> void
+NetPress.Abilities.AbilityPromptMessage.Deconstruct(out NetPress.Abilities.AbilityPromptRole Role, out string! Text) -> void
+NetPress.Abilities.AbilityPromptMessage.Equals(NetPress.Abilities.AbilityPromptMessage? other) -> bool
+NetPress.Abilities.AbilityPromptMessage.Role.get -> NetPress.Abilities.AbilityPromptRole
+NetPress.Abilities.AbilityPromptMessage.Role.init -> void
+NetPress.Abilities.AbilityPromptMessage.Text.get -> string!
+NetPress.Abilities.AbilityPromptMessage.Text.init -> void
+NetPress.Abilities.AbilityPromptResult
+NetPress.Abilities.AbilityPromptResult.<Clone>$() -> NetPress.Abilities.AbilityPromptResult!
+NetPress.Abilities.AbilityPromptResult.AbilityPromptResult(string? Description, System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityPromptMessage!>! Messages) -> void
+NetPress.Abilities.AbilityPromptResult.Deconstruct(out string? Description, out System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityPromptMessage!>! Messages) -> void
+NetPress.Abilities.AbilityPromptResult.Description.get -> string?
+NetPress.Abilities.AbilityPromptResult.Description.init -> void
+NetPress.Abilities.AbilityPromptResult.Equals(NetPress.Abilities.AbilityPromptResult? other) -> bool
+NetPress.Abilities.AbilityPromptResult.Messages.get -> System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityPromptMessage!>!
+NetPress.Abilities.AbilityPromptResult.Messages.init -> void
+NetPress.Abilities.AbilityPromptRole
+NetPress.Abilities.AbilityPromptRole.Assistant = 1 -> NetPress.Abilities.AbilityPromptRole
+NetPress.Abilities.AbilityPromptRole.User = 0 -> NetPress.Abilities.AbilityPromptRole
+NetPress.Abilities.AbilityResourceContent
+NetPress.Abilities.AbilityResourceContent.<Clone>$() -> NetPress.Abilities.AbilityResourceContent!
+NetPress.Abilities.AbilityResourceContent.AbilityResourceContent() -> void
+NetPress.Abilities.AbilityResourceContent.Data.get -> System.ReadOnlyMemory<byte>?
+NetPress.Abilities.AbilityResourceContent.Data.init -> void
+NetPress.Abilities.AbilityResourceContent.Equals(NetPress.Abilities.AbilityResourceContent? other) -> bool
+NetPress.Abilities.AbilityResourceContent.MimeType.get -> string!
+NetPress.Abilities.AbilityResourceContent.MimeType.init -> void
+NetPress.Abilities.AbilityResourceContent.Text.get -> string?
+NetPress.Abilities.AbilityResourceContent.Text.init -> void
+NetPress.Abilities.AbilityResourceContent.Uri.get -> string!
+NetPress.Abilities.AbilityResourceContent.Uri.init -> void
+NetPress.Abilities.AbilityResourceDefinition
+NetPress.Abilities.AbilityResourceDefinition.<Clone>$() -> NetPress.Abilities.AbilityResourceDefinition!
+NetPress.Abilities.AbilityResourceDefinition.AbilityResourceDefinition() -> void
+NetPress.Abilities.AbilityResourceDefinition.Category.get -> string!
+NetPress.Abilities.AbilityResourceDefinition.Category.init -> void
+NetPress.Abilities.AbilityResourceDefinition.Description.get -> string!
+NetPress.Abilities.AbilityResourceDefinition.Description.init -> void
+NetPress.Abilities.AbilityResourceDefinition.Equals(NetPress.Abilities.AbilityResourceDefinition? other) -> bool
+NetPress.Abilities.AbilityResourceDefinition.ExposeToMcp.get -> bool
+NetPress.Abilities.AbilityResourceDefinition.ExposeToMcp.init -> void
+NetPress.Abilities.AbilityResourceDefinition.MimeType.get -> string!
+NetPress.Abilities.AbilityResourceDefinition.MimeType.init -> void
+NetPress.Abilities.AbilityResourceDefinition.Name.get -> string!
+NetPress.Abilities.AbilityResourceDefinition.Name.init -> void
+NetPress.Abilities.AbilityResourceDefinition.PluginId.get -> string!
+NetPress.Abilities.AbilityResourceDefinition.PluginId.init -> void
+NetPress.Abilities.AbilityResourceDefinition.Read.get -> System.Func<NetPress.Abilities.AbilityResourceReadContext!, System.Threading.Tasks.ValueTask<NetPress.Abilities.AbilityResourceContent!>>!
+NetPress.Abilities.AbilityResourceDefinition.Read.init -> void
+NetPress.Abilities.AbilityResourceDefinition.RequiredCapabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Abilities.AbilityResourceDefinition.RequiredCapabilities.init -> void
+NetPress.Abilities.AbilityResourceDefinition.Title.get -> string!
+NetPress.Abilities.AbilityResourceDefinition.Title.init -> void
+NetPress.Abilities.AbilityResourceDefinition.Uri.get -> string!
+NetPress.Abilities.AbilityResourceDefinition.Uri.init -> void
+NetPress.Abilities.AbilityResourceReadContext
+NetPress.Abilities.AbilityResourceReadContext.<Clone>$() -> NetPress.Abilities.AbilityResourceReadContext!
+NetPress.Abilities.AbilityResourceReadContext.AbilityResourceReadContext(System.Security.Claims.ClaimsPrincipal! User, string! Uri, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Parameters, System.IServiceProvider! Services, System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Abilities.AbilityResourceReadContext.CancellationToken.get -> System.Threading.CancellationToken
+NetPress.Abilities.AbilityResourceReadContext.CancellationToken.init -> void
+NetPress.Abilities.AbilityResourceReadContext.Deconstruct(out System.Security.Claims.ClaimsPrincipal! User, out string! Uri, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Parameters, out System.IServiceProvider! Services, out System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Abilities.AbilityResourceReadContext.Equals(NetPress.Abilities.AbilityResourceReadContext? other) -> bool
+NetPress.Abilities.AbilityResourceReadContext.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Abilities.AbilityResourceReadContext.Parameters.init -> void
+NetPress.Abilities.AbilityResourceReadContext.Services.get -> System.IServiceProvider!
+NetPress.Abilities.AbilityResourceReadContext.Services.init -> void
+NetPress.Abilities.AbilityResourceReadContext.Uri.get -> string!
+NetPress.Abilities.AbilityResourceReadContext.Uri.init -> void
+NetPress.Abilities.AbilityResourceReadContext.User.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Abilities.AbilityResourceReadContext.User.init -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition
+NetPress.Abilities.AbilityResourceTemplateDefinition.<Clone>$() -> NetPress.Abilities.AbilityResourceTemplateDefinition!
+NetPress.Abilities.AbilityResourceTemplateDefinition.AbilityResourceTemplateDefinition() -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition.Category.get -> string!
+NetPress.Abilities.AbilityResourceTemplateDefinition.Category.init -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition.Description.get -> string!
+NetPress.Abilities.AbilityResourceTemplateDefinition.Description.init -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition.Equals(NetPress.Abilities.AbilityResourceTemplateDefinition? other) -> bool
+NetPress.Abilities.AbilityResourceTemplateDefinition.ExposeToMcp.get -> bool
+NetPress.Abilities.AbilityResourceTemplateDefinition.ExposeToMcp.init -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition.MimeType.get -> string!
+NetPress.Abilities.AbilityResourceTemplateDefinition.MimeType.init -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition.Name.get -> string!
+NetPress.Abilities.AbilityResourceTemplateDefinition.Name.init -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition.PluginId.get -> string!
+NetPress.Abilities.AbilityResourceTemplateDefinition.PluginId.init -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition.Read.get -> System.Func<NetPress.Abilities.AbilityResourceReadContext!, System.Threading.Tasks.ValueTask<NetPress.Abilities.AbilityResourceContent!>>!
+NetPress.Abilities.AbilityResourceTemplateDefinition.Read.init -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition.RequiredCapabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Abilities.AbilityResourceTemplateDefinition.RequiredCapabilities.init -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition.Title.get -> string!
+NetPress.Abilities.AbilityResourceTemplateDefinition.Title.init -> void
+NetPress.Abilities.AbilityResourceTemplateDefinition.UriTemplate.get -> string!
+NetPress.Abilities.AbilityResourceTemplateDefinition.UriTemplate.init -> void
+NetPress.Abilities.IAbilityRegistry.AddPrompt(NetPress.Abilities.AbilityPromptDefinition! definition) -> void
+NetPress.Abilities.IAbilityRegistry.AddResource(NetPress.Abilities.AbilityResourceDefinition! definition) -> void
+NetPress.Abilities.IAbilityRegistry.AddResourceTemplate(NetPress.Abilities.AbilityResourceTemplateDefinition! definition) -> void
+NetPress.Abilities.IAbilityRegistry.FindPrompt(string! name) -> NetPress.Abilities.AbilityPromptDefinition?
+NetPress.Abilities.IAbilityRegistry.FindResource(string! uri) -> NetPress.Abilities.AbilityResourceDefinition?
+NetPress.Abilities.IAbilityRegistry.FindResourceTemplate(string! uriTemplate) -> NetPress.Abilities.AbilityResourceTemplateDefinition?
+NetPress.Abilities.IAbilityRegistry.MatchResourceTemplate(string! uri) -> NetPress.Abilities.AbilityResourceTemplateDefinition?
+NetPress.Abilities.IAbilityRegistry.Prompts.get -> System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityPromptDefinition!>!
+NetPress.Abilities.IAbilityRegistry.RemovePrompt(string! name) -> bool
+NetPress.Abilities.IAbilityRegistry.RemoveResource(string! uri) -> bool
+NetPress.Abilities.IAbilityRegistry.RemoveResourceTemplate(string! uriTemplate) -> bool
+NetPress.Abilities.IAbilityRegistry.ResourceTemplates.get -> System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityResourceTemplateDefinition!>!
+NetPress.Abilities.IAbilityRegistry.Resources.get -> System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityResourceDefinition!>!
+NetPress.Abilities.IAbilityService.GetPromptAsync(string! name, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? arguments = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Abilities.AbilityPromptResult!>
+NetPress.Abilities.IAbilityService.ListPromptsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityPromptDefinition!>!>
+NetPress.Abilities.IAbilityService.ListResourceTemplatesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityResourceTemplateDefinition!>!>
+NetPress.Abilities.IAbilityService.ListResourcesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityResourceDefinition!>!>
+NetPress.Abilities.IAbilityService.ReadResourceAsync(string! uri, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Abilities.AbilityResourceContent!>
+const NetPress.Api.ApiRateLimitPolicies.Mcp = "netpress.mcp" -> string!
+override NetPress.Abilities.AbilityExecutedArgs.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityExecutedArgs.GetHashCode() -> int
+override NetPress.Abilities.AbilityExecutedArgs.ToString() -> string!
+override NetPress.Abilities.AbilityExecutingArgs.<Clone>$() -> NetPress.Abilities.AbilityExecutingArgs!
+override NetPress.Abilities.AbilityExecutingArgs.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityExecutingArgs.GetHashCode() -> int
+override NetPress.Abilities.AbilityExecutingArgs.ToString() -> string!
+override NetPress.Abilities.AbilityPromptArgument.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityPromptArgument.GetHashCode() -> int
+override NetPress.Abilities.AbilityPromptArgument.ToString() -> string!
+override NetPress.Abilities.AbilityPromptContext.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityPromptContext.GetHashCode() -> int
+override NetPress.Abilities.AbilityPromptContext.ToString() -> string!
+override NetPress.Abilities.AbilityPromptDefinition.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityPromptDefinition.GetHashCode() -> int
+override NetPress.Abilities.AbilityPromptDefinition.ToString() -> string!
+override NetPress.Abilities.AbilityPromptMessage.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityPromptMessage.GetHashCode() -> int
+override NetPress.Abilities.AbilityPromptMessage.ToString() -> string!
+override NetPress.Abilities.AbilityPromptResult.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityPromptResult.GetHashCode() -> int
+override NetPress.Abilities.AbilityPromptResult.ToString() -> string!
+override NetPress.Abilities.AbilityResourceContent.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityResourceContent.GetHashCode() -> int
+override NetPress.Abilities.AbilityResourceContent.ToString() -> string!
+override NetPress.Abilities.AbilityResourceDefinition.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityResourceDefinition.GetHashCode() -> int
+override NetPress.Abilities.AbilityResourceDefinition.ToString() -> string!
+override NetPress.Abilities.AbilityResourceReadContext.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityResourceReadContext.GetHashCode() -> int
+override NetPress.Abilities.AbilityResourceReadContext.ToString() -> string!
+override NetPress.Abilities.AbilityResourceTemplateDefinition.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityResourceTemplateDefinition.GetHashCode() -> int
+override NetPress.Abilities.AbilityResourceTemplateDefinition.ToString() -> string!
+override sealed NetPress.Abilities.AbilityExecutingArgs.Equals(NetPress.Hooks.VetoableArgs? other) -> bool
+static NetPress.Abilities.AbilityExecutedArgs.operator !=(NetPress.Abilities.AbilityExecutedArgs? left, NetPress.Abilities.AbilityExecutedArgs? right) -> bool
+static NetPress.Abilities.AbilityExecutedArgs.operator ==(NetPress.Abilities.AbilityExecutedArgs? left, NetPress.Abilities.AbilityExecutedArgs? right) -> bool
+static NetPress.Abilities.AbilityExecutingArgs.operator !=(NetPress.Abilities.AbilityExecutingArgs? left, NetPress.Abilities.AbilityExecutingArgs? right) -> bool
+static NetPress.Abilities.AbilityExecutingArgs.operator ==(NetPress.Abilities.AbilityExecutingArgs? left, NetPress.Abilities.AbilityExecutingArgs? right) -> bool
+static NetPress.Abilities.AbilityPromptArgument.operator !=(NetPress.Abilities.AbilityPromptArgument? left, NetPress.Abilities.AbilityPromptArgument? right) -> bool
+static NetPress.Abilities.AbilityPromptArgument.operator ==(NetPress.Abilities.AbilityPromptArgument? left, NetPress.Abilities.AbilityPromptArgument? right) -> bool
+static NetPress.Abilities.AbilityPromptContext.operator !=(NetPress.Abilities.AbilityPromptContext? left, NetPress.Abilities.AbilityPromptContext? right) -> bool
+static NetPress.Abilities.AbilityPromptContext.operator ==(NetPress.Abilities.AbilityPromptContext? left, NetPress.Abilities.AbilityPromptContext? right) -> bool
+static NetPress.Abilities.AbilityPromptDefinition.operator !=(NetPress.Abilities.AbilityPromptDefinition? left, NetPress.Abilities.AbilityPromptDefinition? right) -> bool
+static NetPress.Abilities.AbilityPromptDefinition.operator ==(NetPress.Abilities.AbilityPromptDefinition? left, NetPress.Abilities.AbilityPromptDefinition? right) -> bool
+static NetPress.Abilities.AbilityPromptMessage.operator !=(NetPress.Abilities.AbilityPromptMessage? left, NetPress.Abilities.AbilityPromptMessage? right) -> bool
+static NetPress.Abilities.AbilityPromptMessage.operator ==(NetPress.Abilities.AbilityPromptMessage? left, NetPress.Abilities.AbilityPromptMessage? right) -> bool
+static NetPress.Abilities.AbilityPromptResult.operator !=(NetPress.Abilities.AbilityPromptResult? left, NetPress.Abilities.AbilityPromptResult? right) -> bool
+static NetPress.Abilities.AbilityPromptResult.operator ==(NetPress.Abilities.AbilityPromptResult? left, NetPress.Abilities.AbilityPromptResult? right) -> bool
+static NetPress.Abilities.AbilityResourceContent.operator !=(NetPress.Abilities.AbilityResourceContent? left, NetPress.Abilities.AbilityResourceContent? right) -> bool
+static NetPress.Abilities.AbilityResourceContent.operator ==(NetPress.Abilities.AbilityResourceContent? left, NetPress.Abilities.AbilityResourceContent? right) -> bool
+static NetPress.Abilities.AbilityResourceDefinition.operator !=(NetPress.Abilities.AbilityResourceDefinition? left, NetPress.Abilities.AbilityResourceDefinition? right) -> bool
+static NetPress.Abilities.AbilityResourceDefinition.operator ==(NetPress.Abilities.AbilityResourceDefinition? left, NetPress.Abilities.AbilityResourceDefinition? right) -> bool
+static NetPress.Abilities.AbilityResourceReadContext.operator !=(NetPress.Abilities.AbilityResourceReadContext? left, NetPress.Abilities.AbilityResourceReadContext? right) -> bool
+static NetPress.Abilities.AbilityResourceReadContext.operator ==(NetPress.Abilities.AbilityResourceReadContext? left, NetPress.Abilities.AbilityResourceReadContext? right) -> bool
+static NetPress.Abilities.AbilityResourceTemplateDefinition.operator !=(NetPress.Abilities.AbilityResourceTemplateDefinition? left, NetPress.Abilities.AbilityResourceTemplateDefinition? right) -> bool
+static NetPress.Abilities.AbilityResourceTemplateDefinition.operator ==(NetPress.Abilities.AbilityResourceTemplateDefinition? left, NetPress.Abilities.AbilityResourceTemplateDefinition? right) -> bool
+static readonly NetPress.Abilities.AbilityHooks.Executed -> NetPress.Hooks.ActionHook<NetPress.Abilities.AbilityExecutedArgs!>!
+static readonly NetPress.Abilities.AbilityHooks.Executing -> NetPress.Hooks.ActionHook<NetPress.Abilities.AbilityExecutingArgs!>!

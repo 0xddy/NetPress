@@ -5517,7 +5517,7 @@ msgstr "此操作只修改草稿"
 #. 凭文章 ID 和当前版本号修改草稿的标题、纯文本正文或摘要。
 #: src/NetPress.Api/Abilities/CoreAbilities.cs:77
 msgid "CoreAbilities.UpdateADraftSTitlePlainTextBodyOrExcerpt"
-msgstr "凭文章 ID 和当前版本号修改草稿的标题、纯文本正文或摘要。"
+msgstr "凭文章 ID 和当前版本号修改草稿的标题、纯文本正文或摘要。省略 text 时完整保留原有富区块正文；传入 text 时会以纯文本段落替换整篇正文并保留可恢复的旧修订。"
 
 #. 修改文章草稿
 #: src/NetPress.Api/Abilities/CoreAbilities.cs:76
@@ -29710,3 +29710,155 @@ msgstr "刷新令牌已失效或已被使用，请重新授权。"
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs
 msgid "OAuth.DirectSignInRequiredForAccountCredentials"
 msgstr "请使用直接登录会话管理账户凭据与个人访问令牌。"
+
+#: src/NetPress.Api/Abilities/AbilityService.cs
+msgid "Ability.ResourceNotFound"
+msgstr "资源不存在"
+
+#: src/NetPress.Api/Abilities/AbilityService.cs
+msgid "Ability.PromptNotFound"
+msgstr "提示词不存在"
+
+#: src/NetPress.Api/Abilities/AbilityService.cs
+msgid "Ability.MissingRequiredPromptArgument"
+msgstr "缺少必填提示词参数：{0}"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.GetCurrentUser"
+msgstr "获取当前用户信息"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReadCurrentAuthenticatedUserProfileRolesAndEffectiveCapabilities"
+msgstr "读取当前认证用户的基础资料、角色与当前生效的能力列表。"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ListContentTypes"
+msgstr "列出内容类型与分类法"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ListRegisteredContentTypesAndTaxonomiesOnThisSite"
+msgstr "读取站点已注册的内容类型、公开状态及关联分类法。"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ListContent"
+msgstr "查询内容列表"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.QueryContentItemsVisibleOrEditableByTheCurrentUser"
+msgstr "按内容类型、关键词、状态、作者或术语分页查询当前用户可见或可编辑的内容摘要。"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReadContent"
+msgstr "读取内容详情"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReadAContentItemByTypeAndIdSubjectToAuthorization"
+msgstr "按内容类型与 ID 读取单条内容及其正文与版本号（受资源授权约束）。"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ListTaxonomyTerms"
+msgstr "列出分类法术语"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ListTermsInARegisteredTaxonomyWithOptionalSearchAndPagination"
+msgstr "按分类法查询术语目录，支持关键词筛选、隐藏空项与分页。"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.SiteInfoResourceTitle"
+msgstr "站点基础信息"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ContentTypesResourceTitle"
+msgstr "站点内容类型与分类法目录"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ContentItemResourceTitle"
+msgstr "单条站点内容"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.TaxonomyTermsResourceTitle"
+msgstr "分类法术语目录"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewPostDraftPromptTitle"
+msgstr "审校文章草稿"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewPostDraftPromptDescription"
+msgstr "读取指定可编辑文章草稿并生成结构化审校与润色提示词。"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.PostIdArgumentTitle"
+msgstr "文章 ID"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.PostIdArgumentDescription"
+msgstr "要审校的文章草稿整数 ID。"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewFocusArgumentTitle"
+msgstr "审校重点"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewFocusArgumentDescription"
+msgstr "可选：侧重检查的方向（如结构、可读性、事实核查或 SEO）。"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ContentStatusIsNotRegistered"
+msgstr "内容状态 {0} 未注册"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.TermFilterRequiresSlugOrId"
+msgstr "按分类法筛选时必须提供 termSlug 或 termId"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.TermFilterRequiresTaxonomy"
+msgstr "指定 termSlug 或 termId 时必须同时提供 taxonomy"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.InvalidPostIdArgument"
+msgstr "参数 id 必须是大于 0 的整数"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.DefaultReviewFocus"
+msgstr "结构、清晰度、准确性与标题摘要匹配度"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewPostDraftPromptBody"
+msgstr "请审校以下文章草稿（标题：{0}，状态：{1}，版本：{2}）。审校重点：{3}。\n\n草稿内容 JSON：\n{4}"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewPostDraftPromptResultDescription"
+msgstr "文章草稿「{0}」的结构化审校提示词"
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.MissingResourceUri"
+msgstr "缺少资源 URI"
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.MissingPromptArguments"
+msgstr "缺少提示词调用参数"
+
+#: src/NetPress.Identity/OAuthEndpoints.cs
+msgid "OAuth.TheRequestedResourceIsNotAuthorized"
+msgstr "请求的资源超出原授权范围"
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs
+msgid "CoreAbilities.ReviewPostDraftOnlySupportsDrafts"
+msgstr "草稿审校提示词仅支持草稿状态的文章"
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.ServerInstructionsDefault"
+msgstr "NetPress MCP 服务：按当前已认证用户权限动态发现可用工具、只读资源、资源模板与提示词。"
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.ServerInstructionsForSite"
+msgstr "站点「{0}」的 NetPress MCP 服务：按当前已认证用户权限动态发现可用工具、只读资源、资源模板与提示词。"
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.InvalidPaginationCursor"
+msgstr "分页游标无效"
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs
+msgid "McpPlugin.PromptArgumentsMustBeStrings"
+msgstr "提示词参数值必须是字符串"

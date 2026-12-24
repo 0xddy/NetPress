@@ -8,25 +8,30 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: netpress i18n extract\n"
 
-#: src/NetPress.Api/Abilities/AbilityService.cs:38
-#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:42
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:176
+#: src/NetPress.Api/Abilities/AbilityService.cs:66
+#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:41
 msgid "Ability.AbilityNotFound"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:27
+#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:26
 msgid "Ability.ExecuteAnAbilityAndReturnTheOutputObject"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:71
+#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:70
 msgid "Ability.InvalidInput"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:73
+#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:72
 msgid "Ability.InvalidOutput"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:25
+#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:24
 msgid "Ability.ListAbilitiesAvailableToTheCurrentUser"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/AbilityService.cs:266
+msgid "Ability.MissingRequiredPromptArgument"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:320
@@ -40,33 +45,59 @@ msgstr ""
 msgid "Ability.NoPermission"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:72
+#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:71
 msgid "Ability.OperationDenied"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:74
+#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:73
 msgid "Ability.OperationFailed"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/AbilityService.cs:35
+#: src/NetPress.Api/Abilities/AbilityService.cs:63
+#: src/NetPress.Api/Abilities/AbilityService.cs:161
+#: src/NetPress.Api/Abilities/AbilityService.cs:252
 #: src/NetPress.Identity/OAuthApplicationService.cs:350
-#: src/NetPress.Identity/OAuthEndpoints.cs:75
+#: src/NetPress.Identity/OAuthEndpoints.cs:138
 msgid "Ability.PleaseLogIn"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:26
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:367
+#: src/NetPress.Api/Abilities/AbilityService.cs:255
+msgid "Ability.PromptNotFound"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:25
 msgid "Ability.ReadAnAbilityDefinitionAvailableToTheCurrentUser"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/AbilityService.cs:53
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:270
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:275
+#: src/NetPress.Api/Abilities/AbilityService.cs:166
+#: src/NetPress.Api/Abilities/AbilityService.cs:190
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:324
+msgid "Ability.ResourceNotFound"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/AbilityService.cs:93
+#: src/NetPress.Api/Abilities/AbilityService.cs:101
+#: src/NetPress.Api/Abilities/AbilityService.cs:208
+#: src/NetPress.Api/Abilities/AbilityService.cs:280
 msgid "Ability.TheDataReturnedByTheAbilityDoesNotMatchThe"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/AbilityService.cs:46
+#: src/NetPress.Api/Abilities/AbilityService.cs:74
+#: src/NetPress.Api/Abilities/AbilityService.cs:80
 msgid "Ability.TheInputDoesNotMatchTheOperationSSchema"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/AbilityService.cs:41
+#: src/NetPress.Api/Abilities/AbilityService.cs:69
+#: src/NetPress.Api/Abilities/AbilityService.cs:195
+#: src/NetPress.Api/Abilities/AbilityService.cs:258
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:469
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:490
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:501
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:722
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:742
 msgid "Ability.YouDoNotHavePermissionToExecuteThisAbility"
 msgstr ""
 
@@ -622,7 +653,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:85
 #: src/NetPress.Api/Endpoints/AccountPages.cs:50
 #: src/NetPress.Api/Endpoints/AccountPages.cs:173
-#: src/NetPress.Identity/OAuthEndpoints.cs:171
+#: src/NetPress.Identity/OAuthEndpoints.cs:237
 msgid "AccountPages.TheFormHasExpiredPleaseTryAgain"
 msgstr ""
 
@@ -2637,6 +2668,8 @@ msgstr ""
 msgid "BlockPreviewContext.ContentDoesNotExist"
 msgstr ""
 
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:463
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:716
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:44
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:46
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:132
@@ -4049,7 +4082,7 @@ msgid "Comment.ContentIdIsMissing"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/CommentEndpoints.cs:139
-#: src/NetPress.Api/ServiceCollectionExtensions.cs:243
+#: src/NetPress.Api/ServiceCollectionExtensions.cs:244
 msgid "Comment.MissingOrInvalidAntiForgeryToken"
 msgstr ""
 
@@ -6482,51 +6515,167 @@ msgstr ""
 msgid "Copy.CouldNotCopyPleaseSelectTheTextAndCopyIt"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:52
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:313
+msgid "CoreAbilities.ContentItemResourceTitle"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:475
+msgid "CoreAbilities.ContentStatusIsNotRegistered"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:296
+msgid "CoreAbilities.ContentTypesResourceTitle"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:214
 msgid "CoreAbilities.CreateAPostDraft"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:53
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:215
 msgid "CoreAbilities.CreateAPostDraftWithATitlePlainTextBody"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:30
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:651
+msgid "CoreAbilities.DefaultReviewFocus"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:68
+msgid "CoreAbilities.GetCurrentUser"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:47
 msgid "CoreAbilities.GetSiteInformation"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:142
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:640
+msgid "CoreAbilities.InvalidPostIdArgument"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:117
+msgid "CoreAbilities.ListContent"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:90
+msgid "CoreAbilities.ListContentTypes"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:91
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:297
+msgid "CoreAbilities.ListRegisteredContentTypesAndTaxonomiesOnThisSite"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:181
+msgid "CoreAbilities.ListTaxonomyTerms"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:182
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:342
+msgid "CoreAbilities.ListTermsInARegisteredTaxonomyWithOptionalSearchAndPagination"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:375
+msgid "CoreAbilities.PostIdArgumentDescription"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:374
+msgid "CoreAbilities.PostIdArgumentTitle"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:728
 msgid "CoreAbilities.PostNotFound"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:66
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:118
+msgid "CoreAbilities.QueryContentItemsVisibleOrEditableByTheCurrentUser"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:156
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:314
+msgid "CoreAbilities.ReadAContentItemByTypeAndIdSubjectToAuthorization"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:234
 msgid "CoreAbilities.ReadAPost"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:67
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:235
 msgid "CoreAbilities.ReadAPostYouHavePermissionToEditReturningIts"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:31
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:155
+msgid "CoreAbilities.ReadContent"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:69
+msgid "CoreAbilities.ReadCurrentAuthenticatedUserProfileRolesAndEffectiveCapabilities"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:48
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:280
 msgid "CoreAbilities.ReadTheSiteNameDescriptionURLLanguageAndTimeZone"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:121
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:382
+msgid "CoreAbilities.ReviewFocusArgumentDescription"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:381
+msgid "CoreAbilities.ReviewFocusArgumentTitle"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:646
+msgid "CoreAbilities.ReviewPostDraftOnlySupportsDrafts"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:653
+msgid "CoreAbilities.ReviewPostDraftPromptBody"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:366
+msgid "CoreAbilities.ReviewPostDraftPromptDescription"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:656
+msgid "CoreAbilities.ReviewPostDraftPromptResultDescription"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:365
+msgid "CoreAbilities.ReviewPostDraftPromptTitle"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:279
+msgid "CoreAbilities.SiteInfoResourceTitle"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:341
+msgid "CoreAbilities.TaxonomyTermsResourceTitle"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:538
+msgid "CoreAbilities.TermFilterRequiresSlugOrId"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:554
+msgid "CoreAbilities.TermFilterRequiresTaxonomy"
+msgstr ""
+
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:685
 msgid "CoreAbilities.ThisOperationCanOnlyModifyDrafts"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:82
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:254
 msgid "CoreAbilities.UpdateADraftSTitlePlainTextBodyOrExcerpt"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:81
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:253
 msgid "CoreAbilities.UpdateAPostDraft"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:102
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:666
 msgid "CoreAbilities.YouDoNotHavePermissionToCreatePosts"
 msgstr ""
 
-#: src/NetPress.Api/Abilities/CoreAbilities.cs:147
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:737
 msgid "CoreAbilities.YouDoNotHavePermissionToEditThisPost"
 msgstr ""
 
@@ -13826,13 +13975,40 @@ msgstr ""
 msgid "MathBlock.Title"
 msgstr ""
 
-#: modules/NetPress.Modules.Mcp/McpPlugin.cs:123
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:197
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:315
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:407
 msgid "McpPlugin.AbilityExecutionFailed"
 msgstr ""
 
-#: modules/NetPress.Modules.Mcp/McpPlugin.cs:99
-#: modules/NetPress.Modules.Mcp/McpPlugin.cs:102
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:512
+msgid "McpPlugin.InvalidPaginationCursor"
+msgstr ""
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:357
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:360
+msgid "McpPlugin.MissingPromptArguments"
+msgstr ""
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:261
+msgid "McpPlugin.MissingResourceUri"
+msgstr ""
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:164
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:167
 msgid "McpPlugin.MissingToolCallArguments"
+msgstr ""
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:452
+msgid "McpPlugin.PromptArgumentsMustBeStrings"
+msgstr ""
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:416
+msgid "McpPlugin.ServerInstructionsDefault"
+msgstr ""
+
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:417
+msgid "McpPlugin.ServerInstructionsForSite"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:590
@@ -16394,8 +16570,8 @@ msgstr ""
 msgid "NumberControl.MustBeNoGreaterThan"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:236
-#: src/NetPress.Identity/OAuthServices.cs:324
+#: src/NetPress.Identity/OAuthEndpoints.cs:316
+#: src/NetPress.Identity/OAuthServices.cs:366
 msgid "OAuth.AuthorizationHasReachedMaximumLifetimePleaseAuthorizeAgain"
 msgstr ""
 
@@ -16405,15 +16581,15 @@ msgstr ""
 msgid "OAuth.DirectSignInRequiredForAccountCredentials"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:141
+#: src/NetPress.Identity/OAuthEndpoints.cs:207
 msgid "OAuth.KeepAccessOffline"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:87
+#: src/NetPress.Identity/OAuthEndpoints.cs:151
 msgid "OAuth.OfflineAccessIsNotAllowedForThisApplication"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:137
+#: src/NetPress.Identity/OAuthEndpoints.cs:203
 msgid "OAuth.ReadYourBasicAccountProfile"
 msgstr ""
 
@@ -16421,33 +16597,38 @@ msgstr ""
 msgid "OAuth.ScopesMustBeArray"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:108
-#: src/NetPress.Identity/OAuthEndpoints.cs:183
-#: src/NetPress.Identity/OAuthEndpoints.cs:217
-#: src/NetPress.Identity/OAuthEndpoints.cs:230
-#: src/NetPress.Identity/OAuthServices.cs:315
-#: src/NetPress.Identity/OAuthServices.cs:332
+#: modules/NetPress.Modules.Mcp/McpProtocolBridge.cs:110
+#: src/NetPress.Identity/OAuthEndpoints.cs:172
+#: src/NetPress.Identity/OAuthEndpoints.cs:249
+#: src/NetPress.Identity/OAuthEndpoints.cs:285
+#: src/NetPress.Identity/OAuthEndpoints.cs:310
+#: src/NetPress.Identity/OAuthServices.cs:357
+#: src/NetPress.Identity/OAuthServices.cs:374
 msgid "OAuth.TheAccountStatusHasChangedPleaseAuthorizeAgain"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthServices.cs:256
-#: src/NetPress.Identity/OAuthServices.cs:294
+#: src/NetPress.Identity/OAuthServices.cs:298
+#: src/NetPress.Identity/OAuthServices.cs:336
 msgid "OAuth.TheRefreshTokenIsNoLongerValid"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:177
+#: src/NetPress.Identity/OAuthEndpoints.cs:296
+msgid "OAuth.TheRequestedResourceIsNotAuthorized"
+msgstr ""
+
+#: src/NetPress.Identity/OAuthEndpoints.cs:243
 msgid "OAuth.TheUserDeniedAuthorization"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:68
+#: src/NetPress.Identity/OAuthEndpoints.cs:131
 msgid "OAuth.ThisEndpointSupportsTheConsentAndNonePromptValues"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:128
+#: src/NetPress.Identity/OAuthEndpoints.cs:194
 msgid "OAuth.UserConsentIsRequiredForApplicationAccess"
 msgstr ""
 
-#: src/NetPress.Identity/OAuthEndpoints.cs:93
+#: src/NetPress.Identity/OAuthEndpoints.cs:157
 msgid "OAuth.YouDoNotHavePermissionToGrantTheRequestedCapabilities"
 msgstr ""
 
@@ -19517,7 +19698,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:202
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:929
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:930
-#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:24
+#: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:23
 msgid "PostSummary.Actions"
 msgstr ""
 
@@ -25720,6 +25901,8 @@ msgstr ""
 msgid "Templates.FileAnnotation"
 msgstr ""
 
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:533
+#: src/NetPress.Api/Abilities/CoreAbilities.cs:607
 #: src/NetPress.Api/Endpoints/TermEndpoints.cs:33
 #: src/NetPress.Api/Endpoints/TermEndpoints.cs:64
 #: src/NetPress.Api/Endpoints/TermEndpoints.cs:91

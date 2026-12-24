@@ -3,7 +3,7 @@ using NetPress.Cli.Commands;
 
 namespace NetPress.Cli;
 
-/// <summary>命令树：<c>install</c>、<c>migrate</c>、<c>content create</c>、<c>term</c>、<c>comment</c>、<c>menu</c>、<c>media</c>、<c>job</c>、<c>token</c>、<c>oauth</c>、<c>plugin</c>、<c>theme</c>、<c>user</c>、<c>diagnostics</c>、<c>export</c>、<c>import</c>、<c>docs</c>、<c>i18n</c>。</summary>
+/// <summary>命令树：<c>install</c>、<c>migrate</c>、<c>content create</c>、<c>term</c>、<c>comment</c>、<c>menu</c>、<c>media</c>、<c>job</c>、<c>token</c>、<c>oauth</c>、<c>mcp</c>、<c>plugin</c>、<c>theme</c>、<c>user</c>、<c>diagnostics</c>、<c>export</c>、<c>import</c>、<c>docs</c>、<c>i18n</c>。</summary>
 internal static class CliApp
 {
     /// <summary>退出码：成功。</summary>
@@ -53,6 +53,7 @@ internal static class CliApp
         root.Subcommands.Add(SearchCommands.Create(context));
         root.Subcommands.Add(TokenCommands.Create(context));
         root.Subcommands.Add(OAuthCommands.Create(context));
+        root.Subcommands.Add(McpCommands.Create(context));
         root.Subcommands.Add(PluginCommands.Create(context));
         root.Subcommands.Add(ThemeCommands.Create(context));
         root.Subcommands.Add(UserCommands.Create(context));

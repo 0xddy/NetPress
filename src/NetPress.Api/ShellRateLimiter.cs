@@ -33,6 +33,7 @@ internal sealed class ShellRateLimiter : IDisposable
         int writeLimit,
         int searchLimit,
         int publicLimit,
+        int mcpLimit = 120,
         IOptions<RateLimiterOptions>? options = null)
     {
         _configs = new Dictionary<string, (int, TimeSpan)>(StringComparer.Ordinal)
@@ -40,6 +41,7 @@ internal sealed class ShellRateLimiter : IDisposable
             [ApiRateLimitPolicies.Write] = (writeLimit, window),
             [ApiRateLimitPolicies.Search] = (searchLimit, window),
             [ApiRateLimitPolicies.Public] = (publicLimit, window),
+            [ApiRateLimitPolicies.Mcp] = (mcpLimit, window),
         };
 
         var configured = options?.Value;
@@ -75,7 +77,7 @@ internal sealed class ShellRateLimiter : IDisposable
                 throw new ShellBuildException(
                     ShellBuildStep.Configure,
                     null,
-                    $"端点 \"{display}\" 使用了无名称的限流策略实例；请改用 RequireRateLimit 配合内置策略（{ApiRateLimitPolicies.Write} / {ApiRateLimitPolicies.Search} / {ApiRateLimitPolicies.Public}）。"); // i18n: ignore — Shell 构建期开发者诊断。
+                    $"端点 \"{display}\" 使用了无名称的限流策略实例；请改用 RequireRateLimit 配合内置策略（{ApiRateLimitPolicies.Write} / {ApiRateLimitPolicies.Search} / {ApiRateLimitPolicies.Public} / {ApiRateLimitPolicies.Mcp}）。"); // i18n: ignore — Shell 构建期开发者诊断。
             }
 
             if (!HasPolicy(enable.PolicyName))

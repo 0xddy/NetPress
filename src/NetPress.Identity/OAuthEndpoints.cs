@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Claims;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Antiforgery;
@@ -10,10 +11,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
+using NetPress.Abilities;
 using NetPress.Data;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Rendering;
 using NetPress.Sites;
 using NetPress.Users;
@@ -27,6 +31,7 @@ namespace NetPress.Identity;
 internal sealed class OAuthEndpoints : IShellEndpointContributor
 {
     private const string ServerScheme = OpenIddictServerAspNetCoreDefaults.AuthenticationScheme;
+    private const string AuthorizationResourcesProperty = "np:resources";
 
     public int Order => -100;
 
@@ -35,12 +40,70 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         endpoints.MapGet("/connect/authorize", AuthorizeAsync).ExcludeFromDescription();
         endpoints.MapPost("/connect/authorize", AuthorizeAsync).DisableAntiforgery().ExcludeFromDescription();
         endpoints.MapPost("/connect/token", ExchangeAsync).DisableAntiforgery().ExcludeFromDescription();
-        // RFC 9728 / MCP 资源元数据仅公开业务资源范围，不包含协议级 offline_access。
+        // RFC 9728 根站点资源元数据：仅公开业务资源范围，不包含协议级 offline_access。
         endpoints.MapGet("/.well-known/oauth-protected-resource", (ISiteInfo site, ICapabilityRegistry capabilities) =>
             Results.Json(new ProtectedResourceMetadata(
                 OAuthServices.Resource(site), [OAuthServices.Resource(site)],
                 [.. capabilities.All.Select(static capability => capability.Name)], ["header"]),
                 OAuthJsonContext.Default.ProtectedResourceMetadata)).ExcludeFromDescription();
+
+        // 启用内置 MCP 模块时提供 RFC 9728 §3.1 路径级资源元数据：
+        // resource 对齐完整 MCP 端点 URI，scopes_supported 收敛为 MCP 实际暴露的能力并集，避免无关超管能力阻断受限客户端授权。
+        if (OAuthServices.IsMcpEnabled(context.Descriptor))
+        {
+            endpoints.MapGet(OAuthServices.McpProtectedResourceMetadataPath, (HttpContext http, ISiteInfo site, ICapabilityRegistry capabilities) =>
+            {
+                var abilities = http.RequestServices.GetService<IAbilityRegistry>();
+                var mcpScopes = CollectMcpScopes(abilities, capabilities);
+                return Results.Json(new ProtectedResourceMetadata(
+                    OAuthServices.McpResource(site), [OAuthServices.Resource(site)],
+                    mcpScopes, ["header"]),
+                    OAuthJsonContext.Default.ProtectedResourceMetadata);
+            }).ExcludeFromDescription();
+        }
+    }
+
+    private static string[] CollectMcpScopes(IAbilityRegistry? abilities, ICapabilityRegistry capabilities)
+    {
+        if (abilities is null)
+        {
+            return [];
+        }
+
+        var required = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var tool in abilities.All)
+        {
+            if (tool.ExposeToMcp)
+            {
+                required.UnionWith(tool.RequiredCapabilities);
+            }
+        }
+
+        foreach (var resource in abilities.Resources)
+        {
+            if (resource.ExposeToMcp)
+            {
+                required.UnionWith(resource.RequiredCapabilities);
+            }
+        }
+
+        foreach (var template in abilities.ResourceTemplates)
+        {
+            if (template.ExposeToMcp)
+            {
+                required.UnionWith(template.RequiredCapabilities);
+            }
+        }
+
+        foreach (var prompt in abilities.Prompts)
+        {
+            if (prompt.ExposeToMcp)
+            {
+                required.UnionWith(prompt.RequiredCapabilities);
+            }
+        }
+
+        return [.. OAuthScopes.FilterCapabilityScopes(required).Where(capabilities.Contains).Order(StringComparer.Ordinal)];
     }
 
     private static async Task<IResult> AuthorizeAsync(
@@ -81,6 +144,7 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
             ?? throw new InvalidOperationException("已验证的 OAuth 应用不存在"); // i18n: ignore — 服务状态诊断。
 
         var scopes = request.GetScopes();
+        var authorizedResources = ResolveAuthorizedResources(request.GetResources(), site);
         var requestsOfflineAccess = scopes.Contains(Scopes.OfflineAccess, StringComparer.Ordinal);
         if (requestsOfflineAccess && !await applications.HasPermissionAsync(application, Permissions.GrantTypes.RefreshToken, cancellationToken))
         {
@@ -113,12 +177,14 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
                 verified.Id.ToString(CultureInfo.InvariantCulture),
                 applicationId,
                 scopes,
+                authorizedResources,
+                site,
                 requestsOfflineAccess ? identitySettings.OAuthRefreshAbsoluteLifetime : null,
                 time,
                 cancellationToken);
             if (reusableAuthorizationId is not null)
             {
-                var reusedIdentity = CreateAuthorizedIdentity(verified, request.ClientId!, scopes, site, reusableAuthorizationId);
+                var reusedIdentity = CreateAuthorizedIdentity(verified, request.ClientId!, scopes, authorizedResources, reusableAuthorizationId);
                 return Results.SignIn(new ClaimsPrincipal(reusedIdentity), authenticationScheme: ServerScheme);
             }
         }
@@ -195,9 +261,10 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
             Type = AuthorizationTypes.Permanent,
         };
         descriptor.Scopes.UnionWith(scopes);
+        descriptor.Properties[AuthorizationResourcesProperty] = JsonSerializer.SerializeToElement(authorizedResources, OAuthJsonContext.Default.StringArray);
         var authorization = await authorizations.CreateAsync(descriptor, cancellationToken);
         var authorizationId = (await authorizations.GetIdAsync(authorization, cancellationToken))!;
-        var identity = CreateAuthorizedIdentity(account, request.ClientId!, scopes, site, authorizationId);
+        var identity = CreateAuthorizedIdentity(account, request.ClientId!, scopes, authorizedResources, authorizationId);
         return Results.SignIn(new ClaimsPrincipal(identity), authenticationScheme: ServerScheme);
     }
 
@@ -206,6 +273,7 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         IOpenIddictAuthorizationManager authorizations,
         NetPressDbContext db,
         NetPressIdentityOptions identitySettings,
+        ISiteInfo site,
         TimeProvider time,
         IStringLocalizer translator,
         CancellationToken cancellationToken)
@@ -215,6 +283,18 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         if (result.Principal is null || await OAuthIdentity.LoadAsync(result.Principal, db, time, cancellationToken) is not { } account)
         {
             return Error(Errors.InvalidGrant, translator["OAuth.TheAccountStatusHasChangedPleaseAuthorizeAgain"].Value);
+        }
+
+        // RFC 8707 §2.2：换证与刷新请求的 resource 必须是原授权资源集合的子集，禁止跨资源扩权；
+        // 具体访问令牌受众收窄由 NarrowAccessTokenResourcesHandler 仅作用于 AccessTokenPrincipal，保持刷新令牌原边界不变。
+        var requestedResources = request.GetResources();
+        if (!requestedResources.IsDefaultOrEmpty)
+        {
+            var grantedResources = ResolveAuthorizedResources(result.Principal.GetResources(), site);
+            if (requestedResources.Any(resource => !grantedResources.Contains(resource, StringComparer.Ordinal)))
+            {
+                return Error(Errors.InvalidTarget, translator[I18n.Mark("OAuth.TheRequestedResourceIsNotAuthorized")].Value);
+            }
         }
 
         if (request.IsRefreshTokenGrantType()
@@ -296,15 +376,18 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         string subject,
         string applicationId,
         ImmutableArray<string> requestedScopes,
+        string[] requestedResources,
+        ISiteInfo site,
         TimeSpan? refreshAbsoluteLifetime,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
         string? bestId = null;
-        var bestExtraScopes = int.MaxValue;
+        var bestExtra = int.MaxValue;
         DateTimeOffset? bestCreated = null;
         var enforceAbsoluteLifetime = refreshAbsoluteLifetime is { } maxLifetime && maxLifetime > TimeSpan.Zero;
         var now = time.GetUtcNow();
+        var defaultResource = OAuthServices.Resource(site);
 
         await foreach (var existing in authorizations.FindAsync(
             subject: subject,
@@ -316,6 +399,12 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         {
             var granted = await authorizations.GetScopesAsync(existing, cancellationToken);
             if (!requestedScopes.All(scope => granted.Contains(scope, StringComparer.Ordinal)))
+            {
+                continue;
+            }
+
+            var grantedResources = await GetAuthorizationResourcesAsync(authorizations, existing, defaultResource, cancellationToken);
+            if (!requestedResources.All(resource => grantedResources.Contains(resource, StringComparer.Ordinal)))
             {
                 continue;
             }
@@ -332,13 +421,13 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
                 continue;
             }
 
-            var extraScopes = granted.Length - requestedScopes.Length;
+            var extra = (granted.Length - requestedScopes.Length) + (grantedResources.Length - requestedResources.Length);
             if (bestId is null
-                || extraScopes < bestExtraScopes
-                || (extraScopes == bestExtraScopes && created > bestCreated))
+                || extra < bestExtra
+                || (extra == bestExtra && created > bestCreated))
             {
                 bestId = id;
-                bestExtraScopes = extraScopes;
+                bestExtra = extra;
                 bestCreated = created;
             }
         }
@@ -346,11 +435,33 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         return bestId;
     }
 
+    private static string[] ResolveAuthorizedResources(ImmutableArray<string> requestedResources, ISiteInfo site) =>
+        requestedResources.IsDefaultOrEmpty
+            ? [OAuthServices.Resource(site)]
+            : [.. requestedResources.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    private static async ValueTask<string[]> GetAuthorizationResourcesAsync(
+        IOpenIddictAuthorizationManager authorizations,
+        object authorization,
+        string defaultResource,
+        CancellationToken cancellationToken)
+    {
+        var properties = await authorizations.GetPropertiesAsync(authorization, cancellationToken);
+        if (properties.TryGetValue(AuthorizationResourcesProperty, out var raw)
+            && raw.ValueKind == JsonValueKind.Array
+            && raw.Deserialize(OAuthJsonContext.Default.StringArray) is { Length: > 0 } saved)
+        {
+            return saved;
+        }
+
+        return [defaultResource];
+    }
+
     private static ClaimsIdentity CreateAuthorizedIdentity(
         VerifiedAccount account,
         string clientId,
         ImmutableArray<string> scopes,
-        ISiteInfo site,
+        string[] authorizedResources,
         string authorizationId)
     {
         var subject = account.Id.ToString(CultureInfo.InvariantCulture);
@@ -361,7 +472,7 @@ internal sealed class OAuthEndpoints : IShellEndpointContributor
         identity.SetClaim(NetPressClaims.OAuthClientId, clientId);
         identity.SetClaim(OAuthIdentity.StampClaim, account.SecurityStamp);
         identity.SetScopes(scopes);
-        identity.SetResources(OAuthServices.Resource(site));
+        identity.SetResources(authorizedResources);
         identity.SetAuthorizationId(authorizationId);
         identity.SetDestinations(static _ => [Destinations.AccessToken]);
         return identity;
@@ -382,4 +493,5 @@ internal sealed record ProtectedResourceMetadata(string Resource, string[] Autho
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(ProtectedResourceMetadata))]
 [JsonSerializable(typeof(OAuthPruneCursor))]
+[JsonSerializable(typeof(string[]))]
 internal sealed partial class OAuthJsonContext : JsonSerializerContext;

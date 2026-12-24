@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.IdentityModel.Tokens;
 using NetPress.Data;
+using NetPress.Shells;
 using NetPress.Sites;
 using NetPress.Users;
 using OpenIddict.Abstractions;
@@ -81,6 +82,10 @@ internal static class OAuthServices
                 options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
                     .UseScopedHandler<AtomicRefreshTokenRedemptionHandler>()
                     .SetOrder(OpenIddictServerHandlers.RedeemTokenEntry.Descriptor.Order - 100));
+                // 按 RFC 8707 §2.2 在换证/刷新时仅收窄本次访问令牌受众，保留轮换刷新令牌的原授权完整资源集合。
+                options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
+                    .UseSingletonHandler<NarrowAccessTokenResourcesHandler>()
+                    .SetOrder(OpenIddictServerHandlers.PrepareAccessTokenPrincipal.Descriptor.Order + 1));
                 options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
                     .UseScopedHandler<CommitRefreshTokenRedemptionHandler>()
                     .SetOrder(OpenIddictServerHandlers.GenerateRefreshToken.Descriptor.Order + 100));
@@ -123,28 +128,65 @@ internal static class OAuthServices
                 options.DisableBulkOperations = true;
             }
         });
-        services.AddOptions<OpenIddictServerOptions>().Configure<ICapabilityRegistry, ISiteInfo, TimeProvider>((options, capabilities, site, time) =>
+        services.AddOptions<OpenIddictServerOptions>().Configure<ICapabilityRegistry, ISiteInfo, TimeProvider, ShellDescriptor>((options, capabilities, site, time, descriptor) =>
         {
             options.Issuer = new Uri(site.Current.Url);
             options.Resources.Add(new Uri(Resource(site)));
+            if (IsMcpEnabled(descriptor))
+            {
+                options.Resources.Add(new Uri(McpResource(site)));
+            }
+
             options.Scopes.Clear();
             options.Scopes.UnionWith(capabilities.All.Select(static capability => capability.Name));
             options.Scopes.Add(Scopes.OfflineAccess);
             options.TimeProvider = time;
         });
-        services.AddOptions<OpenIddictValidationOptions>().Configure<ISiteInfo, TimeProvider>((options, site, time) =>
+        services.AddOptions<OpenIddictValidationOptions>().Configure<ISiteInfo, TimeProvider, ShellDescriptor>((options, site, time, descriptor) =>
         {
             options.Audiences.Add(Resource(site));
+            if (IsMcpEnabled(descriptor))
+            {
+                options.Audiences.Add(McpResource(site));
+            }
+
             options.TimeProvider = time;
         });
     }
 
+    internal const string McpModuleId = "netpress.mcp";
+    internal const string McpEndpointPath = "/api/netpress.mcp/v1/mcp";
+    internal const string McpProtectedResourceMetadataPath = "/.well-known/oauth-protected-resource/api/netpress.mcp/v1/mcp";
+
+    public static bool IsMcpEnabled(ShellDescriptor? descriptor) =>
+        descriptor?.Plugins.Any(static p => string.Equals(p.Id, McpModuleId, StringComparison.Ordinal)) == true;
+
+    /// <summary>主站点根资源标识（遵循 OAuth 主域名契约，不信任未经校验的请求 Host）。</summary>
     public static string Resource(ISiteInfo site) => site.Current.Url.TrimEnd('/') + "/";
+
+    /// <summary>MCP 端点资源标识（固定使用站点主域名作为规范 OAuth 入口，防止多域名 Host 注入）。</summary>
+    public static string McpResource(ISiteInfo site) => site.Current.Url.TrimEnd('/') + McpEndpointPath;
+
+    /// <summary>计算当前 HTTP 请求对应的目标受众：启用 MCP 且访问 <c>/api/netpress.mcp</c> 路径时为 MCP 资源 URI，其余为站点根资源。</summary>
+    public static string ExpectedAudience(ISiteInfo site, HttpRequest? request, ShellDescriptor? descriptor) =>
+        IsMcpEnabled(descriptor)
+        && request is not null
+        && request.Path.StartsWithSegments("/api/netpress.mcp", StringComparison.OrdinalIgnoreCase)
+            ? McpResource(site)
+            : Resource(site);
+
+    public static string ProtectedResourceMetadataUrl(ISiteInfo site, HttpRequest? request, ShellDescriptor? descriptor) =>
+        IsMcpEnabled(descriptor)
+        && request is not null
+        && request.Path.StartsWithSegments("/api/netpress.mcp", StringComparison.OrdinalIgnoreCase)
+            ? site.Current.Url.TrimEnd('/') + McpProtectedResourceMetadataPath
+            : Resource(site) + ".well-known/oauth-protected-resource";
 
     public static void ApplyChallenge(HttpContext http)
     {
         var site = http.RequestServices.GetRequiredService<ISiteInfo>();
-        http.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{Resource(site)}.well-known/oauth-protected-resource\"";
+        var descriptor = http.RequestServices.GetService<ShellDescriptor>();
+        http.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{ProtectedResourceMetadataUrl(site, http.Request, descriptor)}\"";
     }
 }
 
@@ -334,6 +376,28 @@ internal sealed class AtomicRefreshTokenRedemptionHandler(
     }
 }
 
+/// <summary>按 RFC 8707 §2.2 在授权码兑换或刷新令牌请求携带 <c>resource</c> 时仅收窄访问令牌的受众与资源，保持刷新令牌的原授权资源不变。</summary>
+internal sealed class NarrowAccessTokenResourcesHandler
+    : IOpenIddictServerHandler<OpenIddictServerEvents.ProcessSignInContext>
+{
+    public ValueTask HandleAsync(OpenIddictServerEvents.ProcessSignInContext context)
+    {
+        if (context.AccessTokenPrincipal is { } accessTokenPrincipal
+            && (context.Request.IsAuthorizationCodeGrantType() || context.Request.IsRefreshTokenGrantType()))
+        {
+            var requestedResources = context.Request.GetResources();
+            if (!requestedResources.IsDefaultOrEmpty)
+            {
+                var narrowed = requestedResources.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+                accessTokenPrincipal.SetResources(narrowed);
+                accessTokenPrincipal.SetAudiences(narrowed);
+            }
+        }
+
+        return ValueTask.CompletedTask;
+    }
+}
+
 /// <summary>在新访问令牌与轮换刷新令牌落库后、写入 HTTP 200 响应前提交原子兑换事务。</summary>
 internal sealed class CommitRefreshTokenRedemptionHandler(OAuthRefreshRedemptionTransaction redemptionTx)
     : IOpenIddictServerHandler<OpenIddictServerEvents.ProcessSignInContext>
@@ -347,12 +411,13 @@ internal sealed class CommitRefreshTokenRedemptionHandler(OAuthRefreshRedemption
     }
 }
 
-/// <summary>OAuth 认证失败时提供资源元数据的发现地址。</summary>
-internal sealed class OAuthChallenge(ISiteInfo site) : IOpenIddictValidationHandler<OpenIddictValidationEvents.ProcessChallengeContext>
+/// <summary>OAuth 认证失败时提供与当前请求路径匹配的资源元数据发现地址。</summary>
+internal sealed class OAuthChallenge(ISiteInfo site, IHttpContextAccessor httpContextAccessor, ShellDescriptor? descriptor = null)
+    : IOpenIddictValidationHandler<OpenIddictValidationEvents.ProcessChallengeContext>
 {
     public ValueTask HandleAsync(OpenIddictValidationEvents.ProcessChallengeContext context)
     {
-        context.Parameters["resource_metadata"] = OAuthServices.Resource(site) + ".well-known/oauth-protected-resource";
+        context.Parameters["resource_metadata"] = OAuthServices.ProtectedResourceMetadataUrl(site, httpContextAccessor.HttpContext?.Request, descriptor);
         return ValueTask.CompletedTask;
     }
 }

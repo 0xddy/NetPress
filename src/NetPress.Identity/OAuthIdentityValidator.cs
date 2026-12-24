@@ -1,8 +1,11 @@
 using System.Globalization;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Data;
 using NetPress.Data.Entities;
+using NetPress.Shells;
+using NetPress.Sites;
 using NetPress.Users;
 using OpenIddict.Abstractions;
 using OpenIddict.Validation;
@@ -10,14 +13,28 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace NetPress.Identity;
 
-/// <summary>每次 OAuth 访问都检查当前账户与安全戳，重用实时角色能力和令牌范围。</summary>
-internal sealed class OAuthIdentityValidator(NetPressDbContext db, TimeProvider time, RequestAuthContext? authContext = null)
+/// <summary>每次 OAuth 访问都校验目标资源受众并检查当前账户与安全戳，重用实时角色能力和令牌范围。</summary>
+internal sealed class OAuthIdentityValidator(
+    NetPressDbContext db,
+    TimeProvider time,
+    ISiteInfo site,
+    IHttpContextAccessor httpContextAccessor,
+    ShellDescriptor? descriptor = null,
+    RequestAuthContext? authContext = null)
     : IOpenIddictValidationHandler<OpenIddictValidationEvents.ProcessAuthenticationContext>
 {
     public async ValueTask HandleAsync(OpenIddictValidationEvents.ProcessAuthenticationContext context)
     {
         if (context.AccessTokenPrincipal is not { } principal)
         {
+            return;
+        }
+
+        // 按 RFC 8707 与 MCP 授权规范强制按端点路径隔离受众：REST 令牌不得访问 MCP，MCP 令牌也不得越权访问普通 REST。
+        var expectedAudience = OAuthServices.ExpectedAudience(site, httpContextAccessor.HttpContext?.Request, descriptor);
+        if (!principal.HasAudience(expectedAudience))
+        {
+            context.Reject(Errors.InvalidToken, "令牌未授权访问当前资源");
             return;
         }
 

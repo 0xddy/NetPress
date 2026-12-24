@@ -721,7 +721,8 @@ public sealed class AuthApiTests
             string scope,
             string authCookie,
             bool expectConsentPage,
-            string? prompt = null)
+            string? prompt = null,
+            string? resource = null)
         {
             var verifier = "verifier-" + Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
             var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.UTF8.GetBytes(verifier)));
@@ -741,6 +742,11 @@ public sealed class AuthApiTests
             if (!string.IsNullOrEmpty(prompt))
             {
                 queryParts.Add($"prompt={Uri.EscapeDataString(prompt)}");
+            }
+
+            if (!string.IsNullOrEmpty(resource))
+            {
+                queryParts.Add($"resource={Uri.EscapeDataString(resource)}");
             }
 
             var authorizeUrl = "/connect/authorize?" + string.Join('&', queryParts);
@@ -803,6 +809,11 @@ public sealed class AuthApiTests
                 form["prompt"] = prompt;
             }
 
+            if (!string.IsNullOrEmpty(resource))
+            {
+                form["resource"] = resource;
+            }
+
             var postRes = await ApiClient.FormAsync(site, "/connect/authorize", form, ApiClient.Headers(("Cookie", $"{authCookie}; {consentCsrfCookie}")), cancellationToken);
             Assert.Equal(StatusCodes.Status302Found, postRes.StatusCode);
             var location = postRes.Headers.Location.ToString();
@@ -810,9 +821,13 @@ public sealed class AuthApiTests
             return (locationQuery["code"].ToString(), verifier, getRes, locationQuery.TryGetValue("error", out var postErr) ? postErr.ToString() : null);
         }
 
-        async Task<TestResponse> ExchangeCodeAsync(TestSite targetSite, string clientId, string redirectUri, string code, string verifier)
+        async Task<TestResponse> ExchangeCodeAsync(TestSite targetSite, string clientId, string redirectUri, string code, string verifier, string? resource = null)
         {
             var body = $"grant_type=authorization_code&client_id={Uri.EscapeDataString(clientId)}&code={Uri.EscapeDataString(code)}&redirect_uri={Uri.EscapeDataString(redirectUri)}&code_verifier={Uri.EscapeDataString(verifier)}";
+            if (!string.IsNullOrEmpty(resource))
+            {
+                body += $"&resource={Uri.EscapeDataString(resource)}";
+            }
             return await targetSite.SendAsync(new TestRequest("/connect/token")
             {
                 Method = "POST",
@@ -1369,8 +1384,35 @@ public sealed class AuthApiTests
         Assert.True(meBaseline.AuthSqlCount >= 1);
         Assert.True(meBaseline.TotalSqlCount >= meBaseline.AuthSqlCount);
 
+        // RFC 8707 / MCP 受众隔离：仅签发给 REST 根资源的 narrowedAt 访问 MCP 必须 401；
+        // 已有 REST 永久授权不得静默复用于 MCP 资源，须重新显式授权签发目标受众为 MCP 端点的访问令牌。
+        var restToMcpDenied = await site.SendAsync(new TestRequest("/api/netpress.mcp/v1/mcp")
+        {
+            Method = "POST",
+            ContentType = "application/json",
+            Body = """{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}""",
+            Headers = ApiClient.Headers(
+                ("Authorization", "Bearer " + narrowedAt),
+                ("Accept", "application/json, text/event-stream")),
+        }, cancellationToken);
+        Assert.Equal(StatusCodes.Status401Unauthorized, restToMcpDenied.StatusCode);
+
+        var mcpPrm = ApiClient.Json(await ApiClient.GetAsync(site, "/.well-known/oauth-protected-resource/api/netpress.mcp/v1/mcp", cancellationToken: cancellationToken));
+        var mcpResourceUri = mcpPrm.GetProperty("resource").GetString()!;
+        var (mcpCode, mcpVerifier, _, _) = await AuthorizeAsync(
+            webClientId,
+            "https://app.example.com/callback",
+            "content:post:create",
+            oauthUserCookie,
+            expectConsentPage: true,
+            resource: mcpResourceUri);
+        var mcpTokenRes = await ExchangeCodeAsync(site, webClientId, "https://app.example.com/callback", mcpCode!, mcpVerifier, resource: mcpResourceUri);
+        Assert.Equal(StatusCodes.Status200OK, mcpTokenRes.StatusCode);
+        var mcpAccessToken = ApiClient.Json(mcpTokenRes).GetProperty("access_token").GetString()!;
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/me", headers: ApiClient.Headers(("Authorization", "Bearer " + mcpAccessToken)), cancellationToken: cancellationToken)).StatusCode);
+
         var mcpHeaders = ApiClient.Headers(
-            ("Authorization", "Bearer " + narrowedAt),
+            ("Authorization", "Bearer " + mcpAccessToken),
             ("Accept", "application/json, text/event-stream"));
         var mcpListPayload = """{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}""";
         var mcpWarm = await site.SendAsync(new TestRequest("/api/netpress.mcp/v1/mcp")

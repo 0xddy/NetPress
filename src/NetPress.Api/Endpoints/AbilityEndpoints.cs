@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Localization;
 using NetPress.Abilities;
 using NetPress.Api.Models;
 using NetPress.Localization;
@@ -27,20 +26,20 @@ public static class AbilityEndpoints
         group.MapPost("/{name}/run", RunAsync).WithName("RunAbility").WithSummary(I18n.Mark("Ability.ExecuteAnAbilityAndReturnTheOutputObject"));
     }
 
-    private static async Task<IResult> ListAsync(IAbilityService abilities, IStringLocalizer translator, IStringLocalizerFactory factory, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(IAbilityService abilities, CancellationToken cancellationToken)
     {
         var definitions = await abilities.ListAsync(cancellationToken);
-        var response = new AbilitiesResponse { Items = [.. definitions.Select(definition => AbilityResponse.From(definition, factory.Create(definition.PluginId, string.Empty)))] };
+        var response = new AbilitiesResponse { Items = [.. definitions.Select(AbilityResponse.From)] };
         return Results.Json(response, AbilityJsonContext.Default.AbilitiesResponse);
     }
 
-    private static async Task<IResult> GetAsync(string name, IAbilityService abilities, IStringLocalizer translator, IStringLocalizerFactory factory, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(string name, IAbilityService abilities, CancellationToken cancellationToken)
     {
         var definitions = await abilities.ListAsync(cancellationToken);
         var definition = definitions.FirstOrDefault(ability => ability.Name == name);
         return definition is null
             ? Problems.Problem(StatusCodes.Status404NotFound, "Ability.AbilityNotFound", "Ability.AbilityNotFound", code: "not_found")
-            : Results.Json(AbilityResponse.From(definition, factory.Create(definition.PluginId, string.Empty)), AbilityJsonContext.Default.AbilityResponse);
+            : Results.Json(AbilityResponse.From(definition), AbilityJsonContext.Default.AbilityResponse);
     }
 
     private static async Task<IResult> RunAsync(string name, [FromBody] JsonElement body, IAbilityService abilities, CancellationToken cancellationToken)

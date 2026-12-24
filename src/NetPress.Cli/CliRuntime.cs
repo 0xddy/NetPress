@@ -183,17 +183,24 @@ internal sealed class CliRuntime : IAsyncDisposable
     /// <param name="settings">全局参数。</param>
     /// <param name="output">标准输出。</param>
     /// <param name="error">标准错误。</param>
+    /// <param name="logToStandardError">是否将全部控制台日志定向至标准错误（供 STDIO 协议命令保护标准输出）。</param>
+    /// <param name="disableAuthCache">是否强制关闭跨请求身份快照缓存（供长驻 CLI 会话即时感知跨进程降权）。</param>
     /// <returns>运行时。</returns>
-    public static CliRuntime Create(CliSettings settings, TextWriter output, TextWriter error)
+    public static CliRuntime Create(CliSettings settings, TextWriter output, TextWriter error, bool logToStandardError = false, bool disableAuthCache = false)
     {
         var contentRoot = settings.ContentRoot ?? Directory.GetCurrentDirectory();
         var environmentName = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environments.Production;
-        var configuration = new ConfigurationBuilder()
+        var configBuilder = new ConfigurationBuilder()
             .SetBasePath(contentRoot)
             .AddJsonFile("appsettings.json", optional: true)
             .AddJsonFile($"appsettings.{environmentName}.json", optional: true)
-            .AddEnvironmentVariables()
-            .Build();
+            .AddEnvironmentVariables();
+        if (disableAuthCache)
+        {
+            configBuilder.AddInMemoryCollection([new KeyValuePair<string, string?>("Identity:AuthCacheSeconds", "0")]);
+        }
+
+        var configuration = configBuilder.Build();
 
         var dataDirectory = settings.DataDirectory ?? configuration["DataDirectory"];
         dataDirectory = string.IsNullOrWhiteSpace(dataDirectory) ? Path.Combine(contentRoot, "data") : Path.GetFullPath(dataDirectory);
@@ -225,6 +232,11 @@ internal sealed class CliRuntime : IAsyncDisposable
         {
             logging.SetMinimumLevel(settings.Verbose ? LogLevel.Information : LogLevel.Warning);
             logging.AddSimpleConsole(static console => console.SingleLine = true);
+            if (logToStandardError)
+            {
+                logging.Services.Configure<Microsoft.Extensions.Logging.Console.ConsoleLoggerOptions>(
+                    static options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+            }
         });
         services
             .AddNetPressData(provider, connectionString, configuration)

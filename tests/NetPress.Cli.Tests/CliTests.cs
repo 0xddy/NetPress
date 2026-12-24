@@ -1,11 +1,18 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.IO.Compression;
+using System.IO.Pipelines;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using NetPress.Cli.Commands;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Data.Sqlite;
+using NetPress.Users;
 
 namespace NetPress.Cli.Tests;
 
@@ -414,6 +421,200 @@ public sealed class CliTests : IDisposable
         Assert.Equal(2, await db.Users.CountAsync(Ct));
         Assert.Equal(5, await db.Roles.CountAsync(Ct));
         Assert.Equal("命令行站", (await db.Sites.SingleAsync(Ct)).Name);
+
+        // 本地 CLI STDIO MCP 服务：未知用户拒绝、显式空 --scope 拒绝、管理员 --scope 真收窄、稳定 userId 防改名接管、跨进程降权与锁定实时生效、真实子进程 stdout 零污染
+        var mcpMissingUser = await RunAsync("mcp", "serve", "--user", "no-such-user");
+        Assert.Equal(1, mcpMissingUser.ExitCode);
+        Assert.Contains("不存在或已被锁定", mcpMissingUser.Error, StringComparison.Ordinal);
+
+        var mcpEmptyScope = await RunAsync("mcp", "serve", "--user", "admin", "--scope", "   ");
+        Assert.Equal(1, mcpEmptyScope.ExitCode);
+        Assert.Contains("能力范围不能为空", mcpEmptyScope.Error, StringComparison.Ordinal);
+
+        var authorAdd = await RunAsync("user", "create", "--name", "mcpauthor", "--email", "mcpauthor@example.com", "--password", "Author-Pass-2026!", "--role", "author");
+        Assert.Equal(0, authorAdd.ExitCode);
+
+        // 在内容根放置开启 AuthCacheSeconds=60 的 appsettings，验证 mcp serve 强制禁缓存以实时感知跨进程降权
+        var stdioConfigRoot = Path.Combine(DataDirectory, "stdio-config");
+        Directory.CreateDirectory(stdioConfigRoot);
+        await File.WriteAllTextAsync(Path.Combine(stdioConfigRoot, "appsettings.json"), """{"Identity":{"AuthCacheSeconds":60}}""", Ct);
+
+        // 1) 管理员身份 + --scope 收窄：真实证明 admin 本身拥有的 site:settings（core.site.get）被裁掉且 core.user.me 精确匹配交集
+        {
+            var adminC2s = new Pipe();
+            var adminS2c = new Pipe();
+            using var adminCts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            var adminCliSettings = new CliSettings(_site.DataDirectory, null, null, Verbose: false, stdioConfigRoot);
+            var adminServe = McpCommands.ServeAsync(
+                adminCliSettings,
+                TextWriter.Null,
+                TextWriter.Null,
+                "admin",
+                ["content:post:create", "content:post:edit"],
+                adminC2s.Reader.AsStream(),
+                adminS2c.Writer.AsStream(),
+                adminCts.Token);
+
+            var adminTransport = new StreamClientTransport(adminC2s.Writer.AsStream(), adminS2c.Reader.AsStream());
+            await using (var adminClient = await McpClient.CreateAsync(adminTransport, cancellationToken: Ct))
+            {
+                var adminToolNames = (await adminClient.ListToolsAsync(cancellationToken: Ct)).Select(static t => t.Name).ToArray();
+                Assert.Contains("core.post.create-draft", adminToolNames);
+                Assert.DoesNotContain("core.site.get", adminToolNames);
+
+                var meRes = await adminClient.CallToolAsync("core.user.me", new Dictionary<string, object?>(), cancellationToken: Ct);
+                Assert.False(meRes.IsError == true);
+                var meCaps = meRes.StructuredContent!.Value.GetProperty("capabilities").EnumerateArray().Select(static c => c.GetString()!).ToArray();
+                Assert.Equal(["content:post:create", "content:post:edit"], meCaps);
+
+                var deniedSiteGet = await adminClient.CallToolAsync("core.site.get", new Dictionary<string, object?>(), cancellationToken: Ct);
+                Assert.True(deniedSiteGet.IsError == true);
+            }
+
+            await adminC2s.Writer.CompleteAsync();
+            await adminCts.CancelAsync();
+            Assert.Equal(0, await adminServe);
+        }
+
+        // 2) 长连接身份稳定性：改名并由新管理员占原用户名后不切换身份；即使开启 AuthCacheSeconds=60 降权也实时生效；锁定后立即失败
+        var c2s = new Pipe();
+        var s2c = new Pipe();
+        using var serverOut = new StringWriter(CultureInfo.InvariantCulture);
+        using var serverErr = new StringWriter(CultureInfo.InvariantCulture);
+        using var stdioCts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var cliSettings = new CliSettings(_site.DataDirectory, null, null, Verbose: false, stdioConfigRoot);
+        var serveTask = McpCommands.ServeAsync(
+            cliSettings,
+            serverOut,
+            serverErr,
+            "mcpauthor",
+            [],
+            c2s.Reader.AsStream(),
+            s2c.Writer.AsStream(),
+            stdioCts.Token);
+
+        var transport = new StreamClientTransport(c2s.Writer.AsStream(), s2c.Reader.AsStream());
+        await using (var client = await McpClient.CreateAsync(transport, cancellationToken: Ct))
+        {
+            var stdioTools = await client.ListToolsAsync(cancellationToken: Ct);
+            var toolNames = stdioTools.Select(static t => t.Name).ToArray();
+            Assert.Contains("core.post.create-draft", toolNames);
+            Assert.Contains("core.content.list", toolNames);
+            Assert.DoesNotContain("core.site.get", toolNames);
+
+            var createdDraft = await client.CallToolAsync("core.post.create-draft", new Dictionary<string, object?> { ["title"] = "STDIO 草稿" }, cancellationToken: Ct);
+            Assert.False(createdDraft.IsError == true);
+            var draftId = createdDraft.StructuredContent!.Value.GetProperty("id").GetInt64();
+
+            var stdioResources = await client.ListResourcesAsync(cancellationToken: Ct);
+            Assert.Contains(stdioResources, static r => r.Uri == "netpress://site/content-types");
+            var readDraft = await client.ReadResourceAsync($"netpress://content/post/{draftId}", cancellationToken: Ct);
+            var textContent = Assert.IsType<TextResourceContents>(Assert.Single(readDraft.Contents));
+            Assert.Contains("STDIO 草稿", textContent.Text, StringComparison.Ordinal);
+
+            var stdioPrompts = await client.ListPromptsAsync(cancellationToken: Ct);
+            Assert.Contains(stdioPrompts, static p => p.Name == "core.post.draft-review");
+            var promptResult = await client.GetPromptAsync("core.post.draft-review", new Dictionary<string, object?> { ["id"] = draftId.ToString(CultureInfo.InvariantCulture) }, cancellationToken: Ct);
+            Assert.NotEmpty(promptResult.Messages);
+
+            // 改名 mcpauthor -> mcpauthor_moved，并创建同名管理员 mcpauthor：现有 STDIO 会话须按不可变 userId 继续绑定 mcpauthor_moved，不得被同名管理员接管
+            long originalAuthorId;
+            await using (var mutateRuntime = CliRuntime.Create(cliSettings, TextWriter.Null, TextWriter.Null))
+            {
+                Assert.True(await mutateRuntime.EnsureShellAsync(Ct));
+                await using var mutateScope = mutateRuntime.ShellHost.Current.Services.CreateAsyncScope();
+                var mutateDb = mutateScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+                var userDir = mutateScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+                originalAuthorId = (await userDir.FindByNameAsync("mcpauthor", Ct))!.Id;
+                await mutateDb.Users.Where(u => u.Id == originalAuthorId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(static u => u.UserName, "mcpauthor_moved").SetProperty(static u => u.NormalizedUserName, "MCPAUTHOR_MOVED"), Ct);
+            }
+
+            Assert.Equal(0, (await RunAsync("user", "create", "--name", "mcpauthor", "--email", "hijack@example.com", "--password", "Admin-Pass-2026!", "--role", "administrator")).ExitCode);
+
+            var meAfterRename = await client.CallToolAsync("core.user.me", new Dictionary<string, object?>(), cancellationToken: Ct);
+            Assert.False(meAfterRename.IsError == true);
+            Assert.Equal("mcpauthor_moved", meAfterRename.StructuredContent!.Value.GetProperty("userName").GetString());
+            Assert.DoesNotContain("core.site.get", (await client.ListToolsAsync(cancellationToken: Ct)).Select(static t => t.Name));
+
+            // 跨进程将 mcpauthor_moved 降权为 subscriber：即便配置了 AuthCacheSeconds=60 也须立即生效
+            Assert.Equal(0, (await RunAsync("user", "roles", "mcpauthor_moved", "subscriber")).ExitCode);
+            Assert.DoesNotContain("core.post.create-draft", (await client.ListToolsAsync(cancellationToken: Ct)).Select(static t => t.Name));
+
+            // 会话中途锁定用户：下一次 STDIO 请求必须实时失效
+            await using (var lockRuntime = CliRuntime.Create(cliSettings, TextWriter.Null, TextWriter.Null))
+            {
+                Assert.True(await lockRuntime.EnsureShellAsync(Ct));
+                await using var lockScope = lockRuntime.ShellHost.Current.Services.CreateAsyncScope();
+                var userDir = lockScope.ServiceProvider.GetRequiredService<IUserDirectory>();
+                var clock = lockScope.ServiceProvider.GetRequiredService<TimeProvider>();
+                await userDir.LockAsync(originalAuthorId, clock.GetUtcNow().AddHours(1), Ct);
+            }
+
+            await Assert.ThrowsAsync<ModelContextProtocol.McpProtocolException>(() => client.ListToolsAsync(cancellationToken: Ct).AsTask());
+        }
+
+        await c2s.Writer.CompleteAsync();
+        await stdioCts.CancelAsync();
+        var serveExit = await serveTask;
+        Assert.Equal(0, serveExit);
+        Assert.Empty(serverOut.ToString());
+
+        // 3) 真实子进程冒烟（--verbose）：直接捕获 OS 级 stdout/stderr，确认 stdout 仅含合法 JSON-RPC 帧且零日志污染
+        var cliAssemblyPath = typeof(CliApp).Assembly.Location;
+        var psi = new ProcessStartInfo("dotnet")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            WorkingDirectory = CliTestSite.RepositoryRoot,
+        };
+        psi.ArgumentList.Add(cliAssemblyPath);
+        psi.ArgumentList.Add("--data-directory");
+        psi.ArgumentList.Add(_site.DataDirectory);
+        psi.ArgumentList.Add("--verbose");
+        psi.ArgumentList.Add("mcp");
+        psi.ArgumentList.Add("serve");
+        psi.ArgumentList.Add("--user");
+        psi.ArgumentList.Add("admin");
+        psi.ArgumentList.Add("--scope");
+        psi.ArgumentList.Add("content:post:create");
+
+        using var proc = Process.Start(psi)!;
+        var stderrTask = proc.StandardError.ReadToEndAsync(Ct);
+        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"cli-smoke","version":"1.0"}}}""");
+        await proc.StandardInput.FlushAsync(Ct);
+        var initLine = await proc.StandardOutput.ReadLineAsync(Ct);
+        Assert.NotNull(initLine);
+        using (var initDoc = JsonDocument.Parse(initLine!))
+        {
+            Assert.Equal("2.0", initDoc.RootElement.GetProperty("jsonrpc").GetString());
+            Assert.Equal(1, initDoc.RootElement.GetProperty("id").GetInt32());
+            Assert.True(initDoc.RootElement.TryGetProperty("result", out _));
+        }
+
+        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
+        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""");
+        await proc.StandardInput.FlushAsync(Ct);
+        var toolsLine = await proc.StandardOutput.ReadLineAsync(Ct);
+        Assert.NotNull(toolsLine);
+        using (var toolsDoc = JsonDocument.Parse(toolsLine!))
+        {
+            Assert.Equal("2.0", toolsDoc.RootElement.GetProperty("jsonrpc").GetString());
+            Assert.Equal(2, toolsDoc.RootElement.GetProperty("id").GetInt32());
+        }
+
+        Assert.Contains("core.post.create-draft", toolsLine!, StringComparison.Ordinal);
+        Assert.DoesNotContain("core.site.get", toolsLine!, StringComparison.Ordinal);
+
+        proc.StandardInput.Close();
+        var trailingStdout = await proc.StandardOutput.ReadToEndAsync(Ct);
+        await proc.WaitForExitAsync(Ct);
+        var procStderr = await stderrTask;
+        Assert.Equal(0, proc.ExitCode);
+        Assert.True(string.IsNullOrWhiteSpace(trailingStdout), $"关闭阶段 stdout 出现多余输出：{trailingStdout}");
+        Assert.False(string.IsNullOrWhiteSpace(procStderr), "--verbose 模式下日志应写入 stderr");
     }
 
     [Fact]

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Localization;
 using NetPress.Abilities;
 
 namespace NetPress.Api.Models;
@@ -25,6 +24,9 @@ public sealed class AbilityResponse
     /// <summary>操作说明。</summary>
     public string Description { get; set; } = "";
 
+    /// <summary>逻辑分类。</summary>
+    public string Category { get; set; } = "";
+
     /// <summary>根类型为对象的输入 JSON Schema。</summary>
     public JsonElement InputSchema { get; set; }
 
@@ -37,26 +39,38 @@ public sealed class AbilityResponse
     /// <summary>操作是否只读。</summary>
     public bool ReadOnly { get; set; }
 
+    /// <summary>操作是否具有破坏性。</summary>
+    public bool Destructive { get; set; }
+
     /// <summary>操作是否幂等。</summary>
     public bool Idempotent { get; set; }
+
+    /// <summary>操作是否与站点外部实体交互。</summary>
+    public bool OpenWorld { get; set; }
+
+    /// <summary>是否允许通过 MCP 协议暴露。</summary>
+    public bool ExposeToMcp { get; set; } = true;
 
     /// <summary>登记操作的插件 ID。</summary>
     public string PluginId { get; set; } = "";
 
-    /// <summary>提取操作定义中供客户端展示的描述字段。</summary>
+    /// <summary>提取已本地化的操作定义中供客户端展示的描述字段。</summary>
     /// <param name="definition">操作定义。</param>
-    /// <param name="translator">当前请求翻译器。</param>
     /// <returns>操作描述。</returns>
-    internal static AbilityResponse From(AbilityDefinition definition, IStringLocalizer translator) => new()
+    internal static AbilityResponse From(AbilityDefinition definition) => new()
     {
         Name = definition.Name,
-        Title = ApiText.Translate(translator, definition.Title),
-        Description = ApiText.Translate(translator, definition.Description),
-        InputSchema = ApiText.Schema(definition.InputSchema, translator),
-        OutputSchema = ApiText.Schema(definition.OutputSchema, translator),
+        Title = definition.Title,
+        Description = definition.Description,
+        Category = definition.Category,
+        InputSchema = definition.InputSchema,
+        OutputSchema = definition.OutputSchema,
         RequiredCapabilities = definition.RequiredCapabilities,
         ReadOnly = definition.ReadOnly,
+        Destructive = definition.Destructive ?? !definition.ReadOnly,
         Idempotent = definition.Idempotent,
+        OpenWorld = definition.OpenWorld,
+        ExposeToMcp = definition.ExposeToMcp,
         PluginId = definition.PluginId,
     };
 }

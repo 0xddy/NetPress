@@ -87,6 +87,9 @@ public static class ApiRateLimitPolicies
 
     /// <summary>公开高并发读取接口策略。</summary>
     public const string Public = "netpress.public";
+
+    /// <summary>MCP 协议端点限流策略。</summary>
+    public const string Mcp = "netpress.mcp";
 }
 
 /// <summary>端点按能力授权与限流。</summary>

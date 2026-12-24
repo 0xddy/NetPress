@@ -78,11 +78,12 @@ public static class ServiceCollectionExtensions
             var writeLimit = Math.Clamp(configuration?.GetValue<int?>("Api:RateLimits:WritePermitLimit") ?? 60, 1, 100000);
             var searchLimit = Math.Clamp(configuration?.GetValue<int?>("Api:RateLimits:SearchPermitLimit") ?? 120, 1, 100000);
             var publicLimit = Math.Clamp(configuration?.GetValue<int?>("Api:RateLimits:PublicPermitLimit") ?? 300, 1, 100000);
+            var mcpLimit = Math.Clamp(configuration?.GetValue<int?>("Api:RateLimits:McpPermitLimit") ?? 120, 1, 100000);
             var window = TimeSpan.FromSeconds(windowSeconds);
             // 默认拒绝状态码与 NetPress 契约一致为 429；插件可在其 ConfigureServices 中补充 GlobalLimiter 或覆写 OnRejected。
             shell.Configure<RateLimiterOptions>(static options => options.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
             // 工厂注册确保归本 Shell 容器所有，热重载退役时同步释放全部自有定时器，避免锚定旧 Shell 与插件 ALC
-            shell.AddSingleton(sp => new ShellRateLimiter(window, writeLimit, searchLimit, publicLimit, sp.GetService<IOptions<RateLimiterOptions>>()));
+            shell.AddSingleton(sp => new ShellRateLimiter(window, writeLimit, searchLimit, publicLimit, mcpLimit, sp.GetService<IOptions<RateLimiterOptions>>()));
             // 找回密码与注册的限速（每个 Shell 一份，只在内存里）
             shell.AddSingleton<AccountThrottle>();
             shell.AddSingleton<LinkPreviewReader>();
